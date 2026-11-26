@@ -191,6 +191,66 @@ export const DEFAULT_ISLAMIC_TEACHINGS: IslamicTeachingItem[] = [
     likes: 620,
     views: 3100,
     createdAt: new Date('2026-01-25').toISOString()
+  },
+  {
+    id: 'wisdom_dua_yunus',
+    title: 'Supplication of Prophet Yunus: Relief from Calamity & Darkness',
+    imageUrl: 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?auto=format&fit=crop&q=80&w=1000',
+    category: 'hadith_pearls',
+    categoryLabel: 'Prophetic Duas',
+    arabicText: 'لَّا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ',
+    content: 'The Prophet Muhammad (ﷺ) said: "The supplication of Dhun-Noon (Yunus) when he called upon Allah in the belly of the whale: \'There is no deity except You; exalted are You! Indeed, I have been of the wrongdoers.\' No Muslim ever calls upon Allah with these words for any distress or matter, except that Allah answers him." (Jami` at-Tirmidhi 3505)',
+    scholarOrSource: 'Jami` at-Tirmidhi (3505) • Sa\'d bin Abi Waqqas',
+    featured: true,
+    isVisible: true,
+    likes: 890,
+    views: 4200,
+    createdAt: new Date('2026-02-01').toISOString()
+  },
+  {
+    id: 'wisdom_sayyidul_istighfar',
+    title: 'Sayyidul Istighfar: The Master of Forgiveness',
+    imageUrl: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&q=80&w=1000',
+    category: 'spirituality',
+    categoryLabel: 'Sacred Supplications',
+    arabicText: 'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ',
+    content: 'The Prophet (ﷺ) said: "The most superior way of asking for forgiveness from Allah is Sayyidul Istighfar. Whoever says it during the day with firm faith and dies before evening will be among the people of Paradise; and whoever says it at night with firm faith and dies before morning will be among the people of Paradise." (Sahih Bukhari 6306)',
+    scholarOrSource: 'Sahih Bukhari (6306) • Shaddad bin Aws',
+    featured: true,
+    isVisible: true,
+    likes: 1120,
+    views: 5800,
+    createdAt: new Date('2026-02-05').toISOString()
+  },
+  {
+    id: 'wisdom_dua_anxiety_relief',
+    title: 'Prophetic Shield: Refuge from Grief, Anxiety & Debt',
+    imageUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Heart Comfort Duas',
+    arabicText: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ',
+    content: 'Anas ibn Malik reported: The Messenger of Allah (ﷺ) used to frequently make this supplication: "O Allah, I seek refuge in You from anxiety and grief, from helplessness and laziness, from miserliness and cowardice, from the burden of debt, and from being overpowered by people." (Sahih Bukhari 6369)',
+    scholarOrSource: 'Sahih Bukhari (6369) • Anas bin Malik',
+    featured: true,
+    isVisible: true,
+    likes: 950,
+    views: 4670,
+    createdAt: new Date('2026-02-10').toISOString()
+  },
+  {
+    id: 'wisdom_dua_is_worship',
+    title: 'The Essence of Faith: Dua is the Core of Worship',
+    imageUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=1000',
+    category: 'hadith_pearls',
+    categoryLabel: 'Hadith Pearls',
+    arabicText: 'الدُّعَاءُ هُوَ الْعِبَادَةُ ، ثُمَّ قَرَأَ : {وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ}',
+    content: 'The Prophet (ﷺ) said: "Supplication (Dua) is the very essence of worship," then he recited the verse: "And your Lord says: Call upon Me; I will respond to you." (Surah Ghafir 40:60). Never underestimate your quietest whisper to the Creator.',
+    scholarOrSource: 'Sunan Abi Dawud (1479) • An-Nu\'man bin Bashir',
+    featured: false,
+    isVisible: true,
+    likes: 670,
+    views: 3200,
+    createdAt: new Date('2026-02-15').toISOString()
   }
 ];
 
@@ -258,7 +318,7 @@ export class IslamicWisdomService {
   }
 
   /**
-   * Realtime subscription to Firestore `islamic_teachings` collection
+   * Realtime subscription to Firestore `islamic_teachings` and `informational_cards` collection
    */
   static subscribeToTeachings(callback: (teachings: IslamicTeachingItem[]) => void): () => void {
     const local = this.getLocalTeachings();
@@ -324,6 +384,13 @@ export class IslamicWisdomService {
 
         this.saveLocalTeachings(combined);
         callback(combined);
+
+        // Also broadcast window event for multi-tab/sub-component reactivity
+        try {
+          window.dispatchEvent(new CustomEvent('sanctuary_teachings_synced', {
+            detail: { count: combined.length }
+          }));
+        } catch (e) {}
       }, (error) => {
         console.warn("Firestore islamic_teachings subscription fallback:", error);
         callback(this.getLocalTeachings());
@@ -333,6 +400,89 @@ export class IslamicWisdomService {
     } catch (e) {
       console.warn("Error setting up islamic_teachings listener:", e);
       return () => {};
+    }
+  }
+
+  /**
+   * Update an existing Islamic teaching card in Firestore & local cache (Admin action)
+   * Realtime propagation to all user home screens instantly
+   */
+  static async updateTeaching(
+    teachingId: string, 
+    data: Partial<IslamicTeachingItem>, 
+    adminName?: string
+  ): Promise<{ success: boolean; error?: string }> {
+    if (!teachingId) {
+      return { success: false, error: 'Invalid teaching ID.' };
+    }
+
+    const currentLocal = this.getLocalTeachings();
+    const existingIndex = currentLocal.findIndex(t => t.id === teachingId);
+    const existing = existingIndex >= 0 ? currentLocal[existingIndex] : null;
+
+    const category = data.category || existing?.category || 'daily_reminders';
+    const categoryLabel = data.categoryLabel || this.getCategoryLabel(category);
+
+    const updatedItem: IslamicTeachingItem = {
+      ...(existing || {
+        id: teachingId,
+        title: '',
+        imageUrl: '',
+        content: '',
+        createdAt: new Date().toISOString(),
+        likes: 0,
+        views: 0
+      }),
+      ...data,
+      category,
+      categoryLabel,
+      arabicText: data.arabicText !== undefined ? data.arabicText : (data.arabic !== undefined ? data.arabic : existing?.arabicText || ''),
+      arabic: data.arabicText !== undefined ? data.arabicText : (data.arabic !== undefined ? data.arabic : existing?.arabic || ''),
+      scholarOrSource: data.scholarOrSource !== undefined ? data.scholarOrSource : (data.scholar !== undefined ? data.scholar : existing?.scholarOrSource || ''),
+      scholar: data.scholarOrSource !== undefined ? data.scholarOrSource : (data.scholar !== undefined ? data.scholar : existing?.scholar || '')
+    };
+
+    // 1. Update local cache immediately
+    let nextLocal: IslamicTeachingItem[];
+    if (existingIndex >= 0) {
+      nextLocal = [...currentLocal];
+      nextLocal[existingIndex] = updatedItem;
+    } else {
+      nextLocal = [updatedItem, ...currentLocal];
+    }
+    this.saveLocalTeachings(nextLocal);
+
+    // 2. Write to Firestore `islamic_teachings` collection (and mirror to `informational_cards`)
+    try {
+      const docRef = doc(db, 'islamic_teachings', teachingId);
+      await setDoc(docRef, {
+        ...updatedItem,
+        updatedAt: serverTimestamp(),
+        updatedBy: adminName || 'Admin'
+      }, { merge: true });
+
+      // Mirror to informational_cards collection
+      try {
+        const infoDocRef = doc(db, 'informational_cards', teachingId);
+        await setDoc(infoDocRef, {
+          ...updatedItem,
+          updatedAt: serverTimestamp(),
+          updatedBy: adminName || 'Admin'
+        }, { merge: true });
+      } catch (err) {}
+
+      // 3. Dispatch global browser event for immediate same-session view sync
+      window.dispatchEvent(new CustomEvent('islamic_teachings_updated', {
+        detail: { teaching: updatedItem }
+      }));
+
+      return { success: true };
+    } catch (e: any) {
+      console.warn("Firestore update fallback to local cache:", e);
+      window.dispatchEvent(new CustomEvent('islamic_teachings_updated', {
+        detail: { teaching: updatedItem }
+      }));
+      return { success: true };
     }
   }
 

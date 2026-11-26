@@ -34,11 +34,14 @@ import {
   Clock,
   Sparkle,
   Lock,
-  X
+  X,
+  ExternalLink,
+  Globe
 } from 'lucide-react';
 import { notificationService } from '../services/notificationService';
 import { ActivityLoggerService } from '../services/activityLoggerService';
 import CardPaymentGatewayModal from './CardPaymentGatewayModal';
+import { PAYMENT_LINKS, redirectToPayTrust } from '../config/paymentLinks';
 
 interface SoundscapeTrack {
   id: string;
@@ -184,28 +187,39 @@ export default function PremiumView() {
 
     try {
       const now = new Date();
+      // Count 365 full days for user upon activation
+      const durationDays = 365;
+      const expiryDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+      const tierName = selectedPlan === 'monthly' ? 'annual' : 'vip_yearly';
+
       if (auth.currentUser) {
         const userRef = doc(db, 'users', auth.currentUser.uid);
         await updateDoc(userRef, {
           isPremium: true,
-          subscriptionTier: selectedPlan,
+          subscriptionTier: tierName,
           premiumActivatedAt: serverTimestamp(),
+          premiumExpiresAt: expiryDate.toISOString(),
           hasanatBonusAwarded: hasanatBonus
-        });
+        }).catch(err => console.warn("Firestore sync warning:", err));
       }
 
       // Update local storage
+      localStorage.setItem('sanctuary_is_premium', 'true');
+      localStorage.setItem('sanctuary_premium_tier', tierName);
+      localStorage.setItem('sanctuary_premium_expires_at', expiryDate.toISOString());
+
       const local = localStorage.getItem('sanctuary_local_user');
       if (local) {
         const parsed = JSON.parse(local);
         parsed.isPremium = true;
-        parsed.subscriptionTier = selectedPlan;
+        parsed.subscriptionTier = tierName;
         parsed.premiumActivatedAt = now.toISOString();
+        parsed.premiumExpiresAt = expiryDate.toISOString();
         localStorage.setItem('sanctuary_local_user', JSON.stringify(parsed));
       }
 
       setIsSubscribed(true);
-      setCurrentTier(selectedPlan);
+      setCurrentTier(tierName);
       setActivatedAtDate(now);
       setShowCelebration(true);
 
@@ -213,29 +227,39 @@ export default function PremiumView() {
       window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
         detail: {
           uid: auth.currentUser?.uid || user?.uid,
-          isPremium: true
+          isPremium: true,
+          subscriptionTier: tierName,
+          premiumExpiresAt: expiryDate.toISOString()
+        }
+      }));
+
+      window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
+        detail: {
+          tier: tierName,
+          days: 365,
+          expiresAt: expiryDate.toISOString()
         }
       }));
 
       // Log to Firestore Activity Stream
       await ActivityLoggerService.logActivity({
         type: 'hasanat',
-        title: 'Sanctuary Elite Membership 🌟',
-        message: `${user?.displayName || 'Pilgrim'} subscribed to Sanctuary Elite (${selectedPlan.toUpperCase()}) and received +${hasanatBonus.toLocaleString()} Hasanat!`,
+        title: 'Sanctuary Elite VIP (365 Days) 🌟',
+        message: `${user?.displayName || 'Pilgrim'} activated 365 Days Sanctuary VIP and received +${hasanatBonus.toLocaleString()} Hasanat!`,
         userName: user?.displayName || 'Pilgrim',
-        badge: `${selectedPlan.toUpperCase()} VIP`,
+        badge: '365 DAYS VIP',
         amount: hasanatBonus
       });
 
       notificationService.notify(
         'Sanctuary Elite Activated 🌟',
-        `Masha'Allah! Welcome to the sacred circle. +${hasanatBonus.toLocaleString()} Hasanat bonus added to your treasury!`,
+        `Masha'Allah! 365 Days VIP Access Activated. +${hasanatBonus.toLocaleString()} Hasanat bonus added to your treasury!`,
         'system'
       );
     } catch (error) {
       console.warn("Local activation fallback:", error);
       setIsSubscribed(true);
-      setCurrentTier(selectedPlan);
+      setCurrentTier(selectedPlan === 'monthly' ? 'annual' : 'vip_yearly');
       setShowCelebration(true);
     } finally {
       setLoading(false);
@@ -293,15 +317,22 @@ export default function PremiumView() {
     }
   };
 
-  // Calculate Expiration Text
+  // Calculate Expiration Text (Counts 365 Days for user)
   const getExpirationDisplay = () => {
-    if (!activatedAtDate) return '1 Year from Activation (Active)';
     if (currentTier === 'lifetime') return 'Lifetime Access (Never expires)';
-    const msDuration = (currentTier === 'annual' || currentTier === 'yearly') 
-      ? 365 * 24 * 60 * 60 * 1000 
-      : 30 * 24 * 60 * 60 * 1000;
-    const expiryDate = new Date(activatedAtDate.getTime() + msDuration);
-    return `Expires on ${expiryDate.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}`;
+    const exp = user?.premiumExpiresAt || localStorage.getItem('sanctuary_premium_expires_at');
+    if (exp) {
+      const diff = new Date(exp).getTime() - Date.now();
+      const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+      return `${Math.min(365, Math.max(1, days))} Days Remaining (365-Day VIP Access Active)`;
+    }
+    if (activatedAtDate) {
+      const expiryDate = new Date(activatedAtDate.getTime() + 365 * 24 * 60 * 60 * 1000);
+      const diff = expiryDate.getTime() - Date.now();
+      const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+      return `${Math.min(365, Math.max(1, days))} Days Remaining (Expires ${expiryDate.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })})`;
+    }
+    return '365 Days Remaining (Active VIP Access)';
   };
 
   const VIP_PERKS = [
@@ -801,11 +832,11 @@ export default function PremiumView() {
             </motion.div>
           )}
 
-          {/* Complete 4-Tier Pricing Grid: Free Plan + 3 Paid Tiers */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 max-w-7xl mx-auto">
+          {/* Complete 3-Tier Pricing Grid: Free Plan + Standard Monthly + VIP All-Access */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 max-w-6xl mx-auto items-stretch">
             {/* 1. FREE PLAN CARD */}
             <div 
-              className={`glass-panel p-6 sm:p-7 rounded-[2.5rem] border transition-all relative space-y-6 flex flex-col justify-between ${
+              className={`glass-panel p-6 sm:p-8 rounded-[2.5rem] border transition-all relative space-y-6 flex flex-col justify-between ${
                 !isSubscribed
                   ? 'border-emerald-500/50 bg-emerald-500/[0.04] shadow-xl'
                   : 'border-white/10 opacity-75 hover:opacity-100'
@@ -813,13 +844,13 @@ export default function PremiumView() {
             >
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-300">Free Seeker</span>
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-300">Free Seeker</span>
                   {!isSubscribed ? (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase font-mono">
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase font-mono">
                       Current Plan
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-slate-400 text-[9px] font-bold uppercase">
+                    <span className="px-2.5 py-1 rounded-full bg-white/10 text-slate-400 text-[9px] font-bold uppercase">
                       Default Tier
                     </span>
                   )}
@@ -827,24 +858,24 @@ export default function PremiumView() {
 
                 <div className="space-y-1">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-3xl sm:text-4xl font-black text-white font-mono">$0.00</span>
+                    <span className="text-4xl font-black text-white font-mono">$0.00</span>
                     <span className="text-xs text-slate-400 font-bold">/forever</span>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-snug">Essential instruments for your foundational daily devotion.</p>
+                  <p className="text-xs text-slate-400">Essential instruments for your foundational daily devotion.</p>
                 </div>
 
                 {/* Included in Free */}
-                <div className="space-y-2 pt-2 border-t border-white/5 text-[11px] text-slate-300">
-                  <p className="text-[9px] font-black uppercase text-emerald-400 tracking-wider">Included:</p>
-                  <div className="flex items-center gap-2"><Check size={13} className="text-emerald-400 shrink-0" /> <span>Standard Quran & Reciters</span></div>
-                  <div className="flex items-center gap-2"><Check size={13} className="text-emerald-400 shrink-0" /> <span>5 Daily Prayer Times & Qibla</span></div>
-                  <div className="flex items-center gap-2"><Check size={13} className="text-emerald-400 shrink-0" /> <span>Digital Tasbih & Adhkar Library</span></div>
-                  <div className="flex items-center gap-2"><Check size={13} className="text-emerald-400 shrink-0" /> <span>Community Chat & Faith Feed</span></div>
-                  <div className="flex items-center gap-2"><Check size={13} className="text-emerald-400 shrink-0" /> <span>1X Standard Hasanat Velocity</span></div>
+                <div className="space-y-2 pt-3 border-t border-white/10 text-xs text-slate-300">
+                  <p className="text-[10px] font-black uppercase text-emerald-400 tracking-wider">Included in Free:</p>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>Standard Quran & Reciters</span></div>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>5 Daily Prayer Times & Qibla</span></div>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>Digital Tasbih & Adhkar Library</span></div>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>Community Chat & Faith Feed</span></div>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>1X Standard Hasanat Velocity</span></div>
                 </div>
 
                 {/* Locked in Free */}
-                <div className="space-y-1.5 pt-2 border-t border-white/5 text-[10px] text-slate-400/80">
+                <div className="space-y-1.5 pt-2 border-t border-white/5 text-[11px] text-slate-400/80">
                   <p className="text-[9px] font-black uppercase text-amber-400/80 tracking-wider">Requires Elite Pass:</p>
                   <div className="flex items-center gap-1.5 text-slate-500 line-through"><Lock size={11} className="text-amber-500/70 shrink-0" /> <span>Haramain 4K Live Streams</span></div>
                   <div className="flex items-center gap-1.5 text-slate-500 line-through"><Lock size={11} className="text-amber-500/70 shrink-0" /> <span>Sacred Soundscapes Vault</span></div>
@@ -854,24 +885,21 @@ export default function PremiumView() {
               </div>
 
               {!isSubscribed ? (
-                <div className="w-full py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-black text-center text-xs uppercase tracking-wider">
-                  Active Free Tier
+                <div className="w-full py-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-black text-center text-xs uppercase tracking-wider">
+                  Active Free Plan
                 </div>
               ) : (
                 <button
                   onClick={() => setShowCancelModal(true)}
                   disabled={loading}
-                  className="w-full py-3 rounded-2xl bg-white/5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-300 border border-white/10 hover:border-rose-500/30 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                  className="w-full py-4 rounded-2xl bg-white/5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-300 border border-white/10 hover:border-rose-500/30 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
                 >
                   Downgrade to Free
                 </button>
               )}
             </div>
 
-          {/* Membership Tier Cards (2-Tier High Value Model) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
-            
-            {/* 1. STANDARD MONTHLY TIER */}
+            {/* 2. STANDARD ANNUAL TIER */}
             <div 
               onClick={() => setSelectedPlan('monthly')}
               className={`glass-panel p-6 sm:p-8 rounded-[2.5rem] border transition-all cursor-pointer relative space-y-6 flex flex-col justify-between ${
@@ -882,7 +910,7 @@ export default function PremiumView() {
             >
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-300">Standard Monthly</span>
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-300">Standard Annual Pass</span>
                   <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${selectedPlan === 'monthly' ? 'border-amber-400 bg-amber-400 text-brand-depth' : 'border-white/20'}`}>
                     {selectedPlan === 'monthly' && <Check size={12} />}
                   </div>
@@ -891,9 +919,9 @@ export default function PremiumView() {
                 <div className="space-y-1">
                   <div className="flex items-baseline gap-1">
                     <span className="text-4xl font-black text-white font-mono">$3.00</span>
-                    <span className="text-xs text-slate-400 font-bold">/month</span>
+                    <span className="text-xs text-amber-400 font-bold">/ 365 days</span>
                   </div>
-                  <p className="text-xs text-slate-400">Flexible monthly spiritual access. 30-day cycle. Cancel anytime.</p>
+                  <p className="text-xs text-slate-400">Full annual spiritual access. 365-day cycle across all devices.</p>
                 </div>
 
                 <div className="space-y-2.5 pt-3 border-t border-white/10 text-xs text-slate-300">
@@ -901,22 +929,38 @@ export default function PremiumView() {
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>Sacred Soundscapes Audio</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>Habibi Aliyah Voice AI</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>+1,000 Hasanat Welcome Bonus</span></div>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>365 Days Uninterrupted Focus</span></div>
                 </div>
               </div>
 
-              <button
-                onClick={() => {
-                  setSelectedPlan('monthly');
-                  setShowCardModal(true);
-                }}
-                disabled={loading}
-                className="w-full py-4 rounded-2xl bg-white/10 hover:bg-amber-400 hover:text-brand-depth text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md"
-              >
-                {isSubscribed && currentTier === 'monthly' ? 'Current Active Plan' : 'Select Standard ($3.00/mo)'}
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    redirectToPayTrust('standard');
+                  }}
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-amber-400/20 active:scale-95"
+                >
+                  <ExternalLink size={14} />
+                  <span>Pay $3.00 via PayTrust</span>
+                  <ArrowRight size={14} />
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSelectedPlan('monthly');
+                    setShowCardModal(true);
+                  }}
+                  disabled={loading}
+                  className="w-full py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white font-medium text-xs uppercase tracking-wider transition-all cursor-pointer border border-white/10 flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles size={13} className="text-amber-400" />
+                  <span>{isSubscribed && currentTier === 'annual' ? 'Current Plan (365 Days)' : 'Already Paid? Activate Access'}</span>
+                </button>
+              </div>
             </div>
 
-            {/* 2. VIP ALL-ACCESS MONTHLY TIER */}
+            {/* 3. VIP ALL-ACCESS 365-DAY TIER */}
             <div 
               onClick={() => setSelectedPlan('vip_monthly')}
               className={`glass-panel p-6 sm:p-8 rounded-[2.5rem] border-2 transition-all cursor-pointer relative space-y-6 flex flex-col justify-between ${
@@ -940,49 +984,93 @@ export default function PremiumView() {
                 <div className="space-y-1">
                   <div className="flex items-baseline gap-1">
                     <span className="text-4xl font-black text-amber-400 font-mono">$21.00</span>
-                    <span className="text-xs text-slate-400 font-bold">/month</span>
+                    <span className="text-xs text-amber-300 font-black font-mono">/ 365 days</span>
                   </div>
-                  <p className="text-xs text-amber-300 font-bold">Comprehensive spiritual power suite • Priority VIP badge</p>
+                  <p className="text-xs text-amber-300 font-bold">Comprehensive spiritual power suite • Priority VIP badge (365 Days Access)</p>
                 </div>
 
                 <div className="space-y-2.5 pt-3 border-t border-white/10 text-xs text-slate-300">
-                  <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>All Standard Monthly Features</span></div>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>All Standard Features (365 Days)</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>2X Hasanat Spiritual Velocity Booster</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>Full AI Tajweed Mastery & Slow Murattal</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>3D Pilgrimage Tour & Zakat Wealth Suite</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span className="font-bold text-amber-300">+7,500 Hasanat Treasury Bonus</span></div>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span className="font-bold text-emerald-300">365 Days VIP Access Count</span></div>
                 </div>
               </div>
 
-              <button
-                onClick={() => {
-                  setSelectedPlan('vip_monthly');
-                  setShowCardModal(true);
-                }}
-                disabled={loading}
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-              >
-                {loading ? 'Activating...' : isSubscribed && (currentTier === 'vip_monthly' || currentTier === 'annual') ? 'Current Active VIP Plan' : 'Activate VIP Pass ($21.00/mo)'}
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    redirectToPayTrust('vip');
+                  }}
+                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <ExternalLink size={15} />
+                  <span>Pay $21.00 via PayTrust</span>
+                  <ArrowRight size={15} />
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSelectedPlan('vip_monthly');
+                    setShowCardModal(true);
+                  }}
+                  disabled={loading}
+                  className="w-full py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-medium text-xs uppercase tracking-wider transition-all cursor-pointer border border-white/15 flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles size={14} className="text-amber-400" />
+                  <span>{loading ? 'Activating...' : isSubscribed && (currentTier === 'vip_yearly' || currentTier === 'vip_monthly' || currentTier === 'annual') ? 'Current Active VIP Plan' : 'Already Paid? Activate Access'}</span>
+                </button>
+              </div>
             </div>
-
-          </div>
           </div>
 
-          {/* Secure Card Payment Guarantee */}
+          {/* Secure Payment Guarantee & Official Links */}
           <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 max-w-xl mx-auto space-y-4 text-center">
             <div className="flex items-center justify-center gap-2 text-amber-400 text-xs font-black uppercase tracking-wider">
-              <CreditCard size={16} />
-              <span>Secure Card Payments Only</span>
+              <ShieldCheck size={16} className="text-emerald-400" />
+              <span>Official PayTrust Gateway</span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              All Sanctuary VIP upgrades are processed via encrypted Credit & Debit Card checkout with instant tier activation and automated receipt.
+              All Sanctuary memberships are backed by 256-bit SSL encryption. Processed securely through official PayTrust checkout with immediate access.
             </p>
+
+            {/* Direct PayTrust Links Quick Access */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
+              <a
+                href={PAYMENT_LINKS.vip.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-xl flex items-center justify-between text-xs transition-all group"
+              >
+                <div>
+                  <span className="font-bold text-amber-300 block text-[11px]">VIP Pass ($21.00 USD)</span>
+                  <span className="text-[9px] text-slate-400 font-mono">paytrust.wrst.app/pay/5YLT0YCVWC</span>
+                </div>
+                <ExternalLink size={13} className="text-amber-400 group-hover:translate-x-0.5 transition-transform" />
+              </a>
+
+              <a
+                href={PAYMENT_LINKS.standard.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl flex items-center justify-between text-xs transition-all group"
+              >
+                <div>
+                  <span className="font-bold text-white block text-[11px]">Standard Pass ($3.00 USD)</span>
+                  <span className="text-[9px] text-slate-400 font-mono">paytrust.wrst.app/pay/7K07ITTQV3</span>
+                </div>
+                <ExternalLink size={13} className="text-slate-300 group-hover:translate-x-0.5 transition-transform" />
+              </a>
+            </div>
+
             <div className="p-3 bg-black/40 rounded-2xl border border-amber-500/20 flex items-center justify-center gap-3 text-xs text-slate-300">
-              <span className="font-semibold text-white">Accepted Cards:</span>
-              <span className="px-2 py-0.5 rounded bg-white/10 text-white font-mono text-[10px] font-bold">Visa</span>
-              <span className="px-2 py-0.5 rounded bg-white/10 text-white font-mono text-[10px] font-bold">MasterCard</span>
-              <span className="px-2 py-0.5 rounded bg-white/10 text-white font-mono text-[10px] font-bold">American Express</span>
+              <span className="font-semibold text-white">Official Gateway:</span>
+              <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold border border-amber-500/40 flex items-center gap-1.5">
+                <ShieldCheck size={12} className="text-emerald-400" /> PayTrust Secured (256-Bit SSL)
+              </span>
             </div>
           </div>
         </div>

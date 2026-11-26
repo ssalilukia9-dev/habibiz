@@ -128,17 +128,22 @@ class RestDbClient {
   }
 
   // Social Feed Endpoints
-  async addPost(content: string, category: string, image?: string | null, poll?: any, privacy: 'public' | 'friends' = 'public', bgStyle: string = 'default', caption?: string): Promise<any> {
+  async addPost(content: string, category: string, image?: string | null, poll?: any, privacy: 'public' | 'friends' = 'public', bgStyle: string = 'default', caption?: string, customUser?: string, customUserId?: string): Promise<any> {
     const token = this.getToken();
-    if (!token) throw new Error('Not logged in');
+    const storedUser = localStorage.getItem('salam_user_profile');
+    const parsedUser = storedUser ? JSON.parse(storedUser) : null;
+    const user = customUser || parsedUser?.displayName || 'Spiritual Soul';
+    const userId = customUserId || parsedUser?.uid || localStorage.getItem('guest_user_id') || `guest-${Date.now()}`;
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const res = await apiFetch('/api/db/feed/posts', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ content, category, image, poll, privacy, bgStyle, caption })
+      headers,
+      body: JSON.stringify({ content, category, image, poll, privacy, bgStyle, caption, user, userId })
     });
 
     const data = await res.json();
@@ -159,34 +164,44 @@ class RestDbClient {
     return data;
   }
 
-  async votePost(postId: string, type: 'support' | 'reconsider'): Promise<boolean> {
+  async votePost(postId: string, type: 'support' | 'reconsider', customUserId?: string): Promise<boolean> {
     const token = this.getToken();
-    if (!token) return false;
+    const storedUser = localStorage.getItem('salam_user_profile');
+    const parsedUser = storedUser ? JSON.parse(storedUser) : null;
+    const userId = customUserId || parsedUser?.uid || localStorage.getItem('guest_user_id') || `guest-voter`;
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const res = await apiFetch('/api/db/feed/vote', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ postId, type })
+      headers,
+      body: JSON.stringify({ postId, type, userId })
     });
 
     const data = await res.json();
     return res.ok && data.success;
   }
 
-  async commentPost(postId: string, text: string, replyToCommentId?: string, replyToUser?: string, parentCommentId?: string, imageUrl?: string, imageCaption?: string): Promise<any> {
+  async commentPost(postId: string, text: string, replyToCommentId?: string, replyToUser?: string, parentCommentId?: string, imageUrl?: string, imageCaption?: string, customUser?: string, customUserId?: string, customRole?: string): Promise<any> {
     const token = this.getToken();
-    if (!token) throw new Error('Not logged in');
+    const storedUser = localStorage.getItem('salam_user_profile');
+    const parsedUser = storedUser ? JSON.parse(storedUser) : null;
+    const user = customUser || parsedUser?.displayName || 'Spiritual Seeker';
+    const userId = customUserId || parsedUser?.uid || localStorage.getItem('guest_user_id') || `guest-${Date.now()}`;
+    const userRole = customRole || parsedUser?.role || 'member';
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const res = await apiFetch(`/api/db/feed/posts/${postId}/comments`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ text, replyToCommentId, replyToUser, parentCommentId, imageUrl, imageCaption })
+      headers,
+      body: JSON.stringify({ text, replyToCommentId, replyToUser, parentCommentId, imageUrl, imageCaption, user, userId, userRole })
     });
 
     const data = await res.json();
@@ -220,20 +235,91 @@ class RestDbClient {
     return res.ok && data.success;
   }
 
-  async reactToComment(postId: string, commentId: string, reactionType: 'ameen' | 'heart' | 'like' = 'ameen'): Promise<any> {
+  async reactToComment(postId: string, commentId: string, reactionType: 'ameen' | 'heart' | 'like' = 'ameen', customUserId?: string): Promise<any> {
     const token = this.getToken();
-    if (!token) return false;
+    const storedUser = localStorage.getItem('salam_user_profile');
+    const parsedUser = storedUser ? JSON.parse(storedUser) : null;
+    const userId = customUserId || parsedUser?.uid || localStorage.getItem('guest_user_id') || `guest-reactor`;
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const res = await apiFetch(`/api/db/feed/posts/${postId}/comments/${commentId}/react`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ reactionType })
+      headers,
+      body: JSON.stringify({ reactionType, userId })
     });
     const data = await res.json();
     return res.ok && data.success;
+  }
+
+  // Spiritual Stories & Moments
+  async getStories(): Promise<any[]> {
+    const res = await apiFetch('/api/db/feed/stories', {
+      method: 'GET'
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Failed to fetch stories');
+    }
+    return data;
+  }
+
+  async addStory(storyData: {
+    mediaUrl: string;
+    caption: string;
+    ringStyle?: string;
+    category?: string;
+    ayahRef?: string;
+    user?: string;
+    userId?: string;
+    userRole?: string;
+    userAvatar?: string;
+  }): Promise<any> {
+    const token = this.getToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const res = await apiFetch('/api/db/feed/stories', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(storyData)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Failed to publish story');
+    }
+    return data;
+  }
+
+  async deleteStory(storyId: string): Promise<boolean> {
+    const token = this.getToken();
+    const res = await apiFetch(`/api/db/feed/stories/${storyId}`, {
+      method: 'DELETE',
+      headers: token ? {
+        'Authorization': `Bearer ${token}`
+      } : {}
+    });
+    const data = await res.json();
+    return res.ok && data.success;
+  }
+
+  async likeStory(storyId: string, customUserId?: string): Promise<any> {
+    const token = this.getToken();
+    const res = await apiFetch(`/api/db/feed/stories/${storyId}/like`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ userId: customUserId })
+    });
+    const data = await res.json();
+    return data;
   }
 
   // Chat Endpoints

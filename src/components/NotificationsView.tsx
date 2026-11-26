@@ -126,11 +126,6 @@ export default function NotificationsView() {
                <p className="text-sm text-emerald-500/80 font-medium">Sacred signals are authorized for lock-screen and background delivery.</p>
             </div>
           </div>
-          {((window as any).median || (window as any).gonative) && (
-            <div className="px-5 py-2 bg-emerald-500 border border-emerald-400 text-brand-depth font-black text-[9px] uppercase tracking-widest rounded-full shadow-lg shadow-emerald-500/30">
-              Native Bridge Optimized
-            </div>
-          )}
         </div>
       )}
 

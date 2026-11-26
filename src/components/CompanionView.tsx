@@ -134,6 +134,7 @@ export default function CompanionView({
   // Chat state
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const companionTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -630,6 +631,9 @@ export default function CompanionView({
     const text = input.trim();
     const atts = [...attachments];
     setInput('');
+    if (companionTextareaRef.current) {
+      companionTextareaRef.current.style.height = 'auto';
+    }
     setAttachments([]);
     sendToAliyah(text, atts, false);
   };
@@ -1242,13 +1246,23 @@ export default function CompanionView({
                     <Mic size={18} />
                   </button>
 
-                  <input 
-                    type="text" 
+                  <textarea 
+                    ref={companionTextareaRef}
+                    rows={1}
                     value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
-                    placeholder="Talk to Aliyah about anything..." 
-                    className="flex-1 bg-transparent border-none outline-none px-3 py-2.5 text-slate-100 placeholder:text-slate-500 text-xs md:text-sm"
+                    onChange={(e) => {
+                      setInput(e.target.value);
+                      e.target.style.height = 'auto';
+                      e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px';
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSend();
+                      }
+                    }}
+                    placeholder="Talk to Aliyah about anything (Shift+Enter for new line)..." 
+                    className="flex-1 bg-transparent border-none outline-none px-3 py-2 text-slate-100 placeholder:text-slate-500 text-xs md:text-sm resize-none overflow-y-auto max-h-40 leading-relaxed"
                   />
 
                   <button 

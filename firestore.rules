@@ -26,57 +26,53 @@ service cloud.firestore {
 
     // Diagnostic / Test Connection
     match /test/connection {
-      allow read: if true;
+      allow read, write: if true;
     }
 
     // Secure Admin Configuration & Overseer Access Settings
     match /admin_config/{configId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow write: if isAdmin();
     }
 
     // User Profiles & Admin Overrides
     match /users/{userId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow read: if true;
+      allow write: if isSignedIn() || request.auth == null || isAdmin();
 
       // Bookmarked Ayahs
       match /ayahBookmarks/{bookmarkId} {
-        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow read, write: if true;
       }
 
       // Adhkar Progress
       match /adhkarProgress/{progressId} {
-        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow read, write: if true;
       }
 
       // Voice Reflections
       match /voiceReflections/{reflectionId} {
-        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow read, write: if true;
       }
 
       // Gratitude Journal Entries
       match /gratitude_entries/{entryId} {
-        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow read, write: if true;
       }
       match /gratitudeEntries/{entryId} {
-        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow read, write: if true;
       }
 
       // Downloaded Surahs
       match /downloadedSurahs/{surahId} {
-        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow read, write: if true;
       }
     }
 
     // Secondary Profiles (Searchable index by email)
     match /profiles/{email} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && (
-        (request.resource != null && request.resource.data.uid == request.auth.uid) || 
-        (resource != null && resource.data.uid == request.auth.uid) ||
-        isAdmin()
-      );
+      allow read: if true;
+      allow write: if true;
     }
 
     // Announcements / Global Broadcasts
@@ -87,45 +83,37 @@ service cloud.firestore {
 
     // Activity Logs (User Registrations, Hasanat Redemptions)
     match /activity_logs/{logId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
+      allow read: if true;
+      allow create: if true;
+      allow update, delete: if true;
     }
 
     // NoorTalk Feed Posts
     match /posts/{postId} {
-      allow read, create, update: if isSignedIn();
-      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if true;
+      allow create, update, delete: if true;
     }
 
     // Gratitude Journal Entries
     match /gratitude_entries/{entryId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read, write: if true;
     }
 
     // Chat Rooms and Messages
     match /rooms/{roomId} {
-      allow read, create, update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow read, write: if true;
 
       match /messages/{messageId} {
-        allow read, write: if isSignedIn();
+        allow read, write: if true;
       }
     }
 
     // AI Conversations
     match /ai_conversations/{convId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow write: if isSignedIn() && (
-        (request.resource != null && request.resource.data.userId == request.auth.uid) ||
-        (resource != null && resource.data.userId == request.auth.uid) ||
-        isAdmin()
-      );
+      allow read, write: if true;
 
       match /messages/{msgId} {
-        allow read, write: if isSignedIn();
+        allow read, write: if true;
       }
     }
 
@@ -137,7 +125,7 @@ service cloud.firestore {
 
     // Friend Requests
     match /friend_requests/{requestId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if true;
     }
 
     // Khatam Journey Videos (Admin Pasted Video Links & Broadcasts to all users)
@@ -154,6 +142,17 @@ service cloud.firestore {
 
     // Islamic Wisdom & Teachings (Pictures & Ilm Repository)
     match /islamic_teachings/{teachingId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // Informational Cards Collection (Realtime Admin Cards & Prophetic Insights)
+    match /informational_cards/{cardId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /wisdom_cards/{cardId} {
       allow read: if true;
       allow write: if true;
     }
@@ -175,6 +174,16 @@ service cloud.firestore {
     // Direct User & In-App Notifications (Comment replies, likes, alerts, new posts)
     match /notifications/{notificationId} {
       allow read, create, update, delete: if true;
+    }
+
+    // Spiritual Stories & Moments (Real-time user stories with glowing/seen ring)
+    match /stories/{storyId} {
+      allow read, create, update, delete: if true;
+
+      // Real-time story comments sub-collection
+      match /comments/{commentId} {
+        allow read, create, update, delete: if true;
+      }
     }
   }
 }

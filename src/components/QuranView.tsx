@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLocation } from 'react-router-dom';
 import { SURAH_LIST, JUZ_LIST, RECITERS } from '../constants';
@@ -18,11 +18,12 @@ import {
   Compass,
   Search,
   X,
-  Filter
+  Filter,
+  Mic,
+  MicOff
 } from 'lucide-react';
 import SurahDetail from './SurahDetail';
 import JuzDetail from './JuzDetail';
-import MushafPageView from './MushafPageView';
 import { offlineService } from '../services/offlineService';
 
 interface QuranViewProps {
@@ -62,25 +63,117 @@ export default function QuranView({
     }
   }, [searchQuery]);
 
-  const [viewMode, setViewMode] = useState<'surah' | 'juz' | 'mushaf'>(() => {
-    if (location.state?.page) return 'mushaf';
+  const [viewMode, setViewMode] = useState<'surah' | 'juz'>(() => {
     if (location.state?.juzIndex) return 'juz';
     return 'surah';
   });
   const [showReciterList, setShowReciterList] = useState(false);
+  const [reciterSearchTerm, setReciterSearchTerm] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [voiceFeedback, setVoiceFeedback] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
+
   const [selectedJuz, setSelectedJuz] = useState<number | null>(() => {
     return location.state?.juzIndex || null;
   });
-  const [mushafPage, setMushafPage] = useState<number>(() => {
-    return location.state?.page || 1;
-  });
   const [downloadedSurahs, setDownloadedSurahs] = useState<Set<number>>(new Set());
 
+  // Setup Web Speech API for voice search
   useEffect(() => {
-    if (location.state?.page) {
-      setMushafPage(location.state.page);
-      setViewMode('mushaf');
-    } else if (location.state?.juzIndex) {
+    if (typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+      const SpeechRec = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+      const rec = new SpeechRec();
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.lang = 'en-US';
+
+      rec.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript.trim();
+        setIsListening(false);
+        handleVoiceTranscript(transcript);
+      };
+
+      rec.onerror = (e: any) => {
+        console.warn("Speech recognition error:", e);
+        setIsListening(false);
+      };
+      rec.onend = () => setIsListening(false);
+      recognitionRef.current = rec;
+    }
+  }, []);
+
+  const handleVoiceTranscript = (rawTranscript: string) => {
+    const text = rawTranscript.toLowerCase().trim();
+    
+    // Check if user spoke Ibn Bashiir or reciter
+    if (text.includes('ibn bashiir') || text.includes('ibn bashir') || text.includes('bashiir') || text.includes('bashir')) {
+      handleReciterSelect(34);
+      setVoiceFeedback("🎙️ Voice detected: Switched active reciter to Sheikh Ibn Bashiir!");
+      setTimeout(() => setVoiceFeedback(null), 4000);
+      return;
+    }
+
+    // Check if user named other reciters
+    const matchedReciter = RECITERS.find(r => {
+      const lower = r.name.toLowerCase();
+      const parts = lower.split(' ');
+      return parts.some(p => p.length > 3 && text.includes(p));
+    });
+
+    if (matchedReciter) {
+      handleReciterSelect(matchedReciter.id);
+      setVoiceFeedback(`🎙️ Voice detected: Switched reciter to ${matchedReciter.name}!`);
+      setTimeout(() => setVoiceFeedback(null), 4000);
+      return;
+    }
+
+    // Check if user spoke a Surah name or number
+    const cleaned = text.replace(/^(surah|chapter|play|open|search|recite)\s+/i, '').trim();
+    const matchedSurah = SURAH_LIST.find(s => 
+      s.englishName.toLowerCase() === cleaned ||
+      s.englishName.toLowerCase().includes(cleaned) ||
+      s.number.toString() === cleaned ||
+      s.name.includes(cleaned)
+    );
+
+    if (matchedSurah) {
+      setSearchTerm(matchedSurah.englishName);
+      setVoiceFeedback(`🎙️ Voice found: Surah ${matchedSurah.englishName} (#${matchedSurah.number})`);
+      setTimeout(() => setVoiceFeedback(null), 4000);
+      return;
+    }
+
+    // Fallback: put transcript into the search box
+    setSearchTerm(rawTranscript);
+    setVoiceFeedback(`🎙️ Searched for: "${rawTranscript}"`);
+    setTimeout(() => setVoiceFeedback(null), 4000);
+  };
+
+  const toggleVoiceSearch = () => {
+    if (isListening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch (_) {}
+      setIsListening(false);
+    } else {
+      if (!recognitionRef.current) {
+        setVoiceFeedback("⚠️ Voice search not supported in this browser. Please type your search.");
+        setTimeout(() => setVoiceFeedback(null), 4000);
+        return;
+      }
+      try {
+        setVoiceFeedback("🎙️ Listening... Say 'Ibn Bashiir' or Surah name (e.g. 'Kahf', 'Yasin')");
+        recognitionRef.current.start();
+        setIsListening(true);
+      } catch (err) {
+        console.warn("Speech recognition start failed:", err);
+        setIsListening(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (location.state?.juzIndex) {
       setSelectedJuz(location.state.juzIndex);
       setViewMode('juz');
     }
@@ -188,6 +281,13 @@ export default function QuranView({
 
   const activeReciter = RECITERS.find(r => r.id === selectedReciter);
 
+  const filteredReciters = RECITERS.filter(r => 
+    !reciterSearchTerm ||
+    r.name.toLowerCase().includes(reciterSearchTerm.toLowerCase()) ||
+    r.sub.toLowerCase().includes(reciterSearchTerm.toLowerCase()) ||
+    (r.slug && r.slug.toLowerCase().includes(reciterSearchTerm.toLowerCase()))
+  );
+
   return (
     <motion.div 
       initial={{ opacity: 0, y: 15 }}
@@ -195,7 +295,7 @@ export default function QuranView({
       transition={{ duration: 0.4, ease: "easeOut" }}
       className="space-y-8 md:space-y-10"
     >
-      {/* Header with 3 Mode Toggles and Reciter Selection */}
+      {/* Header with Mode Toggles and Reciter Selection */}
       <div className="flex flex-col md:flex-row items-center justify-between gap-4">
         {/* View Toggle */}
         <div className="flex items-center gap-1.5 md:gap-2 bg-white/5 p-1.5 rounded-2xl w-full sm:w-fit border border-white/5">
@@ -215,63 +315,86 @@ export default function QuranView({
           >
             By Juz (30)
           </button>
-          <button 
-            onClick={() => setViewMode('mushaf')}
-            className={`flex-1 sm:flex-none px-4 md:px-6 py-2.5 rounded-xl text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-              viewMode === 'mushaf' ? 'bg-brand-primary text-brand-depth shadow-lg shadow-brand-primary/20' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <FileText size={13} /> Mushaf Page (QR)
-          </button>
         </div>
 
         {/* Reciter Selector */}
-        {viewMode !== 'mushaf' && (
-          <div className="relative w-full md:w-fit">
-            <button 
-              onClick={() => setShowReciterList(!showReciterList)}
-              className="w-full md:w-80 flex items-center justify-between gap-4 bg-brand-sidebar border border-white/10 p-3.5 rounded-2xl hover:border-brand-primary/30 transition-all group cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-brand-primary/10 flex items-center justify-center text-brand-primary group-hover:bg-brand-primary/20 transition-all">
-                  <Volume2 size={18} />
-                </div>
-                <div className="text-left">
-                  <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Active Reciter</p>
-                  <p className="text-xs font-bold text-slate-200">{activeReciter?.name}</p>
-                </div>
+        <div className="relative w-full md:w-fit">
+          <button 
+            onClick={() => {
+              setShowReciterList(!showReciterList);
+              if (!showReciterList) setReciterSearchTerm('');
+            }}
+            className="w-full md:w-80 flex items-center justify-between gap-4 bg-brand-sidebar border border-white/10 p-3.5 rounded-2xl hover:border-brand-primary/30 transition-all group cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-brand-primary/10 flex items-center justify-center text-brand-primary group-hover:bg-brand-primary/20 transition-all">
+                <Volume2 size={18} />
               </div>
-              <ChevronDown size={16} className={`text-slate-500 transition-transform ${showReciterList ? 'rotate-180' : ''}`} />
-            </button>
+              <div className="text-left">
+                <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Active Reciter</p>
+                <p className="text-xs font-bold text-slate-200 truncate max-w-[160px]">{activeReciter?.name}</p>
+              </div>
+            </div>
+            <ChevronDown size={16} className={`text-slate-500 transition-transform ${showReciterList ? 'rotate-180' : ''}`} />
+          </button>
 
-            <AnimatePresence>
-              {showReciterList && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                  className="absolute top-full mt-3 left-0 right-0 md:w-80 bg-brand-sidebar border border-white/10 rounded-[2rem] p-3 shadow-2xl z-50 backdrop-blur-3xl overflow-hidden"
-                >
-                  <div className="max-h-[350px] overflow-y-auto no-scrollbar space-y-1">
-                    {RECITERS.map(r => (
-                      <button
-                        key={r.id}
-                        onClick={() => handleReciterSelect(r.id)}
-                        className={`w-full flex items-center justify-between p-3.5 rounded-2xl transition-all cursor-pointer ${selectedReciter === r.id ? 'bg-brand-primary text-brand-depth shadow-lg' : 'hover:bg-white/5 text-slate-300'} ${r.id > 2 && !isPremium ? 'opacity-50' : ''}`}
-                      >
-                        <div className="text-left min-w-0">
-                          <p className={`text-xs font-bold truncate ${selectedReciter === r.id ? 'text-brand-depth' : 'text-slate-200'}`}>{r.name} {r.id > 2 && !isPremium && <Crown size={12} className="inline ml-1 text-amber-500" />}</p>
-                          <p className={`text-[9px] uppercase font-bold tracking-tighter opacity-60 ${selectedReciter === r.id ? 'text-brand-depth/70' : 'text-slate-500'}`}>{r.sub}</p>
+          <AnimatePresence>
+            {showReciterList && (
+              <motion.div
+                initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                className="absolute top-full mt-3 left-0 right-0 md:w-80 bg-brand-sidebar border border-white/10 rounded-[2rem] p-3 shadow-2xl z-50 backdrop-blur-3xl overflow-hidden"
+              >
+                {/* Search input in Reciter Dropdown */}
+                <div className="p-2 mb-2 bg-black/40 rounded-xl border border-white/10 flex items-center gap-2">
+                  <Search size={14} className="text-slate-400 shrink-0" />
+                  <input
+                    type="text"
+                    value={reciterSearchTerm}
+                    onChange={(e) => setReciterSearchTerm(e.target.value)}
+                    placeholder="Search reciters (e.g. Ibn Bashiir)..."
+                    className="w-full bg-transparent text-xs text-white placeholder:text-slate-500 outline-none"
+                    autoFocus
+                  />
+                  {reciterSearchTerm && (
+                    <button onClick={() => setReciterSearchTerm('')} className="text-slate-400 hover:text-white cursor-pointer">
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-[350px] overflow-y-auto no-scrollbar space-y-1">
+                  {filteredReciters.map(r => (
+                    <button
+                      key={r.id}
+                      onClick={() => handleReciterSelect(r.id)}
+                      className={`w-full flex items-center justify-between p-3 rounded-2xl transition-all cursor-pointer ${selectedReciter === r.id ? 'bg-brand-primary text-brand-depth shadow-lg' : 'hover:bg-white/5 text-slate-300'} ${r.id > 2 && !isPremium ? 'opacity-50' : ''}`}
+                    >
+                      <div className="text-left min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className={`text-xs font-bold truncate ${selectedReciter === r.id ? 'text-brand-depth' : 'text-slate-200'}`}>
+                            {r.name} {r.id > 2 && !isPremium && <Crown size={12} className="inline ml-1 text-amber-500" />}
+                          </p>
+                          {r.id === 34 && (
+                            <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-amber-400/20 text-amber-400 border border-amber-400/30 uppercase tracking-wider">New</span>
+                          )}
                         </div>
-                        {selectedReciter === r.id && <Check size={14} className="flex-shrink-0" />}
-                      </button>
-                    ))}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        )}
+                        <p className={`text-[9px] uppercase font-bold tracking-tighter opacity-60 ${selectedReciter === r.id ? 'text-brand-depth/70' : 'text-slate-500'}`}>{r.sub}</p>
+                      </div>
+                      {selectedReciter === r.id && <Check size={14} className="flex-shrink-0" />}
+                    </button>
+                  ))}
+                  {filteredReciters.length === 0 && (
+                    <div className="py-6 text-center text-xs text-slate-400">
+                      No reciter found matching "{reciterSearchTerm}"
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
       {/* VIEW 1: SURAH LIST */}
@@ -280,7 +403,7 @@ export default function QuranView({
           {/* Dedicated Surah Search & Quick Filter Hub */}
           <div className="glass-panel p-4 md:p-5 rounded-[2rem] border border-white/10 bg-slate-950/70 backdrop-blur-xl space-y-4">
             <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-              {/* Surah Search Input */}
+              {/* Surah Search Input with Voice Search */}
               <div className="relative flex-1">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                   <Search size={18} className="text-amber-400" />
@@ -289,18 +412,34 @@ export default function QuranView({
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search Surah by name (e.g. Al-Baqarah, Yasin, Kahf), Arabic (الكهف), or # number (e.g. 18)..."
-                  className="w-full bg-black/50 border border-white/10 hover:border-amber-400/40 focus:border-amber-400 rounded-2xl py-3 pl-11 pr-10 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-all shadow-inner"
+                  placeholder="Search Surah, Arabic (الكهف), # number (18), or speak 'Ibn Bashiir'..."
+                  className="w-full bg-black/50 border border-white/10 hover:border-amber-400/40 focus:border-amber-400 rounded-2xl py-3 pl-11 pr-28 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-all shadow-inner"
                 />
-                {searchTerm && (
+                <div className="absolute inset-y-0 right-0 pr-2 flex items-center gap-1.5">
+                  {searchTerm && (
+                    <button
+                      onClick={() => setSearchTerm('')}
+                      className="p-1.5 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                      title="Clear search"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                  {/* Voice Search Button */}
                   <button
-                    onClick={() => setSearchTerm('')}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-white transition-colors cursor-pointer"
-                    title="Clear search"
+                    onClick={toggleVoiceSearch}
+                    type="button"
+                    title={isListening ? "Listening... click to stop" : "Voice Search: Speak Surah name or reciter (e.g. 'Ibn Bashiir', 'Al-Kahf')"}
+                    className={`px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
+                      isListening
+                        ? 'bg-red-500 text-white animate-pulse shadow-lg shadow-red-500/40'
+                        : 'bg-white/10 hover:bg-amber-400/20 text-slate-300 hover:text-amber-300 border border-white/10'
+                    }`}
                   >
-                    <X size={16} />
+                    {isListening ? <MicOff size={14} /> : <Mic size={14} className="text-amber-400" />}
+                    <span className="text-[10px] uppercase tracking-wider">{isListening ? 'Listening' : 'Voice'}</span>
                   </button>
-                )}
+                </div>
               </div>
 
               {/* Surah Counter Badge */}
@@ -310,6 +449,18 @@ export default function QuranView({
                 </span>
               </div>
             </div>
+
+            {/* Voice Feedback Notification */}
+            {voiceFeedback && (
+              <motion.div 
+                initial={{ opacity: 0, y: -5 }} 
+                animate={{ opacity: 1, y: 0 }} 
+                className="flex items-center gap-2 text-xs bg-amber-400/15 border border-amber-400/30 text-amber-300 px-3.5 py-2 rounded-xl"
+              >
+                <Sparkles size={13} className="text-amber-400 shrink-0" />
+                <span className="font-medium">{voiceFeedback}</span>
+              </motion.div>
+            )}
 
             {/* Quick Surah Filter Chips */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
@@ -495,15 +646,9 @@ export default function QuranView({
 
                 {/* Card Action Buttons */}
                 <div className="flex items-center justify-between pt-2 border-t border-white/5">
-                  <button 
-                    onClick={() => {
-                      setMushafPage(juz.startPage);
-                      setViewMode('mushaf');
-                    }}
-                    className="text-[10px] font-black text-slate-400 hover:text-brand-primary uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <FileText size={12} /> Mushaf Page {juz.startPage}
-                  </button>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText size={12} className="text-brand-primary" /> Pages {juz.startPage}–{juz.endPage}
+                  </span>
 
                   <button 
                     onClick={() => setSelectedJuz(juz.index)}
@@ -516,22 +661,6 @@ export default function QuranView({
             ))}
           </div>
         </div>
-      )}
-
-      {/* VIEW 3: CLASSICAL MUSHAF PAGE-BY-PAGE VIEW (QR EDITION) */}
-      {viewMode === 'mushaf' && (
-        <MushafPageView 
-          initialPage={mushafPage}
-          onBack={() => setViewMode('surah')}
-          onSelectSurah={onSelectSurah}
-          selectedReciter={selectedReciter}
-          onReciterChange={onReciterChange}
-          addHasanat={addHasanat}
-          incrementVerse={incrementVerse}
-          language={language}
-          bookmarks={bookmarkIds}
-          onToggleBookmark={handleToggleAyahBookmark}
-        />
       )}
     </motion.div>
   );

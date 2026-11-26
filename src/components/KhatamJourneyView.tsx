@@ -36,7 +36,8 @@ import {
   Tag,
   ThumbsUp,
   Edit3,
-  X
+  X,
+  Type
 } from 'lucide-react';
 import { 
   YoutubeBroadcastService, 
@@ -46,6 +47,7 @@ import {
 import { FULL_JUZ_LIST } from '../data/juzData.ts';
 import { AdminConfigService } from '../services/adminConfigService.ts';
 import { shareService } from '../services/shareService.ts';
+import { ThemeService, FONT_SIZE_OPTIONS } from '../services/themeService.ts';
 import ConstructionBanner from './ConstructionBanner.tsx';
 import EditKhatamVideoModal from './EditKhatamVideoModal.tsx';
 
@@ -128,6 +130,8 @@ export default function KhatamJourneyView({
                   )) ||
                   AdminConfigService.isAdminUser(currentUser);
 
+  const canEditVideo = !!currentUser || isAdmin;
+
   // Juz completion state (1 to 30)
   const [completedJuz, setCompletedJuz] = useState<number[]>(() => {
     try {
@@ -181,6 +185,24 @@ export default function KhatamJourneyView({
   const [theaterMode, setTheaterMode] = useState<boolean>(false);
   const [claimToast, setClaimToast] = useState<string | null>(null);
   const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [fontSize, setFontSize] = useState<'compact' | 'standard' | 'comfort' | 'grand'>(() => {
+    return ThemeService.getActiveFontSize();
+  });
+
+  useEffect(() => {
+    const onFontChange = (e: any) => {
+      if (e.detail?.fontSize) setFontSize(e.detail.fontSize);
+    };
+    window.addEventListener('font_size_changed', onFontChange);
+    return () => window.removeEventListener('font_size_changed', onFontChange);
+  }, []);
+
+  const handleSelectFontSize = (sizeId: 'compact' | 'standard' | 'comfort' | 'grand') => {
+    ThemeService.applyFontSize(sizeId);
+    setFontSize(sizeId);
+    const labelMap = { compact: 'Compact (94%)', standard: 'Standard (100%)', comfort: 'Large (112%)', grand: 'XL (125%)' };
+    showToast(`Display & reading size set to ${labelMap[sizeId]}`);
+  };
 
   // Subscribe to real-time broadcast videos and announcements from Firestore
   useEffect(() => {
@@ -520,7 +542,7 @@ export default function KhatamJourneyView({
         )}
       </AnimatePresence>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-0 sm:px-4 lg:px-6 pt-1 sm:pt-4 space-y-5 sm:space-y-6">
         
         {/* Top Under Construction Banner */}
         <ConstructionBanner 
@@ -528,68 +550,102 @@ export default function KhatamJourneyView({
           customMessage="This module is still under construction. Ongoing updates, new recordings, and sync improvements are actively rolling out."
           allowDismiss={true}
         />
+
+        {/* Quick Phone & Reading Content Size Control */}
+        <div className="glass-panel p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border-white/10 bg-white/[0.03] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 shrink-0">
+              <Type size={18} />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-black text-white">Khatam & App Content Size</p>
+              <p className="text-[11px] sm:text-xs text-slate-400">Adjust scale & readability for your phone screen</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2 w-full sm:w-auto">
+            {FONT_SIZE_OPTIONS.map((opt) => {
+              const displayLabel = opt.id === 'comfort' ? 'Large' : opt.id === 'grand' ? 'XL' : opt.label;
+              const isSelected = fontSize === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleSelectFontSize(opt.id)}
+                  className={`min-h-[44px] px-2 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center leading-tight border ${
+                    isSelected
+                      ? 'bg-amber-400 text-black border-amber-300 shadow-md shadow-amber-400/20 font-black'
+                      : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+                  }`}
+                >
+                  <span>{displayLabel}</span>
+                  <span className={`text-[10px] font-mono ${isSelected ? 'text-black/80' : 'text-slate-400'}`}>{opt.scale}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
         
         {/* Header Hero Section */}
-        <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-gradient-to-br from-amber-500/10 via-brand-depth to-black/80 relative overflow-hidden shadow-2xl">
+        <div className="glass-panel p-4 sm:p-7 md:p-8 rounded-3xl sm:rounded-[2.5rem] border-white/10 bg-gradient-to-br from-amber-500/10 via-brand-depth to-black/80 relative overflow-hidden shadow-2xl">
           <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
           
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
-            <div className="space-y-2 max-w-2xl">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative z-10">
+            <div className="space-y-2.5 max-w-2xl">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5">
+                <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
                   <Star size={12} className="text-amber-400 fill-amber-400" /> Sacred Quran Journey
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase tracking-wider">
+                <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-black uppercase tracking-wider">
                   {completedJuz.length}/30 Juz Completed
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 text-[9px] font-black uppercase tracking-wider flex items-center gap-1">
-                  <Video size={10} /> YouTube Broadcast Hub
+                <span className="px-3 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 text-[11px] font-black uppercase tracking-wider flex items-center gap-1">
+                  <Video size={11} /> YouTube Broadcast Hub
                 </span>
               </div>
               
-              <h1 className="text-3xl sm:text-5xl font-black text-white italic tracking-tight flex items-center gap-3">
+              <h1 className="text-3xl sm:text-5xl font-black text-white italic tracking-tight flex items-center gap-2.5 flex-wrap">
                 <span>Khatam</span>
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-400">Journey</span>
               </h1>
               
-              <p className="text-xs sm:text-sm text-slate-300 font-medium leading-relaxed">
+              <p className="text-sm sm:text-base text-slate-200 font-medium leading-relaxed">
                 Step-by-step Quran completion roadmap with YouTube video broadcasts, scholar masterclasses, cross-platform video sharing in the hub, and sacred Duas.
               </p>
             </div>
 
             {/* Quick Khatam Progress Gauge & Admin Shortcut */}
-            <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
               <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex items-center gap-4 w-full sm:w-auto">
-                <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
-                  <svg className="w-14 h-14 -rotate-90">
-                    <circle cx="28" cy="28" r="23" className="stroke-white/10" strokeWidth="4" fill="transparent" />
+                <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
+                  <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                    <circle cx="32" cy="32" r="26" className="stroke-white/10" strokeWidth="5" fill="transparent" />
                     <circle
-                      cx="28"
-                      cy="28"
-                      r="23"
+                      cx="32"
+                      cy="32"
+                      r="26"
                       className="stroke-amber-400 transition-all duration-700"
-                      strokeWidth="4"
-                      strokeDasharray={145}
-                      strokeDashoffset={145 - (145 * progressPercent) / 100}
+                      strokeWidth="5"
+                      strokeDasharray={163.36}
+                      strokeDashoffset={163.36 - (163.36 * progressPercent) / 100}
                       strokeLinecap="round"
                       fill="transparent"
                     />
                   </svg>
-                  <span className="absolute text-[11px] font-black text-amber-300">{progressPercent}%</span>
+                  <span className="absolute text-xs font-black text-amber-300">{progressPercent}%</span>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Progress</p>
-                  <p className="text-sm font-black text-white">{completedJuz.length} of 30 Juz</p>
-                  <p className="text-[10px] text-emerald-400 font-medium">{30 - completedJuz.length} Juz remaining</p>
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Progress</p>
+                  <p className="text-base font-black text-white">{completedJuz.length} of 30 Juz</p>
+                  <p className="text-xs text-emerald-400 font-medium">{30 - completedJuz.length} Juz remaining</p>
                 </div>
               </div>
 
               {onOpenAdmin && (
                 <button
                   onClick={onOpenAdmin}
-                  className="px-4 py-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer w-full sm:w-auto justify-center"
+                  className="min-h-[46px] px-4 py-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-2xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer w-full sm:w-auto justify-center"
                 >
-                  <Shield size={14} />
+                  <Shield size={16} />
                   <span>Admin Console</span>
                 </button>
               )}
@@ -597,17 +653,17 @@ export default function KhatamJourneyView({
           </div>
 
           {/* Daily Khatam Goal & Visual Progress Bar */}
-          <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 glass-panel p-6 sm:p-8 rounded-[2.5rem] border-amber-500/25 bg-gradient-to-br from-brand-sidebar via-brand-depth to-black/90 space-y-6 shadow-2xl relative overflow-hidden">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mt-6 sm:mt-8 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+            <div className="lg:col-span-7 glass-panel p-4 sm:p-7 rounded-2xl sm:rounded-[2.5rem] border-amber-500/25 bg-gradient-to-br from-brand-sidebar via-brand-depth to-black/90 space-y-5 shadow-2xl relative overflow-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
                     <Flame size={24} className="animate-pulse" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">Today's Sacred Rhythm</span>
-                      <span className="text-[9px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-bold">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-black text-amber-400 uppercase tracking-wider">Today's Sacred Rhythm</span>
+                      <span className="text-[11px] bg-amber-500/20 text-amber-300 px-2.5 py-0.5 rounded-full font-bold">
                         {dailyGoalStreak} Day Streak 🔥
                       </span>
                     </div>
@@ -619,20 +675,20 @@ export default function KhatamJourneyView({
 
                 <button
                   onClick={() => setShowGoalConfigModal(true)}
-                  className="px-4 py-2 bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white border border-white/10 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+                  className="min-h-[44px] px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white border border-white/10 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-between sm:justify-start gap-2 cursor-pointer w-full sm:w-auto"
                 >
                   <span>Target: {dailyGoalTarget} {dailyGoalType}/day</span>
-                  <ChevronRight size={14} />
+                  <ChevronRight size={16} />
                 </button>
               </div>
 
               {/* Progress Bar & Numerical Metrics */}
-              <div className="space-y-3 bg-white/[0.02] p-5 rounded-2xl border border-white/5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-300">
-                    Completed Today: <strong className="text-amber-300 font-mono text-base">{dailyCompletedUnits}</strong> / {dailyGoalTarget} {dailyGoalType}
+              <div className="space-y-3 bg-white/[0.03] p-4 sm:p-5 rounded-2xl border border-white/5">
+                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                  <span className="font-bold text-slate-200">
+                    Completed Today: <strong className="text-amber-300 font-mono text-base sm:text-lg">{dailyCompletedUnits}</strong> / {dailyGoalTarget} {dailyGoalType}
                   </span>
-                  <span className={`font-mono font-black text-sm ${dailyCompletedUnits >= dailyGoalTarget ? 'text-emerald-400' : 'text-amber-400'}`}>
+                  <span className={`font-mono font-black text-sm sm:text-base shrink-0 ${dailyCompletedUnits >= dailyGoalTarget ? 'text-emerald-400' : 'text-amber-400'}`}>
                     {Math.min(100, Math.round((dailyCompletedUnits / Math.max(1, dailyGoalTarget)) * 100))}%
                   </span>
                 </div>
@@ -650,49 +706,46 @@ export default function KhatamJourneyView({
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-300 pt-1">
                   <span>
                     {dailyCompletedUnits >= dailyGoalTarget ? (
                       <span className="text-emerald-400 font-bold flex items-center gap-1">
-                        <CheckCircle2 size={13} /> Daily Goal Completed! BarakAllahu Feek.
+                        <CheckCircle2 size={14} /> Daily Goal Completed! BarakAllahu Feek.
                       </span>
                     ) : (
                       <span>~{Math.max(0, dailyGoalTarget - dailyCompletedUnits)} {dailyGoalType} remaining today</span>
                     )}
                   </span>
-                  <span className="text-[10px] text-slate-400 font-mono">
+                  <span className="text-xs text-slate-400 font-mono">
                     {dailyGoalType === 'pages' && `~${Math.ceil(dailyGoalTarget / 5)} pages / prayer`}
                   </span>
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-between gap-3 pt-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    onClick={() => updateDailyProgress(1)}
-                    className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-xl transition-all shadow-md flex items-center gap-1.5 cursor-pointer active:scale-95"
-                  >
-                    <Plus size={14} />
-                    <span>+1 {dailyGoalType === 'pages' ? 'Page' : 'Verse'}</span>
-                  </button>
-                  <button
-                    onClick={() => updateDailyProgress(4)}
-                    className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl transition-all border border-white/10 flex items-center gap-1.5 cursor-pointer active:scale-95"
-                  >
-                    <span>+4 (1 Prayer)</span>
-                  </button>
-                  <button
-                    onClick={() => updateDailyProgress(20)}
-                    className="px-4 py-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-                  >
-                    <span>+20 (1 Full Juz)</span>
-                  </button>
-                </div>
-
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 pt-1">
+                <button
+                  onClick={() => updateDailyProgress(1)}
+                  className="min-h-[46px] px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs sm:text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                >
+                  <Plus size={16} />
+                  <span>+1 {dailyGoalType === 'pages' ? 'Page' : 'Verse'}</span>
+                </button>
+                <button
+                  onClick={() => updateDailyProgress(4)}
+                  className="min-h-[46px] px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm rounded-xl transition-all border border-white/10 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                >
+                  <span>+4 (1 Prayer)</span>
+                </button>
+                <button
+                  onClick={() => updateDailyProgress(20)}
+                  className="min-h-[46px] px-4 py-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 font-bold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                >
+                  <span>+20 (1 Full Juz)</span>
+                </button>
                 <button
                   onClick={resetDailyProgress}
-                  className="p-2 text-slate-500 hover:text-slate-300 text-[10px] transition-colors cursor-pointer"
+                  className="min-h-[46px] px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 font-bold text-xs sm:text-sm rounded-xl transition-colors cursor-pointer sm:ml-auto"
                   title="Reset today's counter"
                 >
                   Reset
@@ -701,27 +754,27 @@ export default function KhatamJourneyView({
             </div>
 
             {/* Right Card: Pace Target info */}
-            <div className="lg:col-span-5 glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 bg-gradient-to-br from-brand-sidebar to-brand-depth space-y-4 shadow-xl flex flex-col justify-between">
+            <div className="lg:col-span-5 glass-panel p-4 sm:p-7 rounded-2xl sm:rounded-[2.5rem] border-white/10 bg-gradient-to-br from-brand-sidebar to-brand-depth space-y-4 shadow-xl flex flex-col justify-between">
               <div>
-                <span className="px-3 py-1 rounded-full bg-white/10 text-slate-300 text-[9px] font-mono uppercase tracking-wider">
+                <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-slate-200 text-xs font-mono uppercase tracking-wider">
                   Target: {khatamTargetDays}-Day Khatam Roadmap
                 </span>
-                <h3 className="text-xl font-black text-white mt-2">
+                <h3 className="text-xl sm:text-2xl font-black text-white mt-3">
                   Quran Completion Strategy
                 </h3>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                <p className="text-sm text-slate-300 mt-1.5 leading-relaxed">
                   Recite 4 pages after Fajr, Dhuhr, Asr, Maghrib, and Isha to finish all 30 Juz within {khatamTargetDays} days effortlessly.
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-2">
-                <div className="p-3 bg-white/5 rounded-2xl border border-white/5">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Daily Milestone</p>
-                  <p className="text-lg font-black text-amber-300">~{pagesPerDay} Pages</p>
+                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5">
+                  <p className="text-xs font-bold text-slate-400 uppercase">Daily Milestone</p>
+                  <p className="text-lg sm:text-xl font-black text-amber-300 mt-0.5">~{pagesPerDay} Pages</p>
                 </div>
-                <div className="p-3 bg-white/5 rounded-2xl border border-white/5">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Per Prayer</p>
-                  <p className="text-lg font-black text-emerald-300">~{pagesPerPrayer} Pages</p>
+                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5">
+                  <p className="text-xs font-bold text-slate-400 uppercase">Per Prayer</p>
+                  <p className="text-lg sm:text-xl font-black text-emerald-300 mt-0.5">~{pagesPerPrayer} Pages</p>
                 </div>
               </div>
             </div>
@@ -729,12 +782,12 @@ export default function KhatamJourneyView({
         </div>
 
         {/* Tab Navigation Controls */}
-        <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4 overflow-x-auto">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
             {[
-              { id: 'videos', label: `YouTube Video List (${videos.length})`, icon: Video },
-              { id: 'tracker', label: '30-Day Juz Tracker', icon: Calendar },
-              { id: 'dua', label: 'Dua Al-Khatam', icon: Sparkles }
+              { id: 'videos', label: `Videos (${videos.length})`, fullLabel: `YouTube Video List (${videos.length})`, icon: Video },
+              { id: 'tracker', label: '30-Day Tracker', fullLabel: '30-Day Juz Tracker', icon: Calendar },
+              { id: 'dua', label: 'Dua Al-Khatam', fullLabel: 'Dua Al-Khatam', icon: Sparkles }
             ].map(tab => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -742,38 +795,39 @@ export default function KhatamJourneyView({
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
+                  className={`min-h-[44px] px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
                     isActive
                       ? 'bg-amber-400 text-black shadow-lg shadow-amber-400/20'
-                      : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/5'
+                      : 'bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10'
                   }`}
                 >
-                  <Icon size={14} />
-                  <span>{tab.label}</span>
+                  <Icon size={16} />
+                  <span className="sm:hidden">{tab.label}</span>
+                  <span className="hidden sm:inline">{tab.fullLabel}</span>
                 </button>
               );
             })}
           </div>
 
           {activeTab === 'videos' && (
-            <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-2xl border border-white/10 shrink-0">
+            <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-2xl border border-white/10 shrink-0 self-end sm:self-auto">
               <button
                 onClick={() => setViewMode('list')}
-                className={`p-2 rounded-xl transition-all cursor-pointer ${
+                className={`min-h-[40px] min-w-[40px] p-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-center ${
                   viewMode === 'list' ? 'bg-amber-400 text-black shadow-md font-bold' : 'text-slate-400 hover:text-white'
                 }`}
                 title="List View"
               >
-                <List size={16} />
+                <List size={18} />
               </button>
               <button
                 onClick={() => setViewMode('grid')}
-                className={`p-2 rounded-xl transition-all cursor-pointer ${
+                className={`min-h-[40px] min-w-[40px] p-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-center ${
                   viewMode === 'grid' ? 'bg-amber-400 text-black shadow-md font-bold' : 'text-slate-400 hover:text-white'
                 }`}
                 title="Grid View"
               >
-                <LayoutGrid size={16} />
+                <LayoutGrid size={18} />
               </button>
             </div>
           )}
@@ -1078,7 +1132,7 @@ export default function KhatamJourneyView({
 
             {/* Active Video Player Hero */}
             {activeVideo && (
-              <div className={`glass-panel rounded-[2.5rem] border-white/10 overflow-hidden bg-black/70 shadow-2xl transition-all ${theaterMode ? 'max-w-6xl mx-auto' : ''}`}>
+              <div className={`glass-panel rounded-3xl sm:rounded-[2.5rem] border-white/10 overflow-hidden bg-black/70 shadow-2xl transition-all ${theaterMode ? 'max-w-6xl mx-auto' : ''}`}>
                 <div className="relative aspect-video w-full bg-black">
                   {activeVideo.embedUrl ? (
                     <iframe
@@ -1102,26 +1156,26 @@ export default function KhatamJourneyView({
                   )}
                 </div>
 
-                <div className="p-6 sm:p-8 space-y-4 bg-gradient-to-b from-brand-sidebar to-black/90">
+                <div className="p-4 sm:p-6 md:p-8 space-y-4 bg-gradient-to-b from-brand-sidebar to-black/90">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1.5 min-w-0">
+                    <div className="space-y-2 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 text-[9px] font-black uppercase tracking-widest flex items-center gap-1">
-                          <Video size={10} /> {activeVideo.categoryLabel || activeVideo.category}
+                        <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 text-[11px] font-black uppercase tracking-wider flex items-center gap-1">
+                          <Video size={11} /> {activeVideo.categoryLabel || activeVideo.category}
                         </span>
                         {activeVideo.duration && (
-                          <span className="px-2 py-0.5 rounded-full bg-white/10 text-slate-300 text-[9px] font-mono flex items-center gap-1">
-                            <Clock size={10} /> {activeVideo.duration}
+                          <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-200 text-[11px] font-mono flex items-center gap-1">
+                            <Clock size={11} /> {activeVideo.duration}
                           </span>
                         )}
                         {activeVideo.speaker && (
-                          <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[9px] font-bold flex items-center gap-1">
-                            <User size={10} /> {activeVideo.speaker}
+                          <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[11px] font-bold flex items-center gap-1">
+                            <User size={11} /> {activeVideo.speaker}
                           </span>
                         )}
                         {activeVideo.featured && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-400 text-black text-[9px] font-black uppercase tracking-wider flex items-center gap-1">
-                            <Star size={9} className="fill-black" /> Featured Hero
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-black text-[11px] font-black uppercase tracking-wider flex items-center gap-1">
+                            <Star size={10} className="fill-black" /> Featured Hero
                           </span>
                         )}
                       </div>
@@ -1136,7 +1190,7 @@ export default function KhatamJourneyView({
                         {/* Heart / Love */}
                         <button
                           onClick={(e) => handleVideoReaction(activeVideo, 'heart', e)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                             videoReactions[activeVideo.id] === 'heart'
                               ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/30'
                               : 'hover:bg-white/10 text-slate-300'
@@ -1150,58 +1204,58 @@ export default function KhatamJourneyView({
                         {/* Thumbs Up / Like */}
                         <button
                           onClick={(e) => handleVideoReaction(activeVideo, 'like', e)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                             videoReactions[activeVideo.id] === 'like'
                               ? 'bg-blue-500 text-white shadow-lg shadow-blue-500/30'
                               : 'hover:bg-white/10 text-slate-300'
                           }`}
                           title="Beneficial Reflection (Like)"
                         >
-                          <ThumbsUp size={13} className={videoReactions[activeVideo.id] === 'like' ? 'fill-white text-white' : 'text-blue-400'} />
+                          <ThumbsUp size={14} className={videoReactions[activeVideo.id] === 'like' ? 'fill-white text-white' : 'text-blue-400'} />
                           <span className="hidden sm:inline">Like</span>
                         </button>
 
                         {/* Barakah / Sparkles */}
                         <button
                           onClick={(e) => handleVideoReaction(activeVideo, 'sparkle', e)}
-                          className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                          className={`min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
                             videoReactions[activeVideo.id] === 'sparkle'
                               ? 'bg-amber-400 text-black shadow-lg shadow-amber-400/30'
                               : 'hover:bg-white/10 text-slate-300'
                           }`}
                           title="Barakah & Noor (Sparkle)"
                         >
-                          <Sparkles size={13} className={videoReactions[activeVideo.id] === 'sparkle' ? 'fill-black' : 'text-amber-400'} />
+                          <Sparkles size={14} className={videoReactions[activeVideo.id] === 'sparkle' ? 'fill-black' : 'text-amber-400'} />
                         </button>
 
                         {/* Dua / Ameen */}
                         <button
                           onClick={(e) => handleVideoReaction(activeVideo, 'dua', e)}
-                          className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                          className={`min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
                             videoReactions[activeVideo.id] === 'dua'
                               ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
                               : 'hover:bg-white/10 text-slate-300'
                           }`}
                           title="Ameen / Dua (Supplication)"
                         >
-                          <span className="text-xs">🤲</span>
+                          <span className="text-sm">🤲</span>
                         </button>
                       </div>
 
                       {/* Cross-Platform Share Button */}
                       <button
                         onClick={() => handleOpenShare(activeVideo)}
-                        className="px-3.5 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[42px] px-3.5 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                         title="Share video cross-platform and to Ummah Hub"
                       >
-                        <Share2 size={14} />
+                        <Share2 size={15} />
                         <span>Share</span>
                       </button>
 
                       {/* Claim Hasanat Reward */}
                       <button
                         onClick={() => handleClaimVideoReward(activeVideo)}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-lg ${
+                        className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-lg ${
                           watchedVideoIds.includes(activeVideo.id)
                             ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                             : 'bg-gradient-to-r from-amber-500 to-orange-500 text-black font-black hover:brightness-110 shadow-amber-500/20'
@@ -1209,24 +1263,24 @@ export default function KhatamJourneyView({
                       >
                         {watchedVideoIds.includes(activeVideo.id) ? (
                           <>
-                            <CheckCircle2 size={14} />
+                            <CheckCircle2 size={15} />
                             <span>Claimed (+25 ✨)</span>
                           </>
                         ) : (
                           <>
-                            <Sparkles size={14} />
+                            <Sparkles size={15} />
                             <span>Claim +25 Hasanat</span>
                           </>
                         )}
                       </button>
 
-                      {/* Admin Controls */}
-                      {isAdmin && (
+                      {/* Admin & Member Video Controls */}
+                      {canEditVideo && (
                         <>
                           <button
                             id="edit-active-khatam-video-btn"
                             onClick={() => setEditingVideo(activeVideo)}
-                            className="px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                            className="min-h-[42px] px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
                             title="Edit this video details and broadcast update"
                           >
                             <Edit3 size={14} />
@@ -1234,28 +1288,28 @@ export default function KhatamJourneyView({
                           </button>
                           <button
                             onClick={() => handleAdminToggleFeatured(activeVideo)}
-                            className={`p-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                            className={`min-h-[42px] min-w-[42px] p-2 rounded-xl text-xs font-bold transition-all border cursor-pointer flex items-center justify-center ${
                               activeVideo.featured 
                                 ? 'bg-amber-400 text-black border-amber-400' 
                                 : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
                             }`}
                             title={activeVideo.featured ? 'Remove from Featured' : 'Pin to Featured'}
                           >
-                            <Star size={14} className={activeVideo.featured ? 'fill-black' : ''} />
+                            <Star size={15} className={activeVideo.featured ? 'fill-black' : ''} />
                           </button>
                           <button
                             onClick={() => handleAdminDeleteVideo(activeVideo)}
-                            className="p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                            className="min-h-[42px] min-w-[42px] p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center"
                             title="Delete this video"
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={15} />
                           </button>
                         </>
                       )}
 
                       <button
                         onClick={() => setTheaterMode(!theaterMode)}
-                        className="p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all cursor-pointer"
+                        className="min-h-[42px] min-w-[42px] p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all cursor-pointer flex items-center justify-center"
                         title={theaterMode ? 'Normal View' : 'Theater Mode'}
                       >
                         {theaterMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -1264,7 +1318,7 @@ export default function KhatamJourneyView({
                   </div>
 
                   {activeVideo.description && (
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-4xl border-t border-white/5 pt-3">
+                    <p className="text-sm text-slate-300 leading-relaxed max-w-4xl border-t border-white/5 pt-3">
                       {activeVideo.description}
                     </p>
                   )}
@@ -1273,9 +1327,9 @@ export default function KhatamJourneyView({
             )}
 
             {/* Video Filters & Search */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
               {/* Category Filter Chips */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-2xl">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full sm:max-w-2xl no-scrollbar">
                 {[
                   { id: 'all', label: `All Videos (${videos.length})` },
                   { id: 'tafsir', label: 'Tafsir & Reflections' },
@@ -1287,10 +1341,10 @@ export default function KhatamJourneyView({
                   <button
                     key={cat.id}
                     onClick={() => setSelectedCategory(cat.id)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                    className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer ${
                       selectedCategory === cat.id
                         ? 'bg-amber-400 text-black shadow-md shadow-amber-400/20'
-                        : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/5'
+                        : 'bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10'
                     }`}
                   >
                     {cat.label}
@@ -1299,22 +1353,22 @@ export default function KhatamJourneyView({
               </div>
 
               {/* Search Bar */}
-              <div className="relative min-w-[240px]">
-                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+              <div className="relative w-full sm:w-auto sm:min-w-[260px]">
+                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search broadcasts, scholars, topics..."
-                  className="w-full bg-white/5 border border-white/10 rounded-2xl py-2 pl-9 pr-4 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400 transition-all"
+                  className="w-full min-h-[44px] bg-white/5 border border-white/10 rounded-2xl py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 outline-none focus:border-amber-400 transition-all"
                 />
               </div>
             </div>
 
             {/* LIST VIEW (Primary) */}
             {viewMode === 'list' ? (
-              <div className="space-y-3">
-                {filteredVideos.map((video, idx) => {
+              <div className="space-y-4">
+                {filteredVideos.map((video) => {
                   const isSelected = activeVideo?.id === video.id;
                   const isWatched = watchedVideoIds.includes(video.id);
 
@@ -1326,36 +1380,36 @@ export default function KhatamJourneyView({
                         setActiveVideo(video);
                         window.scrollTo({ top: 180, behavior: 'smooth' });
                       }}
-                      className={`p-4 sm:p-5 md:p-6 rounded-[2.2rem] border transition-all cursor-pointer group flex flex-col md:flex-row items-start md:items-center justify-between gap-5 ${
+                      className={`glass-panel p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border transition-all cursor-pointer group flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 ${
                         isSelected
-                          ? 'border-amber-400 ring-2 ring-amber-400/30 bg-[#0c261c] shadow-2xl'
-                          : 'bg-[#071610]/95 border-[#163626] hover:border-amber-400/40 hover:bg-[#0a2016]'
+                          ? 'border-amber-400 ring-2 ring-amber-400/30 bg-amber-500/10 shadow-xl'
+                          : 'border-white/10 hover:border-white/20 bg-white/[0.02]'
                       }`}
                     >
                       {/* Left: Thumbnail & Badges */}
-                      <div className="flex items-center gap-4 w-full md:w-auto flex-1 min-w-0">
-                        <div className="relative w-32 sm:w-40 aspect-video rounded-2xl overflow-hidden bg-black shrink-0 border border-white/10 shadow-lg">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4 w-full lg:w-auto flex-1 min-w-0">
+                        <div className="relative w-full sm:w-40 md:w-44 aspect-video rounded-2xl overflow-hidden bg-black shrink-0 border border-white/10">
                           <img
                             src={video.thumbnailUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
                             alt={video.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
-                          <div className="absolute inset-0 bg-black/35 group-hover:bg-black/15 flex items-center justify-center transition-colors">
-                            <div className={`w-9 h-9 rounded-full flex items-center justify-center shadow-xl transition-transform group-hover:scale-110 ${
-                              isSelected ? 'bg-amber-400 text-black' : 'bg-black/75 text-white border border-white/20'
+                          <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 flex items-center justify-center transition-colors">
+                            <div className={`w-10 h-10 rounded-full flex items-center justify-center shadow-lg ${
+                              isSelected ? 'bg-amber-400 text-black' : 'bg-black/70 text-white'
                             }`}>
-                              <Play size={15} className="translate-x-0.5" />
+                              <Play size={16} className="translate-x-0.5" />
                             </div>
                           </div>
 
                           {video.duration && (
-                            <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-lg bg-black/90 text-[10px] font-mono font-bold text-white tracking-wider">
+                            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-[11px] font-mono text-white">
                               {video.duration}
                             </span>
                           )}
 
                           {isWatched && (
-                            <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-lg bg-emerald-500 text-black text-[9px] font-black uppercase tracking-wider shadow">
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-emerald-500 text-black text-[10px] font-black uppercase">
                               ✓ Watched
                             </span>
                           )}
@@ -1364,31 +1418,31 @@ export default function KhatamJourneyView({
                         {/* Title, Speaker & Details */}
                         <div className="space-y-1.5 min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-3.5 py-1 rounded-full bg-[#342407] text-[#facc15] border border-amber-500/30 text-[10px] font-black uppercase tracking-wider">
+                            <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 text-[11px] font-bold uppercase tracking-wider">
                               {video.categoryLabel || video.category}
                             </span>
                             {video.speaker && (
-                              <span className="text-xs text-cyan-300 font-bold flex items-center gap-1">
-                                <User size={11} /> {video.speaker}
+                              <span className="text-xs text-cyan-300 font-medium flex items-center gap-1">
+                                <User size={12} /> {video.speaker}
                               </span>
                             )}
-                            <span className="text-xs text-rose-300 font-bold flex items-center gap-1">
-                              <Heart size={11} className="fill-rose-400 text-rose-400" />
-                              {((video.hearts || video.likes || 0) + (videoReactions[video.id] ? 1 : 0)).toLocaleString()} hearts
+                            <span className="text-xs text-rose-300/90 font-bold flex items-center gap-1">
+                              <Heart size={12} className="fill-rose-400 text-rose-400" />
+                              {((video.hearts || video.likes || 0) + (videoReactions[video.id] ? 1 : 0)).toLocaleString()}
                             </span>
                             {video.featured && (
-                              <span className="text-xs text-amber-400 font-black flex items-center gap-0.5">
+                              <span className="text-xs text-amber-400 font-black flex items-center gap-1">
                                 <Star size={11} className="fill-amber-400" /> Featured
                               </span>
                             )}
                           </div>
 
-                          <h3 className="text-base md:text-lg font-black text-white group-hover:text-amber-300 transition-colors line-clamp-1 leading-snug">
+                          <h3 className="text-base sm:text-lg font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-2 leading-snug">
                             {video.title}
                           </h3>
 
                           {video.description && (
-                            <p className="text-xs text-[#7fae94] line-clamp-1 font-medium">
+                            <p className="text-xs sm:text-sm text-slate-300 line-clamp-2 leading-relaxed">
                               {video.description}
                             </p>
                           )}
@@ -1396,7 +1450,7 @@ export default function KhatamJourneyView({
                       </div>
 
                       {/* Right: Actions Toolbar & Share Buttons */}
-                      <div className="flex items-center justify-between md:justify-end gap-2.5 w-full md:w-auto pt-2 md:pt-0 border-t md:border-t-0 border-white/5 relative shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 w-full lg:w-auto pt-3 lg:pt-0 border-t lg:border-t-0 border-white/10 relative" onClick={(e) => e.stopPropagation()}>
                         {/* Reaction Burst Animation Overlay */}
                         <AnimatePresence>
                           {activeBurst && activeBurst.videoId === video.id && (
@@ -1406,7 +1460,7 @@ export default function KhatamJourneyView({
                               animate={{ opacity: 0, y: -36, scale: 1.4 }}
                               exit={{ opacity: 0 }}
                               transition={{ duration: 1.2, ease: "easeOut" }}
-                              className="absolute -top-6 left-2 pointer-events-none z-30 flex items-center gap-1 bg-amber-500/90 text-black px-2.5 py-0.5 rounded-full text-xs font-black shadow-lg"
+                              className="absolute -top-6 left-2 pointer-events-none z-30 flex items-center gap-1 bg-amber-500/90 text-black px-2.5 py-1 rounded-full text-xs font-black shadow-lg"
                             >
                               <span>{activeBurst.emoji}</span>
                               <span>+5 Hasanat</span>
@@ -1414,12 +1468,12 @@ export default function KhatamJourneyView({
                           )}
                         </AnimatePresence>
 
-                        <div className="flex items-center gap-1.5 text-xs">
+                        <div className="flex items-center flex-wrap gap-2 text-xs">
                           {/* Rich Reaction Cluster with Quick Heart & Reaction Picker */}
                           <div className="relative flex items-center">
                             <button
                               onClick={(e) => handleVideoReaction(video, videoReactions[video.id] || 'heart', e)}
-                              className={`px-3 py-1.5 rounded-full border transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
+                              className={`min-h-[42px] px-3 py-2 rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
                                 videoReactions[video.id]
                                   ? videoReactions[video.id] === 'heart'
                                     ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-sm shadow-rose-500/20'
@@ -1428,15 +1482,15 @@ export default function KhatamJourneyView({
                                     : videoReactions[video.id] === 'sparkle'
                                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm shadow-amber-500/20'
                                     : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm shadow-emerald-500/20'
-                                  : 'bg-[#0c2418] hover:bg-[#123624] text-emerald-300 border-emerald-500/30'
+                                  : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
                               }`}
                               title="React to reflection (Heart / Like / Noor / Dua)"
                             >
-                              {videoReactions[video.id] === 'heart' && <Heart size={13} className="fill-rose-400 text-rose-400" />}
-                              {videoReactions[video.id] === 'like' && <ThumbsUp size={13} className="fill-blue-400 text-blue-400" />}
-                              {videoReactions[video.id] === 'sparkle' && <Sparkles size={13} className="text-amber-400" />}
-                              {videoReactions[video.id] === 'dua' && <span className="text-[11px]">🤲</span>}
-                              {!videoReactions[video.id] && <Heart size={13} className="text-emerald-400" />}
+                              {videoReactions[video.id] === 'heart' && <Heart size={14} className="fill-rose-400 text-rose-400" />}
+                              {videoReactions[video.id] === 'like' && <ThumbsUp size={14} className="fill-blue-400 text-blue-400" />}
+                              {videoReactions[video.id] === 'sparkle' && <Sparkles size={14} className="text-amber-400" />}
+                              {videoReactions[video.id] === 'dua' && <span className="text-sm">🤲</span>}
+                              {!videoReactions[video.id] && <Heart size={14} className="text-slate-300 group-hover:text-rose-400" />}
                               
                               <span>
                                 {(video.hearts || video.likes || 0) + (videoReactions[video.id] ? 1 : 0)}
@@ -1449,7 +1503,7 @@ export default function KhatamJourneyView({
                                 e.stopPropagation();
                                 setOpenReactionMenuId(openReactionMenuId === video.id ? null : video.id);
                               }}
-                              className="px-1 py-1 text-slate-400 hover:text-slate-200 text-[10px] cursor-pointer"
+                              className="min-h-[42px] px-2 py-2 text-slate-400 hover:text-slate-200 text-xs cursor-pointer"
                               title="Choose reaction emoji"
                             >
                               ▾
@@ -1462,32 +1516,32 @@ export default function KhatamJourneyView({
                                   initial={{ opacity: 0, scale: 0.85, y: 4 }}
                                   animate={{ opacity: 1, scale: 1, y: 0 }}
                                   exit={{ opacity: 0, scale: 0.85, y: 4 }}
-                                  className="absolute bottom-full left-0 mb-1 z-30 p-1 bg-[#061828] border border-amber-400/30 rounded-2xl flex items-center gap-1 shadow-2xl backdrop-blur-xl"
+                                  className="absolute bottom-full left-0 mb-1 z-30 p-1.5 bg-[#061828] border border-amber-400/30 rounded-2xl flex items-center gap-1 shadow-2xl backdrop-blur-xl"
                                 >
                                   <button
                                     onClick={(e) => handleVideoReaction(video, 'heart', e)}
-                                    className="p-1.5 hover:bg-rose-500/20 rounded-xl text-base transition-transform hover:scale-125 cursor-pointer"
+                                    className="p-2 hover:bg-rose-500/20 rounded-xl text-lg transition-transform hover:scale-125 cursor-pointer"
                                     title="Heart (Love/Hubb)"
                                   >
                                     ❤️
                                   </button>
                                   <button
                                     onClick={(e) => handleVideoReaction(video, 'like', e)}
-                                    className="p-1.5 hover:bg-blue-500/20 rounded-xl text-base transition-transform hover:scale-125 cursor-pointer"
+                                    className="p-2 hover:bg-blue-500/20 rounded-xl text-lg transition-transform hover:scale-125 cursor-pointer"
                                     title="Like (Beneficial)"
                                   >
                                     👍
                                   </button>
                                   <button
                                     onClick={(e) => handleVideoReaction(video, 'sparkle', e)}
-                                    className="p-1.5 hover:bg-amber-500/20 rounded-xl text-base transition-transform hover:scale-125 cursor-pointer"
+                                    className="p-2 hover:bg-amber-500/20 rounded-xl text-lg transition-transform hover:scale-125 cursor-pointer"
                                     title="Barakah & Noor"
                                   >
                                     ✨
                                   </button>
                                   <button
                                     onClick={(e) => handleVideoReaction(video, 'dua', e)}
-                                    className="p-1.5 hover:bg-emerald-500/20 rounded-xl text-base transition-transform hover:scale-125 cursor-pointer"
+                                    className="p-2 hover:bg-emerald-500/20 rounded-xl text-lg transition-transform hover:scale-125 cursor-pointer"
                                     title="Ameen / Dua"
                                   >
                                     🤲
@@ -1499,40 +1553,38 @@ export default function KhatamJourneyView({
 
                           <button
                             onClick={() => handleOpenShare(video)}
-                            className="px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-all cursor-pointer flex items-center gap-1 text-xs font-semibold"
+                            className="min-h-[42px] px-3 py-2 rounded-xl bg-white/5 hover:bg-cyan-500/20 text-slate-200 hover:text-cyan-300 border border-white/10 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
                             title="Share to Ummah Hub & Social"
                           >
-                            <Share2 size={12} />
-                            <span className="hidden sm:inline">Share</span>
+                            <Share2 size={14} />
+                            <span>Share</span>
                           </button>
 
-                          {/* Editable Card Button - Always accessible so user can replace YouTube links */}
-                          <button
-                            onClick={() => setEditingVideo(video)}
-                            className="px-3.5 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold shadow-sm"
-                            title="Edit card details, replace YouTube link & notify all users"
-                          >
-                            <Edit3 size={12} />
-                            <span>Edit</span>
-                          </button>
-
-                          {isAdmin && (
+                          {canEditVideo && (
                             <>
                               <button
+                                onClick={() => setEditingVideo(video)}
+                                className="min-h-[42px] px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+                                title="Edit video details, links and description"
+                              >
+                                <Edit3 size={13} />
+                                <span>Edit</span>
+                              </button>
+                              <button
                                 onClick={() => handleAdminToggleFeatured(video)}
-                                className={`p-1.5 rounded-full border transition-all cursor-pointer ${
-                                  video.featured ? 'bg-amber-400 text-black border-amber-400' : 'bg-white/5 text-slate-400 border-white/10 hover:text-amber-400'
+                                className={`min-h-[42px] min-w-[42px] p-2 rounded-xl border transition-all cursor-pointer flex items-center justify-center ${
+                                  video.featured ? 'bg-amber-400 text-black border-amber-400' : 'bg-white/5 text-slate-300 border-white/10'
                                 }`}
                                 title="Toggle Featured"
                               >
-                                <Star size={13} className={video.featured ? 'fill-black' : ''} />
+                                <Star size={14} className={video.featured ? 'fill-black' : ''} />
                               </button>
                               <button
                                 onClick={() => handleAdminDeleteVideo(video)}
-                                className="p-1.5 rounded-full bg-red-500/10 hover:bg-red-500 text-red-300 hover:text-white border border-red-500/20 transition-all cursor-pointer"
+                                className="min-h-[42px] min-w-[42px] p-2 rounded-xl bg-red-500/10 hover:bg-red-500 text-red-300 hover:text-white border border-red-500/20 transition-all cursor-pointer flex items-center justify-center"
                                 title="Delete broadcast"
                               >
-                                <Trash2 size={13} />
+                                <Trash2 size={14} />
                               </button>
                             </>
                           )}
@@ -1543,10 +1595,10 @@ export default function KhatamJourneyView({
                             setActiveVideo(video);
                             window.scrollTo({ top: 180, behavior: 'smooth' });
                           }}
-                          className="px-5 py-2 bg-[#eab308] hover:bg-[#facc15] text-black font-black text-xs rounded-full transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-amber-500/20 active:scale-95"
+                          className="min-h-[44px] px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer shadow-md"
                         >
                           <span>Play</span>
-                          <ChevronRight size={14} />
+                          <ChevronRight size={15} />
                         </button>
                       </div>
                     </motion.div>
@@ -1588,36 +1640,33 @@ export default function KhatamJourneyView({
                           </div>
                         </div>
 
-                        <div className="absolute top-2 right-2 flex items-center gap-1.5 z-20" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => setEditingVideo(video)}
-                            className="px-2 py-1 rounded-full text-[10px] bg-amber-400 hover:bg-amber-300 text-black font-black backdrop-blur-md transition-all flex items-center gap-1 shadow-md cursor-pointer"
-                            title="Edit card details & replace YouTube link"
-                          >
-                            <Edit3 size={11} />
-                            <span>Edit</span>
-                          </button>
-                          {isAdmin && (
-                            <>
-                              <button
-                                onClick={() => handleAdminToggleFeatured(video)}
-                                className={`p-1.5 rounded-full text-[10px] backdrop-blur-md transition-all cursor-pointer ${
-                                  video.featured ? 'bg-amber-400 text-black font-black' : 'bg-black/70 text-white hover:bg-black/90'
-                                }`}
-                                title={video.featured ? 'Featured' : 'Mark as Featured'}
-                              >
-                                <Star size={11} className={video.featured ? 'fill-black' : ''} />
-                              </button>
-                              <button
-                                onClick={() => handleAdminDeleteVideo(video)}
-                                className="p-1.5 rounded-full text-[10px] bg-red-600/80 hover:bg-red-600 text-white backdrop-blur-md transition-all cursor-pointer"
-                                title="Delete video"
-                              >
-                                <Trash2 size={11} />
-                              </button>
-                            </>
-                          )}
-                        </div>
+                        {canEditVideo && (
+                          <div className="absolute top-2 right-2 flex items-center gap-1 z-20" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() => setEditingVideo(video)}
+                              className="p-1.5 rounded-lg text-[10px] bg-amber-500/90 hover:bg-amber-400 text-black font-bold backdrop-blur-md transition-all flex items-center gap-0.5"
+                              title="Edit video details"
+                            >
+                              <Edit3 size={11} />
+                            </button>
+                            <button
+                              onClick={() => handleAdminToggleFeatured(video)}
+                              className={`p-1.5 rounded-lg text-[10px] backdrop-blur-md transition-all ${
+                                video.featured ? 'bg-amber-400 text-black font-black' : 'bg-black/70 text-white hover:bg-black/90'
+                              }`}
+                              title={video.featured ? 'Featured' : 'Mark as Featured'}
+                            >
+                              <Star size={11} className={video.featured ? 'fill-black' : ''} />
+                            </button>
+                            <button
+                              onClick={() => handleAdminDeleteVideo(video)}
+                              className="p-1.5 rounded-lg text-[10px] bg-red-600/80 hover:bg-red-600 text-white backdrop-blur-md transition-all"
+                              title="Delete video"
+                            >
+                              <Trash2 size={11} />
+                            </button>
+                          </div>
+                        )}
 
                         {video.duration && (
                           <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-white text-[10px] font-mono font-bold">
@@ -1701,20 +1750,20 @@ export default function KhatamJourneyView({
 
         {/* TAB 2: 30-DAY KHATAM TRACKER & JUZ CHECKLIST */}
         {activeTab === 'tracker' && (
-          <div className="space-y-8">
-            <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 bg-gradient-to-r from-brand-sidebar to-brand-depth space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-6 sm:space-y-8">
+            <div className="glass-panel p-4 sm:p-7 md:p-8 rounded-3xl sm:rounded-[2.5rem] border-white/10 bg-gradient-to-r from-brand-sidebar to-brand-depth space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                    <Calendar className="text-amber-400" size={24} />
+                    <Calendar className="text-amber-400 shrink-0" size={24} />
                     <span>Your Khatam Target & Daily Rhythm</span>
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <p className="text-xs sm:text-sm text-slate-300 mt-1">
                     Select your completion pace to see your daily page milestones.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full lg:w-auto">
                   {[
                     { days: 30, label: '30 Days (1 Juz / Day)' },
                     { days: 60, label: '60 Days (Half Juz / Day)' },
@@ -1723,10 +1772,10 @@ export default function KhatamJourneyView({
                     <button
                       key={target.days}
                       onClick={() => handleSetTargetDays(target.days)}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`min-h-[46px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer text-center ${
                         khatamTargetDays === target.days
-                          ? 'bg-amber-400 text-black shadow-lg shadow-amber-400/20'
-                          : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/5'
+                          ? 'bg-amber-400 text-black shadow-lg shadow-amber-400/20 font-black'
+                          : 'bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10'
                       }`}
                     >
                       {target.label}
@@ -1735,37 +1784,37 @@ export default function KhatamJourneyView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/10">
-                <div className="p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Pages</p>
-                  <p className="text-xl font-black text-white">604 Pages</p>
-                  <p className="text-[10px] text-amber-400">Complete Holy Quran</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pt-4 border-t border-white/10">
+                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Pages</p>
+                  <p className="text-lg sm:text-xl font-black text-white">604 Pages</p>
+                  <p className="text-xs text-amber-400">Complete Holy Quran</p>
                 </div>
-                <div className="p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Daily Target</p>
-                  <p className="text-xl font-black text-amber-300">~{pagesPerDay} Pages / Day</p>
-                  <p className="text-[10px] text-slate-400">For {khatamTargetDays}-day Khatam</p>
+                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Daily Target</p>
+                  <p className="text-lg sm:text-xl font-black text-amber-300">~{pagesPerDay} Pages</p>
+                  <p className="text-xs text-slate-300">{khatamTargetDays}-day Khatam</p>
                 </div>
-                <div className="p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">After Each Prayer</p>
-                  <p className="text-xl font-black text-emerald-400">~{pagesPerPrayer} Pages</p>
-                  <p className="text-[10px] text-slate-400">Fajr, Dhuhr, Asr, Maghrib, Isha</p>
+                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">After Prayer</p>
+                  <p className="text-lg sm:text-xl font-black text-emerald-400">~{pagesPerPrayer} Pages</p>
+                  <p className="text-xs text-slate-300">5 daily prayers</p>
                 </div>
-                <div className="p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Completion Reward</p>
-                  <p className="text-xl font-black text-cyan-400">+1,500 Hasanat</p>
-                  <p className="text-[10px] text-slate-400">Plus Khatam Certificate</p>
+                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Completion</p>
+                  <p className="text-lg sm:text-xl font-black text-cyan-400">+1,500 ✨</p>
+                  <p className="text-xs text-slate-300">Khatam Certificate</p>
                 </div>
               </div>
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-center justify-between px-1">
-                <h3 className="text-lg font-black text-white uppercase tracking-wider">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+                <h3 className="text-base sm:text-lg font-black text-white uppercase tracking-wider">
                   The 30 Sacred Juz Checklist
                 </h3>
-                <span className="text-xs text-amber-400 font-semibold">
-                  Tap to mark as read (+50 ✨)
+                <span className="text-xs sm:text-sm text-amber-400 font-semibold">
+                  Tap any Juz card to mark read (+50 ✨)
                 </span>
               </div>
 
@@ -1780,37 +1829,37 @@ export default function KhatamJourneyView({
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
                       onClick={() => toggleJuzComplete(juzNum)}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 text-left ${
+                      className={`p-3.5 sm:p-4 min-h-[112px] rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 text-left ${
                         isDone
                           ? 'bg-emerald-500/15 border-emerald-500/50 shadow-lg shadow-emerald-500/10'
-                          : 'bg-white/[0.02] border-white/10 hover:border-white/20'
+                          : 'bg-white/[0.03] border-white/10 hover:border-white/25'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className={`w-7 h-7 rounded-xl flex items-center justify-center font-mono font-bold text-xs ${
-                          isDone ? 'bg-emerald-500 text-black' : 'bg-white/10 text-slate-400'
+                        <span className={`w-8 h-8 rounded-xl flex items-center justify-center font-mono font-bold text-xs ${
+                          isDone ? 'bg-emerald-500 text-black' : 'bg-white/10 text-slate-200'
                         }`}>
                           {juzNum}
                         </span>
 
-                        <div className={`w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-                          isDone ? 'bg-emerald-500 text-black' : 'border border-white/20'
+                        <div className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
+                          isDone ? 'bg-emerald-500 text-black' : 'border border-white/25'
                         }`}>
-                          {isDone && <Check size={12} strokeWidth={3} />}
+                          {isDone && <Check size={14} strokeWidth={3} />}
                         </div>
                       </div>
 
                       <div>
-                        <p className="text-xs font-bold text-white truncate">
+                        <p className="text-sm font-bold text-white truncate">
                           Juz {juzNum}
                         </p>
-                        <p className="text-[10px] text-slate-400 truncate">
+                        <p className="text-xs text-slate-300 truncate">
                           {juzData?.startAyah || `Section ${juzNum}`}
                         </p>
                       </div>
 
-                      <div className="text-[9px] font-mono text-amber-400/80">
-                        {isDone ? '✨ Completed' : 'Pending'}
+                      <div className="text-[11px] font-mono text-amber-400/90 font-semibold">
+                        {isDone ? '✨ Completed' : 'Tap to complete'}
                       </div>
                     </motion.div>
                   );
@@ -1822,38 +1871,80 @@ export default function KhatamJourneyView({
 
         {/* TAB 3: DUA AL-KHATAM */}
         {activeTab === 'dua' && (
-          <div className="space-y-8 max-w-4xl mx-auto">
-            <div className="glass-panel p-6 sm:p-10 rounded-[3rem] border-white/10 bg-gradient-to-br from-amber-500/10 via-brand-depth to-black/90 space-y-8 text-center">
+          <div className="space-y-6 sm:space-y-8 max-w-4xl mx-auto">
+            <div className="glass-panel p-5 sm:p-8 md:p-10 rounded-3xl sm:rounded-[3rem] border-white/10 bg-gradient-to-br from-amber-500/10 via-brand-depth to-black/90 space-y-6 sm:space-y-8 text-center">
               <div className="w-16 h-16 rounded-full bg-amber-500/20 text-amber-400 mx-auto flex items-center justify-center shadow-xl shadow-amber-500/20">
                 <Sparkles size={32} />
               </div>
 
-              <div className="space-y-2">
-                <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-black uppercase tracking-widest">
+              <div className="space-y-2.5">
+                <span className="inline-block px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-black uppercase tracking-widest">
                   Sacred Completion Supplication
                 </span>
                 <h2 className="text-2xl sm:text-4xl font-black text-white italic">
                   Dua Khatm Al-Quran Al-Kareem
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
+                <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto leading-relaxed">
                   Prophetic and righteous supplication recited upon concluding the recitation of the entire Holy Quran.
                 </p>
               </div>
 
-              <div className="bg-white/5 border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6 text-right font-serif">
-                <p className="text-xl sm:text-2xl text-amber-200 leading-loose">
+              <div className="bg-white/5 border border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-6 text-right">
+                <p className="text-2xl sm:text-3xl md:text-4xl font-arabic text-amber-200 leading-[2.2]" dir="rtl">
                   اللَّهُمَّ ارْحَمْنِي بِالقُرْآنِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً
                 </p>
-                <p className="text-sm text-slate-300 font-sans text-left leading-relaxed">
+                <p className="text-sm sm:text-base text-slate-200 font-sans text-left leading-relaxed">
                   "O Allah, have mercy upon me through the Quran, and make it for me a guide, a light, a guidance, and a mercy."
                 </p>
 
-                <p className="text-xl sm:text-2xl text-amber-200 leading-loose border-t border-white/10 pt-6">
+                <p className="text-2xl sm:text-3xl md:text-4xl font-arabic text-amber-200 leading-[2.2] border-t border-white/10 pt-6" dir="rtl">
                   اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ
                 </p>
-                <p className="text-sm text-slate-300 font-sans text-left leading-relaxed">
+                <p className="text-sm sm:text-base text-slate-200 font-sans text-left leading-relaxed">
                   "O Allah, remind me of what I have forgotten of it, teach me what I am ignorant of it, and grant me its recitation in the hours of the night and the edges of the day."
                 </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = `اللَّهُمَّ ارْحَمْنِي بِالقُرْآنِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً\n\nاللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ`;
+                    navigator.clipboard.writeText(text);
+                    showToast('Dua Al-Khatam copied to clipboard!');
+                  }}
+                  className="min-h-[46px] px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white border border-white/10 text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Copy size={16} />
+                  <span>Copy Dua</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (addHasanat) addHasanat(15);
+                    showToast('Ameen Ya Rabb! +15 Hasanat earned ✨');
+                  }}
+                  className="min-h-[46px] px-4 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-black text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-amber-400/20"
+                >
+                  <span>🤲</span>
+                  <span>Say Ameen (+15 ✨)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const msg = `Dua Khatm Al-Quran:\n"O Allah, have mercy upon me through the Quran, and make it for me a guide, a light, a guidance, and a mercy."`;
+                    if (navigator.share) {
+                      navigator.share({ title: 'Dua Khatm Al-Quran', text: msg }).catch(() => {});
+                    } else {
+                      navigator.clipboard.writeText(msg);
+                      showToast('Dua translation copied to share!');
+                    }
+                  }}
+                  className="min-h-[46px] px-4 py-3 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Share2 size={16} />
+                  <span>Share Dua</span>
+                </button>
               </div>
             </div>
           </div>
@@ -1863,16 +1954,16 @@ export default function KhatamJourneyView({
       {/* CROSS-PLATFORM VIDEO SHARING MODAL & UMMAH HUB POSTER */}
       <AnimatePresence>
         {sharingVideo && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg bg-brand-sidebar border border-white/10 rounded-[3rem] p-6 sm:p-8 space-y-6 shadow-3xl"
+              className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-brand-sidebar border border-white/10 rounded-3xl sm:rounded-[2.5rem] p-4 sm:p-8 space-y-5 shadow-3xl"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">
                     <Share2 size={20} />
                   </div>
                   <div>
@@ -1882,9 +1973,9 @@ export default function KhatamJourneyView({
                 </div>
                 <button
                   onClick={() => setSharingVideo(null)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 cursor-pointer flex items-center justify-center"
                 >
-                  <X size={18} />
+                  <X size={20} />
                 </button>
               </div>
 
@@ -1896,22 +1987,22 @@ export default function KhatamJourneyView({
                   className="w-20 h-12 object-cover rounded-xl shrink-0"
                 />
                 <div className="overflow-hidden">
-                  <span className="text-[9px] font-bold text-amber-400 uppercase tracking-wider">
+                  <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">
                     {sharingVideo.categoryLabel || sharingVideo.category}
                   </span>
-                  <h4 className="text-xs font-bold text-white truncate">{sharingVideo.title}</h4>
-                  <p className="text-[10px] text-slate-400 truncate">{sharingVideo.speaker || 'Sanctuary Scholar'}</p>
+                  <h4 className="text-sm font-bold text-white truncate">{sharingVideo.title}</h4>
+                  <p className="text-xs text-slate-400 truncate">{sharingVideo.speaker || 'Sanctuary Scholar'}</p>
                 </div>
               </div>
 
               {/* Share to Ummah Hub Community Section */}
               <div className="space-y-3 p-4 rounded-2xl bg-white/[0.03] border border-white/10">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Globe size={14} className="text-emerald-400" />
-                    <span>Post to Ummah Hub Community Feed</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                    <Globe size={15} className="text-emerald-400" />
+                    <span>Post to Ummah Hub</span>
                   </span>
-                  <span className="text-[10px] text-emerald-400 font-bold">+15 Hasanat ✨</span>
+                  <span className="text-xs text-emerald-400 font-bold">+15 Hasanat ✨</span>
                 </div>
 
                 <textarea
@@ -1919,27 +2010,27 @@ export default function KhatamJourneyView({
                   value={hubShareComment}
                   onChange={(e) => setHubShareComment(e.target.value)}
                   placeholder="Add your personal reflection or thought for the community..."
-                  className="w-full bg-black/50 border border-white/10 focus:border-emerald-400 rounded-xl p-3 text-xs text-white placeholder-slate-500 outline-none resize-none"
+                  className="w-full bg-black/50 border border-white/10 focus:border-emerald-400 rounded-xl p-3 text-sm text-white placeholder-slate-500 outline-none resize-none"
                 />
 
                 <button
                   onClick={handlePostToUmmahHub}
                   disabled={isPostingToHub || hubPostSuccess}
-                  className="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-black font-black text-xs rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-50"
+                  className="w-full min-h-[46px] py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-black font-black text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-50"
                 >
                   {isPostingToHub ? (
                     <>
-                      <RefreshCw size={14} className="animate-spin" />
+                      <RefreshCw size={15} className="animate-spin" />
                       <span>Publishing to Ummah Hub...</span>
                     </>
                   ) : hubPostSuccess ? (
                     <>
-                      <CheckCircle2 size={14} />
+                      <CheckCircle2 size={15} />
                       <span>Shared to Community Hub!</span>
                     </>
                   ) : (
                     <>
-                      <Send size={14} />
+                      <Send size={15} />
                       <span>Broadcast to Ummah Feed</span>
                     </>
                   )}
@@ -1948,7 +2039,7 @@ export default function KhatamJourneyView({
 
               {/* Social Platform Share Buttons */}
               <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
+                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest pl-1">
                   External Channels & Apps
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1961,9 +2052,9 @@ export default function KhatamJourneyView({
                       });
                       window.open(url, '_blank');
                     }}
-                    className="p-3 rounded-2xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-black border border-emerald-500/30 text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer"
+                    className="min-h-[56px] p-3 rounded-2xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-black border border-emerald-500/30 text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
-                    <MessageCircle size={16} />
+                    <MessageCircle size={18} />
                     <span>WhatsApp</span>
                   </button>
 
@@ -1976,9 +2067,9 @@ export default function KhatamJourneyView({
                       });
                       window.open(url, '_blank');
                     }}
-                    className="p-3 rounded-2xl bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-white border border-sky-500/30 text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer"
+                    className="min-h-[56px] p-3 rounded-2xl bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-white border border-sky-500/30 text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
-                    <Send size={16} />
+                    <Send size={18} />
                     <span>Telegram</span>
                   </button>
 
@@ -1991,9 +2082,9 @@ export default function KhatamJourneyView({
                       });
                       window.open(url, '_blank');
                     }}
-                    className="p-3 rounded-2xl bg-black/60 hover:bg-black text-white border border-white/20 text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer"
+                    className="min-h-[56px] p-3 rounded-2xl bg-black/60 hover:bg-black text-white border border-white/20 text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
-                    <span className="font-mono font-black text-sm">𝕏</span>
+                    <span className="font-mono font-black text-base">𝕏</span>
                     <span>X / Twitter</span>
                   </button>
 
@@ -2003,9 +2094,9 @@ export default function KhatamJourneyView({
                       showToast("Copied video link to clipboard!");
                       setSharingVideo(null);
                     }}
-                    className="p-3 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer"
+                    className="min-h-[56px] p-3 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
-                    <Copy size={16} />
+                    <Copy size={18} />
                     <span>Copy Link</span>
                   </button>
                 </div>
@@ -2018,12 +2109,12 @@ export default function KhatamJourneyView({
       {/* SECURE ADMIN DELETION MODAL */}
       <AnimatePresence>
         {pendingDeleteModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-brand-sidebar border border-red-500/40 rounded-[3rem] p-8 space-y-6 shadow-3xl text-center"
+              className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-brand-sidebar border border-red-500/40 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 space-y-6 shadow-3xl text-center"
             >
               <div className="w-14 h-14 rounded-full bg-red-500/20 text-red-400 mx-auto flex items-center justify-center">
                 <Trash2 size={24} />
@@ -2031,7 +2122,7 @@ export default function KhatamJourneyView({
 
               <div className="space-y-2">
                 <h3 className="text-lg font-black text-white">Permanently Delete Broadcast?</h3>
-                <p className="text-xs text-slate-300">
+                <p className="text-sm text-slate-300">
                   Are you sure you want to remove <strong className="text-white font-bold">"{pendingDeleteModal.title}"</strong> from the Khatam Journey for all users?
                 </p>
               </div>
@@ -2039,14 +2130,14 @@ export default function KhatamJourneyView({
               <div className="flex items-center justify-center gap-3 pt-2">
                 <button
                   onClick={() => setPendingDeleteModal(null)}
-                  className="px-5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl cursor-pointer"
+                  className="min-h-[44px] px-5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm rounded-xl cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleConfirmPermanentDelete}
                   disabled={isProcessingDelete}
-                  className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-black text-xs rounded-xl shadow-lg cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                  className="min-h-[44px] px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-black text-xs sm:text-sm rounded-xl shadow-lg cursor-pointer disabled:opacity-50 flex items-center gap-2"
                 >
                   {isProcessingDelete ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
                   <span>Confirm Delete</span>
@@ -2060,16 +2151,16 @@ export default function KhatamJourneyView({
       {/* GOAL CONFIGURATION MODAL */}
       <AnimatePresence>
         {showGoalConfigModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-brand-sidebar border border-white/10 rounded-[3rem] p-6 sm:p-8 space-y-6 shadow-3xl"
+              className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-brand-sidebar border border-white/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 space-y-5 shadow-3xl"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
                     <Flame size={20} />
                   </div>
                   <div>
@@ -2079,9 +2170,9 @@ export default function KhatamJourneyView({
                 </div>
                 <button
                   onClick={() => setShowGoalConfigModal(false)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 cursor-pointer flex items-center justify-center"
                 >
-                  <X size={18} />
+                  <X size={20} />
                 </button>
               </div>
 
@@ -2095,15 +2186,15 @@ export default function KhatamJourneyView({
                   <button
                     key={`${opt.target}-${opt.type}`}
                     onClick={() => handleSetDailyGoal(opt.target, opt.type)}
-                    className={`w-full p-4 rounded-2xl border text-left text-xs font-bold transition-all flex items-center justify-between cursor-pointer ${
+                    className={`w-full min-h-[52px] p-4 rounded-2xl border text-left text-xs sm:text-sm font-bold transition-all flex items-center justify-between gap-3 cursor-pointer ${
                       dailyGoalTarget === opt.target && dailyGoalType === opt.type
                         ? 'bg-amber-400 text-black border-amber-400 shadow-lg shadow-amber-400/20 font-black'
-                        : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
+                        : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
                     }`}
                   >
                     <span>{opt.label}</span>
                     {dailyGoalTarget === opt.target && dailyGoalType === opt.type && (
-                      <Check size={16} strokeWidth={3} />
+                      <Check size={18} strokeWidth={3} className="shrink-0" />
                     )}
                   </button>
                 ))}

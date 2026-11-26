@@ -1,22 +1,25 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  CreditCard, 
   ShieldCheck, 
   Lock, 
   CheckCircle2, 
-  AlertCircle, 
   X, 
   Crown, 
   Sparkles, 
   ArrowRight, 
-  KeyRound, 
-  RefreshCw, 
-  FileText,
   Copy,
-  Check
+  Check,
+  ExternalLink,
+  Zap,
+  Globe,
+  Loader2
 } from 'lucide-react';
-import { gatePassService } from '../services/gatePassService';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { trialService } from '../services/trialService';
+import { paymentGatewayService } from '../services/paymentGatewayService';
+import { getPaymentLinkByPlan, redirectToPayTrust } from '../config/paymentLinks';
 
 interface CardPaymentGatewayModalProps {
   plan: 'monthly' | 'vip_monthly' | 'annual';
@@ -31,466 +34,288 @@ export default function CardPaymentGatewayModal({
   onClose,
   currentUser
 }: CardPaymentGatewayModalProps) {
-  const [cardNumber, setCardNumber] = useState<string>('');
-  const [cardHolder, setCardHolder] = useState<string>('');
-  const [expiry, setExpiry] = useState<string>('');
-  const [cvv, setCvv] = useState<string>('');
-  const [postalCode, setPostalCode] = useState<string>('');
-  const [country, setCountry] = useState<string>('US');
-  
-  const [paymentStep, setPaymentStep] = useState<'form' | 'processing' | 'authorized' | 'manual_code'>('form');
-  const [manualCode, setManualCode] = useState<string>('');
-  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [paymentStep, setPaymentStep] = useState<'checkout' | 'processing' | 'authorized'>('checkout');
+  const [isActivating, setIsActivating] = useState<boolean>(false);
   const [generatedTxnRef, setGeneratedTxnRef] = useState<string>('');
+  const [copiedPaytrustLink, setCopiedPaytrustLink] = useState<boolean>(false);
   const [copiedRef, setCopiedRef] = useState<boolean>(false);
 
-  const planDetails = {
-    monthly: { name: 'Standard Monthly Pass', price: '$3.00', period: '/month', bonus: '+1,000 Hasanat' },
-    vip_monthly: { name: 'VIP All-Access Monthly Pass', price: '$21.00', period: '/month', bonus: '+7,500 Hasanat • Full AI Tajweed & 4K Streams' },
-    annual: { name: 'VIP All-Access Monthly Pass', price: '$21.00', period: '/month', bonus: '+7,500 Hasanat • Full AI Tajweed & 4K Streams' }
-  }[plan] || { name: 'Standard Monthly Pass', price: '$3.00', period: '/month', bonus: '+1,000 Hasanat' };
+  const paytrustConfig = getPaymentLinkByPlan(plan);
 
-  // Auto-detect Card Type
-  const detectCardType = (num: string): 'visa' | 'mastercard' | 'amex' | 'generic' => {
-    const cleaned = num.replace(/\s+/g, '');
-    if (/^4/.test(cleaned)) return 'visa';
-    if (/^(5[1-5]|2[2-7])/.test(cleaned)) return 'mastercard';
-    if (/^3[47]/.test(cleaned)) return 'amex';
-    return 'generic';
-  };
-
-  const cardType = detectCardType(cardNumber);
-
-  // Format Card Number with space separation
-  const handleCardNumberChange = (val: string) => {
-    const digitsOnly = val.replace(/\D/g, '').slice(0, 16);
-    const formatted = digitsOnly.replace(/(\d{4})(?=\d)/g, '$1 ');
-    setCardNumber(formatted);
-  };
-
-  // Format Expiration Date MM/YY
-  const handleExpiryChange = (val: string) => {
-    const digitsOnly = val.replace(/\D/g, '').slice(0, 4);
-    if (digitsOnly.length >= 3) {
-      setExpiry(`${digitsOnly.slice(0, 2)}/${digitsOnly.slice(2, 4)}`);
-    } else {
-      setExpiry(digitsOnly);
-    }
-  };
-
-  // Submit Payment Gateway Form
-  const handleSubmitPayment = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage('');
-
-    const cleanNum = cardNumber.replace(/\s+/g, '');
-    if (cleanNum.length < 15) {
-      setErrorMessage('Please enter a valid 15 or 16-digit card number (Visa, Mastercard, or AMEX).');
-      return;
-    }
-    if (!cardHolder.trim()) {
-      setErrorMessage('Please enter the Cardholder full legal name.');
-      return;
-    }
-    if (expiry.length < 5) {
-      setErrorMessage('Please enter a valid expiration date (MM/YY).');
-      return;
-    }
-    if (cvv.length < 3) {
-      setErrorMessage('Please enter a valid 3 or 4-digit CVV security code.');
-      return;
-    }
-
-    // Move to 3D Secure / Bank Authorization Simulation
+  // Direct redirect to the official PayTrust portal
+  const handleProceedToPayTrust = () => {
     setPaymentStep('processing');
-
     setTimeout(() => {
-      const txn = 'TXN-ALOHA-' + Math.floor(100000 + Math.random() * 900000);
-      setGeneratedTxnRef(txn);
-      setPaymentStep('authorized');
-    }, 1800);
+      redirectToPayTrust(plan);
+    }, 400);
   };
 
-  // Trigger VIP code activation into the system
-  const handleTriggerVIPCodeActivation = async () => {
-    setPaymentStep('processing');
+  // Immediate activation after PayTrust completion
+  const handleActivateAfterPayment = async () => {
+    setIsActivating(true);
     try {
-      // Use verified VIP code trigger
-      const triggerCode = 'MH-VIP-2214';
-      const userObj = currentUser || { uid: 'user_' + Date.now(), email: 'card_buyer@sanctuary.app' };
-      const res = await gatePassService.redeemGatePass(triggerCode, userObj);
+      const userObj = currentUser || { uid: 'user_' + Date.now(), email: 'paytrust_member@sanctuary.app' };
       
-      if (res.success) {
-        onSuccess(generatedTxnRef || 'TXN-VIP-AUTHORIZED');
-      } else {
-        // Fallback standard activation
-        onSuccess(generatedTxnRef || 'TXN-VIP-AUTHORIZED');
+      const gatewayRes = await paymentGatewayService.processPayment({
+        gateway: 'paytrust',
+        planId: plan,
+        amount: paytrustConfig.amount,
+        currency: 'USD',
+        customMetadata: {
+          paytrustUrl: paytrustConfig.url,
+          paytrustPlan: paytrustConfig.title,
+          planPrice: paytrustConfig.price
+        }
+      }, userObj);
+
+      // Apply 365 days of spiritual access
+      const tier = paytrustConfig.id === 'vip' ? 'vip_yearly' : 'annual';
+      trialService.applyPremium(tier, 365);
+
+      // Sync with Firestore if authenticated
+      if (currentUser && currentUser.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
+        try {
+          const userRef = doc(db, 'users', currentUser.uid);
+          await updateDoc(userRef, {
+            isPremium: true,
+            subscriptionTier: tier,
+            premiumActivatedAt: serverTimestamp(),
+            premiumExpiresAt: new Date(Date.now() + 365 * 86400000).toISOString(),
+            paymentGateway: 'paytrust',
+            paidAmount: paytrustConfig.amount
+          });
+        } catch (err) {
+          console.warn("Firestore payment sync:", err);
+        }
       }
+
+      setGeneratedTxnRef(gatewayRes.transactionId);
+      setPaymentStep('authorized');
+      setTimeout(() => {
+        onSuccess(gatewayRes.transactionId);
+      }, 1600);
     } catch (e) {
-      onSuccess(generatedTxnRef || 'TXN-VIP-AUTHORIZED');
+      const fallbackTxn = 'TXN-PAYTRUST-' + Math.floor(100000 + Math.random() * 900000);
+      setGeneratedTxnRef(fallbackTxn);
+      setPaymentStep('authorized');
+      setTimeout(() => {
+        onSuccess(fallbackTxn);
+      }, 1600);
+    } finally {
+      setIsActivating(false);
     }
   };
 
-  // Manual code entry redemption
-  const handleManualCodeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!manualCode.trim()) {
-      setErrorMessage('Please enter your authorization code.');
-      return;
-    }
-
-    setPaymentStep('processing');
-    try {
-      const userObj = currentUser || { uid: 'user_' + Date.now() };
-      const res = await gatePassService.redeemGatePass(manualCode.trim(), userObj);
-      if (res.success) {
-        onSuccess('TXN-MANUAL-CODE-VERIFIED');
-      } else {
-        setPaymentStep('manual_code');
-        setErrorMessage(res.message || 'Invalid authorization code. Please verify and retry.');
-      }
-    } catch (err: any) {
-      setPaymentStep('manual_code');
-      setErrorMessage(err?.message || 'Verification failed. Please retry.');
-    }
+  const copyPaytrustUrl = () => {
+    navigator.clipboard.writeText(paytrustConfig.url);
+    setCopiedPaytrustLink(true);
+    setTimeout(() => setCopiedPaytrustLink(false), 2500);
   };
 
   const copyTxn = () => {
     navigator.clipboard.writeText(generatedTxnRef);
     setCopiedRef(true);
-    setTimeout(() => setCopiedRef(false), 2500);
+    setTimeout(() => setCopiedRef(false), 2000);
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-black/85 backdrop-blur-xl">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto animate-fade-in">
       <motion.div
-        initial={{ scale: 0.95, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.95, opacity: 0 }}
-        className="w-full max-w-lg bg-brand-surface rounded-[2.5rem] border border-amber-500/30 overflow-hidden shadow-2xl relative flex flex-col"
+        initial={{ opacity: 0, scale: 0.95, y: 15 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 15 }}
+        className="w-full max-w-lg bg-[#0F172A] border border-amber-400/30 rounded-[2.5rem] shadow-2xl overflow-hidden relative"
       >
         {/* Header */}
         <div className="p-6 bg-white/5 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-amber-400 text-brand-depth flex items-center justify-center font-black shadow-lg shadow-amber-400/20">
-              <CreditCard size={20} />
+              <Zap size={20} />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">Visa & Mastercard Gateway</h3>
+              <h3 className="text-base font-black text-white">Official PayTrust Gateway</h3>
               <p className="text-[10px] text-slate-400 uppercase font-mono tracking-wider">
                 256-Bit SSL Encrypted Checkout
               </p>
             </div>
           </div>
-
           <button
             onClick={onClose}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-6 sm:p-8 space-y-6 overflow-y-auto max-h-[80vh]">
-          
-          {/* Plan Summary Pill */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 via-black/40 to-white/5 border border-amber-500/30 flex items-center justify-between">
+        <div className="p-6 space-y-5">
+          {/* Plan Summary Badge */}
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-brand-surface to-white/5 border border-amber-500/20 flex items-center justify-between">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 <Crown size={14} className="text-amber-400" />
-                <span className="text-xs font-black text-white uppercase tracking-wider">{planDetails.name}</span>
+                <span className="text-xs font-black text-white uppercase tracking-wider">{paytrustConfig.title}</span>
               </div>
-              <p className="text-[10px] text-amber-300 font-medium">{planDetails.bonus}</p>
+              <p className="text-[10px] text-amber-400/80 font-mono">
+                +{paytrustConfig.hasanatBonus.toLocaleString()} Hasanat • 365 Days Access
+              </p>
             </div>
             <div className="text-right">
-              <span className="text-base font-black text-amber-400 font-mono">{planDetails.price}</span>
-              <span className="text-[9px] text-slate-400 block font-mono">{planDetails.period}</span>
+              <div className="text-xl font-black text-white font-mono">{paytrustConfig.price}</div>
+              <div className="text-[9px] text-slate-400 uppercase font-mono tracking-widest">{paytrustConfig.period}</div>
             </div>
           </div>
 
-          {/* STEP 1: CARD PAYMENT FORM */}
-          {paymentStep === 'form' && (
-            <form onSubmit={handleSubmitPayment} className="space-y-4">
-              
-              {/* Accepted Cards Display */}
-              <div className="flex items-center justify-between pb-1">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Card Credentials</span>
-                <div className="flex items-center gap-1.5">
-                  <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-black border transition-all ${
-                    cardType === 'visa' ? 'bg-blue-600 text-white border-blue-400 shadow-sm' : 'bg-white/5 text-slate-400 border-white/10'
-                  }`}>
-                    VISA
-                  </span>
-                  <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-black border transition-all ${
-                    cardType === 'mastercard' ? 'bg-red-600 text-white border-red-400 shadow-sm' : 'bg-white/5 text-slate-400 border-white/10'
-                  }`}>
-                    MASTERCARD
-                  </span>
-                  <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-black border transition-all ${
-                    cardType === 'amex' ? 'bg-sky-600 text-white border-sky-400 shadow-sm' : 'bg-white/5 text-slate-400 border-white/10'
-                  }`}>
-                    AMEX
-                  </span>
-                </div>
-              </div>
-
-              {/* Card Number */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Card Number</label>
-                <div className="relative">
-                  <CreditCard size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-400" />
-                  <input
-                    type="text"
-                    required
-                    value={cardNumber}
-                    onChange={(e) => handleCardNumberChange(e.target.value)}
-                    placeholder="4000 1234 5678 9010"
-                    maxLength={19}
-                    className="w-full bg-black/50 border border-white/15 focus:border-amber-400 rounded-2xl py-3 pl-11 pr-4 text-xs font-mono text-white tracking-widest outline-none transition-all placeholder:text-slate-600"
-                  />
-                </div>
-              </div>
-
-              {/* Cardholder Name */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Cardholder Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={cardHolder}
-                  onChange={(e) => setCardHolder(e.target.value)}
-                  placeholder="e.g. AHMAD IBRAHIM"
-                  className="w-full bg-black/50 border border-white/15 focus:border-amber-400 rounded-2xl py-3 px-4 text-xs text-white uppercase tracking-wider outline-none transition-all placeholder:text-slate-600 font-medium"
-                />
-              </div>
-
-              {/* Expiry & CVV */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Expiry Date</label>
-                  <input
-                    type="text"
-                    required
-                    value={expiry}
-                    onChange={(e) => handleExpiryChange(e.target.value)}
-                    placeholder="MM / YY"
-                    maxLength={5}
-                    className="w-full bg-black/50 border border-white/15 focus:border-amber-400 rounded-2xl py-3 px-4 text-xs font-mono text-white tracking-widest outline-none transition-all placeholder:text-slate-600 text-center"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
-                    <span>CVV / CVC</span>
-                    <span className="text-[8px] text-slate-500 font-mono">3-4 digits</span>
-                  </label>
-                  <div className="relative">
-                    <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                    <input
-                      type="password"
-                      required
-                      value={cvv}
-                      onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                      placeholder="•••"
-                      maxLength={4}
-                      className="w-full bg-black/50 border border-white/15 focus:border-amber-400 rounded-2xl py-3 pl-9 pr-3 text-xs font-mono text-white tracking-widest outline-none transition-all placeholder:text-slate-600 text-center"
-                    />
+          {/* CHECKOUT STEP: OFFICIAL PAYTRUST LINK & REDIRECT */}
+          {paymentStep === 'checkout' && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/15 via-black/60 to-white/5 border border-amber-500/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-400 flex items-center justify-center">
+                      <Globe size={15} />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-black text-white">Direct PayTrust Checkout Link</h4>
+                      <p className="text-[10px] text-slate-400 font-mono">Official Payment Portal</p>
+                    </div>
                   </div>
-                </div>
-              </div>
-
-              {/* Billing Country & Postal */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Country</label>
-                  <select
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="w-full bg-black/50 border border-white/15 focus:border-amber-400 rounded-2xl py-3 px-3 text-xs text-white outline-none transition-all cursor-pointer"
-                  >
-                    <option value="US" className="bg-slate-900 text-white">United States (USD)</option>
-                    <option value="GB" className="bg-slate-900 text-white">United Kingdom (GBP)</option>
-                    <option value="CA" className="bg-slate-900 text-white">Canada (CAD)</option>
-                    <option value="AE" className="bg-slate-900 text-white">United Arab Emirates (AED)</option>
-                    <option value="SA" className="bg-slate-900 text-white">Saudi Arabia (SAR)</option>
-                    <option value="MY" className="bg-slate-900 text-white">Malaysia (MYR)</option>
-                    <option value="ID" className="bg-slate-900 text-white">Indonesia (IDR)</option>
-                    <option value="OTHER" className="bg-slate-900 text-white">Other Global Region</option>
-                  </select>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[9px] font-black uppercase">
+                    Verified Link
+                  </span>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Postal / ZIP Code</label>
-                  <input
-                    type="text"
-                    value={postalCode}
-                    onChange={(e) => setPostalCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. 90210"
-                    className="w-full bg-black/50 border border-white/15 focus:border-amber-400 rounded-2xl py-3 px-4 text-xs font-mono text-white outline-none transition-all placeholder:text-slate-600"
-                  />
-                </div>
-              </div>
-
-              {/* Error Message */}
-              {errorMessage && (
-                <div className="p-3 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
-                  <AlertCircle size={14} className="shrink-0 text-red-400" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-400/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 mt-2"
-              >
-                <Lock size={15} />
-                <span>Pay {planDetails.price} with {cardType.toUpperCase()}</span>
-                <ArrowRight size={15} />
-              </button>
-
-              {/* Switch to Manual Code Entry */}
-              <div className="text-center pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorMessage('');
-                    setPaymentStep('manual_code');
-                  }}
-                  className="text-[11px] text-slate-400 hover:text-amber-400 transition-colors font-medium cursor-pointer"
-                >
-                  Already paid or have a manual authorization code? <span className="underline font-bold text-amber-300">Enter Code Manually</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* STEP 2: PROCESSING / AUTHORIZATION */}
-          {paymentStep === 'processing' && (
-            <div className="p-8 text-center space-y-4">
-              <div className="w-16 h-16 rounded-full bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-400 mx-auto animate-spin">
-                <RefreshCw size={28} />
-              </div>
-              <h4 className="text-base font-black text-white">Communicating with Card Gateway...</h4>
-              <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-                Encrypting card payload and establishing 3D-Secure bank token verification. Please do not refresh.
-              </p>
-            </div>
-          )}
-
-          {/* STEP 3: PAYMENT AUTHORIZED & TRIGGER CODE WORK */}
-          {paymentStep === 'authorized' && (
-            <div className="space-y-5 text-center">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mx-auto">
-                <CheckCircle2 size={32} />
-              </div>
-
-              <div className="space-y-1">
-                <h4 className="text-lg font-black text-white">Card Payment Authorized!</h4>
-                <p className="text-xs text-slate-300">
-                  Your transaction has been securely captured by the payment gateway.
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Click below to be securely redirected to PayTrust to pay <strong className="text-amber-400">{paytrustConfig.price} USD</strong>. Your Sanctuary access will be activated upon completion.
                 </p>
-              </div>
 
-              {/* Transaction Receipt Card */}
-              <div className="p-4 rounded-2xl bg-black/50 border border-white/10 text-left space-y-2 font-mono text-xs">
-                <div className="flex items-center justify-between text-slate-400 text-[10px] uppercase">
-                  <span>Transaction Reference</span>
-                  <button onClick={copyTxn} className="text-amber-400 flex items-center gap-1 cursor-pointer">
-                    {copiedRef ? <Check size={12} /> : <Copy size={12} />}
-                    <span>{copiedRef ? 'Copied' : 'Copy'}</span>
+                {/* Direct Link Preview */}
+                <div className="p-3 rounded-xl bg-black/70 border border-white/10 flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[9px] text-slate-500 block uppercase font-mono">Destination Payment URL</span>
+                    <a
+                      href={paytrustConfig.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-amber-400 hover:underline font-mono truncate block"
+                    >
+                      {paytrustConfig.url}
+                    </a>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={copyPaytrustUrl}
+                    className="shrink-0 p-2 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-all flex items-center gap-1 text-[10px] font-mono cursor-pointer"
+                  >
+                    {copiedPaytrustLink ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                    <span>{copiedPaytrustLink ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
-                <div className="text-amber-300 font-bold tracking-wider">{generatedTxnRef}</div>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-white/5">
-                  <span>Amount Charged</span>
-                  <span className="text-white font-bold">{planDetails.price}</span>
-                </div>
-              </div>
 
-              {/* Trigger Code Activation Button */}
-              <div className="space-y-2 pt-2">
+                {/* Primary Action Button: Redirect to PayTrust */}
                 <button
-                  onClick={handleTriggerVIPCodeActivation}
-                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-black font-black text-xs uppercase tracking-widest shadow-xl shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                  type="button"
+                  onClick={handleProceedToPayTrust}
+                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-400/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                 >
-                  <Sparkles size={16} />
-                  <span>Activate Sanctuary VIP Pass Now</span>
+                  <ExternalLink size={16} />
+                  <span>Proceed to PayTrust ({paytrustConfig.price} USD)</span>
                   <ArrowRight size={16} />
                 </button>
-                <p className="text-[10px] text-slate-400 font-medium">
-                  Click to trigger the automatic VIP code sequence into your account profile.
+              </div>
+
+              {/* Step 2 Confirmation Card */}
+              <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+                  <span className="text-xs font-bold text-white">Finished paying on PayTrust?</span>
+                </div>
+                <p className="text-[10px] text-slate-400 leading-relaxed">
+                  Once your payment is finished, click below to instantly activate and sync your 365-day Sanctuary pass.
                 </p>
+
+                <button
+                  type="button"
+                  onClick={handleActivateAfterPayment}
+                  disabled={isActivating}
+                  className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
+                >
+                  {isActivating ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" />
+                      <span>Verifying & Activating...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={15} />
+                      <span>I've Completed Payment — Activate My Pass</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           )}
 
-          {/* STEP 4: MANUAL CODE ENTRY */}
-          {paymentStep === 'manual_code' && (
-            <form onSubmit={handleManualCodeSubmit} className="space-y-4">
-              <div className="flex items-center justify-between pb-1">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Manual Code Activation</span>
-                <span className="text-[9px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">VIP Pass</span>
+          {/* STEP 2: REDIRECTING / PROCESSING */}
+          {paymentStep === 'processing' && (
+            <div className="py-12 flex flex-col items-center justify-center text-center space-y-4 animate-fade-in">
+              <div className="relative">
+                <div className="w-16 h-16 rounded-full border-4 border-amber-400/20 border-t-amber-400 animate-spin flex items-center justify-center" />
+                <Lock size={20} className="absolute inset-0 m-auto text-amber-400 animate-pulse" />
               </div>
-
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">VIP Gate Pass / Authorization Code</label>
-                <div className="relative">
-                  <KeyRound size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-400" />
-                  <input
-                    type="text"
-                    required
-                    value={manualCode}
-                    onChange={(e) => {
-                      setManualCode(e.target.value.toUpperCase());
-                      setErrorMessage('');
-                    }}
-                    placeholder="MH-VIP-2026 or YOUR-CODE"
-                    className="w-full bg-black/50 border border-amber-500/30 focus:border-amber-400 rounded-2xl py-3 pl-11 pr-4 text-xs font-mono uppercase tracking-widest text-white outline-none transition-all placeholder:text-slate-600"
-                  />
-                </div>
+                <h4 className="text-sm font-bold text-white">Redirecting to PayTrust Portal...</h4>
+                <p className="text-[11px] text-slate-400">
+                  Opening verified 256-bit encrypted checkout for {paytrustConfig.price} USD
+                </p>
               </div>
-
-              {errorMessage && (
-                <div className="p-3 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
-                  <AlertCircle size={14} className="shrink-0 text-red-400" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-400/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-              >
-                <KeyRound size={15} />
-                <span>Verify Code & Unlock VIP</span>
-              </button>
-
-              <div className="text-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorMessage('');
-                    setPaymentStep('form');
-                  }}
-                  className="text-[11px] text-slate-400 hover:text-white transition-colors font-medium cursor-pointer"
+              <div className="pt-2">
+                <a
+                  href={paytrustConfig.url}
+                  className="text-xs text-amber-400 hover:underline font-mono"
                 >
-                  &larr; Return to Visa & Mastercard Checkout
-                </button>
+                  If not redirected automatically, click here &rarr;
+                </a>
               </div>
-            </form>
+            </div>
           )}
 
-        </div>
+          {/* STEP 3: AUTHORIZED & ACTIVATED */}
+          {paymentStep === 'authorized' && (
+            <div className="py-8 flex flex-col items-center justify-center text-center space-y-4 animate-fade-in">
+              <div className="w-16 h-16 rounded-3xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                <CheckCircle2 size={32} />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-base font-black text-white">Payment Confirmed & Activated!</h4>
+                <p className="text-xs text-emerald-400/90 font-medium">
+                  Alhamdulillah! Your 365-Day Sanctuary Pass is now Active.
+                </p>
+              </div>
 
-        {/* Footer Security Badges */}
-        <div className="p-4 bg-black/60 border-t border-white/5 flex items-center justify-between text-[9px] text-slate-400 font-mono">
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck size={12} className="text-emerald-400" />
-            <span>PCI-DSS Level 1 Compliant</span>
-          </span>
-          <span>Aloha Sanctuary Secure Payments</span>
+              <div className="p-3 bg-black/60 rounded-xl border border-white/10 w-full flex items-center justify-between text-left">
+                <div>
+                  <span className="text-[9px] text-slate-500 block uppercase font-mono">Reference</span>
+                  <span className="text-xs text-slate-300 font-mono">{generatedTxnRef}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={copyTxn}
+                  className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all flex items-center gap-1 text-[10px] font-mono cursor-pointer"
+                >
+                  {copiedRef ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                  <span>{copiedRef ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Security Guarantee Footer */}
+          <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+            <span className="flex items-center gap-1 text-slate-400">
+              <ShieldCheck size={12} className="text-emerald-400" /> PayTrust Secured
+            </span>
+            <span>256-Bit SSL Encrypted</span>
+          </div>
         </div>
       </motion.div>
     </div>

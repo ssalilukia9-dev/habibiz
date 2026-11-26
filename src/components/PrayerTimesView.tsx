@@ -557,37 +557,63 @@ export default function PrayerTimesView() {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Quick Switcher & Guide Ribbon */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-2xl bg-black/40 border border-white/10">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
+            <Clock size={14} className="text-amber-400" />
+            <span>Prayer Times & Live Athan Hub</span>
+          </div>
+          <span className="text-[11px] text-slate-400 hidden md:inline">
+            • Real-time countdown, GPS & Adhan Audio
+          </span>
+        </div>
+
+        <motion.button
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.96 }}
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent('app_navigate', { detail: { tab: 'prayers-guide' } }));
+          }}
+          className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white border border-white/10 text-xs font-black uppercase tracking-wider transition-all cursor-pointer w-full sm:w-auto group shadow-sm"
+          title="Open step-by-step 5 daily prayers breakdown and rak'ahs"
+        >
+          <BookOpen size={14} className="text-emerald-400 group-hover:scale-110 transition-transform" />
+          <span>5 Daily Prayers Step-by-Step Guide &rarr;</span>
+        </motion.button>
+      </div>
+
       {/* Jummah Special Section */}
       {new Date().getDay() === 5 && (
         <section className="animate-in fade-in zoom-in duration-700">
-           <div className="relative overflow-hidden rounded-[3.5rem] bg-gradient-to-br from-brand-primary/20 via-brand-depth to-brand-depth border border-brand-primary/20 p-10 md:p-16">
+           <div className="relative overflow-hidden rounded-3xl sm:rounded-[3.5rem] bg-gradient-to-br from-brand-primary/20 via-brand-depth to-brand-depth border border-brand-primary/20 p-5 sm:p-10 md:p-16">
               <div className="absolute top-0 right-0 w-64 h-64 bg-brand-primary/10 rounded-full blur-[100px] -mr-32 -mt-32" />
               <div className="absolute bottom-0 left-0 w-64 h-64 bg-brand-primary/5 rounded-full blur-[100px] -ml-32 -mb-32" />
               
-              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-                 <div className="space-y-8">
+              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 items-center">
+                 <div className="space-y-6 sm:space-y-8">
                     <div className="flex items-center gap-4">
-                       <span className="px-4 py-1.5 bg-brand-primary text-brand-depth rounded-full text-[10px] font-black uppercase tracking-widest">Friday Focus</span>
+                       <span className="px-4 py-1.5 bg-brand-primary text-brand-depth rounded-full text-[11px] font-black uppercase tracking-widest">Friday Focus</span>
                        <div className="h-px flex-1 bg-white/10" />
                     </div>
                     
-                    <div className="space-y-4">
-                       <h3 className="text-5xl font-black text-white tracking-tight leading-none">The Sacred<br/><span className="text-brand-primary">Friday (Jummah)</span></h3>
-                       <p className="text-slate-400 font-medium text-lg max-w-md">Today is the master of all days. A day of congregation, purification, and divine mercy.</p>
+                    <div className="space-y-3 sm:space-y-4">
+                       <h3 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-none">The Sacred<br/><span className="text-brand-primary">Friday (Jummah)</span></h3>
+                       <p className="text-slate-300 font-medium text-base sm:text-lg max-w-md">Today is the master of all days. A day of congregation, purification, and divine mercy.</p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                       <div className="p-6 bg-white/5 border border-white/5 rounded-3xl space-y-2">
-                          <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest">Main Prayer</p>
-                          <p className="text-2xl font-black text-white">Jummah Salat</p>
-                          <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Replaces Dhuhr</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                       <div className="p-4 sm:p-6 bg-white/5 border border-white/10 rounded-2xl sm:rounded-3xl space-y-1.5 sm:space-y-2">
+                          <p className="text-[11px] font-black text-brand-primary uppercase tracking-widest">Main Prayer</p>
+                          <p className="text-xl sm:text-2xl font-black text-white">Jummah Salat</p>
+                          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Replaces Dhuhr</p>
                        </div>
-                       <div className="p-6 bg-brand-primary/10 border border-brand-primary/20 rounded-3xl space-y-2">
-                          <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest">Timing</p>
-                          <p className="text-2xl font-black text-white">
+                       <div className="p-4 sm:p-6 bg-brand-primary/10 border border-brand-primary/20 rounded-2xl sm:rounded-3xl space-y-1.5 sm:space-y-2">
+                          <p className="text-[11px] font-black text-brand-primary uppercase tracking-widest">Timing</p>
+                          <p className="text-xl sm:text-2xl font-black text-white">
                             {prayerData.find(p => p.id === 'jummah')?.time || prayerData.find(p => p.id === 'dhuhr')?.time}
                           </p>
-                          <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Sermon & Prayer</p>
+                          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Sermon & Prayer</p>
                        </div>
                     </div>
                  </div>
@@ -627,7 +653,7 @@ export default function PrayerTimesView() {
       )}
 
       {/* Hero Stats with Dynamic Circular Progress Ring */}
-      <section className="relative min-h-[480px] md:min-h-[520px] rounded-[3.5rem] overflow-hidden group shadow-2xl border border-white/10 bg-brand-depth/60 flex items-center justify-center p-6 md:p-12">
+      <section className="relative min-h-[420px] sm:min-h-[480px] md:min-h-[520px] rounded-3xl sm:rounded-[3.5rem] overflow-hidden group shadow-2xl border border-white/10 bg-brand-depth/60 flex items-center justify-center p-4 sm:p-8 md:p-12">
         <img 
           src="https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&q=80&w=1200" 
           className="absolute inset-0 w-full h-full object-cover transition-transform duration-[3000ms] group-hover:scale-105 opacity-30 pointer-events-none"
@@ -639,9 +665,9 @@ export default function PrayerTimesView() {
           {/* Dynamic Progress Ring Widget */}
           <div className="relative flex items-center justify-center">
             {/* Ambient Background Aura */}
-            <div className="absolute w-72 h-72 md:w-80 md:h-80 bg-gradient-to-tr from-emerald-500/20 via-amber-500/20 to-brand-primary/25 rounded-full blur-3xl pointer-events-none animate-pulse" />
+            <div className="absolute w-60 h-60 sm:w-72 sm:h-72 md:w-80 md:h-80 bg-gradient-to-tr from-emerald-500/20 via-amber-500/20 to-brand-primary/25 rounded-full blur-3xl pointer-events-none animate-pulse" />
 
-            <svg className="w-72 h-72 md:w-84 md:h-84 -rotate-90 transform" viewBox="0 0 300 300">
+            <svg className="w-60 h-60 sm:w-72 sm:h-72 md:w-84 md:h-84 -rotate-90 transform" viewBox="0 0 300 300">
               <defs>
                 <linearGradient id="prayerDynamicRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor="#10b981" />
@@ -744,15 +770,15 @@ export default function PrayerTimesView() {
       </section>
 
       {/* Prayer Grid */}
-      <section className="space-y-8">
-        <div className="flex items-center justify-between px-4">
-          <h3 className="text-xl font-black text-white flex items-center gap-3">
-             <Calendar size={24} className="text-brand-primary" /> Daily Schedule
+      <section className="space-y-6 sm:space-y-8">
+        <div className="flex items-center justify-between px-1 sm:px-4">
+          <h3 className="text-lg sm:text-xl font-black text-white flex items-center gap-2.5 sm:gap-3">
+             <Calendar size={22} className="text-brand-primary shrink-0" /> Daily Schedule
           </h3>
-          <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest bg-white/5 px-4 py-2 rounded-xl">Today's Timings</span>
+          <span className="text-[11px] font-black text-slate-300 uppercase tracking-wider bg-white/5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl">Today's Timings</span>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-4 px-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4 px-0 sm:px-2">
           {loading ? (
             Array(6).fill(0).map((_, i) => (
               <div key={i} className="h-32 bg-white/5 rounded-3xl animate-pulse" />
@@ -762,23 +788,23 @@ export default function PrayerTimesView() {
               <motion.div
                 key={prayer.id}
                 whileHover={{ y: -5 }}
-                className={`p-6 rounded-[2.5rem] border text-center transition-all relative overflow-hidden ${
+                className={`p-4 sm:p-6 rounded-2xl sm:rounded-[2.5rem] border text-center transition-all relative overflow-hidden ${
                   nextPrayer?.id === prayer.id 
                   ? 'bg-gradient-to-b from-amber-500/15 via-emerald-500/10 to-brand-primary/10 border-amber-500/40 shadow-2xl shadow-amber-500/15' 
-                  : 'bg-white/5 border-white/5'
+                  : 'bg-white/5 border-white/10'
                 }`}
               >
                 {nextPrayer?.id === prayer.id && (
                   <div className="absolute -top-10 -right-10 w-24 h-24 bg-amber-400/20 rounded-full blur-xl pointer-events-none" />
                 )}
 
-                <div className="flex items-center justify-center gap-1.5 mb-3">
-                  <p className={`text-[10px] font-black uppercase tracking-widest ${nextPrayer?.id === prayer.id ? 'text-amber-300' : 'text-slate-500'}`}>
+                <div className="flex items-center justify-center gap-1.5 mb-2.5 sm:mb-3">
+                  <p className={`text-xs font-black uppercase tracking-widest ${nextPrayer?.id === prayer.id ? 'text-amber-300' : 'text-slate-400'}`}>
                     {prayer.name}
                   </p>
                 </div>
 
-                <p className="text-2xl font-black text-white font-mono">{prayer.time}</p>
+                <p className="text-xl sm:text-2xl font-black text-white font-mono">{prayer.time}</p>
                 
                 {nextPrayer?.id === prayer.id ? (
                   <div className="mt-3 flex flex-col items-center gap-1.5">

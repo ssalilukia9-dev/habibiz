@@ -432,15 +432,27 @@ export default function FiveDailyPrayersView({
 
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div className="space-y-3 max-w-3xl">
-            {onBack && (
+            <div className="flex items-center gap-2.5 flex-wrap mb-2">
+              {onBack && (
+                <button 
+                  onClick={onBack}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  <ArrowLeft size={14} />
+                  <span>Return to Sanctuary</span>
+                </button>
+              )}
+
               <button 
-                onClick={onBack}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer mb-2"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('app_navigate', { detail: { tab: 'prayer_times' } }));
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-sm active:scale-95"
               >
-                <ArrowLeft size={14} />
-                <span>Return to Sanctuary</span>
+                <Clock size={14} className="text-amber-400" />
+                <span>Live Prayer Times & Athan &rarr;</span>
               </button>
-            )}
+            </div>
 
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-black uppercase tracking-[0.25em]">
               <Sparkles size={14} />

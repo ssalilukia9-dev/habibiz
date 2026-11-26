@@ -90,13 +90,13 @@ export default function GlobalNavigationControls() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="fixed bottom-24 left-4 sm:left-6 z-40 flex items-center gap-2 pointer-events-auto"
+            className="fixed bottom-[86px] md:bottom-24 left-3 sm:left-6 z-40 flex items-center gap-2 pointer-events-auto"
           >
             {/* Primary Back Button */}
             {!isHome && (
               <button
                 onClick={handleGoBack}
-                className="group flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-black/80 hover:bg-black/95 text-white border border-amber-500/30 hover:border-amber-400 shadow-2xl backdrop-blur-xl transition-all duration-200 cursor-pointer active:scale-95 text-xs font-bold shadow-amber-500/10"
+                className="group flex items-center gap-2 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-2xl bg-black/85 hover:bg-black/95 text-white border border-amber-500/30 hover:border-amber-400 shadow-2xl backdrop-blur-xl transition-all duration-200 cursor-pointer active:scale-95 text-xs sm:text-sm font-bold shadow-amber-500/10"
                 title="Go back to previous screen (Esc)"
               >
                 <div className="w-6 h-6 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center group-hover:-translate-x-0.5 transition-transform">
@@ -122,7 +122,7 @@ export default function GlobalNavigationControls() {
             {isScrolled && (
               <button
                 onClick={scrollToTop}
-                className="p-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-black shadow-xl shadow-amber-500/25 transition-all cursor-pointer active:scale-95 flex items-center justify-center font-black"
+                className="min-h-[44px] min-w-[44px] p-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-black shadow-xl shadow-amber-500/25 transition-all cursor-pointer active:scale-95 flex items-center justify-center font-black"
                 title="Scroll smoothly back to top"
               >
                 <ChevronUp size={18} />

@@ -19,10 +19,12 @@ import {
   Ticket,
   AlertCircle,
   KeyRound,
-  Check
+  Check,
+  ExternalLink
 } from 'lucide-react';
 import { gatePassService } from '../services/gatePassService.ts';
 import CardPaymentGatewayModal from './CardPaymentGatewayModal';
+import { PAYMENT_LINKS } from '../config/paymentLinks';
 
 interface PremiumGatewayProps {
   onActivate: () => void;
@@ -270,7 +272,7 @@ export default function PremiumGateway({ onActivate, onClose, currentUser }: Pre
 
             {/* Tier Selectors */}
             <div className="space-y-2.5">
-              {/* VIP All-Access Monthly */}
+              {/* VIP All-Access 365 Days */}
               <div
                 onClick={() => setSelectedPlan('vip_monthly')}
                 className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-center justify-between ${
@@ -281,20 +283,20 @@ export default function PremiumGateway({ onActivate, onClose, currentUser }: Pre
               >
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-black text-white uppercase tracking-wider">VIP All-Access Pass</span>
+                    <span className="text-xs font-black text-white uppercase tracking-wider">VIP All-Access Pass (365 Days)</span>
                     <span className="px-2 py-0.5 rounded-full bg-amber-400 text-brand-depth text-[8px] font-black uppercase tracking-widest">
                       RECOMMENDED
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-300">+7,500 Hasanat Bonus • AI Tajweed & 4K Streams</p>
+                  <p className="text-[10px] text-slate-300">+7,500 Hasanat Bonus • AI Tajweed & 4K Streams • 365 Days VIP</p>
                 </div>
                 <div className="text-right">
                   <span className="text-base font-black text-amber-400 font-mono">$21.00</span>
-                  <span className="text-[8px] text-slate-400 block font-medium">/month</span>
+                  <span className="text-[8px] text-amber-300 block font-bold">/ 365 days</span>
                 </div>
               </div>
 
-              {/* Standard Monthly */}
+              {/* Standard Annual 365 Days */}
               <div
                 onClick={() => setSelectedPlan('monthly')}
                 className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
@@ -304,25 +306,25 @@ export default function PremiumGateway({ onActivate, onClose, currentUser }: Pre
                 }`}
               >
                 <div className="space-y-0.5">
-                  <span className="text-xs font-black text-white uppercase tracking-wider">Standard Sanctuary Pass</span>
-                  <p className="text-[10px] text-slate-400">Essential Ad-Free & Audio Library</p>
+                  <span className="text-xs font-black text-white uppercase tracking-wider">Standard Sanctuary Pass (365 Days)</span>
+                  <p className="text-[10px] text-slate-400">Essential Ad-Free & Audio Library • 365 Days Access</p>
                 </div>
                 <div className="text-right">
                   <span className="text-base font-black text-white font-mono">$3.00</span>
-                  <span className="text-[8px] text-slate-400 block font-medium">/month</span>
+                  <span className="text-[8px] text-slate-400 block font-medium">/ 365 days</span>
                 </div>
               </div>
             </div>
 
-            {/* Exclusive Card Payment Method Box */}
-            <div className="p-3.5 bg-gradient-to-r from-white/[0.04] to-amber-500/[0.03] border border-white/10 rounded-2xl space-y-2.5 text-xs">
+            {/* Official PayTrust Gateway Box */}
+            <div className="p-3.5 bg-gradient-to-r from-white/[0.04] to-amber-500/[0.03] border border-amber-500/20 rounded-2xl space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase text-slate-300 flex items-center gap-1.5">
-                  <CreditCard size={13} className="text-amber-400" />
-                  <span>Accepted Payment Method</span>
+                  <ShieldCheck size={13} className="text-emerald-400" />
+                  <span>Official Payment Gateway</span>
                 </span>
                 <span className="text-[9px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
-                  Card Only
+                  PayTrust Verified
                 </span>
               </div>
 
@@ -332,37 +334,47 @@ export default function PremiumGateway({ onActivate, onClose, currentUser }: Pre
               >
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-lg bg-amber-500/20 group-hover:bg-amber-400 group-hover:text-brand-depth border border-amber-500/40 flex items-center justify-center text-amber-400 transition-all">
-                    <CreditCard size={18} />
+                    <Zap size={18} />
                   </div>
                   <div>
-                    <p className="text-xs font-black text-white group-hover:text-amber-300 transition-colors">Credit / Debit Card Checkout</p>
-                    <p className="text-[10px] text-slate-400">Visa, MasterCard, American Express, Stripe Card</p>
+                    <p className="text-xs font-black text-white group-hover:text-amber-300 transition-colors">
+                      {selectedPlan === 'monthly' ? 'Pay $3.00 USD via PayTrust' : 'Pay $21.00 USD via PayTrust'}
+                    </p>
+                    <p className="text-[10px] text-slate-400 font-mono">paytrust.wrst.app • 256-Bit SSL</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="px-1.5 py-0.5 bg-white/10 text-white font-mono text-[9px] font-bold rounded">VISA</span>
-                  <span className="px-1.5 py-0.5 bg-white/10 text-white font-mono text-[9px] font-bold rounded">MC</span>
-                  <span className="px-1.5 py-0.5 bg-white/10 text-white font-mono text-[9px] font-bold rounded">AMEX</span>
+                  <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 font-mono text-[9px] font-bold rounded">OFFICIAL</span>
                 </div>
               </div>
 
               <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-white/5">
                 <span className="flex items-center gap-1">
-                  <ShieldCheck size={12} className="text-emerald-400" /> 256-Bit SSL Encrypted Card Processing
+                  <ShieldCheck size={12} className="text-emerald-400" /> 256-Bit SSL Encrypted Checkout
                 </span>
-                <span className="text-amber-400/90 font-medium">Instant Activation</span>
+                <span className="text-amber-400/90 font-medium">Automatic Activation</span>
               </div>
             </div>
           </div>
 
           <div className="space-y-2 pt-1">
+            <a 
+              href={selectedPlan === 'monthly' ? PAYMENT_LINKS.standard.url : PAYMENT_LINKS.vip.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <ExternalLink size={16} />
+              <span>Proceed to PayTrust ({selectedPlan === 'monthly' ? '$3.00' : '$21.00'} USD)</span>
+              <ArrowRight size={16} />
+            </a>
+
             <button 
               onClick={() => setShowCardModal(true)}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white font-medium text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer border border-white/10"
             >
-              <Crown size={16} />
-              <span>Checkout with Visa / Mastercard</span>
-              <ArrowRight size={16} />
+              <Sparkles size={14} className="text-amber-400" />
+              <span>Already Paid? Confirm & Activate Pass</span>
             </button>
             <p className="text-[9px] text-center text-slate-500 uppercase font-bold tracking-widest">
               Instant Cloud Sync • 100% Secure • Sacred Devotion

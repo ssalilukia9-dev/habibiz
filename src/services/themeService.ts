@@ -626,13 +626,15 @@ export class ThemeService {
     localStorage.setItem('sanctuary_font_size', size);
     document.documentElement.setAttribute('data-font-size', size);
 
-    const scaleMap: Record<string, string> = {
-      compact: '14.5px',
-      standard: '16px',
-      comfort: '17.5px',
-      grand: '19px'
+    const scaleMap: Record<string, { px: string; factor: string }> = {
+      compact: { px: '15px', factor: '0.94' },
+      standard: { px: '16px', factor: '1' },
+      comfort: { px: '18px', factor: '1.125' },
+      grand: { px: '20px', factor: '1.25' }
     };
-    document.documentElement.style.fontSize = scaleMap[size] || '16px';
+    const chosen = scaleMap[size] || scaleMap.standard;
+    document.documentElement.style.fontSize = chosen.px;
+    document.documentElement.style.setProperty('--app-content-scale', chosen.factor);
 
     window.dispatchEvent(new CustomEvent('font_size_changed', { 
       detail: { fontSize: size } 

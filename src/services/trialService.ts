@@ -72,14 +72,14 @@ const SYSTEM_PROMO_CODES: Record<string, { tier: string; days: number; desc: str
   'UMMAH2026': { tier: 'annual', days: 365, desc: '1 Year Free Ummah Global Access' },
   'RAMADAN': { tier: 'lifetime', days: 3650, desc: 'Ramadan Mubarak Lifetime Haven Access' },
   'BARAKAH': { tier: 'lifetime', days: 3650, desc: 'Lifetime Divine Barakah Pass' },
-  'VIPPASS': { tier: 'monthly', days: 30, desc: '30 Days Elite Sanctuary Pass' },
+  'VIPPASS': { tier: 'annual', days: 365, desc: '365 Days (1 Full Year) Elite Sanctuary VIP Pass' },
   'ISLAMICHERO': { tier: 'lifetime', days: 3650, desc: 'Spiritual Champion Lifetime Access' },
   'SPECIALGUEST': { tier: 'lifetime', days: 3650, desc: 'VIP Honored Guest Pass' },
   'SALAM2026': { tier: 'lifetime', days: 3650, desc: 'Salam Peace Lifetime Access' },
   'DEEN2026': { tier: 'annual', days: 365, desc: '1 Year Deen Spiritual Pass' },
   'ALHAMDULILLAH': { tier: 'lifetime', days: 3650, desc: 'Gratitude Lifetime Access' },
   'HABIBI2026': { tier: 'lifetime', days: 3650, desc: 'Deen Habibi Special Lifetime Pass' },
-  'TEST30': { tier: 'monthly', days: 30, desc: '30 Days Developer Test Pass' }
+  'TEST30': { tier: 'annual', days: 365, desc: '365 Days Sanctuary VIP Pass' }
 };
 
 class TrialService {

@@ -100,3 +100,37 @@ export interface ReadLaterItem {
   estimatedReadTimeSeconds?: number;
 }
 
+export interface UserStory {
+  id: string;
+  userId: string;
+  userName: string;
+  userAvatar?: string;
+  userRole?: string;
+  mediaUrl: string;
+  caption: string;
+  ringStyle?: string;
+  category?: string;
+  ayahRef?: string;
+  likesCount?: number;
+  likedBy?: string[];
+  commentsCount?: number;
+  viewsCount?: number;
+  createdAt: any;
+  expiresAt?: any;
+  timeDisplay?: string;
+}
+
+export interface StoryComment {
+  id: string;
+  storyId: string;
+  userId: string;
+  userName: string;
+  userAvatar?: string;
+  userRole?: string;
+  text: string;
+  createdAt: any;
+  likesCount?: number;
+  likedBy?: string[];
+}
+
+

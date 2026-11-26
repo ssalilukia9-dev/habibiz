@@ -29,51 +29,51 @@ export default function BookmarksView({ bookmarks, onRemoveBookmark, onNavigate 
           onClick={() => onNavigate('quran')}
           className="bg-brand-primary text-brand-depth px-10 py-4 rounded-2xl font-bold shadow-xl shadow-brand-primary/40 hover:bg-brand-secondary transition-all active:scale-95"
         >
-          Explore Al-Mushaf
+          Read Holy Quran
         </button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-8 sm:space-y-12">
       <header>
-        <h2 className="text-4xl font-bold text-white tracking-tight">Curated Wisdom</h2>
-        <p className="text-brand-primary font-medium tracking-wide">Your collection of reflections and bookmarks</p>
+        <h2 className="text-2xl sm:text-4xl font-bold text-white tracking-tight">Curated Wisdom</h2>
+        <p className="text-sm sm:text-base text-brand-primary font-medium tracking-wide">Your collection of reflections and bookmarks</p>
       </header>
 
-      <div className="grid grid-cols-1 gap-8">
+      <div className="grid grid-cols-1 gap-5 sm:gap-8">
         {bookmarks.map((bookmark) => (
           <motion.div 
             key={bookmark.number}
             layout
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="p-10 bg-white/5 rounded-[3rem] border border-white/5 hover:border-brand-primary/30 transition-all relative overflow-hidden group shadow-2xl shadow-black/20"
+            className="p-5 sm:p-8 md:p-10 bg-white/5 rounded-2xl sm:rounded-[2.5rem] border border-white/10 hover:border-brand-primary/30 transition-all relative overflow-hidden group shadow-2xl shadow-black/20"
           >
-             <div className="flex items-start justify-between mb-8">
-                <div className="flex items-center gap-4">
-                   <div className="w-12 h-12 bg-brand-primary/10 rounded-2xl flex items-center justify-center text-brand-primary border border-brand-primary/20">
-                      <Bookmark size={22} fill="currentColor" />
+             <div className="flex items-start justify-between gap-3 mb-5 sm:mb-8">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                   <div className="w-11 h-11 sm:w-12 sm:h-12 bg-brand-primary/10 rounded-2xl flex items-center justify-center text-brand-primary border border-brand-primary/20 shrink-0">
+                      <Bookmark size={20} fill="currentColor" />
                    </div>
-                   <div>
-                      <h4 className="font-bold text-slate-200">
+                   <div className="min-w-0">
+                      <h4 className="font-bold text-slate-200 text-sm sm:text-base truncate">
                         {getSurahName((bookmark as any).surahNumber)} • Verse {bookmark.numberInSurah}
                       </h4>
-                      <p className="text-[10px] text-brand-primary/60 uppercase tracking-[0.2em] font-bold">Ayah #{bookmark.number}</p>
+                      <p className="text-[11px] text-brand-primary/70 uppercase tracking-widest font-bold">Ayah #{bookmark.number}</p>
                    </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                    <button 
                      onClick={() => onNavigate('resources', { resId: 'quran', surahNumber: (bookmark as any).surahNumber })}
-                     className="p-3 text-brand-primary hover:bg-brand-primary/10 rounded-full transition-all"
+                     className="min-w-[44px] min-h-[44px] p-2.5 text-brand-primary hover:bg-brand-primary/10 rounded-full transition-all flex items-center justify-center"
                      title="Read in Context"
                    >
                       <ArrowRight size={20} />
                    </button>
                    <button 
                      onClick={() => onRemoveBookmark(bookmark)}
-                     className="p-3 text-slate-500 hover:text-red-400 hover:bg-red-500/5 rounded-full transition-all"
+                     className="min-w-[44px] min-h-[44px] p-2.5 text-slate-400 hover:text-red-400 hover:bg-red-500/5 rounded-full transition-all flex items-center justify-center"
                      title="Remove Bookmark"
                    >
                       <Trash2 size={20} />
@@ -81,15 +81,15 @@ export default function BookmarksView({ bookmarks, onRemoveBookmark, onNavigate 
                 </div>
              </div>
 
-             <p className="arabic-text text-4xl text-right mb-8 leading-relaxed text-brand-primary drop-shadow-[0_0_10px_rgba(212,175,55,0.1)]">
+             <p className="arabic-text text-2xl sm:text-4xl text-right mb-5 sm:mb-8 leading-relaxed text-brand-primary drop-shadow-[0_0_10px_rgba(212,175,55,0.1)]" dir="rtl">
                 {bookmark.text}
              </p>
-             <p className="text-slate-400 italic text-lg leading-relaxed font-light">
+             <p className="text-slate-300 italic text-base sm:text-lg leading-relaxed font-light">
                 "{bookmark.translation}"
              </p>
 
-             <div className="flex items-center justify-between mt-10 pt-8 border-t border-white/5">
-                <p className="text-[11px] text-slate-500 font-bold uppercase tracking-widest">Added to Sanctuary</p>
+             <div className="flex items-center justify-between mt-6 sm:mt-10 pt-5 sm:pt-8 border-t border-white/10">
+                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Added to Sanctuary</p>
                 <div className="flex gap-4">
                   {/* Share button or other actions */}
                 </div>

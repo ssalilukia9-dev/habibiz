@@ -20,24 +20,7 @@ import {
   Languages,
   Coffee,
   Heart,
-  Users,
-  Compass,
-  Utensils,
-  Home,
-  CloudRain,
-  TrendingUp,
-  GraduationCap,
-  Eye,
-  BookOpen,
-  ShieldCheck,
-  Bookmark,
-  Sunrise,
-  Droplets,
-  Car,
-  DollarSign,
-  Baby,
-  Activity,
-  SmilePlus
+  Users
 } from 'lucide-react';
 import { 
   doc, 
@@ -78,24 +61,7 @@ const iconMap: Record<string, any> = {
   Award,
   Sparkles,
   Heart,
-  Users,
-  Compass,
-  Utensils,
-  Home,
-  CloudRain,
-  TrendingUp,
-  GraduationCap,
-  Eye,
-  BookOpen,
-  ShieldCheck,
-  Bookmark,
-  Sunrise,
-  Droplets,
-  Car,
-  DollarSign,
-  Baby,
-  Activity,
-  SmilePlus
+  Users
 };
 
 const ADHKAR: DhikrCategory[] = ALL_ADHKAR_CATEGORIES.map(cat => ({
@@ -392,22 +358,22 @@ export default function AdhkarView({
             </button>
 
             {/* Font Size Pills */}
-            <div className="flex items-center bg-white/5 border border-white/10 rounded-xl p-0.5 text-[11px] font-bold text-slate-400">
+            <div className="flex items-center bg-white/5 border border-white/10 rounded-xl p-0.5 text-xs font-bold text-slate-300">
               <button 
                 onClick={() => setFontSizeScale('sm')} 
-                className={`px-2 py-1 rounded-lg transition-colors ${fontSizeScale === 'sm' ? 'bg-brand-primary text-white' : 'hover:text-white'}`}
+                className={`min-h-[36px] min-w-[36px] px-2.5 py-1 rounded-lg transition-colors ${fontSizeScale === 'sm' ? 'bg-brand-primary text-white' : 'hover:text-white'}`}
               >
                 A-
               </button>
               <button 
                 onClick={() => setFontSizeScale('md')} 
-                className={`px-2 py-1 rounded-lg transition-colors ${fontSizeScale === 'md' ? 'bg-brand-primary text-white' : 'hover:text-white'}`}
+                className={`min-h-[36px] min-w-[36px] px-2.5 py-1 rounded-lg transition-colors ${fontSizeScale === 'md' ? 'bg-brand-primary text-white' : 'hover:text-white'}`}
               >
                 A
               </button>
               <button 
                 onClick={() => setFontSizeScale('lg')} 
-                className={`px-2 py-1 rounded-lg transition-colors ${fontSizeScale === 'lg' ? 'bg-brand-primary text-white' : 'hover:text-white'}`}
+                className={`min-h-[36px] min-w-[36px] px-2.5 py-1 rounded-lg transition-colors ${fontSizeScale === 'lg' ? 'bg-brand-primary text-white' : 'hover:text-white'}`}
               >
                 A+
               </button>
@@ -514,7 +480,7 @@ export default function AdhkarView({
 
                       return (
                         <motion.div
-                          key={dhikr.id}
+                          key={`${cat.id}-${dhikr.id}`}
                           layout
                           className={`relative p-5 sm:p-6 rounded-3xl border text-left transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-lg ${
                             isComplete 

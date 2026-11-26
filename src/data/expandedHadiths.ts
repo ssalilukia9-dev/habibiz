@@ -859,6 +859,160 @@ export const EXPANDED_HADITH_COLLECTION: HadithEntry[] = [
         narrator: "Ubaydullah bin Mihsan (RA)",
         collection: "Jami` at-Tirmidhi (2346)",
         topic: "True Wealth & Contentment"
+      },
+      {
+        ar: "أَقْرَبُ مَا يَكُونُ الْعَبْدُ مِنْ رَبِّهِ وَهُوَ سَاجِدٌ فَأَكْثِرُوا الدُّعَاءَ",
+        en: "The closest a servant comes to his Lord is while he is in prostration (Sujud), so make abundant supplication.",
+        narrator: "Abu Hurairah (RA)",
+        collection: "Sahih Muslim (482)",
+        topic: "Supplication in Sujud"
+      },
+      {
+        ar: "الدُّعَاءُ هُوَ الْعِبَادَةُ",
+        en: "Supplication (Dua) is the very essence of worship.",
+        narrator: "An-Nu'man bin Bashir (RA)",
+        collection: "Sunan Abi Dawud (1479)",
+        topic: "Virtues of Supplication"
+      },
+      {
+        ar: "طَلَبُ الْعِلْمِ فَرِيضَةٌ عَلَى كُلِّ مُسْلِمٍ",
+        en: "Seeking sacred knowledge is an obligation upon every Muslim.",
+        narrator: "Anas bin Malik (RA)",
+        collection: "Sunan Ibn Majah (224)",
+        topic: "Virtue of Seeking Knowledge"
+      },
+      {
+        ar: "مَنْ صَلَّى عَلَيَّ صَلاةً صَلَّى اللَّهُ عَلَيْهِ بِهَا عَشْرًا",
+        en: "Whoever sends blessings upon me once, Allah will send blessings upon him tenfold.",
+        narrator: "Abu Hurairah (RA)",
+        collection: "Sahih Muslim (408)",
+        topic: "Sending Salawat on the Prophet ﷺ"
+      },
+      {
+        ar: "الصَّدَقَةُ تُطْفِئُ الْخَطِيئَةَ كَمَا يُطْفِئُ الْمَاءُ النَّارَ",
+        en: "Charity extinguishes sins just as water extinguishes fire.",
+        narrator: "Mu'adh bin Jabal (RA)",
+        collection: "Jami` at-Tirmidhi (614)",
+        topic: "Virtues of Voluntary Charity"
+      },
+      {
+        ar: "اتَّقِ اللَّهَ حَيْثُمَا كُنْتَ، وَأَتْبِعِ السَّيِّئَةَ الْحَسَنَةَ تَمْحُهَا، وَخَالِقِ النَّاسَ بِخُلُقٍ حَسَنٍ",
+        en: "Fear Allah wherever you are, follow up a bad deed with a good one and it will wipe it out, and behave toward people with noble character.",
+        narrator: "Abu Dharr & Mu'adh (RA)",
+        collection: "Jami` at-Tirmidhi (1987)",
+        topic: "Taqwa & Beautiful Character"
+      },
+      {
+        ar: "مَنْ لَزِمَ الاسْتِغْفَارَ جَعَلَ اللَّهُ لَهُ مِنْ كُلِّ ضِيقٍ مَخْرَجًا ، وَمِنْ كُلِّ هَمٍّ فَرَجًا ، وَرَزَقَهُ مِنْ حَيْثُ لا يَحْتَسِبُ",
+        en: "Whoever is constant in seeking forgiveness (Istighfar), Allah will make for him from every distress a way out, and from every anxiety a relief, and will provide for him from where he does not expect.",
+        narrator: "Abdullah ibn Abbas (RA)",
+        collection: "Sunan Abi Dawud (1518)",
+        topic: "Power of Istighfar & Abundant Rizq"
+      },
+      {
+        ar: "مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ ، وَمَا زَادَ اللَّهُ عَبْدًا بِعَفْوٍ إِلاَّ عِزًّا ، وَمَا تَوَاضَعَ أَحَدٌ لِلَّهِ إِلاَّ رَفَعَهُ اللَّهُ",
+        en: "Charity does not decrease wealth, no one forgives another except that Allah increases him in honor, and no one humbles himself for the sake of Allah except that Allah elevates him.",
+        narrator: "Abu Hurairah (RA)",
+        collection: "Sahih Muslim (2588)",
+        topic: "Generosity, Forgiveness & Humility"
+      },
+      {
+        ar: "إِنَّمَا الصَّبْرُ عِنْدَ الصَّدْمَةِ الأُولَى",
+        en: "True patience is that which is shown at the initial strike of calamity.",
+        narrator: "Anas bin Malik (RA)",
+        collection: "Sahih Bukhari (1283)",
+        topic: "Patience (Sabr) in Trials"
+      },
+      {
+        ar: "مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الْجَنَّةِ",
+        en: "Whoever travels a path in pursuit of knowledge, Allah will facilitate for him a path to Paradise.",
+        narrator: "Abu Hurairah (RA)",
+        collection: "Sahih Muslim (2699)",
+        topic: "Path of Knowledge to Jannah"
+      },
+      {
+        ar: "خَيْرُ النَّاسِ أَنْفَعُهُمْ لِلنَّاسِ",
+        en: "The best of people are those who bring the greatest benefit to others.",
+        narrator: "Jabir bin Abdullah (RA)",
+        collection: "Al-Mu'jam Al-Awsat (5787)",
+        topic: "Serving Humanity & Community"
+      },
+      {
+        ar: "مَنْ قَرَأَ حَرْفًا مِنْ كِتَابِ اللَّهِ فَلَهُ بِهِ حَسَنَةٌ ، وَالْحَسَنَةُ بِعَشْرِ أَمْثَالِهَا",
+        en: "Whoever recites a single letter from the Book of Allah will receive a good deed (Hasanah), and the good deed is multiplied by tenfold.",
+        narrator: "Abdullah ibn Mas'ud (RA)",
+        collection: "Jami` at-Tirmidhi (2910)",
+        topic: "Rewards of Quranic Recitation"
+      },
+      {
+        ar: "يَا غُلامُ سَمِّ اللَّهَ ، وَكُلْ بِيَمِينِكَ ، وَكُلْ مِمَّا يَلِيكَ",
+        en: "O young boy, mention the Name of Allah (say Bismillah), eat with your right hand, and eat from what is in front of you.",
+        narrator: "Umar bin Abi Salama (RA)",
+        collection: "Sahih Bukhari (5376)",
+        topic: "Etiquette of Eating & Gratitude"
+      },
+      {
+        ar: "مَنْ كَانَ آخِرُ كَلامِهِ لا إِلَهَ إِلاَّ اللَّهُ دَخَلَ الْجَنَّةَ",
+        en: "He whose last words in this world are 'La ilaha illallah' (There is no god but Allah) will enter Paradise.",
+        narrator: "Mu'adh bin Jabal (RA)",
+        collection: "Sunan Abi Dawud (3116)",
+        topic: "The Ultimate Kalimah of Tawheed"
+      },
+      {
+        ar: "لا تَحْقِرَنَّ مِنَ الْمَعْرُوفِ شَيْئًا وَلَوْ أَنْ تَلْقَى أَخَاكَ بِوَجْهٍ طَلْقٍ",
+        en: "Do not regard any good deed as insignificant, even meeting your brother with a cheerful, smiling face.",
+        narrator: "Abu Dharr (RA)",
+        collection: "Sahih Muslim (2626)",
+        topic: "Kindness & Smiling as Charity"
+      },
+      {
+        ar: "تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ",
+        en: "Your smile in the face of your brother is a charitable deed for you.",
+        narrator: "Abu Dharr (RA)",
+        collection: "Jami` at-Tirmidhi (1956)",
+        topic: "Spreading Joy & Positivity"
+      },
+      {
+        ar: "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى",
+        en: "O Allah, I ask You for guidance, piety, chastity, and self-sufficiency (spiritual and worldly contentment).",
+        narrator: "Abdullah ibn Mas'ud (RA)",
+        collection: "Sahih Muslim (2721)",
+        topic: "Prophetic Dua for Guidance & Wealth"
+      },
+      {
+        ar: "مَا مَلأَ آدَمِيٌّ وِعَاءً شَرًّا مِنْ بَطْنٍ ، بِحَسْبِ ابْنِ آدَمَ أُكُلاتٌ يُقِمْنَ صُلْبَهُ",
+        en: "A human being fills no vessel worse than his stomach. A few morsels to keep his back upright are sufficient for him.",
+        narrator: "Al-Miqdam bin Ma'dikarib (RA)",
+        collection: "Jami` at-Tirmidhi (2380)",
+        topic: "Moderation in Food & Health"
+      },
+      {
+        ar: "إِنَّ اللَّهَ يُحِبُّ إِذَا عَمِلَ أَحَدُكُمْ عَمَلا أَنْ يُتْقِنَهُ",
+        en: "Verily Allah loves that when one of you undertakes any work, he performs it with excellence (Itqan).",
+        narrator: "Aisha (RA)",
+        collection: "Shu'ab al-Iman (4929)",
+        topic: "Mastery, Work Ethic & Excellence"
+      },
+      {
+        ar: "مَنْ صَامَ رَمَضَانَ إِيمَانًا وَاحْتِسَابًا غُفِرَ لَهُ مَا تَقَدَّمَ مِنْ ذَنْبِهِ",
+        en: "Whoever fasts during the month of Ramadan with sincere faith and seeking reward from Allah, all his past sins will be forgiven.",
+        narrator: "Abu Hurairah (RA)",
+        collection: "Sahih Bukhari (38)",
+        topic: "Virtues of Ramadan Fasting"
+      },
+      {
+        ar: "مَنْ قَامَ لَيْلَةَ الْقَدْرِ إِيمَانًا وَاحْتِسَابًا غُفِرَ لَهُ مَا تَقَدَّمَ مِنْ ذَنْبِهِ",
+        en: "Whoever stands in prayer on Laylat al-Qadr (Night of Decree) with sincere faith and seeking reward, all his past sins will be forgiven.",
+        narrator: "Abu Hurairah (RA)",
+        collection: "Sahih Bukhari (1901)",
+        topic: "Virtues of Laylat al-Qadr"
+      },
+      {
+        ar: "الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ مِنْ لِسَانِهِ وَيَدِهِ",
+        en: "The true Muslim is the one from whose tongue and hands other Muslims are safe.",
+        narrator: "Abdullah bin Amr (RA)",
+        collection: "Sahih Bukhari (10)",
+        topic: "Safeguarding Speech & Peace"
       }
     ];
 

@@ -131,6 +131,10 @@ export default function ResourcesView({
     'qibla',
     'prayer_times',
     'prayers',
+    'athan',
+    'adhan',
+    'prayertimes',
+    'prayer-times',
     'five_prayers',
     'prayers_guide',
     'tasbih',
@@ -196,8 +200,12 @@ export default function ResourcesView({
   };
 
   useEffect(() => {
-    const target = initialResId || location.state?.activeRes;
-    if (target) {
+    const rawTarget = initialResId || location.state?.activeRes;
+    if (rawTarget) {
+      let target = rawTarget;
+      if (rawTarget === 'prayers' || rawTarget === 'prayer_times' || rawTarget === 'prayer-times' || rawTarget === 'prayertimes' || rawTarget === 'athan' || rawTarget === 'adhan') {
+        target = 'prayer_times';
+      }
       if (!isPremium && !FREE_RESOURCE_IDS.includes(target)) {
         setLockedFeatureModal(target);
         setActiveRes(null);
@@ -308,8 +316,10 @@ export default function ResourcesView({
       setActiveRes('khatam');
     } else if (id === 'five_pillars' || id === 'pillars') {
       navigate('/pillars');
-    } else if (id === 'five_prayers' || id === 'prayers' || id === 'prayers_guide') {
-      navigate('/prayers');
+    } else if (id === 'five_prayers' || id === 'prayers_guide') {
+      setActiveRes('five_prayers');
+    } else if (id === 'prayer_times' || id === 'prayers' || id === 'athan' || id === 'adhan' || id === 'prayer-times') {
+      setActiveRes('prayer_times');
     } else if (id === 'activity' || id === 'notifications') {
       setActiveRes('activity' as any);
     } else if (id === 'tasbih') {
@@ -323,22 +333,22 @@ export default function ResourcesView({
     <div className="space-y-12 min-h-screen pb-32">
       {/* Header */}
       {!selectedSurah && (
-        <div className="flex items-center justify-between px-4 pt-6">
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-0 sm:px-4 pt-2 sm:pt-6">
+          <div className="flex flex-col gap-1 min-w-0">
+            <div className="flex items-center gap-3 sm:gap-4">
               {activeRes && (
                 <button 
                   onClick={() => { setActiveRes(null); onSelectSurah(null); }}
-                  className="w-12 h-12 bg-white/5 border border-white/10 text-white rounded-2xl flex items-center justify-center hover:bg-white/10 hover:border-brand-primary/30 transition-all group"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 sm:w-12 sm:h-12 bg-white/5 border border-white/10 text-white rounded-2xl flex items-center justify-center hover:bg-white/10 hover:border-brand-primary/30 transition-all group shrink-0"
                 >
                   <ChevronLeft size={24} className="group-hover:-translate-x-1 transition-transform" />
                 </button>
               )}
-              <div className="space-y-1">
-                <h1 className="text-4xl font-black text-white tracking-tight text-nowrap">
+              <div className="space-y-1 min-w-0">
+                <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight break-words">
                   {activeRes === 'feed' ? 'NoorTalk Community Feed' : (activeRes ? activeRes.charAt(0).toUpperCase() + activeRes.slice(1).replace('_', ' ') : 'The Conservatory')}
                 </h1>
-                <p className="text-slate-500 font-medium text-sm tracking-wide">
+                <p className="text-slate-400 font-medium text-xs sm:text-sm tracking-wide">
                   {activeRes === 'feed' ? 'Share how you feel, life stories, reflections & connect with the Ummah' : (activeRes ? 'Exploring sacred knowledge' : 'Curated spiritual instruments & knowledge')}
                 </p>
               </div>
@@ -378,7 +388,7 @@ export default function ResourcesView({
       )}
 
       {/* Main Content Area */}
-      <div className="px-4 min-h-[70vh]">
+      <div className="px-0 sm:px-4 min-h-[70vh]">
          <AnimatePresence mode="popLayout" initial={false}>
             {!activeRes ? (
               <motion.div 
@@ -417,7 +427,7 @@ export default function ResourcesView({
                             whileHover={{ scale: 1.01 }}
                             whileTap={{ scale: 0.98 }}
                             onClick={() => handleCardClick(filteredCards[0].id, filteredCards[0].title)}
-                            className="md:col-span-8 relative h-80 rounded-[3rem] overflow-hidden group shadow-2xl border border-white/5 bg-brand-depth/40"
+                            className="md:col-span-8 relative min-h-[260px] h-64 sm:h-80 rounded-3xl sm:rounded-[3rem] overflow-hidden group shadow-2xl border border-white/5 bg-brand-depth/40"
                           >
                             <img 
                               src={filteredCards[0].image} 
@@ -427,37 +437,38 @@ export default function ResourcesView({
                                 (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1591146200259-8692697a5a8f?auto=format&fit=crop&q=80&w=800';
                               }}
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-transparent" />
                             
                             {isCardLocked && (
-                              <div className="absolute top-6 right-6 px-4 py-2 bg-black/80 backdrop-blur-md rounded-2xl border border-amber-500/40 flex items-center gap-2 text-amber-400 z-10 shadow-xl">
+                              <div className="absolute top-4 right-4 sm:top-6 sm:right-6 px-3.5 py-1.5 sm:px-4 sm:py-2 bg-black/80 backdrop-blur-md rounded-2xl border border-amber-500/40 flex items-center gap-2 text-amber-400 z-10 shadow-xl">
                                 <Lock size={14} />
-                                <span className="text-[10px] font-black uppercase tracking-widest">Premium</span>
+                                <span className="text-[11px] font-black uppercase tracking-widest">Premium</span>
                               </div>
                             )}
 
-                            <span className="absolute inset-x-12 bottom-12 flex flex-col md:flex-row items-end justify-between gap-8 text-left">
-                              <span className="space-y-4">
-                                <span className="w-20 h-20 bg-brand-primary rounded-[2.5rem] flex items-center justify-center text-brand-depth shadow-2xl shadow-brand-primary/20">
-                                  <Icon size={40} />
+                            <span className="absolute inset-x-5 bottom-5 sm:inset-x-10 sm:bottom-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6 text-left">
+                              <span className="space-y-2.5 sm:space-y-4">
+                                <span className="w-12 h-12 sm:w-16 sm:h-16 bg-brand-primary rounded-2xl sm:rounded-[2rem] flex items-center justify-center text-brand-depth shadow-2xl shadow-brand-primary/20">
+                                  <Icon size={26} className="sm:hidden" />
+                                  <Icon size={34} className="hidden sm:block" />
                                 </span>
                                 <span className="block space-y-1">
-                                  <h4 className="text-5xl font-black text-white italic tracking-tighter leading-none mb-1">{filteredCards[0].title}</h4>
-                                  <p className="text-slate-300 font-bold uppercase text-[10px] tracking-widest">{filteredCards[0].id === 'hajj_umrah' ? 'Coordinate the sacred steps' : `Explore the ${filteredCards[0].title.toLowerCase()}`}</p>
+                                  <h4 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white italic tracking-tighter leading-tight">{filteredCards[0].title}</h4>
+                                  <p className="text-slate-300 font-bold uppercase text-[11px] tracking-widest">{filteredCards[0].id === 'hajj_umrah' ? 'Coordinate the sacred steps' : `Explore the ${filteredCards[0].title.toLowerCase()}`}</p>
                                 </span>
                               </span>
-                              <span className="px-10 py-5 bg-white text-black font-black rounded-[2rem] text-xs uppercase tracking-widest shadow-2xl hover:bg-brand-primary transition-colors flex items-center gap-4">
-                                {isCardLocked ? 'Unlock Module' : 'Open Module'} <ArrowRight size={18} />
+                              <span className="self-start sm:self-end px-5 py-3 sm:px-8 sm:py-4 bg-white text-black font-black rounded-2xl sm:rounded-[2rem] text-xs uppercase tracking-widest shadow-2xl hover:bg-brand-primary transition-colors flex items-center gap-3 shrink-0">
+                                {isCardLocked ? 'Unlock Module' : 'Open Module'} <ArrowRight size={16} />
                               </span>
                             </span>
 
-                            <ChevronRight className="absolute bottom-10 right-10 text-brand-primary opacity-0 group-hover:opacity-100 transition-all transform group-hover:translate-x-2" size={32} />
+                            <ChevronRight className="absolute bottom-10 right-10 text-brand-primary opacity-0 group-hover:opacity-100 transition-all transform group-hover:translate-x-2 hidden sm:block" size={32} />
                           </motion.button>
                         );
                       })()}
 
                       {/* Side Grid for others in category */}
-                      <div className="md:col-span-4 grid grid-cols-2 gap-4">
+                      <div className="md:col-span-4 grid grid-cols-2 gap-3 sm:gap-4">
                         {filteredCards.slice(1, 5).map((card) => {
                           const CardIcon = card.icon;
                           const isSideCardLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
@@ -468,7 +479,7 @@ export default function ResourcesView({
                               whileHover={{ scale: 1.05 }}
                               whileTap={{ scale: 0.95 }}
                               onClick={() => handleCardClick(card.id, card.title)}
-                              className="relative aspect-square rounded-[2rem] overflow-hidden group border border-white/5 shadow-xl bg-brand-depth/40"
+                              className="relative aspect-square min-h-[120px] rounded-2xl sm:rounded-[2rem] overflow-hidden group border border-white/10 shadow-xl bg-brand-depth/40"
                             >
                               <img 
                                 src={card.image} 
@@ -481,11 +492,11 @@ export default function ResourcesView({
                               <span className="absolute inset-0 bg-brand-depth/40 group-hover:bg-transparent transition-colors" />
                               <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
                               
-                              <span className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center space-y-3">
+                              <span className="absolute inset-0 flex flex-col items-center justify-center p-3 sm:p-4 text-center space-y-2.5">
                                 <span className="w-10 h-10 bg-white/10 backdrop-blur-xl rounded-xl flex items-center justify-center border border-white/10 group-hover:scale-110 transition-transform">
                                   <CardIcon size={18} className="text-white" />
                                 </span>
-                                <span className="block text-[10px] font-black text-white uppercase tracking-widest">{card.title}</span>
+                                <span className="block text-[11px] sm:text-xs font-black text-white uppercase tracking-wider leading-tight">{card.title}</span>
                               </span>
                               
                               {isSideCardLocked ? (
@@ -505,7 +516,7 @@ export default function ResourcesView({
 
                     {/* Remaining items as a clean list for this category */}
                     {filteredCards.length > 5 && (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
                          {filteredCards.slice(5).map((card) => {
                            const ListIcon = card.icon;
                            const isListLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
@@ -515,15 +526,15 @@ export default function ResourcesView({
                                whileHover={{ scale: 1.02 }}
                                whileTap={{ scale: 0.98 }}
                                onClick={() => handleCardClick(card.id, card.title)}
-                               className="flex items-center gap-4 p-4 bg-white/[0.02] border border-white/5 rounded-2xl hover:bg-white/5 hover:border-brand-primary/30 transition-all group"
+                               className="min-h-[56px] flex items-center gap-3.5 p-3.5 sm:p-4 bg-white/[0.03] border border-white/10 rounded-2xl hover:bg-white/5 hover:border-brand-primary/30 transition-all group text-left"
                              >
-                                <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-slate-500 group-hover:text-brand-primary transition-colors">
+                                <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-slate-300 group-hover:text-brand-primary transition-colors shrink-0">
                                   <ListIcon size={18} />
                                 </div>
-                                <span className="text-[10px] font-bold text-white uppercase tracking-widest">{card.title}</span>
+                                <span className="text-xs font-bold text-white uppercase tracking-wider">{card.title}</span>
                                 {isListLocked && (
-                                  <div className="ml-auto text-amber-400 p-1">
-                                    <Lock size={12} />
+                                  <div className="ml-auto text-amber-400 p-1 shrink-0">
+                                    <Lock size={14} />
                                   </div>
                                 )}
                              </motion.button>
@@ -837,7 +848,7 @@ export default function ResourcesView({
                  {((activeRes as string) === 'five_prayers' || (activeRes as string) === 'prayers_guide' || (activeRes as string) === 'prayers') && (
                    <FiveDailyPrayersView onBack={() => setActiveRes(null)} addHasanat={addHasanat} />
                  )}
-                 {activeRes === 'prayer_times' && <PrayerTimesView />}
+                 {(activeRes === 'prayer_times' || (activeRes as string) === 'prayers' || (activeRes as string) === 'athan' || (activeRes as string) === 'adhan' || (activeRes as string) === 'prayer-times') && <PrayerTimesView />}
                  {activeRes === 'mosques' && <NearbyMosquesMap />}
                   {activeRes === 'qibla' && <QiblaView />}
                   {(activeRes === 'tools' || activeRes === 'tasbih') && <ToolsView addHasanat={addHasanat} />}

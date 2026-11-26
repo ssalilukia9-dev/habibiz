@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "co.median.android.jboner"
+    namespace = "com.base6972dcae305936a313eddb67.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "co.median.android.jboner"
+        applicationId "com.base6972dcae305936a313eddb67.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

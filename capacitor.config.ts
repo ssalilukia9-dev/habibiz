@@ -1,7 +1,7 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'co.median.android.jboner',
+  appId: 'com.base6972dcae305936a313eddb67.app',
   appName: 'Habibi Sanctuary',
   webDir: 'dist',
   backgroundColor: '#0b0614',

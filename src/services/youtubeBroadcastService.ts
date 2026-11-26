@@ -858,7 +858,7 @@ export class YoutubeBroadcastService {
         tags: updatedData.tags || existing?.tags || [category, 'khatam', 'quran']
       } as YoutubeBroadcastVideoItem;
 
-      // 1. Save updated document to Firestore 'khatam_videos' collection
+      // 1. Save updated document to Firestore 'khatam_videos' collection and REST server
       try {
         await setDoc(doc(db, 'khatam_videos', videoId), {
           ...updatedVideo,
@@ -868,6 +868,15 @@ export class YoutubeBroadcastService {
       } catch (err) {
         console.warn("Firestore setDoc update fallback to local cache:", err);
       }
+
+      // 1b. Redundant cloud REST persistence
+      try {
+        await fetch(`/api/db/khatam/videos/${encodeURIComponent(videoId)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedVideo)
+        });
+      } catch (_) {}
 
       // 2. DISPATCH NOTIFICATION TO ALL USERS:
       // Writes an announcement document in Firestore 'announcements' collection.
@@ -915,6 +924,13 @@ export class YoutubeBroadcastService {
         ...existingVideos.filter(v => v.id !== videoId)
       ];
       this.saveLocalVideos(nextList);
+
+      // 4. Dispatch browser event for immediate same-session view sync
+      try {
+        window.dispatchEvent(new CustomEvent('khatam_videos_updated', {
+          detail: { video: updatedVideo }
+        }));
+      } catch (e) {}
 
       return { success: true, video: updatedVideo };
     } catch (e: any) {

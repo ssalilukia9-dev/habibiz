@@ -204,24 +204,6 @@ export default function OfflineManagerView({ selectedReciter, currentUser }: Off
 
       {/* Sync Status Card */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Median / Mobile Status */}
-        {((window as any).median || (window as any).gonative) && (
-          <div className="col-span-full bg-emerald-500/10 border border-emerald-500/20 p-6 rounded-[2rem] flex items-center justify-between gap-6">
-             <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-emerald-500/20 rounded-2xl flex items-center justify-center text-emerald-500">
-                   <ShieldCheck size={28} />
-                </div>
-                <div>
-                   <h3 className="text-sm font-black text-white uppercase tracking-tight">Native Mobile Protocol Active</h3>
-                   <p className="text-[10px] text-emerald-500/80 font-bold uppercase tracking-widest leading-none mt-1">High Priority Notifications & Wake Screen Enabled</p>
-                </div>
-             </div>
-             <div className="hidden sm:block text-[8px] font-black text-emerald-500/40 uppercase tracking-[0.2em] italic">
-                Secured by Median Bridge
-             </div>
-          </div>
-        )}
-
         <div className="glass-panel p-8 rounded-[2.5rem] border-white/5 space-y-6 relative overflow-hidden">
            <div className="absolute top-0 right-0 p-8 opacity-5 text-brand-primary pointer-events-none">
               <RefreshCcw size={80} />

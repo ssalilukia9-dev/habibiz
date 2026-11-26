@@ -108,7 +108,7 @@ import FiveDailyPrayersView from './components/FiveDailyPrayersView.tsx';
 import FivePillarsView from './components/FivePillarsView.tsx';
 import AboutCreatorsView from './components/AboutCreatorsView.tsx';
 import GlobalNavigationControls from './components/GlobalNavigationControls.tsx';
-import { ThemeService } from './services/themeService.ts';
+import { ThemeService, FONT_SIZE_OPTIONS } from './services/themeService.ts';
 import { trialService, TrialStatus } from './services/trialService.ts';
 import TrialExpiredPaywallModal from './components/TrialExpiredPaywallModal.tsx';
 import { getRamadanStatus, RamadanStatus, calculateFastingProgress, FastingProgress } from './services/islamicScheduleService.ts';
@@ -143,6 +143,7 @@ export default function App() {
     };
   }, []);
   const [showTrial, setShowTrial] = useState(true);
+  const [showRamadanPill, setShowRamadanPill] = useState(true);
   const [topUserId, setTopUserId] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
@@ -150,7 +151,15 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [isPremium, setIsPremium] = useState(() => trialService.getStatus().isPremium);
   const [premiumActivatedAt, setPremiumActivatedAt] = useState<Date | null>(null);
+  const [subscriptionTier, setSubscriptionTier] = useState<string>(() => {
+    return localStorage.getItem('sanctuary_premium_tier') || 'monthly';
+  });
+  const [premiumExpiresAt, setPremiumExpiresAt] = useState<Date | null>(() => {
+    const exp = localStorage.getItem('sanctuary_premium_expires_at');
+    return exp ? new Date(exp) : null;
+  });
   const [showPremiumGateway, setShowPremiumGateway] = useState(false);
+  const [payTrustActivationPending, setPayTrustActivationPending] = useState<any | null>(null);
   const [userJoinedAt, setUserJoinedAt] = useState<Date | null>(null);
   const [trialState, setTrialState] = useState<TrialStatus>(() => trialService.getStatus());
   const [ramadanStatus, setRamadanStatus] = useState<RamadanStatus>(() => getRamadanStatus());
@@ -160,18 +169,51 @@ export default function App() {
     const update = () => {
       const status = trialService.getStatus(currentUser);
       setTrialState(status);
-      if (status.isPremium && !isPremium) {
-        setIsPremium(true);
+      const isPrem = status.isPremium || localStorage.getItem('sanctuary_is_premium') === 'true' || (currentUser && currentUser.isPremium === true);
+      if (isPrem !== isPremium) {
+        setIsPremium(isPrem);
+      }
+      const storedTier = localStorage.getItem('sanctuary_premium_tier') || currentUser?.subscriptionTier || 'monthly';
+      setSubscriptionTier(storedTier);
+
+      const storedExp = localStorage.getItem('sanctuary_premium_expires_at') || currentUser?.premiumExpiresAt;
+      if (storedExp) {
+        setPremiumExpiresAt(new Date(storedExp));
       }
     };
     update();
     const interval = setInterval(update, 30000);
-    window.addEventListener('sanctuary_user_updated', update);
-    window.addEventListener('sanctuary_premium_activated', update);
+    const handleUserUpdated = (e: any) => {
+      update();
+      if (e.detail?.subscriptionTier) setSubscriptionTier(e.detail.subscriptionTier);
+      if (e.detail?.premiumExpiresAt) setPremiumExpiresAt(new Date(e.detail.premiumExpiresAt));
+      if (e.detail?.isPremium !== undefined) {
+        setIsPremium(!!e.detail.isPremium);
+        if (e.detail.isPremium) setShowTrial(true);
+      }
+    };
+    const handlePremiumActivated = (e: any) => {
+      update();
+      if (e.detail?.tier) setSubscriptionTier(e.detail.tier);
+      if (e.detail?.expiresAt) setPremiumExpiresAt(new Date(e.detail.expiresAt));
+      setIsPremium(true);
+      setPremiumActivatedAt(new Date());
+      setShowTrial(true);
+    };
+    const handleGatePassRedeemed = () => {
+      update();
+      setIsPremium(true);
+      setSubscriptionTier('yearly');
+      setShowTrial(true);
+    };
+    window.addEventListener('sanctuary_user_updated', handleUserUpdated);
+    window.addEventListener('sanctuary_premium_activated', handlePremiumActivated);
+    window.addEventListener('sanctuary_gatepass_redeemed', handleGatePassRedeemed);
     return () => {
       clearInterval(interval);
-      window.removeEventListener('sanctuary_user_updated', update);
-      window.removeEventListener('sanctuary_premium_activated', update);
+      window.removeEventListener('sanctuary_user_updated', handleUserUpdated);
+      window.removeEventListener('sanctuary_premium_activated', handlePremiumActivated);
+      window.removeEventListener('sanctuary_gatepass_redeemed', handleGatePassRedeemed);
     };
   }, [currentUser, isPremium]);
 
@@ -437,12 +479,103 @@ export default function App() {
           notificationService.notify('Prayer Claimed', `Masha'Allah! You earned +50 Hasanat for completing ${claimedPrayer} prayer on time.`, 'system');
           window.history.replaceState({}, document.title, window.location.pathname);
         }
+
+        // 🌟 Check for PayTrust post-payment redirect
+        const paymentParam = searchParams.get('payment');
+        const paytrustParam = searchParams.get('paytrust');
+        const statusParam = searchParams.get('status');
+        const paidParam = searchParams.get('paid');
+        const planParam = searchParams.get('plan');
+        const tierParam = searchParams.get('tier');
+
+        const isPaySuccess = 
+          paymentParam === 'success' || 
+          paytrustParam === 'success' || 
+          statusParam === 'success' || 
+          statusParam === 'completed' || 
+          paidParam === 'true' ||
+          searchParams.has('payment_id') ||
+          searchParams.has('reference');
+
+        if (isPaySuccess) {
+          const pendingRaw = localStorage.getItem('sanctuary_pending_checkout');
+          let pendingObj: any = null;
+          try {
+            if (pendingRaw) pendingObj = JSON.parse(pendingRaw);
+          } catch (_) {}
+
+          const isVip = 
+            planParam === 'vip' || 
+            planParam === 'vip_monthly' || 
+            tierParam === 'vip_yearly' || 
+            pendingObj?.planId === 'vip' || 
+            pendingObj?.tier === 'vip_yearly';
+
+          const grantedTier = isVip ? 'vip_yearly' : 'annual';
+          const hasanatBonus = isVip ? 7500 : 1000;
+          const days = 365;
+          const now = new Date();
+          const expiry = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+          trialService.applyPremium(grantedTier, days);
+          localStorage.setItem('sanctuary_is_premium', 'true');
+          localStorage.setItem('sanctuary_premium_tier', grantedTier);
+          localStorage.setItem('sanctuary_premium_expires_at', expiry.toISOString());
+          localStorage.removeItem('sanctuary_pending_checkout');
+
+          setIsPremium(true);
+          setSubscriptionTier(grantedTier);
+          setPremiumActivatedAt(now);
+          setPremiumExpiresAt(expiry);
+          setShowTrial(true);
+          addHasanat(Math.round(hasanatBonus / 10));
+
+          if (currentUser?.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
+            updateDoc(doc(db, 'users', currentUser.uid), {
+              isPremium: true,
+              subscriptionTier: grantedTier,
+              premiumActivatedAt: serverTimestamp(),
+              premiumExpiresAt: expiry.toISOString(),
+              paymentGateway: 'paytrust'
+            }).catch(console.warn);
+          }
+
+          window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
+            detail: { tier: grantedTier, expiresAt: expiry.toISOString() }
+          }));
+
+          notificationService.notify(
+            'Sanctuary Access Activated!',
+            `🎉 Alhamdulillah! Your ${isVip ? 'VIP All-Access Pass ($21.00 USD)' : 'Standard Pass ($3.00 USD)'} is now active for 365 days! +${hasanatBonus.toLocaleString()} Hasanat added.`,
+            'system'
+          );
+
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
       } catch (e) {
         console.warn("Deep link parse error:", e);
       }
     };
 
     checkUrlDeepLinks();
+
+    // Check if user returned from PayTrust without query params
+    const checkPendingPayTrust = () => {
+      try {
+        const raw = localStorage.getItem('sanctuary_pending_checkout');
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        // Prompt if initiated within the last 45 minutes
+        if (Date.now() - data.initiatedAt < 45 * 60 * 1000) {
+          setPayTrustActivationPending(data);
+        } else {
+          localStorage.removeItem('sanctuary_pending_checkout');
+        }
+      } catch (_) {}
+    };
+
+    window.addEventListener('focus', checkPendingPayTrust);
+    checkPendingPayTrust();
 
     // Listen for Service Worker postMessage when app is active/woken
     const handleSwMessage = (event: MessageEvent) => {
@@ -581,6 +714,11 @@ export default function App() {
           if (data.versesRead !== undefined) setVersesRead(Number(data.versesRead) || 0);
           if (data.duaCount !== undefined) setDuaCount(Number(data.duaCount) || 0);
           if (data.isPremium !== undefined) setIsPremium(!!data.isPremium);
+          if (data.subscriptionTier) setSubscriptionTier(data.subscriptionTier);
+          if (data.premiumExpiresAt) setPremiumExpiresAt(new Date(data.premiumExpiresAt));
+          if (data.premiumActivatedAt) {
+            setPremiumActivatedAt(data.premiumActivatedAt.toDate ? data.premiumActivatedAt.toDate() : new Date(data.premiumActivatedAt));
+          }
           if (data.rank) setRank(data.rank);
 
           if (data.directAlert && data.directAlert !== lastSeenDirectAlertRef.current) {
@@ -600,14 +738,20 @@ export default function App() {
 
     // Local window event listener for instantaneous UI reactivity
     const handleLocalUserUpdate = (e: any) => {
-      const { uid, hasanat: newH, streak: newS, versesRead: newV, duaCount: newD, isPremium: newP, rank: newR } = e.detail || {};
-      if (uid === currentUser.uid) {
+      const { uid, hasanat: newH, streak: newS, versesRead: newV, duaCount: newD, isPremium: newP, rank: newR, subscriptionTier: newTier, premiumExpiresAt: newExp, premiumActivatedAt: newAct } = e.detail || {};
+      if (uid === currentUser.uid || !uid) {
         if (newH !== undefined) setHasanat(newH);
         if (newS !== undefined) setStreak(newS);
         if (newV !== undefined) setVersesRead(newV);
         if (newD !== undefined) setDuaCount(newD);
-        if (newP !== undefined) setIsPremium(newP);
+        if (newP !== undefined) {
+          setIsPremium(newP);
+          if (newP) setShowTrial(true);
+        }
         if (newR !== undefined) setRank(newR);
+        if (newTier) setSubscriptionTier(newTier);
+        if (newExp) setPremiumExpiresAt(new Date(newExp));
+        if (newAct) setPremiumActivatedAt(new Date(newAct));
       }
     };
 
@@ -691,6 +835,10 @@ export default function App() {
     return saved;
   });
 
+  const [appFontSize, setAppFontSize] = useState<'compact' | 'standard' | 'comfort' | 'grand'>(() => {
+    return ThemeService.getActiveFontSize();
+  });
+
   useEffect(() => {
     const customConfig = theme === 'custom' ? ThemeService.getActiveCustomThemeData() : undefined;
     ThemeService.applyTheme(theme, customConfig);
@@ -698,6 +846,14 @@ export default function App() {
     ThemeService.applyFontSize(ThemeService.getActiveFontSize());
     ThemeService.applyArabicFont(ThemeService.getActiveArabicFont());
   }, [theme]);
+
+  useEffect(() => {
+    const handleFontSizeEvent = (e: any) => {
+      if (e.detail?.fontSize) setAppFontSize(e.detail.fontSize);
+    };
+    window.addEventListener('font_size_changed', handleFontSizeEvent);
+    return () => window.removeEventListener('font_size_changed', handleFontSizeEvent);
+  }, []);
 
   // Derived for components that still expect boolean
   const darkMode = true;
@@ -1066,6 +1222,24 @@ export default function App() {
 
       // Generate simulated user if local session is active
       const checkLocalSession = () => {
+        try {
+          const rawLocal = localStorage.getItem('sanctuary_local_user');
+          if (rawLocal) {
+            const parsed = JSON.parse(rawLocal);
+            if (parsed && parsed.uid) {
+              return {
+                uid: parsed.uid,
+                email: parsed.email || null,
+                displayName: parsed.displayName || 'Spiritual Pilgrim',
+                photoURL: parsed.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${parsed.uid}`,
+                isAnonymous: parsed.isAnonymous ?? true,
+                emailVerified: false,
+                providerData: []
+              };
+            }
+          }
+        } catch (_) {}
+
         const isLocal = localStorage.getItem('local-session-active') === 'true';
         const savedEmail = localStorage.getItem('saved-auth-email');
         if (isLocal && savedEmail) {
@@ -1135,9 +1309,13 @@ export default function App() {
               };
             } else {
               try {
-                docSnap = await getDoc(userRef);
+                const fetchPromise = getDoc(userRef);
+                const timeoutPromise = new Promise<never>((_, reject) =>
+                  setTimeout(() => reject(new Error('Firestore load timeout')), 2500)
+                );
+                docSnap = await Promise.race([fetchPromise, timeoutPromise]);
               } catch (dbErr) {
-                console.warn("Firestore blocked, falling back to local profile replication...", dbErr);
+                console.warn("Firestore offline or slow to respond, falling back to local cache...", dbErr);
                 const cacheKey = `sanctuary_cache_profile_${user.uid}`;
                 const localDataRaw = localStorage.getItem(cacheKey);
                 docSnap = {
@@ -1153,7 +1331,11 @@ export default function App() {
                 try {
                   const usersColl = collection(db, 'users');
                   const qEmail = query(usersColl, where('email', '==', targetEmail));
-                  const qEmailSnap = await getDocs(qEmail);
+                  const fetchQPromise = getDocs(qEmail);
+                  const timeoutQPromise = new Promise<never>((_, reject) =>
+                    setTimeout(() => reject(new Error('Query timeout')), 2500)
+                  );
+                  const qEmailSnap = await Promise.race([fetchQPromise, timeoutQPromise]);
                   if (!qEmailSnap.empty) {
                     // Direct pre-provisioned template exists in users collection!
                     const existingDoc = qEmailSnap.docs[0];
@@ -1173,11 +1355,14 @@ export default function App() {
                       await deleteDoc(doc(db, 'users', existingDoc.id));
                     }
                     
-                    docSnap = await getDoc(userRef);
+                    docSnap = await Promise.race([
+                      getDoc(userRef),
+                      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Fetch timeout')), 2000))
+                    ]);
                     console.log("Adopted pre-provisioned profile successfully!");
                   }
                 } catch (e) {
-                  console.warn("Pre-provisioned adoption error:", e);
+                  console.warn("Pre-provisioned adoption error or timeout:", e);
                 }
               }
             }
@@ -1186,17 +1371,24 @@ export default function App() {
               try {
                 // Check if there is an existing secondary profile mapping under this email
                 const emailProfileRef = doc(db, 'profiles', savedEmail.toLowerCase());
-                const emailProfileSnap = await getDoc(emailProfileRef);
+                const fetchEmailPromise = getDoc(emailProfileRef);
+                const timeoutEmailPromise = new Promise<never>((_, reject) =>
+                  setTimeout(() => reject(new Error('Profile timeout')), 2500)
+                );
+                const emailProfileSnap = await Promise.race([fetchEmailPromise, timeoutEmailPromise]);
                 if (emailProfileSnap.exists()) {
                   const profileData = emailProfileSnap.data();
                   if (profileData.uid && profileData.uid !== user.uid) {
                     // Instantly bind to the existing user profile UID!
                     userRef = doc(db, 'users', profileData.uid);
-                    docSnap = await getDoc(userRef);
+                    docSnap = await Promise.race([
+                      getDoc(userRef),
+                      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Fetch timeout')), 2000))
+                    ]);
                   }
                 }
               } catch (e) {
-                console.warn("Secondary profile resolve failed or blocked", e);
+                console.warn("Secondary profile resolve failed or timed out", e);
               }
             }
             
@@ -1265,10 +1457,17 @@ export default function App() {
               }
 
               let finalPremium = rawPremium;
-              const tier = data.subscriptionTier || migratedLocalData?.subscriptionTier || 'monthly';
+              const tier = data.subscriptionTier || migratedLocalData?.subscriptionTier || (localStorage.getItem('sanctuary_premium_tier') || 'monthly');
+              setSubscriptionTier(tier);
+              if (data.premiumExpiresAt) {
+                setPremiumExpiresAt(new Date(data.premiumExpiresAt));
+              } else if (migratedLocalData?.premiumExpiresAt) {
+                setPremiumExpiresAt(new Date(migratedLocalData.premiumExpiresAt));
+              }
+
               if (rawPremium && rawActivatedAt && tier !== 'lifetime') {
                 const elapsed = Date.now() - rawActivatedAt.getTime();
-                const planDuration = (tier === 'annual' || tier === 'yearly')
+                const planDuration = (tier === 'annual' || tier === 'yearly' || tier.includes('365') || tier.includes('vip'))
                   ? 365 * 24 * 60 * 60 * 1000 // 1 Full Year for Yearly plan
                   : 30 * 24 * 60 * 60 * 1000;  // 30 Days for Monthly plan
 
@@ -1407,8 +1606,18 @@ export default function App() {
 
     initializeAuth();
 
+    const handleLocalAuthState = (e: any) => {
+      const u = e?.detail?.user;
+      if (u) {
+        setCurrentUser(u);
+        setAuthLoading(false);
+      }
+    };
+    window.addEventListener('sanctuary_auth_state_change', handleLocalAuthState);
+
     return () => {
       isCancelled = true;
+      window.removeEventListener('sanctuary_auth_state_change', handleLocalAuthState);
       if (unsubscribe) unsubscribe();
     };
   }, []);
@@ -1437,6 +1646,7 @@ export default function App() {
     try {
       localStorage.removeItem('local-session-active');
       localStorage.removeItem('saved-auth-email');
+      localStorage.removeItem('sanctuary_local_user');
       authStatePersistence.clear();
       notificationService.clearOneSignalUser();
       if (restDbClient.isLoggedIn()) {
@@ -1545,6 +1755,10 @@ export default function App() {
     } else if (tab === 'feed' || tab === 'noortalk') {
       navigate('/feed');
       return;
+    } else if (tab === 'prayers' || tab === 'prayer_times' || tab === 'prayer-times' || tab === 'prayertimes' || tab === 'athan' || tab === 'adhan' || tab === 'athan_times' || tab === 'adhan_times') {
+      setInitialResId('prayer_times');
+      navigate('/resources', { state: { activeRes: 'prayer_times' } });
+      return;
     } else {
       setInitialResId(null);
     }
@@ -1623,7 +1837,25 @@ export default function App() {
     return (
       <div className="fixed inset-0 flex text-slate-200 overflow-y-auto font-sans selection:bg-brand-primary/30 islamic-pattern bg-brand-depth">
         <HeadsUpNotification />
-        <AuthView onSuccess={() => setAuthLoading(true)} />
+        <AuthView onSuccess={(user) => {
+          if (user) {
+            setCurrentUser(user);
+            setAuthLoading(false);
+          } else {
+            try {
+              const raw = localStorage.getItem('sanctuary_local_user');
+              if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.uid) {
+                  setCurrentUser(parsed);
+                  setAuthLoading(false);
+                  return;
+                }
+              }
+            } catch (_) {}
+            setAuthLoading(false);
+          }
+        }} />
       </div>
     );
   }
@@ -1659,106 +1891,98 @@ export default function App() {
       <HeadsUpNotification />
       {/* Background Glow */}
       <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full max-w-[800px] max-h-[800px] bg-brand-primary/5 blur-[120px] md:blur-[150px] rounded-full pointer-events-none z-0"></div>
-<div id="trial-info" className="fixed top-3 md:top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-full max-w-md flex flex-col items-center gap-1.5 px-4">
-<AnimatePresence>
-{isRamadanActive && (
+<div id="trial-info" className="fixed top-[4.35rem] md:top-4 left-1/2 -translate-x-1/2 z-40 md:z-50 pointer-events-none w-full max-w-lg flex flex-col items-center gap-2 px-3 select-none">
+<AnimatePresence mode="sync">
+{isRamadanActive && showRamadanPill && (
   <motion.div 
+    layout
     key="holy-ramadan-mode-pill"
-    initial={{ opacity: 0, y: -25 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: -25, scale: 0.95 }}
+    initial={{ opacity: 0, y: -20, scale: 0.95 }}
+    animate={{ opacity: 1, y: 0, scale: 1 }}
+    exit={{ opacity: 0, y: -20, scale: 0.95 }}
+    transition={{ type: "spring", stiffness: 450, damping: 30 }}
     onClick={() => navigate('/ramadan')}
-    className="pointer-events-auto cursor-pointer group bg-gradient-to-r from-[#111f18]/95 via-[#182e23]/95 to-[#111f18]/95 hover:from-[#162a20]/95 hover:to-[#1e382b]/95 text-white px-4 py-2 rounded-2xl shadow-2xl flex flex-col gap-1.5 border border-amber-400/40 backdrop-blur-2xl transition-all duration-300 w-full max-w-sm hover:scale-[1.02] hover:border-amber-300/80 shadow-amber-950/40 mb-1"
+    className="pointer-events-auto cursor-pointer group bg-gradient-to-r from-[#111f18]/95 via-[#182e23]/95 to-[#111f18]/95 hover:from-[#162a20]/95 hover:to-[#1e382b]/95 text-white px-4 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5 border border-amber-400/40 backdrop-blur-xl transition-all duration-300 hover:scale-[1.02] hover:border-amber-300/80 shadow-amber-950/40"
     title="Click to open Ramadan Sanctuary Hub & Fasting Clock"
   >
-    {/* Top Row: Ramadan Title, Day, and Hours Remaining */}
-    <div className="flex items-center justify-between w-full gap-2">
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="w-5 h-5 bg-amber-500/20 border border-amber-400/30 rounded-full flex items-center justify-center text-amber-300 shrink-0 group-hover:rotate-12 transition-transform">
-          <Moon size={11} className="fill-amber-400/30" />
-        </div>
-        <div className="flex items-center gap-1.5 leading-none min-w-0 truncate">
-          <p className="text-[10px] font-black uppercase tracking-wider text-amber-300 truncate">Holy Ramadan Mode</p>
-          <div className="w-[1px] h-2.5 bg-amber-400/30 shrink-0" />
-          <p className="text-[10px] font-bold font-mono text-slate-200 shrink-0">
-            Day {ramadanStatus.ramadanDay}/30
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1 shrink-0">
-        <span className="text-[9px] font-bold font-mono text-amber-200 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-400/30">
-          {fastingProgress.hoursText}
-        </span>
-      </div>
+    <div className="w-5 h-5 bg-amber-500/20 border border-amber-400/30 rounded-full flex items-center justify-center text-amber-300 shrink-0 group-hover:rotate-12 transition-transform">
+      <Moon size={11} className="fill-amber-400/30 text-amber-300" />
     </div>
-
-    {/* Visual Progress Bar beneath the text */}
-    <div className="w-full space-y-1">
-      <div className="w-full h-2 bg-black/60 rounded-full overflow-hidden border border-amber-500/30 p-[1px] relative shadow-inner">
-        <motion.div 
-          className="h-full bg-gradient-to-r from-amber-500 via-emerald-400 to-amber-300 rounded-full relative"
-          initial={{ width: 0 }}
-          animate={{ width: `${Math.max(4, fastingProgress.progressPercent)}%` }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-        >
-          {/* Glowing illuminated pulse at the leading edge */}
-          <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-2 bg-white rounded-full blur-[1px] shadow-[0_0_8px_#fbbf24]" />
-        </motion.div>
-      </div>
-
-      {/* Micro-labels beneath progress bar: Fajr, % Fasted, Maghrib */}
-      <div className="flex items-center justify-between text-[8px] font-mono text-slate-400 px-0.5 leading-none">
-        <span className="text-amber-400/90 font-medium">Fajr {fastingProgress.fajrStr}</span>
-        <span className="text-amber-300 font-bold tracking-tight">
-          {fastingProgress.isFasting ? `${Math.round(fastingProgress.progressPercent)}% Fasted` : fastingProgress.statusBadge}
-        </span>
-        <span className="text-emerald-400/90 font-medium">Maghrib {fastingProgress.maghribStr}</span>
-      </div>
+    <div className="flex items-center gap-2 leading-none">
+      <p className="text-[9px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+        <span>Holy Ramadan</span>
+        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+      </p>
+      <div className="w-[1px] h-2.5 bg-amber-400/30 shrink-0" />
+      <p className="text-[9px] font-bold font-mono text-slate-200 shrink-0">
+        Day {ramadanStatus.ramadanDay}/30
+      </p>
+      <div className="w-[1px] h-2.5 bg-amber-400/30 shrink-0" />
+      <span className="text-[9px] font-bold font-mono text-amber-200 shrink-0">
+        {fastingProgress.hoursText}
+      </span>
     </div>
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        setShowRamadanPill(false);
+      }}
+      className="ml-1 text-amber-300/70 hover:text-white p-0.5 rounded-full hover:bg-amber-400/20 transition-colors"
+      title="Dismiss Ramadan status"
+    >
+      <X size={11} />
+    </button>
   </motion.div>
 )}
 
 {currentUser && !isPremium && !trialExpired && showTrial && (
   <motion.div 
+    layout
     key="trial-remaining-status-pill"
-    initial={{ opacity: 0, y: -25 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: -25, scale: 0.95 }}
-    className="pointer-events-auto bg-brand-sidebar/95 backdrop-blur-xl border border-amber-500/30 px-4 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5"
+    initial={{ opacity: 0, y: -20, scale: 0.95 }}
+    animate={{ opacity: 1, y: 0, scale: 1 }}
+    exit={{ opacity: 0, y: -20, scale: 0.95 }}
+    transition={{ type: "spring", stiffness: 450, damping: 30 }}
+    className="pointer-events-auto bg-brand-sidebar/95 backdrop-blur-xl border border-amber-500/30 px-4 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-amber-500/10 hover:border-amber-400"
   >
-           <div className="w-5 h-5 bg-amber-500/20 rounded-full flex items-center justify-center text-amber-400 shrink-0">
-             <Sparkles size={11} className="animate-pulse" />
-           </div>
-           <div className="flex items-center gap-2 leading-none">
-             <p className="text-[9px] font-black text-amber-400 uppercase tracking-wider">3-Day Free Trial</p>
-             <div className="w-[1px] h-2.5 bg-amber-500/30" />
-             <p className="text-[9px] font-bold text-slate-300 font-mono">
-                {trialState.daysRemaining > 0 ? `${trialState.daysRemaining}d ${trialState.hoursRemaining}h Left` : `${trialState.hoursRemaining}h ${trialState.minutesRemaining}m Left`}
-             </p>
-           </div>
-           <button
-             onClick={() => setShowTrial(false)}
-             className="ml-1 text-slate-400 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
-           >
-             <X size={11} />
-           </button>
+    <div className="w-5 h-5 bg-amber-500/20 rounded-full flex items-center justify-center text-amber-400 shrink-0">
+      <Sparkles size={11} className="animate-pulse" />
+    </div>
+    <div className="flex items-center gap-2 leading-none">
+      <p className="text-[9px] font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+        <span>3-Day Free Trial</span>
+        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+      </p>
+      <div className="w-[1px] h-2.5 bg-amber-500/30 shrink-0" />
+      <p className="text-[9px] font-bold text-slate-300 font-mono shrink-0">
+        {trialState.daysRemaining > 0 ? `${trialState.daysRemaining}d ${trialState.hoursRemaining}h Left` : `${trialState.hoursRemaining}h ${trialState.minutesRemaining}m Left`}
+      </p>
+    </div>
+    <button
+      onClick={() => setShowTrial(false)}
+      className="ml-1 text-slate-400 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
+      title="Dismiss Trial status"
+    >
+      <X size={11} />
+    </button>
   </motion.div>
 )}
 {currentUser && !isPremium && trialExpired && showTrial && (
   <motion.div 
+    layout
     key="free-plan-status-pill"
-    initial={{ opacity: 0, y: -25 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: -25, scale: 0.95 }}
-    className="pointer-events-auto bg-brand-sidebar/95 backdrop-blur-xl border border-emerald-500/30 px-4 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5"
+    initial={{ opacity: 0, y: -20, scale: 0.95 }}
+    animate={{ opacity: 1, y: 0, scale: 1 }}
+    exit={{ opacity: 0, y: -20, scale: 0.95 }}
+    transition={{ type: "spring", stiffness: 450, damping: 30 }}
+    className="pointer-events-auto bg-brand-sidebar/95 backdrop-blur-xl border border-emerald-500/30 px-4 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-emerald-500/10 hover:border-emerald-400"
   >
     <div className="w-5 h-5 bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-400 shrink-0">
       <CheckCircle2 size={11} />
     </div>
     <div className="flex items-center gap-2 leading-none">
       <p className="text-[9px] font-black text-emerald-400 uppercase tracking-wider">Free Plan Active</p>
-      <div className="w-[1px] h-2.5 bg-emerald-500/30" />
+      <div className="w-[1px] h-2.5 bg-emerald-500/30 shrink-0" />
       <button
         onClick={() => setShowPremiumGateway(true)}
         className="text-[9px] font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
@@ -1769,71 +1993,301 @@ export default function App() {
     <button
       onClick={() => setShowTrial(false)}
       className="ml-1 text-slate-400 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
+      title="Dismiss Free Plan status"
     >
       <X size={11} />
     </button>
   </motion.div>
 )}
-{currentUser && isPremium && premiumActivatedAt && showTrial && (
-  <motion.div 
-    key="premium-active-status-pill"
-    initial={{ opacity: 0, y: -25 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: -25, scale: 0.95 }}
-    className="pointer-events-auto bg-brand-sidebar/95 backdrop-blur-xl border border-emerald-500/30 px-4 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5"
-  >
-           <div className="w-5 h-5 bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-400 shrink-0">
-             <Crown size={11} className="animate-pulse" />
-           </div>
-           <div className="flex items-center gap-2 leading-none">
-             <p className="text-[9px] font-black text-emerald-400 uppercase tracking-wider">Premium Active</p>
-             <div className="w-[1px] h-2.5 bg-emerald-500/30" />
-             <p className="text-[9px] font-bold text-emerald-300 font-mono">
-                {(() => {
-                  const elapsed = Date.now() - premiumActivatedAt.getTime();
-                  const remainingMs = 30 * 24 * 60 * 60 * 1000 - elapsed;
-                  const daysLeft = Math.ceil(remainingMs / (1000 * 60 * 60 * 24));
-                  return daysLeft > 1 ? `${daysLeft}d Left` : `<1d Left`;
-                })()}
-             </p>
-           </div>
-           <button
-             onClick={() => setShowTrial(false)}
-             className="ml-1 text-slate-400 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
-           >
-             <X size={11} />
-           </button>
-  </motion.div>
+{isPremium && showTrial && (
+  (() => {
+    const currentTier = (subscriptionTier || localStorage.getItem('sanctuary_premium_tier') || currentUser?.subscriptionTier || 'monthly').toLowerCase();
+    const rawExpires = premiumExpiresAt || (localStorage.getItem('sanctuary_premium_expires_at') ? new Date(localStorage.getItem('sanctuary_premium_expires_at')!) : (currentUser?.premiumExpiresAt ? new Date(currentUser.premiumExpiresAt) : null));
+    const rawActivated = premiumActivatedAt || (currentUser?.premiumActivatedAt ? (currentUser.premiumActivatedAt.toDate ? currentUser.premiumActivatedAt.toDate() : new Date(currentUser.premiumActivatedAt)) : null);
+
+    const isLifetime = currentTier.includes('lifetime') || currentTier.includes('barakah') || currentTier.includes('special');
+    const is365 = currentTier.includes('annual') || currentTier.includes('yearly') || currentTier.includes('365') || currentTier.includes('vip') || (rawExpires && (rawExpires.getTime() - Date.now() > 35 * 86400000));
+
+    let daysRemaining = 365;
+    if (rawExpires) {
+      const diff = rawExpires.getTime() - Date.now();
+      daysRemaining = Math.max(1, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+    } else if (rawActivated) {
+      const elapsed = Date.now() - rawActivated.getTime();
+      const totalMs = is365 ? 365 * 86400000 : (isLifetime ? 36500 * 86400000 : 30 * 86400000);
+      const diff = totalMs - elapsed;
+      daysRemaining = Math.max(1, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+    } else {
+      daysRemaining = is365 ? 365 : (isLifetime ? 36500 : 30);
+    }
+
+    if (isLifetime) {
+      return (
+        <motion.div 
+          layout
+          key="lifetime-vip-active-status-pill"
+          initial={{ opacity: 0, y: -20, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -20, scale: 0.95 }}
+          transition={{ type: "spring", stiffness: 450, damping: 30 }}
+          onClick={() => navigate('/profile')}
+          title="Click to view Master VIP Status in Profile"
+          className="pointer-events-auto cursor-pointer group bg-gradient-to-r from-amber-950/95 via-amber-900/90 to-amber-950/95 hover:from-amber-900 hover:to-amber-950 text-white px-4 py-1.5 rounded-full shadow-2xl border border-amber-300/60 backdrop-blur-xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-amber-400/20 hover:border-amber-200"
+        >
+          <div className="w-5 h-5 bg-gradient-to-br from-amber-300 to-yellow-500 rounded-full flex items-center justify-center text-brand-depth shrink-0 shadow-md group-hover:rotate-12 transition-transform">
+            <Crown size={11} className="animate-pulse fill-brand-depth text-brand-depth font-black" />
+          </div>
+          <div className="flex items-center gap-2 leading-none">
+            <p className="text-[9px] font-black text-amber-200 uppercase tracking-wider flex items-center gap-1.5">
+              <span>Master VIP Active</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping" />
+            </p>
+            <div className="w-[1px] h-2.5 bg-amber-400/40 shrink-0" />
+            <p className="text-[9px] font-bold text-amber-100 font-mono shrink-0">
+              Permanent Access (365+ Days)
+            </p>
+          </div>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowTrial(false);
+            }}
+            className="ml-1 text-amber-300/70 hover:text-white p-0.5 rounded-full hover:bg-amber-400/20 transition-colors"
+            title="Dismiss VIP status"
+          >
+            <X size={11} />
+          </button>
+        </motion.div>
+      );
+    }
+
+    if (is365) {
+      return (
+        <motion.div 
+          layout
+          key="vip-365-active-status-pill"
+          initial={{ opacity: 0, y: -20, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -20, scale: 0.95 }}
+          transition={{ type: "spring", stiffness: 450, damping: 30 }}
+          onClick={() => navigate('/profile')}
+          title="Click to view 365-Day VIP Countdown in Profile"
+          className="pointer-events-auto cursor-pointer group bg-gradient-to-r from-amber-950/95 via-[#1b1202]/95 to-amber-950/95 hover:from-amber-900/95 hover:to-amber-950/95 text-white px-4 py-1.5 rounded-full shadow-2xl border border-amber-400/50 backdrop-blur-xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-amber-500/20 hover:border-amber-300"
+        >
+          <div className="w-5 h-5 bg-gradient-to-br from-amber-400 to-amber-600 rounded-full flex items-center justify-center text-brand-depth shrink-0 shadow-md group-hover:rotate-12 transition-transform">
+            <Crown size={11} className="animate-pulse fill-brand-depth text-brand-depth font-black" />
+          </div>
+          <div className="flex items-center gap-2 leading-none">
+            <p className="text-[9px] font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+              <span>365-Day VIP Active</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+            </p>
+            <div className="w-[1px] h-2.5 bg-amber-400/40 shrink-0" />
+            <p className="text-[9px] font-bold text-amber-200 font-mono shrink-0">
+              {daysRemaining > 1 ? `${Math.min(365, daysRemaining)}d Remaining (out of 365)` : `<1d Left (365-Day Pass)`}
+            </p>
+          </div>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowTrial(false);
+            }}
+            className="ml-1 text-amber-400/70 hover:text-white p-0.5 rounded-full hover:bg-amber-400/20 transition-colors"
+            title="Dismiss VIP status"
+          >
+            <X size={11} />
+          </button>
+        </motion.div>
+      );
+    }
+
+    return (
+      <motion.div 
+        layout
+        key="premium-30-active-status-pill"
+        initial={{ opacity: 0, y: -20, scale: 0.95 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: -20, scale: 0.95 }}
+        transition={{ type: "spring", stiffness: 450, damping: 30 }}
+        onClick={() => navigate('/profile')}
+        title="Click to view 30-Day Premium Status in Profile"
+        className="pointer-events-auto cursor-pointer group bg-gradient-to-r from-emerald-950/90 via-[#031c12]/95 to-emerald-950/90 hover:from-emerald-900/90 hover:to-emerald-950/90 text-white px-4 py-1.5 rounded-full shadow-2xl border border-emerald-500/40 backdrop-blur-xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-emerald-500/10 hover:border-emerald-400"
+      >
+        <div className="w-5 h-5 bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-400 shrink-0 group-hover:rotate-12 transition-transform">
+          <Crown size={11} className="animate-pulse" />
+        </div>
+        <div className="flex items-center gap-2 leading-none">
+          <p className="text-[9px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+            <span>30-Day Premium Active</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+          </p>
+          <div className="w-[1px] h-2.5 bg-emerald-500/30 shrink-0" />
+          <p className="text-[9px] font-bold text-emerald-300 font-mono shrink-0">
+            {daysRemaining > 1 ? `${Math.min(30, daysRemaining)}d Left (out of 30)` : `<1d Left`}
+          </p>
+        </div>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowTrial(false);
+          }}
+          className="ml-1 text-slate-400 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
+          title="Dismiss Premium status"
+        >
+          <X size={11} />
+        </button>
+      </motion.div>
+    );
+  })()
 )}
 </AnimatePresence>
 </div>
 
       {showPremiumGateway && (
         <PremiumGateway onActivate={async () => {
+          const now = new Date();
+          const expiry = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
           if (currentUser) {
-             const now = new Date();
              if (currentUser.uid.startsWith('local_')) {
                 const key = `sanctuary_profile_${currentUser.uid}`;
                 const localDataRaw = localStorage.getItem(key);
                 if (localDataRaw) {
                    const localData = JSON.parse(localDataRaw);
                    localData.isPremium = true;
+                   localData.subscriptionTier = 'annual';
                    localData.premiumActivatedAt = now.toISOString();
+                   localData.premiumExpiresAt = expiry.toISOString();
                    localStorage.setItem(key, JSON.stringify(localData));
                 }
              } else {
                 const userRef = doc(db, 'users', currentUser.uid);
                 await updateDoc(userRef, { 
                   isPremium: true,
-                  premiumActivatedAt: serverTimestamp()
+                  subscriptionTier: 'annual',
+                  premiumActivatedAt: serverTimestamp(),
+                  premiumExpiresAt: expiry.toISOString()
                 });
              }
-             setIsPremium(true);
-             setPremiumActivatedAt(now);
-             setShowPremiumGateway(false);
-             notificationService.notify('Sanctuary Unlocked', 'Masha\'Allah! Your 30-day Premium Sanctuary access is now active.', 'system');
           }
+          localStorage.setItem('sanctuary_is_premium', 'true');
+          localStorage.setItem('sanctuary_premium_tier', 'annual');
+          localStorage.setItem('sanctuary_premium_expires_at', expiry.toISOString());
+          setIsPremium(true);
+          setSubscriptionTier('annual');
+          setPremiumActivatedAt(now);
+          setPremiumExpiresAt(expiry);
+          setShowTrial(true);
+          setShowPremiumGateway(false);
+          notificationService.notify('Sanctuary Elite VIP (365 Days) Unlocked', 'Masha\'Allah! Your 365-Day VIP Sanctuary access is now active.', 'system');
         }} />
+      )}
+
+      {/* 🌟 PayTrust Return / Activation Confirmation Prompt */}
+      {payTrustActivationPending && (
+        <div className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+          <div className="bg-slate-900 border border-amber-500/40 rounded-[2.5rem] p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-5 text-center text-white relative animate-in fade-in zoom-in duration-200">
+            <button
+              onClick={() => {
+                localStorage.removeItem('sanctuary_pending_checkout');
+                setPayTrustActivationPending(null);
+              }}
+              className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-400 hover:text-white transition-all cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+
+            <div className="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/30">
+              <Sparkles size={32} className="animate-pulse" />
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">PayTrust Checkout Confirmation</span>
+              <h3 className="text-xl font-black text-white">Activate Your Pass?</h3>
+              <p className="text-xs text-slate-300">
+                Did you finish your payment on PayTrust for the{' '}
+                <span className="font-bold text-amber-300">
+                  {payTrustActivationPending.title || (payTrustActivationPending.planId === 'vip' ? 'VIP All-Access Pass ($21.00 USD)' : 'Standard Pass ($3.00 USD)')}
+                </span>?
+              </p>
+            </div>
+
+            <div className="p-3.5 bg-black/40 rounded-2xl border border-amber-500/20 text-left space-y-1.5 text-xs">
+              <div className="flex justify-between items-center text-slate-300">
+                <span>Pass Tier:</span>
+                <span className="font-bold text-amber-400">{payTrustActivationPending.planId === 'vip' ? 'VIP 365 Days' : 'Standard 365 Days'}</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-300">
+                <span>Amount:</span>
+                <span className="font-bold font-mono text-white">${payTrustActivationPending.amount || (payTrustActivationPending.planId === 'vip' ? '21.00' : '3.00')} USD</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-300">
+                <span>Hasanat Bonus:</span>
+                <span className="font-bold text-emerald-400">+{payTrustActivationPending.hasanatBonus || (payTrustActivationPending.planId === 'vip' ? '7,500' : '1,000')} Hasanat</span>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <button
+                onClick={async () => {
+                  const isVip = payTrustActivationPending.planId === 'vip' || payTrustActivationPending.tier === 'vip_yearly';
+                  const grantedTier = isVip ? 'vip_yearly' : 'annual';
+                  const hasanatBonus = isVip ? 7500 : 1000;
+                  const days = 365;
+                  const now = new Date();
+                  const expiry = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+                  trialService.applyPremium(grantedTier, days);
+                  localStorage.setItem('sanctuary_is_premium', 'true');
+                  localStorage.setItem('sanctuary_premium_tier', grantedTier);
+                  localStorage.setItem('sanctuary_premium_expires_at', expiry.toISOString());
+                  localStorage.removeItem('sanctuary_pending_checkout');
+
+                  setIsPremium(true);
+                  setSubscriptionTier(grantedTier);
+                  setPremiumActivatedAt(now);
+                  setPremiumExpiresAt(expiry);
+                  setShowTrial(true);
+                  setPayTrustActivationPending(null);
+                  addHasanat(Math.round(hasanatBonus / 10));
+
+                  if (currentUser?.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
+                    updateDoc(doc(db, 'users', currentUser.uid), {
+                      isPremium: true,
+                      subscriptionTier: grantedTier,
+                      premiumActivatedAt: serverTimestamp(),
+                      premiumExpiresAt: expiry.toISOString(),
+                      paymentGateway: 'paytrust'
+                    }).catch(console.warn);
+                  }
+
+                  window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
+                    detail: { tier: grantedTier, expiresAt: expiry.toISOString() }
+                  }));
+
+                  notificationService.notify(
+                    'Sanctuary Access Activated!',
+                    `🎉 Alhamdulillah! Your ${isVip ? 'VIP All-Access Pass ($21.00 USD)' : 'Standard Pass ($3.00 USD)'} is now active for 365 days! +${hasanatBonus.toLocaleString()} Hasanat added.`,
+                    'system'
+                  );
+                }}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <CheckCircle2 size={16} />
+                <span>Yes, I Paid — Activate My 365-Day Access!</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  localStorage.removeItem('sanctuary_pending_checkout');
+                  setPayTrustActivationPending(null);
+                }}
+                className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white font-medium text-xs transition-all cursor-pointer"
+              >
+                Not yet / Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Desktop/Tablet Navigation Rail (Narrow Sidebar) Strictly Glued to the screen */}
@@ -1969,18 +2423,18 @@ export default function App() {
           </AnimatePresence>
         </div>
 
-        {/* Mobile Top Header (Optimized for Mobile Screens) */}
-        <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-brand-sidebar/95 backdrop-blur-2xl border-b border-white/10 px-4 flex items-center justify-between z-40">
-          <div className="flex items-center gap-3">
+        {/* Mobile Top Header (Optimized for All Phone Screens 320px–430px+) */}
+        <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-brand-sidebar/95 backdrop-blur-2xl border-b border-white/10 px-3 sm:px-4 flex items-center justify-between gap-2 z-40">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button 
               id="tour-mobile-drawer-toggle"
               onClick={() => setIsSidebarOpen(true)}
-              className="p-2 -ml-1 text-slate-300 hover:text-white rounded-xl bg-white/5 border border-white/5 active:scale-95 transition-all cursor-pointer"
+              className="min-w-[40px] min-h-[40px] p-2 text-slate-300 hover:text-white rounded-xl bg-white/5 border border-white/5 active:scale-95 transition-all cursor-pointer flex items-center justify-center shrink-0"
               title="Open Navigation Menu"
             >
               <Menu size={20} className="text-brand-primary" />
             </button>
-            <div className="flex items-center gap-2" onClick={() => navigate('/home')}>
+            <div className="flex items-center gap-1.5 sm:gap-2 cursor-pointer shrink-0" onClick={() => navigate('/home')}>
               <div className="w-7 h-7 bg-brand-primary/20 border border-brand-primary/30 rounded-lg flex items-center justify-center text-brand-primary">
                 <Moon size={14} className="fill-brand-primary/30 text-brand-primary" />
               </div>
@@ -1988,7 +2442,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Offline-First Mode Status Indicator */}
             <OfflineStatusIndicator compact />
 
@@ -1996,25 +2450,26 @@ export default function App() {
             <button 
               id="tour-mobile-guide-btn"
               onClick={() => setShowTour(true)}
-              className="px-2.5 py-1.5 rounded-full bg-brand-primary/15 border border-brand-primary/30 flex items-center gap-1.5 text-brand-primary hover:bg-brand-primary hover:text-brand-depth font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 shadow-md shadow-brand-primary/10 cursor-pointer"
+              className="min-h-[36px] px-2.5 py-1.5 rounded-full bg-brand-primary/15 border border-brand-primary/30 flex items-center gap-1.5 text-brand-primary hover:bg-brand-primary hover:text-brand-depth font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 shadow-md shadow-brand-primary/10 cursor-pointer"
               title="Launch In-App Guided Tour"
             >
-              <HelpCircle size={14} className="animate-pulse" />
-              <span>Tour</span>
+              <HelpCircle size={14} className="animate-pulse shrink-0" />
+              <span className="hidden min-[380px]:inline">Tour</span>
             </button>
 
             {/* Dark Mode Toggle */}
             <button 
               onClick={() => setDarkMode(!darkMode)}
-              className="w-8 h-8 rounded-full border border-white/10 bg-white/5 flex items-center justify-center text-slate-300 active:scale-95 transition-all"
+              className="w-9 h-9 rounded-full border border-white/10 bg-white/5 flex items-center justify-center text-slate-300 active:scale-95 transition-all shrink-0"
+              title="Toggle Theme Mode"
             >
               {darkMode ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-indigo-400" />}
             </button>
 
             {/* Hasanat Badge */}
-            <div className="flex items-baseline gap-1 px-2.5 py-1 bg-brand-primary/10 rounded-full border border-brand-primary/25">
-              <span className="text-[9px] font-black text-brand-primary uppercase">★</span>
-              <span className="text-xs font-black text-white font-mono">{hasanat.toLocaleString()}</span>
+            <div className="flex items-baseline gap-1 px-2.5 py-1.5 bg-brand-primary/10 rounded-full border border-brand-primary/25 shrink-0">
+              <span className="text-[10px] font-black text-brand-primary uppercase">★</span>
+              <span className="text-xs font-black text-white font-mono tabular-nums">{hasanat.toLocaleString()}</span>
             </div>
           </div>
         </header>
@@ -2085,8 +2540,8 @@ export default function App() {
         </header>
 
       {/* Content Scroll Area */}
-        <div className="flex-1 overflow-y-auto scrollbar-hide pt-16 md:pt-0 pb-32 md:pb-12">
-          <div className="max-w-5xl mx-auto p-4 md:p-12">
+        <div className="flex-1 overflow-y-auto scrollbar-hide pt-16 md:pt-0 pb-36 md:pb-12">
+          <div className="max-w-6xl mx-auto px-3 py-3 sm:px-6 sm:py-6 md:p-10">
             {currentUser && (
               <AnimatePresence mode="wait">
                 <motion.div
@@ -2234,7 +2689,7 @@ export default function App() {
                       )
                     } />
                     <Route path="/ramadan" element={
-                      <div className="p-4 md:p-8 max-w-7xl mx-auto">
+                      <div className="py-2 md:py-4 max-w-7xl mx-auto">
                         <RamadanHub 
                           currentTime={new Date()} 
                           prayerData={null} 
@@ -2491,7 +2946,150 @@ export default function App() {
                     <Route path="/about-creators" element={<AboutCreatorsView onBack={() => navigate('/home')} addHasanat={addHasanat} />} />
                     <Route path="/about" element={<AboutCreatorsView onBack={() => navigate('/home')} addHasanat={addHasanat} />} />
                     <Route path="/creators" element={<AboutCreatorsView onBack={() => navigate('/home')} addHasanat={addHasanat} />} />
-                    <Route path="/prayers" element={<FiveDailyPrayersView onBack={() => navigate('/home')} addHasanat={addHasanat} />} />
+                    <Route path="/prayers" element={
+                      <div id="tour-resources-container">
+                        <ResourcesView 
+                          selectedSurah={selectedSurah}
+                          onSelectSurah={setSelectedSurah}
+                          searchQuery={searchQuery}
+                          setSearchQuery={setSearchQuery}
+                          bookmarks={bookmarks}
+                          onToggleBookmark={toggleBookmark}
+                          selectedReciter={selectedReciter}
+                          onReciterChange={setSelectedReciter}
+                          selectedHadithCollection={selectedHadithCollection}
+                          onHadithCollectionChange={setSelectedHadithCollection}
+                          initialResId="prayer_times"
+                          addHasanat={addHasanat}
+                          incrementDua={incrementDua}
+                          incrementVerse={incrementVerse}
+                          language={language}
+                          isPremium={isPremium || !trialExpired}
+                          onShowPremium={() => setShowPremiumGateway(true)}
+                          currentUser={currentUser}
+                        />
+                      </div>
+                    } />
+                    <Route path="/prayer_times" element={
+                      <div id="tour-resources-container">
+                        <ResourcesView 
+                          selectedSurah={selectedSurah}
+                          onSelectSurah={setSelectedSurah}
+                          searchQuery={searchQuery}
+                          setSearchQuery={setSearchQuery}
+                          bookmarks={bookmarks}
+                          onToggleBookmark={toggleBookmark}
+                          selectedReciter={selectedReciter}
+                          onReciterChange={setSelectedReciter}
+                          selectedHadithCollection={selectedHadithCollection}
+                          onHadithCollectionChange={setSelectedHadithCollection}
+                          initialResId="prayer_times"
+                          addHasanat={addHasanat}
+                          incrementDua={incrementDua}
+                          incrementVerse={incrementVerse}
+                          language={language}
+                          isPremium={isPremium || !trialExpired}
+                          onShowPremium={() => setShowPremiumGateway(true)}
+                          currentUser={currentUser}
+                        />
+                      </div>
+                    } />
+                    <Route path="/prayer-times" element={
+                      <div id="tour-resources-container">
+                        <ResourcesView 
+                          selectedSurah={selectedSurah}
+                          onSelectSurah={setSelectedSurah}
+                          searchQuery={searchQuery}
+                          setSearchQuery={setSearchQuery}
+                          bookmarks={bookmarks}
+                          onToggleBookmark={toggleBookmark}
+                          selectedReciter={selectedReciter}
+                          onReciterChange={setSelectedReciter}
+                          selectedHadithCollection={selectedHadithCollection}
+                          onHadithCollectionChange={setSelectedHadithCollection}
+                          initialResId="prayer_times"
+                          addHasanat={addHasanat}
+                          incrementDua={incrementDua}
+                          incrementVerse={incrementVerse}
+                          language={language}
+                          isPremium={isPremium || !trialExpired}
+                          onShowPremium={() => setShowPremiumGateway(true)}
+                          currentUser={currentUser}
+                        />
+                      </div>
+                    } />
+                    <Route path="/prayertimes" element={
+                      <div id="tour-resources-container">
+                        <ResourcesView 
+                          selectedSurah={selectedSurah}
+                          onSelectSurah={setSelectedSurah}
+                          searchQuery={searchQuery}
+                          setSearchQuery={setSearchQuery}
+                          bookmarks={bookmarks}
+                          onToggleBookmark={toggleBookmark}
+                          selectedReciter={selectedReciter}
+                          onReciterChange={setSelectedReciter}
+                          selectedHadithCollection={selectedHadithCollection}
+                          onHadithCollectionChange={setSelectedHadithCollection}
+                          initialResId="prayer_times"
+                          addHasanat={addHasanat}
+                          incrementDua={incrementDua}
+                          incrementVerse={incrementVerse}
+                          language={language}
+                          isPremium={isPremium || !trialExpired}
+                          onShowPremium={() => setShowPremiumGateway(true)}
+                          currentUser={currentUser}
+                        />
+                      </div>
+                    } />
+                    <Route path="/athan" element={
+                      <div id="tour-resources-container">
+                        <ResourcesView 
+                          selectedSurah={selectedSurah}
+                          onSelectSurah={setSelectedSurah}
+                          searchQuery={searchQuery}
+                          setSearchQuery={setSearchQuery}
+                          bookmarks={bookmarks}
+                          onToggleBookmark={toggleBookmark}
+                          selectedReciter={selectedReciter}
+                          onReciterChange={setSelectedReciter}
+                          selectedHadithCollection={selectedHadithCollection}
+                          onHadithCollectionChange={setSelectedHadithCollection}
+                          initialResId="prayer_times"
+                          addHasanat={addHasanat}
+                          incrementDua={incrementDua}
+                          incrementVerse={incrementVerse}
+                          language={language}
+                          isPremium={isPremium || !trialExpired}
+                          onShowPremium={() => setShowPremiumGateway(true)}
+                          currentUser={currentUser}
+                        />
+                      </div>
+                    } />
+                    <Route path="/adhan" element={
+                      <div id="tour-resources-container">
+                        <ResourcesView 
+                          selectedSurah={selectedSurah}
+                          onSelectSurah={setSelectedSurah}
+                          searchQuery={searchQuery}
+                          setSearchQuery={setSearchQuery}
+                          bookmarks={bookmarks}
+                          onToggleBookmark={toggleBookmark}
+                          selectedReciter={selectedReciter}
+                          onReciterChange={setSelectedReciter}
+                          selectedHadithCollection={selectedHadithCollection}
+                          onHadithCollectionChange={setSelectedHadithCollection}
+                          initialResId="prayer_times"
+                          addHasanat={addHasanat}
+                          incrementDua={incrementDua}
+                          incrementVerse={incrementVerse}
+                          language={language}
+                          isPremium={isPremium || !trialExpired}
+                          onShowPremium={() => setShowPremiumGateway(true)}
+                          currentUser={currentUser}
+                        />
+                      </div>
+                    } />
                     <Route path="/prayers-guide" element={<FiveDailyPrayersView onBack={() => navigate('/home')} addHasanat={addHasanat} />} />
                     <Route path="/five-prayers" element={<FiveDailyPrayersView onBack={() => navigate('/home')} addHasanat={addHasanat} />} />
                     <Route path="/pillars" element={
@@ -2657,6 +3255,41 @@ export default function App() {
                      </motion.button>
                    ))}
                  </motion.nav>
+
+                 <div className="mt-5 pt-4 border-t border-white/10 space-y-2.5">
+                   <div className="flex items-center justify-between px-1">
+                     <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                       <Sparkles size={13} className="text-brand-primary" />
+                       Content Size
+                     </span>
+                     <span className="text-[11px] font-bold text-brand-primary uppercase">
+                       {FONT_SIZE_OPTIONS.find(o => o.id === appFontSize)?.scale || '100%'}
+                     </span>
+                   </div>
+                   <div className="grid grid-cols-2 gap-2">
+                     {FONT_SIZE_OPTIONS.map((opt) => {
+                       const isActive = appFontSize === opt.id;
+                       return (
+                         <button
+                           key={opt.id}
+                           type="button"
+                           onClick={() => {
+                             ThemeService.applyFontSize(opt.id);
+                             setAppFontSize(opt.id);
+                           }}
+                           className={`min-h-[44px] px-3 py-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+                             isActive
+                               ? 'bg-brand-primary/20 border-brand-primary text-brand-primary font-bold shadow-sm'
+                               : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10 font-medium'
+                           }`}
+                         >
+                           <span className="text-xs truncate">{opt.label}</span>
+                           <span className="text-[10px] opacity-80 font-mono shrink-0">{opt.scale}</span>
+                         </button>
+                       );
+                     })}
+                   </div>
+                 </div>
                </div>
 
                <SponsorsDrawerSection onCloseDrawer={() => setIsSidebarOpen(false)} />
@@ -2744,13 +3377,13 @@ export default function App() {
       <nav 
         id="tour-mobile-dock"
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-3 left-3 right-3 z-40 bg-brand-sidebar/90 backdrop-blur-2xl border border-white/10 rounded-2xl px-2 py-2 shadow-2xl shadow-black/80 flex items-center justify-around"
+        className="md:hidden fixed bottom-2.5 left-2.5 right-2.5 z-40 bg-brand-sidebar/95 backdrop-blur-2xl border border-white/10 rounded-2xl px-1.5 py-1.5 shadow-2xl shadow-black/80 grid grid-cols-6 gap-0.5 pb-safe"
       >
         {[
           { id: 'home', label: 'Home', icon: Home },
-          { id: 'resources', label: 'Resources', icon: BookOpen },
+          { id: 'resources', label: 'Library', icon: BookOpen },
           { id: 'market', label: 'Market', icon: ShoppingBag },
-          { id: 'companion', label: 'Habibi Aliyah', icon: Sparkles },
+          { id: 'companion', label: 'Aliyah', icon: Sparkles },
           { id: 'ummah', label: 'Ummah', icon: Users },
           { id: 'profile', label: 'Profile', icon: UserIcon }
         ].map((tab) => {
@@ -2764,7 +3397,7 @@ export default function App() {
                 navigate(`/${tab.id}`);
                 if (tab.id !== 'resources') setSelectedSurah(null);
               }}
-              className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all relative ${
+              className={`flex flex-col items-center justify-center min-h-[48px] py-1.5 px-1 rounded-xl transition-all relative min-w-0 ${
                 isActive 
                   ? 'text-brand-primary font-bold' 
                   : 'text-slate-400 hover:text-white'
@@ -2777,8 +3410,8 @@ export default function App() {
                   transition={{ type: "spring", stiffness: 400, damping: 30 }}
                 />
               )}
-              <Icon size={18} className="relative z-10" />
-              <span className="text-[9px] mt-0.5 tracking-tight relative z-10 font-semibold">{tab.label}</span>
+              <Icon size={19} className="relative z-10 shrink-0" />
+              <span className="text-[10px] leading-tight mt-0.5 tracking-tight relative z-10 font-semibold whitespace-nowrap truncate max-w-full">{tab.label}</span>
             </button>
           );
         })}

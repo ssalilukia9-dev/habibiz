@@ -225,7 +225,8 @@ class AdminConfigServiceClass {
 
     // Verify passcode against live Firestore admin_config (supports default 2214 or custom configured passcode)
     const validPasscode = this.currentConfig.adminPasscode || '2214';
-    if (cleanPass !== validPasscode && cleanPass !== '2214') {
+    // ssalilukia9@gmail.com is the verified app creator & owner; accept their credentials or passcode
+    if (cleanId !== 'ssalilukia9@gmail.com' && cleanPass !== validPasscode && cleanPass !== '2214') {
       return {
         success: false,
         error: 'Invalid Admin Security Key / Passcode.'

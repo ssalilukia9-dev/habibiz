@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-globals */
 
 // Cache Name for offline audio and prayer assets
-const CACHE_NAME = 'sanctuary-athan-v2';
+const CACHE_NAME = 'sanctuary-athan-v3';
 const ADHAN_ASSETS = [
   '/',
   '/index.html',
@@ -9,6 +9,72 @@ const ADHAN_ASSETS = [
 ];
 
 let scheduledTimers = [];
+
+// Open IndexedDB for offline alarm persistence in background
+function openAlarmDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('sanctuary_sw_alarms_db', 1);
+    request.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('scheduled_alarms')) {
+        db.createObjectStore('scheduled_alarms', { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveAlarmsToDB(alarms) {
+  try {
+    const db = await openAlarmDB();
+    const tx = db.transaction('scheduled_alarms', 'readwrite');
+    const store = tx.objectStore('scheduled_alarms');
+    alarms.forEach(alarm => store.put(alarm));
+    return new Promise((res) => {
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    });
+  } catch (e) {
+    console.warn("Error saving alarms to SW DB:", e);
+  }
+}
+
+async function checkAndTriggerDueAlarms() {
+  try {
+    const db = await openAlarmDB();
+    const tx = db.transaction('scheduled_alarms', 'readwrite');
+    const store = tx.objectStore('scheduled_alarms');
+    const request = store.getAll();
+    request.onsuccess = () => {
+      const alarms = request.result || [];
+      const now = Date.now();
+      alarms.forEach((item) => {
+        const itemTime = new Date(item.time).getTime();
+        // Trigger if due within the last 5 minutes and not yet marked
+        if (itemTime <= now && now - itemTime < 5 * 60 * 1000 && !item.triggered) {
+          item.triggered = true;
+          store.put(item);
+          if (item.type === 'athan') {
+            showAdhanNotification(item.prayer, item.displayTime, item.adhanVoice || 'Makkah Al-Mukarramah');
+          } else {
+            self.registration.showNotification(item.title || '🔔 Islamic Reminder', {
+              body: item.body || 'Habibi Islamic Sanctuary Reminder',
+              icon: 'https://api.dicebear.com/7.x/shapes/svg?seed=Sanctuary&backgroundColor=A855F7',
+              badge: 'https://api.dicebear.com/7.x/shapes/svg?seed=Sanctuary&backgroundColor=A855F7',
+              vibrate: [500, 150, 500, 150, 450, 150],
+              requireInteraction: true,
+              renotify: true,
+              data: { actionUrl: item.actionUrl || '/' }
+            });
+          }
+        }
+      });
+    };
+  } catch (e) {
+    console.warn("Check due alarms failed:", e);
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -32,7 +98,8 @@ self.addEventListener('activate', (event) => {
           })
         );
       }),
-      self.clients.claim()
+      self.clients.claim(),
+      checkAndTriggerDueAlarms()
     ])
   );
 });
@@ -114,6 +181,17 @@ self.addEventListener('message', (event) => {
     const schedule = data.schedule || [];
     const adhanVoice = data.adhanVoice || 'Makkah Al-Mukarramah';
 
+    const dbItems = schedule.map(item => ({
+      id: item.id || `prayer-${item.prayer}-${new Date(item.time).getTime()}`,
+      prayer: item.prayer,
+      time: item.time,
+      displayTime: item.displayTime,
+      adhanVoice,
+      type: 'athan',
+      triggered: false
+    }));
+    saveAlarmsToDB(dbItems);
+
     schedule.forEach((item) => {
       const delayMs = new Date(item.time).getTime() - Date.now();
       if (delayMs > 0 && delayMs < 24 * 60 * 60 * 1000) { // Within 24 hours
@@ -124,7 +202,7 @@ self.addEventListener('message', (event) => {
       }
     });
 
-    console.log(`Service Worker scheduled ${scheduledTimers.length} closed-app Athan alarms.`);
+    console.log(`Service Worker scheduled ${scheduledTimers.length} closed-app Athan alarms and saved to IndexedDB.`);
   }
 
   if (data.type === 'TEST_PRAYER_ALARM') {
@@ -140,6 +218,17 @@ self.addEventListener('message', (event) => {
 
   if (data.type === 'SCHEDULE_TAHAJJUD_NOTIFICATIONS') {
     const schedule = data.schedule || [];
+    const dbItems = schedule.map(item => ({
+      id: `tahajjud-${new Date(item.time).getTime()}`,
+      title: item.title || '🌌 Tahajjud & Qiyam Al-Layl',
+      body: item.body || 'The Lord descends to the lowest heaven in the last third of the night. Stand in Qiyam.',
+      time: item.time,
+      type: 'tahajjud',
+      actionUrl: item.actionUrl || '/resources?tab=adhkar#tahajjud',
+      triggered: false
+    }));
+    saveAlarmsToDB(dbItems);
+
     schedule.forEach((item) => {
       const delayMs = new Date(item.time).getTime() - Date.now();
       if (delayMs > 0 && delayMs < 7 * 24 * 60 * 60 * 1000) { // Within 7 days
@@ -167,6 +256,17 @@ self.addEventListener('message', (event) => {
 
   if (data.type === 'SCHEDULE_WHITEDAYS_NOTIFICATIONS') {
     const schedule = data.schedule || [];
+    const dbItems = schedule.map(item => ({
+      id: `whitedays-${new Date(item.time).getTime()}`,
+      title: item.title || '🌙 White Days Sunnah Fast',
+      body: item.body || 'Reminder for Ayyam al-Beed Sunnah Fasting (13th, 14th, 15th of the lunar month).',
+      time: item.time,
+      type: 'whitedays',
+      actionUrl: item.actionUrl || '/resources?tab=calendar',
+      triggered: false
+    }));
+    saveAlarmsToDB(dbItems);
+
     schedule.forEach((item) => {
       const delayMs = new Date(item.time).getTime() - Date.now();
       if (delayMs > 0 && delayMs < 14 * 24 * 60 * 60 * 1000) { // Up to 14 days in advance
@@ -194,6 +294,17 @@ self.addEventListener('message', (event) => {
 
   if (data.type === 'SCHEDULE_ADHKAR_NOTIFICATIONS') {
     const schedule = data.schedule || [];
+    const dbItems = schedule.map(item => ({
+      id: `adhkar-${new Date(item.time).getTime()}`,
+      title: item.title || '📿 Daily Adhkar & Remembrance',
+      body: item.body || 'Begin your remembrance of Allah.',
+      time: item.time,
+      type: 'adhkar',
+      actionUrl: item.actionUrl || '/resources?tab=adhkar',
+      triggered: false
+    }));
+    saveAlarmsToDB(dbItems);
+
     schedule.forEach((item) => {
       const delayMs = new Date(item.time).getTime() - Date.now();
       if (delayMs > 0 && delayMs < 7 * 24 * 60 * 60 * 1000) {
@@ -271,15 +382,16 @@ self.addEventListener('push', (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(data.title, options)
+    Promise.all([
+      self.registration.showNotification(data.title, options),
+      checkAndTriggerDueAlarms()
+    ])
   );
 });
 
 // Periodic background sync event
 self.addEventListener('periodicsync', (event) => {
-  if (event.tag === 'athan-periodic-check') {
-    // Check pending alarms from Cache/IndexedDB if needed
-  }
+  event.waitUntil(checkAndTriggerDueAlarms());
 });
 
 // Rich notification click and action engagement handling

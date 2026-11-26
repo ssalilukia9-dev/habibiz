@@ -22,7 +22,8 @@ import {
   Languages,
   ArrowRight,
   Download,
-  Clock
+  Clock,
+  Search
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { offlineService } from '../services/offlineService';
@@ -62,6 +63,7 @@ export default function SurahDetail({
   const [playingAyah, setPlayingAyah] = useState<number | null>(null);
   const [autoPlay, setAutoPlay] = useState(true);
   const [showReciters, setShowReciters] = useState(false);
+  const [reciterSearch, setReciterSearch] = useState('');
   const [showTranslations, setShowTranslations] = useState(false);
   const [shareAyah, setShareAyah] = useState<any | null>(null);
   
@@ -522,47 +524,47 @@ export default function SurahDetail({
           </button>
           <div>
             <h2 className="text-lg md:text-2xl font-bold text-white tracking-tight">{surah.englishName}</h2>
-            <div className="flex items-center gap-2">
-               <span className="text-[8px] md:text-[10px] text-brand-primary font-bold uppercase tracking-[0.2em]">{surah.revelationType} • {surah.numberOfAyahs} Ayahs</span>
+            <div className="flex items-center flex-wrap gap-2">
+               <span className="text-[11px] sm:text-xs text-brand-primary font-bold uppercase tracking-wider">{surah.revelationType} • {surah.numberOfAyahs} Ayahs</span>
                <div className="w-1 h-1 bg-slate-700 rounded-full" />
-               <span className="text-[8px] md:text-[10px] text-emerald-400 font-bold uppercase tracking-[0.2em] bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.1)]">
+               <span className="text-[11px] sm:text-xs text-emerald-400 font-bold uppercase tracking-wider bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.1)]">
                  {scrollPercentage}% Read
                </span>
                <div className="w-1 h-1 bg-slate-700 rounded-full" />
                <button 
                  onClick={downloadFullSurah}
                  disabled={isDownloadingAll}
-                 className={`text-[8px] md:text-[10px] font-bold uppercase tracking-widest flex items-center gap-1 transition-colors ${isDownloadingAll ? 'text-brand-primary' : 'text-slate-400 hover:text-brand-primary'}`}
+                 className={`min-h-[32px] py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-colors ${isDownloadingAll ? 'text-brand-primary' : 'text-slate-300 hover:text-brand-primary'}`}
                >
                  {isDownloadingAll ? (
                    <>
-                     <Loader2 size={10} className="animate-spin" /> {downloadProgress}%
+                     <Loader2 size={12} className="animate-spin" /> {downloadProgress}%
                    </>
                  ) : (
                    <>
-                     <ArrowRight size={10} className="rotate-90" /> Download
+                     <ArrowRight size={12} className="rotate-90" /> Download
                    </>
                  )}
                </button>
                <div className="w-1 h-1 bg-slate-700 rounded-full" />
                <button 
                  onClick={() => setShowReciters(!showReciters)}
-                 className="text-[8px] md:text-[10px] text-slate-400 hover:text-brand-primary font-bold uppercase tracking-widest flex items-center gap-1 transition-colors"
+                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-300 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"
                >
-                 <Volume2 className="w-2.5 h-2.5 md:w-3 md:h-3" /> {RECITERS.find(r => r.id === selectedReciter)?.name.split(' ').pop()}
+                 <Volume2 className="w-3.5 h-3.5" /> {RECITERS.find(r => r.id === selectedReciter)?.name.split(' ').pop()}
                </button>
                <div className="w-1 h-1 bg-slate-700 rounded-full" />
                <button 
                  onClick={() => setShowTranslations(!showTranslations)}
-                 className="text-[8px] md:text-[10px] text-slate-400 hover:text-brand-primary font-bold uppercase tracking-widest flex items-center gap-1 transition-colors"
+                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-300 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"
                >
-                 <Languages className="w-2.5 h-2.5 md:w-3 md:h-3" /> {TRANSLATIONS.find(t => t.id === selectedTranslation)?.name}
+                 <Languages className="w-3.5 h-3.5" /> {TRANSLATIONS.find(t => t.id === selectedTranslation)?.name}
                </button>
                {localStorage.getItem('offline-mode') === 'true' && (
                  <>
                    <div className="w-1 h-1 bg-slate-700 rounded-full" />
-                   <div className="flex items-center gap-1 text-[8px] md:text-[10px] text-emerald-500 font-bold uppercase tracking-widest">
-                     <WifiOff size={10} /> Offline Sanctuary
+                   <div className="flex items-center gap-1 text-[11px] sm:text-xs text-emerald-500 font-bold uppercase tracking-wider">
+                     <WifiOff size={12} /> Offline Sanctuary
                    </div>
                  </>
                )}
@@ -606,27 +608,54 @@ export default function SurahDetail({
               initial={{ opacity: 0, y: 10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className="absolute top-full mt-4 right-0 w-72 glass-panel rounded-3xl p-2 border-brand-primary/20 shadow-2xl z-50 backdrop-blur-3xl"
+              className="absolute top-full mt-4 right-0 w-[calc(100vw-2rem)] max-w-xs sm:w-80 glass-panel rounded-3xl p-2 border-brand-primary/20 shadow-2xl z-50 backdrop-blur-3xl"
             >
-              <div className="p-4 border-b border-white/5 flex items-center justify-between">
+              <div className="p-3 border-b border-white/5 flex items-center justify-between">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Select Reciter</p>
-                <button onClick={() => setShowReciters(false)}><X size={14} className="text-slate-500" /></button>
+                <button onClick={() => setShowReciters(false)}><X size={14} className="text-slate-500 hover:text-white" /></button>
               </div>
-              <div className="py-2">
-                {RECITERS.map(r => (
+              <div className="p-2 border-b border-white/5">
+                <div className="flex items-center gap-2 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5">
+                  <Search size={13} className="text-slate-400 shrink-0" />
+                  <input
+                    type="text"
+                    value={reciterSearch}
+                    onChange={(e) => setReciterSearch(e.target.value)}
+                    placeholder="Search reciters (e.g. Ibn Bashiir)..."
+                    className="w-full bg-transparent text-xs text-white placeholder:text-slate-500 outline-none"
+                    autoFocus
+                  />
+                  {reciterSearch && (
+                    <button onClick={() => setReciterSearch('')} className="text-slate-400 hover:text-white">
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="py-2 max-h-64 overflow-y-auto no-scrollbar space-y-1">
+                {RECITERS.filter(r => 
+                  !reciterSearch ||
+                  r.name.toLowerCase().includes(reciterSearch.toLowerCase()) ||
+                  r.sub.toLowerCase().includes(reciterSearch.toLowerCase())
+                ).map(r => (
                   <button
                     key={r.id}
                     onClick={() => {
                       onReciterChange(r.id);
                       setShowReciters(false);
                     }}
-                    className={`w-full flex items-center justify-between p-3 rounded-xl transition-all ${selectedReciter === r.id ? 'bg-brand-primary/10 text-brand-primary' : 'hover:bg-white/5 text-slate-400'}`}
+                    className={`w-full flex items-center justify-between p-3 rounded-xl transition-all cursor-pointer ${selectedReciter === r.id ? 'bg-brand-primary/10 text-brand-primary' : 'hover:bg-white/5 text-slate-400'}`}
                   >
-                    <div className="text-left">
-                      <p className="text-sm font-bold">{r.name}</p>
-                      <p className="text-[9px] uppercase tracking-tighter opacity-60">{r.sub}</p>
+                    <div className="text-left min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-sm font-bold truncate">{r.name}</p>
+                        {r.id === 34 && (
+                          <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-amber-400/20 text-amber-400 border border-amber-400/30 uppercase tracking-wider">New</span>
+                        )}
+                      </div>
+                      <p className="text-[9px] uppercase tracking-tighter opacity-60 truncate">{r.sub}</p>
                     </div>
-                    {selectedReciter === r.id && <Check size={16} />}
+                    {selectedReciter === r.id && <Check size={16} className="shrink-0" />}
                   </button>
                 ))}
               </div>
@@ -641,7 +670,7 @@ export default function SurahDetail({
               initial={{ opacity: 0, y: 10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className="absolute top-full mt-4 right-0 w-72 glass-panel rounded-3xl p-2 border-brand-primary/20 shadow-2xl z-50 backdrop-blur-3xl"
+              className="absolute top-full mt-4 right-0 w-[calc(100vw-2rem)] max-w-xs sm:w-72 glass-panel rounded-3xl p-2 border-brand-primary/20 shadow-2xl z-50 backdrop-blur-3xl"
             >
               <div className="p-4 border-b border-white/5 flex items-center justify-between">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Select Translation</p>
@@ -689,7 +718,7 @@ export default function SurahDetail({
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: '-100px' }}
-            className={`group relative p-6 md:p-8 rounded-[2.5rem] transition-all duration-700 overflow-hidden ${playingAyah === ayah.number ? 'bg-brand-primary/[0.08] shadow-[0_0_40px_rgba(168,85,247,0.15)] border border-brand-primary/30' : ''}`}
+            className={`group relative p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[2.5rem] transition-all duration-700 overflow-hidden ${playingAyah === ayah.number ? 'bg-brand-primary/[0.08] shadow-[0_0_40px_rgba(168,85,247,0.15)] border border-brand-primary/30' : ''}`}
           >
             {/* Active Glow Ornament */}
             {playingAyah === ayah.number && (

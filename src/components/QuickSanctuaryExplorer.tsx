@@ -100,7 +100,7 @@ export default function QuickSanctuaryExplorer({
       bgGradient: 'from-amber-950/70 via-amber-900/40 to-orange-950/60 border-amber-500/30 hover:border-amber-400/70 hover:shadow-amber-500/20',
       image: 'https://images.unsplash.com/photo-1565552645632-d725f8bfc19a?auto=format&fit=crop&q=80&w=600',
       isPremium: false,
-      action: () => onNavigate('prayer_times'),
+      action: () => onNavigate('prayers'),
       keywords: ['prayer', 'salah', 'namaz', 'athan', 'adhan', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha']
     },
     {

@@ -15,9 +15,11 @@ import {
   Moon, 
   Heart,
   AlertCircle,
-  X
+  X,
+  ExternalLink
 } from 'lucide-react';
 import { trialService } from '../services/trialService.ts';
+import { PAYMENT_LINKS, redirectToPayTrust } from '../config/paymentLinks';
 
 interface TrialExpiredPaywallModalProps {
   currentUser?: any;
@@ -266,14 +268,33 @@ export default function TrialExpiredPaywallModal({
             ))}
           </div>
 
-          <button
-            onClick={handleInstantSubscribe}
-            disabled={isSubmitting}
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:brightness-110 text-black font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
-          >
-            <Crown size={16} className="fill-black" />
-            <span>Activate {selectedPlan.toUpperCase()} Sanctuary Access</span>
-          </button>
+          <div className="space-y-2">
+            <button
+              onClick={() => {
+                redirectToPayTrust(selectedPlan === 'monthly' ? 'standard' : 'vip');
+              }}
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+            >
+              <ExternalLink size={16} />
+              <span>Proceed to PayTrust ({selectedPlan === 'monthly' ? '$3.00' : '$21.00'} USD)</span>
+              <ArrowRight size={16} />
+            </button>
+
+            <button
+              onClick={() => {
+                if (onOpenFullGateway) {
+                  onOpenFullGateway();
+                } else {
+                  handleInstantSubscribe();
+                }
+              }}
+              disabled={isSubmitting}
+              className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer border border-white/15"
+            >
+              <Sparkles size={14} className="text-amber-400" />
+              <span>Already Paid on PayTrust? Activate Pass</span>
+            </button>
+          </div>
 
           {/* Continue with Free Plan Button */}
           {onContinueFree && (

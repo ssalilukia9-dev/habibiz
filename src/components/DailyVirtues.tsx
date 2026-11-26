@@ -63,7 +63,7 @@ export default function DailyVirtues() {
                window.dispatchEvent(new CustomEvent('app_navigate', { detail: { tab: 'resources', extra: { resId: 'quran' } } }));
             }
           }}
-          className="lg:col-span-8 group glass-panel p-8 md:p-12 rounded-[2.5rem] border-white/5 relative overflow-hidden hover:border-brand-primary/30 transition-all duration-500 cursor-pointer"
+          className="lg:col-span-8 group glass-panel p-5 sm:p-8 md:p-12 rounded-3xl sm:rounded-[2.5rem] border-white/10 relative overflow-hidden hover:border-brand-primary/30 transition-all duration-500 cursor-pointer"
         >
           <div className="absolute top-0 right-0 p-8 opacity-0 group-hover:opacity-10 transition-opacity duration-500 pointer-events-none">
             <Quote size={120} className="text-brand-primary" />

@@ -69,6 +69,17 @@ export const DUA_RECITERS: DuaReciter[] = [
     sampleAudio: 'https://cdn.islamic.network/quran/audio/128/ar.saoodshuraym/1.mp3'
   },
   {
+    id: 'ibn_bashiir',
+    name: 'Sheikh Ibn Bashiir',
+    arabicName: 'الشيخ ابن بشير',
+    description: 'Emotive, heart-stirring East African recitation noted for soulful delivery and poignant depth',
+    style: 'Soulful East African Murattal',
+    voiceLang: 'ar-SA',
+    rate: 0.9,
+    pitch: 0.98,
+    sampleAudio: 'https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/001001.mp3'
+  },
+  {
     id: 'ai_sanctuary',
     name: 'Sanctuary Natural Studio Voice',
     arabicName: 'صوت المحراب النقي',

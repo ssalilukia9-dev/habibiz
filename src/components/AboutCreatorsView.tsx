@@ -433,7 +433,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
-        className="glass-panel rounded-[3rem] p-8 md:p-12 border border-[#D4AF37]/40 bg-gradient-to-br from-[#063E33]/40 via-brand-sidebar to-brand-depth shadow-2xl relative overflow-hidden space-y-8"
+        className="glass-panel rounded-3xl sm:rounded-[3rem] p-5 sm:p-8 md:p-12 border border-[#D4AF37]/40 bg-gradient-to-br from-[#063E33]/40 via-brand-sidebar to-brand-depth shadow-2xl relative overflow-hidden space-y-6 sm:space-y-8"
       >
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#D4AF37]/10 rounded-full blur-[100px] pointer-events-none" />
 

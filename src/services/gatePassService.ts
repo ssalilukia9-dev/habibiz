@@ -100,7 +100,7 @@ class GatePassService {
   }
 
   /**
-   * Redeems a MH-VIP gate pass for 1 Month (30 Days) of Free Elite Premium.
+   * Redeems a MH-VIP gate pass for 1 Full Year (365 Days) of Free Elite Premium.
    * Single-use only. Once redeemed, it can NEVER be used again.
    */
   public async redeemGatePass(rawCode: string, currentUser: any): Promise<GatePassResult> {
@@ -238,7 +238,7 @@ class GatePassService {
       };
     }
 
-    const durationDays = 30;
+    const durationDays = 365; // 1 Full Year (365 Days)
     const now = new Date();
     const expiryDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
@@ -269,10 +269,10 @@ class GatePassService {
       console.warn("Firestore pass doc write fallback:", err);
     }
 
-    // 3. Upgrade user document to Premium for 1 month
+    // 3. Upgrade user document to Premium for 1 Full Year (365 Days)
     const updatedProfileFields = {
       isPremium: true,
-      subscriptionTier: 'monthly',
+      subscriptionTier: 'yearly',
       premiumActivatedAt: serverTimestamp(),
       premiumExpiresAt: expiryDate.toISOString(),
       redeemedPasses: arrayUnion(sanitized)
@@ -289,12 +289,16 @@ class GatePassService {
 
     // 4. Update local session & profile cache
     try {
+      localStorage.setItem('sanctuary_is_premium', 'true');
+      localStorage.setItem('sanctuary_premium_tier', 'yearly');
+      localStorage.setItem('sanctuary_premium_expires_at', expiryDate.toISOString());
+
       const localProfileKey = `sanctuary_profile_${currentUser.uid}`;
       const cached = localStorage.getItem(localProfileKey);
       if (cached) {
         const parsed = JSON.parse(cached);
         parsed.isPremium = true;
-        parsed.subscriptionTier = 'monthly';
+        parsed.subscriptionTier = 'yearly';
         parsed.premiumActivatedAt = now.toISOString();
         parsed.premiumExpiresAt = expiryDate.toISOString();
         parsed.redeemedPasses = [...(parsed.redeemedPasses || []), sanitized];
@@ -309,15 +313,23 @@ class GatePassService {
       detail: {
         uid: currentUser.uid,
         isPremium: true,
-        subscriptionTier: 'monthly',
-        premiumActivatedAt: now.toISOString()
+        subscriptionTier: 'yearly',
+        premiumActivatedAt: now.toISOString(),
+        premiumExpiresAt: expiryDate.toISOString()
       }
     }));
 
     window.dispatchEvent(new CustomEvent('sanctuary_gatepass_redeemed', {
       detail: {
         code: sanitized,
-        durationDays
+        durationDays: 365
+      }
+    }));
+
+    window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
+      detail: {
+        tier: 'yearly',
+        days: 365
       }
     }));
 
@@ -325,9 +337,10 @@ class GatePassService {
       success: true,
       daysGranted: durationDays,
       validUntil: expiryDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
-      message: `🎉 Masha'Allah! VIP Gate Pass successfully redeemed! 1 Month (30 Days) of Free Sanctuary Elite Premium has been unlocked.`
+      message: `🎉 Masha'Allah! VIP Gate Pass successfully redeemed! 1 Full Year (365 Days) of Sanctuary Elite Premium has been unlocked.`
     };
   }
+
 
   /**
    * Generates a recommended new random MH-VIP gate pass for administrators.

@@ -16,7 +16,7 @@ export interface DhikrCategory {
 
 import { EXPANDED_ADHKAR_CATEGORIES } from './expandedAdhkar.ts';
 
-export const ALL_ADHKAR_CATEGORIES: DhikrCategory[] = [
+const RAW_ADHKAR_CATEGORIES: DhikrCategory[] = [
   {
     id: "morning",
     category: "Morning Adhkar (أذكار الصباح)",
@@ -544,4 +544,12 @@ export const ALL_ADHKAR_CATEGORIES: DhikrCategory[] = [
   },
   ...EXPANDED_ADHKAR_CATEGORIES
 ];
+
+// Deduplicate categories by id to guarantee unique React keys across all merged lists
+const seenCategoryIds = new Set<string>();
+export const ALL_ADHKAR_CATEGORIES: DhikrCategory[] = RAW_ADHKAR_CATEGORIES.filter(cat => {
+  if (seenCategoryIds.has(cat.id)) return false;
+  seenCategoryIds.add(cat.id);
+  return true;
+});
 

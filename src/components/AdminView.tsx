@@ -103,6 +103,7 @@ import { StorageService } from '../services/storageService.ts';
 import { ReportService, PostReportItem, PREDEFINED_REPORT_REASONS } from '../services/reportService.ts';
 import { gatePassService, RedeemedPassRecord } from '../services/gatePassService.ts';
 import EditKhatamVideoModal from './EditKhatamVideoModal.tsx';
+import EditIslamicTeachingModal from './EditIslamicTeachingModal.tsx';
 
 interface AdminViewProps {
   currentUser: any;
@@ -794,6 +795,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
   // Khatam Video Management State (Admin Hub)
   const [khatamVideos, setKhatamVideos] = useState<KhatamVideoItem[]>(DEFAULT_KHATAM_VIDEOS);
   const [editingKhatamVideo, setEditingKhatamVideo] = useState<KhatamVideoItem | null>(null);
+  const [editingTeaching, setEditingTeaching] = useState<IslamicTeachingItem | null>(null);
   const [newVideoUrl, setNewVideoUrl] = useState<string>('');
   const [newVideoTitle, setNewVideoTitle] = useState<string>('');
   const [newVideoCategory, setNewVideoCategory] = useState<'tafsir' | 'motivation' | 'dua' | 'tajweed' | 'juz_guide' | 'general'>('tafsir');
@@ -4578,8 +4580,18 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                             </div>
                           </div>
 
-                          {/* ACTION TOOLBAR: TOGGLE VISIBILITY & DELETE DIRECTLY */}
-                          <div className="p-4 bg-black/50 border-t border-white/10 flex items-center justify-between gap-2">
+                          {/* ACTION TOOLBAR: EDIT, TOGGLE VISIBILITY & DELETE DIRECTLY */}
+                          <div className="p-4 bg-black/50 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap">
+                            {/* Edit Card Button */}
+                            <button
+                              onClick={() => setEditingTeaching(teaching)}
+                              className="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-black border border-sky-500/40 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-md active:scale-95"
+                              title="Edit card details and propagate immediately in real-time"
+                            >
+                              <Edit3 size={13} />
+                              <span>Edit Card</span>
+                            </button>
+
                             {/* Toggle Visibility Button */}
                             <button
                               onClick={() => handleToggleWisdomVisibility(teaching)}
@@ -4591,7 +4603,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                               title="Toggle visibility on user feed"
                             >
                               {isVisible ? <Eye size={13} /> : <CheckCircle2 size={13} />}
-                              <span>{isVisible ? 'Hide from Feed' : 'Unhide / Make Visible'}</span>
+                              <span>{isVisible ? 'Hide' : 'Unhide'}</span>
                             </button>
 
                             {/* Featured Toggle */}
@@ -7145,6 +7157,18 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
         onVideoUpdated={(updatedVideo) => {
           setKhatamVideos(prev => prev.map(v => v.id === updatedVideo.id ? updatedVideo : v));
           showActionFeedback(`✅ Broadcast "${updatedVideo.title}" updated and push notification sent!`);
+        }}
+      />
+
+      {/* EDIT ISLAMIC TEACHING & INFORMATIONAL CARD MODAL */}
+      <EditIslamicTeachingModal
+        isOpen={!!editingTeaching}
+        teaching={editingTeaching}
+        onClose={() => setEditingTeaching(null)}
+        adminName={currentUser?.displayName || 'Sanctuary Master'}
+        onSaved={(updated) => {
+          setTeachings(prev => prev.map(t => t.id === updated.id ? updated : t));
+          showActionFeedback(`✅ Informational Card "${updated.title}" updated and synced in real-time!`);
         }}
       />
 

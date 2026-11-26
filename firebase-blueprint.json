@@ -306,9 +306,55 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["recipientId", "title", "createdAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "A 24-hour spiritual story or reflection created by a user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userAvatar": { "type": "string" },
+        "userRole": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "caption": { "type": "string" },
+        "ringStyle": { "type": "string" },
+        "category": { "type": "string" },
+        "ayahRef": { "type": "string" },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "viewsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "mediaUrl", "createdAt"]
+    },
+    "StoryComment": {
+      "title": "StoryComment",
+      "description": "A text comment on a user's 24h spiritual story",
+      "type": "object",
+      "properties": {
+        "storyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userAvatar": { "type": "string" },
+        "userRole": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "likesCount": { "type": "number" }
+      },
+      "required": ["storyId", "userId", "userName", "text", "createdAt"]
     }
   },
   "firestore": {
+    "/stories/{storyId}": {
+      "schema": "Story",
+      "description": "Spiritual Stories and moments published by real users"
+    },
+    "/stories/{storyId}/comments/{commentId}": {
+      "schema": "StoryComment",
+      "description": "Comments left on user spiritual stories"
+    },
     "/user_follows/{followId}": {
       "schema": "Follow",
       "description": "User follows for creator subscriptions and new post alerts"

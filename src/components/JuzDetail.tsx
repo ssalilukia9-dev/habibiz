@@ -20,7 +20,8 @@ import {
   Languages,
   ArrowRight,
   Download,
-  Share2
+  Share2,
+  Search
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { offlineService } from '../services/offlineService';
@@ -57,6 +58,7 @@ export default function JuzDetail({
   const [playingAyah, setPlayingAyah] = useState<number | null>(null);
   const [autoPlay, setAutoPlay] = useState(true);
   const [showReciters, setShowReciters] = useState(false);
+  const [reciterSearch, setReciterSearch] = useState('');
   const [showTranslations, setShowTranslations] = useState(false);
   const [shareAyah, setShareAyah] = useState<any | null>(null);
   
@@ -378,23 +380,23 @@ export default function JuzDetail({
           </button>
           <div>
             <h2 className="text-lg md:text-2xl font-bold text-white tracking-tight">Juz {juzIndex}</h2>
-            <div className="flex items-center gap-2">
-               <span className="text-[8px] md:text-[10px] text-brand-primary font-bold uppercase tracking-[0.2em]">{ayahs.length} Ayahs</span>
+            <div className="flex items-center flex-wrap gap-2">
+               <span className="text-[11px] sm:text-xs text-brand-primary font-bold uppercase tracking-wider">{ayahs.length} Ayahs</span>
                <div className="w-1 h-1 bg-slate-700 rounded-full" />
                <button 
                  onClick={downloadJuzAudio}
                  disabled={isDownloadingAll}
-                 className={`text-[8px] md:text-[10px] font-bold uppercase tracking-widest flex items-center gap-1 transition-colors ${isDownloadingAll ? 'text-brand-primary' : 'text-slate-400 hover:text-brand-primary'}`}
+                 className={`min-h-[32px] py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-colors ${isDownloadingAll ? 'text-brand-primary' : 'text-slate-300 hover:text-brand-primary'}`}
                >
                  {isDownloadingAll ? (
-                   <><Loader2 size={10} className="animate-spin" /> {downloadProgress}%</>
+                   <><Loader2 size={12} className="animate-spin" /> {downloadProgress}%</>
                  ) : (
-                   <><Download size={10} /> Download Juz</>
+                   <><Download size={12} /> Download Juz</>
                  )}
                </button>
                <div className="w-1 h-1 bg-slate-700 rounded-full" />
-               <button onClick={() => setShowReciters(!showReciters)} className="text-[8px] md:text-[10px] text-slate-400 hover:text-brand-primary font-bold uppercase tracking-widest flex items-center gap-1">
-                 <Volume2 size={10} /> {RECITERS.find(r => r.id === selectedReciter)?.name.split(' ').pop()}
+               <button onClick={() => setShowReciters(!showReciters)} className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-300 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1">
+                 <Volume2 size={12} /> {RECITERS.find(r => r.id === selectedReciter)?.name.split(' ').pop()}
                </button>
             </div>
           </div>
@@ -404,11 +406,48 @@ export default function JuzDetail({
       <AnimatePresence>
         {showReciters && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="glass-panel p-4 rounded-3xl mt-4">
-            {RECITERS.map(r => (
-              <button key={r.id} onClick={() => { onReciterChange(r.id); setShowReciters(false); }} className={`w-full text-left p-3 rounded-xl ${selectedReciter === r.id ? 'bg-brand-primary/20 text-brand-primary' : ''}`}>
-                <p className="text-xs font-bold">{r.name}</p>
-              </button>
-            ))}
+            <div className="flex items-center justify-between pb-3 border-b border-white/5">
+              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Select Reciter</p>
+              <button onClick={() => setShowReciters(false)}><X size={14} className="text-slate-500 hover:text-white" /></button>
+            </div>
+            <div className="p-2 border-b border-white/5">
+              <div className="flex items-center gap-2 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5">
+                <Search size={13} className="text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  value={reciterSearch}
+                  onChange={(e) => setReciterSearch(e.target.value)}
+                  placeholder="Search reciters (e.g. Ibn Bashiir)..."
+                  className="w-full bg-transparent text-xs text-white placeholder:text-slate-500 outline-none"
+                  autoFocus
+                />
+                {reciterSearch && (
+                  <button onClick={() => setReciterSearch('')} className="text-slate-400 hover:text-white">
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="max-h-60 overflow-y-auto no-scrollbar space-y-1 py-2">
+              {RECITERS.filter(r => 
+                !reciterSearch ||
+                r.name.toLowerCase().includes(reciterSearch.toLowerCase()) ||
+                r.sub.toLowerCase().includes(reciterSearch.toLowerCase())
+              ).map(r => (
+                <button key={r.id} onClick={() => { onReciterChange(r.id); setShowReciters(false); }} className={`w-full text-left p-3 rounded-xl transition-all cursor-pointer flex items-center justify-between ${selectedReciter === r.id ? 'bg-brand-primary/20 text-brand-primary' : 'hover:bg-white/5 text-slate-300'}`}>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold">{r.name}</p>
+                      {r.id === 34 && (
+                        <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-amber-400/20 text-amber-400 border border-amber-400/30 uppercase tracking-wider">New</span>
+                      )}
+                    </div>
+                    <p className="text-[9px] text-slate-500">{r.sub}</p>
+                  </div>
+                  {selectedReciter === r.id && <Check size={14} />}
+                </button>
+              ))}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -426,7 +465,7 @@ export default function JuzDetail({
               )}
               <motion.div 
                 onClick={() => handleRead(ayah.number)}
-                className={`p-6 rounded-[2rem] border transition-all cursor-pointer ${playingAyah === ayah.number ? 'bg-brand-primary/10 border-brand-primary/30' : 'border-transparent hover:bg-white/5'}`}
+                className={`p-4 sm:p-6 rounded-2xl sm:rounded-[2rem] border transition-all cursor-pointer ${playingAyah === ayah.number ? 'bg-brand-primary/10 border-brand-primary/30' : 'border-transparent hover:bg-white/5'}`}
               >
                 <div className="flex items-center justify-between mb-6">
                   <div className="w-8 h-8 rounded-full border border-brand-primary/30 flex items-center justify-center text-[10px] font-bold text-brand-primary">

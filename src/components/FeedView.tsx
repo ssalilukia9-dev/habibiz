@@ -72,6 +72,10 @@ import { IslamicWisdomService, IslamicTeachingItem, DEFAULT_ISLAMIC_TEACHINGS, c
 import { AdminConfigService } from '../services/adminConfigService.ts';
 import { MediaLightboxModal, LightboxMediaItem } from './MediaLightboxModal';
 import { notificationService } from '../services/notificationService.ts';
+import { UserStory } from '../types.ts';
+import { CreateStoryModal } from './CreateStoryModal.tsx';
+import { StoryViewerModal } from './StoryViewerModal.tsx';
+import { SpiritualStoriesSection } from './SpiritualStoriesSection.tsx';
 
 const SIDEBAR_TOPICS = [
   { name: 'General & Life', icon: SmilePlus, count: '3.8k' },
@@ -251,380 +255,7 @@ export interface Post {
   poll?: Poll;
 }
 
-export const DEFAULT_NOOR_POSTS: Post[] = [
-  {
-    id: 'default-noor-post-1',
-    userId: 'scholar-dr-yasir',
-    user: 'Dr. Yasir Qadhi',
-    isScholar: true,
-    content: "Reflecting on Surah Ash-Sharh: 'Fa inna ma'al 'usri yusra, Inna ma'al 'usri yusra' — 'For indeed, with hardship comes ease. Indeed, with hardship comes ease.' (94:5-6) ✨\n\nNotice Allah ﷻ says *with* the hardship, not after it. In every trial you face, the ease is already being prepared by Allah. Keep your heart attached to Him.",
-    caption: "The linguistic beauty of Surah Ash-Sharh #QuranReflection",
-    category: 'Quran & Tafsir',
-    privacy: 'public',
-    bgStyle: 'emerald_glow',
-    supportCount: 342,
-    reconsiderCount: 4,
-    time: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
-    timeDisplay: '45m ago',
-    comments: [
-      {
-        id: 'c-default-1-1',
-        userId: 'hafiz-zayd',
-        user: 'Hafiz Zayd',
-        userRole: 'hafiz',
-        text: 'SubhanAllah! The classical tafsir mentions that the hardship (al-Usr) is singular and definite, while ease (Yusr) is indefinite, meaning one hardship will never overcome double ease! 🤍',
-        imageUrl: 'https://images.unsplash.com/photo-1609599006353-e629aaabfeae?auto=format&fit=crop&q=80&w=1000',
-        imageCaption: 'My daily Tajweed & Surah Ash-Sharh study notes 📖✨',
-        time: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-        ameens: 28,
-        hearts: 34,
-        isPinned: true,
-        replies: [
-          {
-            id: 'c-default-1-1-r1',
-            userId: 'brother-hamza',
-            user: 'Brother Hamza',
-            userRole: 'member',
-            replyToUser: 'Hafiz Zayd',
-            replyToCommentId: 'c-default-1-1',
-            parentCommentId: 'c-default-1-1',
-            text: 'Allahu Akbar! That grammatical explanation gives so much tranquil hope. JazakAllahu Khayran!',
-            time: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
-            ameens: 12,
-            hearts: 15
-          }
-        ]
-      },
-      {
-        id: 'c-default-1-2',
-        userId: 'sister-safiyyah',
-        user: 'Safiyyah Al-Ansari',
-        userRole: 'contributor',
-        text: 'Needed this reminder so desperately today while going through a tough exam season. Alhamdulillah for the words of Allah that soothe the aching heart 🤲🌿',
-        time: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
-        ameens: 19,
-        hearts: 22,
-        replies: []
-      }
-    ]
-  },
-  {
-    id: 'default-noor-post-2',
-    userId: 'sheikh-bilal',
-    user: 'Sheikh Bilal',
-    isScholar: true,
-    content: "The sacred stillness of the Fajr hour 🌅\n\nWhen you stand before Allah for Fajr while the rest of the creation sleeps, remember: 'Prayer is better than sleep' is not merely a statement, it is an oath of tranquility for your soul. What routine or mindset helps you wake up consistently for Fajr?",
-    caption: "Fajr serenity and waking up habits #FajrClub",
-    category: 'Spiritual Reminders',
-    privacy: 'public',
-    bgStyle: 'twilight_deep',
-    supportCount: 289,
-    reconsiderCount: 2,
-    time: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
-    timeDisplay: '2h ago',
-    comments: [
-      {
-        id: 'c-default-2-1',
-        userId: 'sister-fatima',
-        user: 'Sr. Fatima',
-        userRole: 'scholar',
-        text: 'Going to sleep with Wudu, reciting Ayat al-Kursi, and sincerely asking Allah before closing your eyes: "Ya Allah, wake me for Your worship" works like an inner spiritual alarm clock 🌸',
-        imageUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=1000',
-        imageCaption: 'My morning tasbih & prayer corner before sunrise 📿✨',
-        time: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
-        ameens: 42,
-        hearts: 51,
-        isPinned: true,
-        replies: [
-          {
-            id: 'c-default-2-1-r1',
-            userId: 'brother-tariq',
-            user: 'Tariq Mansoor',
-            userRole: 'member',
-            replyToUser: 'Sr. Fatima',
-            replyToCommentId: 'c-default-2-1',
-            parentCommentId: 'c-default-2-1',
-            text: 'MashaAllah, I also place my phone across the room so I am forced to physically stand up. May Allah keep our feet firm on Fajr.',
-            time: new Date(Date.now() - 1000 * 60 * 50).toISOString(),
-            ameens: 16,
-            hearts: 18
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'default-noor-post-3',
-    userId: 'user-aminah',
-    user: 'Amina Karim',
-    content: "Daily Gratitude Check 🌿: Name 3 blessings you experienced today that wealth could never buy. Let us fill the comments with Alhamdulillah for Ar-Rahman's endless mercy! ✨",
-    caption: "Counting our unseen blessings #Alhamdulillah",
-    category: 'Gratitude & Joy',
-    privacy: 'public',
-    bgStyle: 'gold_radiance',
-    supportCount: 415,
-    reconsiderCount: 1,
-    time: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
-    timeDisplay: '4h ago',
-    comments: [
-      {
-        id: 'c-default-3-1',
-        userId: 'user-zayd',
-        user: 'Zayn Malik',
-        userRole: 'member',
-        text: '1. The blessing of Islam & Sujood, 2. The comforting sound of my parents laughing in the living room, 3. Clean water and good health. Alhamdulillah Rabbil Alameen! 🤍',
-        time: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
-        ameens: 31,
-        hearts: 38,
-        replies: []
-      },
-      {
-        id: 'c-default-3-2',
-        userId: 'user-maryam',
-        user: 'Maryam Al-Qudsi',
-        userRole: 'contributor',
-        text: 'A heart that still remembers Allah, eyes that can gaze upon the Holy Quran, and peaceful breaths without struggle. Allahumma lakal hamd!',
-        time: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
-        ameens: 27,
-        hearts: 30,
-        replies: []
-      }
-    ]
-  },
-  {
-    id: 'default-noor-post-4',
-    userId: 'user-seeker',
-    user: 'Spiritual Seeker',
-    content: "Feeling a bit anxious and overwhelmed by big life decisions today. Reminding my soul: 'حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ' (HasbunAllahu wa ni'mal wakeel — Allah is sufficient for us, and He is the best disposer of affairs). Please remember me in your Duas tonight 🤲🕊️",
-    caption: "Finding peace in Tawakkul #Tawakkul #HowIFeel",
-    category: 'How I Feel',
-    privacy: 'public',
-    bgStyle: 'default',
-    supportCount: 380,
-    reconsiderCount: 3,
-    time: new Date(Date.now() - 1000 * 60 * 360).toISOString(),
-    timeDisplay: '6h ago',
-    comments: [
-      {
-        id: 'c-default-4-1',
-        userId: 'imam-abubakr',
-        user: 'Ustad Abu Bakr',
-        userRole: 'imam',
-        text: 'May Allah expand your chest with tranquility, ease your path, and grant you clarity that leaves you in awe of His divine wisdom. You are in our Duas, dear brother/sister! 🤲✨',
-        time: new Date(Date.now() - 1000 * 60 * 300).toISOString(),
-        ameens: 58,
-        hearts: 62,
-        isPinned: true,
-        replies: [
-          {
-            id: 'c-default-4-1-r1',
-            userId: 'user-seeker',
-            user: 'Spiritual Seeker',
-            replyToUser: 'Ustad Abu Bakr',
-            replyToCommentId: 'c-default-4-1',
-            parentCommentId: 'c-default-4-1',
-            text: 'Ameen ya Rabb al-Alameen! Your Dua brought such peace to my heart. BarakAllahu feekum.',
-            time: new Date(Date.now() - 1000 * 60 * 220).toISOString(),
-            ameens: 14,
-            hearts: 19
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: 'default-noor-khatam-1',
-    userId: 'user-khatam-tariq',
-    user: 'Tariq Al-Muqri',
-    content: "📖✨ ALHAMDULILLAH! Milestone reached in my Quran Khatam Journey — Completed Surah Al-Baqarah (Juz 1 to 3)! 🤍\n\nSpending 30 minutes every morning after Fajr reviewing the Ayat of debt, spending, fasting, and Ayat al-Kursi has brought unmatched barakah into my home. Starting Surah Ali 'Imran tomorrow InshaAllah. May Allah grant all of us steadfastness to complete the entire Book of Allah!",
-    caption: "Quran Khatam Journey: Surah Al-Baqarah Completed #QuranKhatam #Tadabbur",
-    category: 'Quran & Tafsir',
-    privacy: 'public',
-    image: 'https://images.unsplash.com/photo-1609599006353-e629aaabfeae?auto=format&fit=crop&q=80&w=1000',
-    bgStyle: 'emerald_glow',
-    supportCount: 524,
-    reconsiderCount: 0,
-    time: new Date(Date.now() - 1000 * 60 * 480).toISOString(),
-    timeDisplay: '8h ago',
-    comments: [
-      {
-        id: 'c-khatam-1-1',
-        userId: 'scholar-dr-yasir',
-        user: 'Dr. Yasir Qadhi',
-        userRole: 'scholar',
-        text: 'MashaAllah TabarakAllah! The Prophet ﷺ said: "Recite Surah Al-Baqarah, for holding onto it is a blessing and leaving it is a regret." May Allah accept your Khatam and illuminate your heart with every letter recited! 🤲✨',
-        imageUrl: 'https://images.unsplash.com/photo-1609599006353-e629aaabfeae?auto=format&fit=crop&q=80&w=1000',
-        imageCaption: 'Tafsir Ibn Kathir notes on Surah Al-Baqarah 📖',
-        time: new Date(Date.now() - 1000 * 60 * 400).toISOString(),
-        ameens: 84,
-        hearts: 92,
-        isPinned: true,
-        replies: [
-          {
-            id: 'c-khatam-1-1-r1',
-            userId: 'user-khatam-tariq',
-            user: 'Tariq Al-Muqri',
-            replyToUser: 'Dr. Yasir Qadhi',
-            replyToCommentId: 'c-khatam-1-1',
-            parentCommentId: 'c-khatam-1-1',
-            text: 'JazakAllahu Khayran Dr. Yasir! Your Tafsir series on YouTube kept me motivated during the long verses.',
-            time: new Date(Date.now() - 1000 * 60 * 350).toISOString(),
-            ameens: 29,
-            hearts: 31
-          }
-        ]
-      },
-      {
-        id: 'c-khatam-1-2',
-        userId: 'sister-layla',
-        user: 'Layla Nur',
-        userRole: 'contributor',
-        text: 'Allahu Akbar! This inspired me so much to pick up my Mushaf and start my own Khatam journey today. Please make Dua for me! 🌸',
-        imageUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=1000',
-        imageCaption: 'My daily bookmark set for Juz 1 📿',
-        time: new Date(Date.now() - 1000 * 60 * 320).toISOString(),
-        ameens: 36,
-        hearts: 40,
-        replies: []
-      }
-    ]
-  },
-  {
-    id: 'default-noor-khatam-2',
-    userId: 'user-khatam-samira',
-    user: 'Samira Bint Ahmad',
-    content: "🌸✨ HALFWAY MILESTONE: Surah Al-Kahf & Juz 15 reached in my Ramadan / Yearly Khatam Journey! 📖\n\nEvery Friday reflection on the Four Trials of Surah Al-Kahf (Faith, Wealth, Knowledge, Power) takes on a deeper meaning when read with intentional contemplation. Making Dua that Allah allows every seeker in NoorTalk to reach their Khatam goals with sincerity (Ikhlas)!",
-    caption: "Quran Khatam Journey: Reaching the Halfway Mark Juz 15 #QuranReflection",
-    category: 'Quran & Tafsir',
-    privacy: 'public',
-    image: 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1000',
-    bgStyle: 'gold_radiance',
-    supportCount: 468,
-    reconsiderCount: 1,
-    time: new Date(Date.now() - 1000 * 60 * 600).toISOString(),
-    timeDisplay: '10h ago',
-    comments: [
-      {
-        id: 'c-khatam-2-1',
-        userId: 'hafiz-zayd',
-        user: 'Hafiz Zayd',
-        userRole: 'hafiz',
-        text: 'MashaAllah! You have crossed the center point of the Holy Quran! Keep up the momentum with 4 pages after every Fard prayer, and the second half will flow with ease by Allah’s grace 🤲🤍',
-        imageUrl: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&q=80&w=1000',
-        imageCaption: 'Quran Khatam tracking table 📿✨',
-        time: new Date(Date.now() - 1000 * 60 * 520).toISOString(),
-        ameens: 52,
-        hearts: 61,
-        isPinned: true,
-        replies: []
-      }
-    ]
-  },
-  {
-    id: 'default-noor-khatam-3',
-    userId: 'user-khatam-ibrahim',
-    user: 'Ibrahim Al-Fassi',
-    content: "🕌🤲 CELEBRATING FULL KHATAM AL-QURAN! (Surah An-Nas Completed!) 🕊️✨\n\nAfter 45 days of steady Fajr & Tahajjud recitation, I completed the recitation of the entire Holy Quran today at the local Masjid. The Dua Khatam al-Quran brought tears to my eyes.\n\nI dedicate the reward of this Khatam to my late grandparents, my parents, and for the peace and relief of our oppressed brothers and sisters in Palestine and worldwide. Allahumma Ameen! 🤲🇵🇸",
-    caption: "Completed Full Quran Khatam Journey #KhatamAlQuran #Alhamdulillah",
-    category: 'Spiritual Reminders',
-    privacy: 'public',
-    image: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&q=80&w=1000',
-    bgStyle: 'twilight_deep',
-    supportCount: 689,
-    reconsiderCount: 0,
-    time: new Date(Date.now() - 1000 * 60 * 720).toISOString(),
-    timeDisplay: '12h ago',
-    comments: [
-      {
-        id: 'c-khatam-3-1',
-        userId: 'sheikh-bilal',
-        user: 'Sheikh Bilal',
-        userRole: 'scholar',
-        text: 'ALLAHU AKBAR! Congratulations on this grand crown in the Akhirah! The Prophet ﷺ said: "The best among you are those who learn the Quran and teach it." May the Quran be your companion in the grave and your intercessor on the Day of Judgment! 🤲👑✨',
-        imageUrl: 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?auto=format&fit=crop&q=80&w=1000',
-        imageCaption: 'Special Dua for the Huffadh and Khatam readers 🤲',
-        time: new Date(Date.now() - 1000 * 60 * 660).toISOString(),
-        ameens: 112,
-        hearts: 128,
-        isPinned: true,
-        replies: []
-      },
-      {
-        id: 'c-khatam-3-2',
-        userId: 'user-maryam',
-        user: 'Maryam Al-Qudsi',
-        userRole: 'contributor',
-        text: 'Ameen ya Rabb al-Alameen! Your dedication gives the entire Ummah so much hope and spiritual energy. May Allah reward you and your family! 🤍🌸',
-        time: new Date(Date.now() - 1000 * 60 * 610).toISOString(),
-        ameens: 47,
-        hearts: 54,
-        replies: []
-      }
-    ]
-  },
-  {
-    id: 'default-noor-khatam-4',
-    userId: 'user-tahajjud-streak',
-    user: 'Farah Siddiqui',
-    content: "🌅 30-DAY FAJR & TAHAJJUD STREAK JOURNEY: Reflections on waking before dawn ✨\n\n30 days ago, I struggled to wake up for Fajr. Today, with the Sanctuary app Fajr reminders and making a habit of sleeping on Wudu, I completed 30 consecutive days of Tahajjud + Fajr in congregation.\n\nMy heart feels lighter, anxiety is replaced with stillness, and my daily work has ten times more barakah. If you are struggling, start with just 2 Rak'ahs 15 minutes before Fajr!",
-    caption: "30 Days of Tahajjud Serenity #FajrClub #SpiritualJourney",
-    category: 'Spiritual Reminders',
-    privacy: 'public',
-    image: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&q=80&w=1000',
-    bgStyle: 'emerald_glow',
-    supportCount: 495,
-    reconsiderCount: 1,
-    time: new Date(Date.now() - 1000 * 60 * 840).toISOString(),
-    timeDisplay: '14h ago',
-    comments: [
-      {
-        id: 'c-khatam-4-1',
-        userId: 'sister-fatima',
-        user: 'Sr. Fatima',
-        userRole: 'scholar',
-        text: 'SubhanAllah! Tahajjud is the arrow that never misses its target. May Allah keep you steadfast upon this sacred garden of night prayer! 🌿🤲',
-        imageUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=1000',
-        imageCaption: 'The serenity of midnight worship 📿',
-        time: new Date(Date.now() - 1000 * 60 * 780).toISOString(),
-        ameens: 68,
-        hearts: 75,
-        isPinned: true,
-        replies: []
-      }
-    ]
-  },
-  {
-    id: 'default-noor-khatam-5',
-    userId: 'user-salawat-circle',
-    user: 'Yusuf Al-Andalusi',
-    content: "📿✨ 10,000 SALAWAT & ISTIGHFAR WEEKLY JOURNEY REACHED! 🕊️\n\n'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ'\n\nWhenever life feels constrained, sending blessings upon our Beloved Master Muhammad ﷺ dissolves all worries and invites forgiveness. Let us unite as an Ummah in sending 100 Salawat today! Drop a 'ﷺ' in the comments to join the collective blessing circle!",
-    caption: "Salawat on the Prophet ﷺ Blessing Circle #SunnahHabits #Salawat",
-    category: 'Gratitude & Joy',
-    privacy: 'public',
-    image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=1000',
-    bgStyle: 'gold_radiance',
-    supportCount: 612,
-    reconsiderCount: 0,
-    time: new Date(Date.now() - 1000 * 60 * 960).toISOString(),
-    timeDisplay: '16h ago',
-    comments: [
-      {
-        id: 'c-khatam-5-1',
-        userId: 'imam-abubakr',
-        user: 'Ustad Abu Bakr',
-        userRole: 'imam',
-        text: 'ﷺ ﷺ ﷺ Allahumma Salli wa Sallim wa Barik \'ala Sayyidina Muhammad wa \'ala Aalihi wa Sahbihi Ajma\'een! May we drink from his blessed Hawd Al-Kawthar! 🤲✨',
-        imageUrl: 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1000',
-        imageCaption: 'The blessed Green Dome in Madinah 🕌',
-        time: new Date(Date.now() - 1000 * 60 * 900).toISOString(),
-        ameens: 95,
-        hearts: 104,
-        isPinned: true,
-        replies: []
-      }
-    ]
-  }
-];
+export const DEFAULT_NOOR_POSTS: Post[] = [];
 
 // Human-readable time ago formatter (e.g. 'just now', '2m ago', '1h ago', '3d ago')
 export const formatTimeAgo = (timestamp: any): string => {
@@ -849,6 +480,19 @@ export default function FeedView({
     isVerified?: boolean;
     avatarLetter?: string;
   } | null>(null);
+
+  // 🌟 Real-Time User Spiritual Stories & Moments State
+  const [userStories, setUserStories] = useState<UserStory[]>([]);
+  const [isCreateStoryModalOpen, setIsCreateStoryModalOpen] = useState<boolean>(false);
+  const [activeStoryViewerIndex, setActiveStoryViewerIndex] = useState<number | null>(null);
+  const [seenStoryIds, setSeenStoryIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('sanctuary_seen_stories');
+      return raw ? new Set(JSON.parse(raw)) : new Set();
+    } catch (e) {
+      return new Set();
+    }
+  });
 
   // Animations & Feedback
   const [publishSuccessMessage, setPublishSuccessMessage] = useState<string | null>(null);
@@ -1204,19 +848,12 @@ export default function FeedView({
               privacy: p.privacy || 'public',
               timeDisplay: p.timeDisplay || (p.time ? new Date(p.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now')
             }));
-            if (mapped.length === 0) {
-              setPosts(DEFAULT_NOOR_POSTS);
-            } else {
-              // Merge any default posts that aren't in mapped
-              const existingIds = new Set(mapped.map(p => p.id));
-              const extraDefaults = DEFAULT_NOOR_POSTS.filter(d => !existingIds.has(d.id));
-              setPosts([...mapped, ...extraDefaults]);
-            }
+            setPosts(mapped);
             setLoading(false);
           })
           .catch(err => {
             console.warn("Failed to fetch REST posts:", err);
-            setPosts(DEFAULT_NOOR_POSTS);
+            setPosts([]);
             setLoading(false);
           });
       };
@@ -1241,13 +878,7 @@ export default function FeedView({
             timeDisplay: data.time ? new Date(data.time.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'
           } as any;
         });
-        if (list.length === 0) {
-          setPosts(DEFAULT_NOOR_POSTS);
-        } else {
-          const existingIds = new Set(list.map(p => p.id));
-          const extraDefaults = DEFAULT_NOOR_POSTS.filter(d => !existingIds.has(d.id));
-          setPosts([...list, ...extraDefaults]);
-        }
+        setPosts(list);
         setLoading(false);
 
         // Auto-expand and scroll to linked discussion if URL has post param or hash
@@ -1350,6 +981,93 @@ export default function FeedView({
       unsubAllFollows();
     };
   }, [authTrigger]);
+
+  // 🌟 Real-time Synchronizer for Spiritual Stories (Firestore onSnapshot + REST fallback)
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchRestStories = async () => {
+      try {
+        const list = await restDbClient.getStories();
+        if (isMounted && Array.isArray(list)) {
+          setUserStories(list);
+        }
+      } catch (e) {}
+    };
+
+    fetchRestStories();
+    const intervalId = setInterval(fetchRestStories, 4000);
+
+    let unsubFirestore: (() => void) | null = null;
+    try {
+      const qStories = query(
+        collection(db, 'stories'),
+        orderBy('createdAt', 'desc')
+      );
+
+      unsubFirestore = onSnapshot(qStories, (snapshot) => {
+        if (!isMounted) return;
+        const list: UserStory[] = snapshot.docs.map(docSnap => {
+          const d = docSnap.data();
+          return {
+            id: docSnap.id,
+            userId: d.userId || '',
+            userName: d.userName || 'Spiritual Soul',
+            userAvatar: d.userAvatar || undefined,
+            userRole: d.userRole || 'Seeker',
+            mediaUrl: d.mediaUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1200',
+            caption: d.caption || '',
+            ringStyle: d.ringStyle || 'from-amber-400 via-rose-500 to-emerald-400',
+            category: d.category || 'Daily Reflection',
+            ayahRef: d.ayahRef || undefined,
+            likesCount: d.likesCount || 0,
+            likedBy: d.likedBy || [],
+            viewsCount: d.viewsCount || 0,
+            createdAt: d.createdAt,
+            timeDisplay: formatTimeAgo(d.createdAt)
+          };
+        });
+        setUserStories(list);
+      }, (err) => {
+        console.warn("[FeedView] Stories onSnapshot fallback:", err);
+      });
+    } catch (err) {
+      console.warn("Firestore stories query setup error:", err);
+    }
+
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+      if (unsubFirestore) unsubFirestore();
+    };
+  }, [authTrigger]);
+
+  const handleStoryPublished = (newStory: UserStory) => {
+    setUserStories(prev => [newStory, ...prev.filter(s => s.id !== newStory.id)]);
+    setPublishSuccessMessage("✨ Spiritual Story published (+30 Hasanat!)");
+    setTimeout(() => setPublishSuccessMessage(null), 3500);
+  };
+
+  const handleDeleteStory = async (storyId: string) => {
+    setUserStories(prev => prev.filter(s => s.id !== storyId));
+    setPublishSuccessMessage("🗑️ Spiritual story removed.");
+    setTimeout(() => setPublishSuccessMessage(null), 3000);
+
+    try {
+      await restDbClient.deleteStory(storyId);
+    } catch (e) {}
+
+    try {
+      await deleteDoc(doc(db, 'stories', storyId));
+    } catch (e) {}
+  };
+
+  const handleLikeStory = async (storyId: string) => {
+    const activeUser = getActiveUser();
+    try {
+      await restDbClient.likeStory(storyId, activeUser?.uid);
+    } catch (e) {}
+  };
 
   const handleToggleFollow = async (creatorId: string, creatorName: string, isScholar?: boolean) => {
     const activeUser = getActiveUser();
@@ -1763,8 +1481,10 @@ export default function FeedView({
       }
       setConfirmAction(null);
 
+      if (commentId) {
+        restDbClient.deleteComment(postId, commentId).catch(() => {});
+      }
       if (activeUser?.isRest && commentId) {
-        try { await restDbClient.deleteComment(postId, commentId); } catch {}
         return;
       }
       if (commentId && post) {
@@ -1937,45 +1657,55 @@ export default function FeedView({
       }
     }
 
-    if (activeUser.isRest) {
-      try {
-        await restDbClient.commentPost(postId, finalText, parentCommentId, replyToUser, parentCommentId, attachedImage, attachedCaption);
-      } catch (e) {}
-      return;
+    // Sync via REST database client for universal continuous visibility across all users
+    try {
+      await restDbClient.commentPost(
+        postId, 
+        finalText, 
+        parentCommentId, 
+        replyToUser, 
+        parentCommentId, 
+        attachedImage, 
+        attachedCaption,
+        activeUser.displayName,
+        activeUser.uid,
+        (activeUser as any).userRole || 'member'
+      );
+    } catch (restErr) {
+      console.warn("REST comment sync:", restErr);
     }
 
-    try {
-      // Sync with REST backend as well to ensure multi-client availability
-      restDbClient.commentPost(postId, finalText, parentCommentId, replyToUser, parentCommentId, attachedImage, attachedCaption).catch(() => {});
-
-      const postRef = doc(db, 'posts', postId);
-      if (post) {
-        const currentPostComments = post.comments || [];
-        let updatedList: Comment[] = [];
-        if (parentCommentId) {
-          let parentFound = false;
-          updatedList = currentPostComments.map(c => {
-            if (c.id === parentCommentId) {
-              parentFound = true;
-              return {
-                ...c,
-                replies: [...(c.replies || []), newComment]
-              };
+    if (auth.currentUser && !activeUser.isRest) {
+      try {
+        const postRef = doc(db, 'posts', postId);
+        if (post) {
+          const currentPostComments = post.comments || [];
+          let updatedList: Comment[] = [];
+          if (parentCommentId) {
+            let parentFound = false;
+            updatedList = currentPostComments.map(c => {
+              if (c.id === parentCommentId) {
+                parentFound = true;
+                return {
+                  ...c,
+                  replies: [...(c.replies || []), newComment]
+                };
+              }
+              return c;
+            });
+            if (!parentFound) {
+              updatedList.push(newComment);
             }
-            return c;
-          });
-          if (!parentFound) {
-            updatedList.push(newComment);
+          } else {
+            updatedList = [...currentPostComments, newComment];
           }
-        } else {
-          updatedList = [...currentPostComments, newComment];
+          await updateDoc(postRef, {
+            comments: updatedList
+          });
         }
-        await updateDoc(postRef, {
-          comments: updatedList
-        });
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, `posts/${postId}/comments`);
       }
-    } catch (e) {
-      handleFirestoreError(e, OperationType.UPDATE, `posts/${postId}/comments`);
     }
   };
 
@@ -2183,6 +1913,27 @@ export default function FeedView({
         onSubmit={handleModalPostSubmit}
         currentUser={currentUser}
         initialCategory={activeCategory !== 'All' ? activeCategory : 'How I Feel'}
+      />
+
+      {/* 🌟 Dedicated Real-Time 'Create Story' Modal */}
+      <CreateStoryModal
+        isOpen={isCreateStoryModalOpen}
+        onClose={() => setIsCreateStoryModalOpen(false)}
+        onStoryPublished={handleStoryPublished}
+        currentUser={currentUser}
+        addHasanat={addHasanat}
+      />
+
+      {/* 🌟 Dedicated Fullscreen Real-Time Story Viewer Carousel Modal */}
+      <StoryViewerModal
+        isOpen={activeStoryViewerIndex !== null}
+        stories={userStories}
+        initialIndex={activeStoryViewerIndex ?? 0}
+        onClose={() => setActiveStoryViewerIndex(null)}
+        currentUser={currentUser}
+        onDeleteStory={handleDeleteStory}
+        onLikeStory={handleLikeStory}
+        addHasanat={addHasanat}
       />
 
       {/* Lightbox Preview Modal for Islamic Teaching */}
@@ -2930,104 +2681,21 @@ export default function FeedView({
           </motion.div>
         )}
 
-        {/* 🌟 INSTAGRAM-STYLE SPIRITUAL STORIES & MOMENTS ROW */}
-        <div className="glass-panel p-4 sm:p-5 rounded-[2.2rem] border-white/10 bg-gradient-to-r from-emerald-950/30 via-slate-900/50 to-teal-950/30 backdrop-blur-2xl shadow-xl space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-[11px] font-black uppercase text-amber-300 tracking-wider">Spiritual Stories & Moments</span>
-            </div>
-            <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">Tap to view daily reflections</span>
-          </div>
-
-          <div className="flex items-center gap-3.5 overflow-x-auto pb-1 no-scrollbar pt-1">
-            {/* Create Story Button */}
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer"
-            >
-              <div className="w-14 h-14 rounded-full bg-emerald-500/10 border-2 border-dashed border-emerald-400/70 flex items-center justify-center text-emerald-300 group-hover:scale-105 group-hover:border-emerald-300 group-hover:bg-emerald-500/20 transition-all shadow-md">
-                <Plus size={22} className="stroke-[2.5]" />
-              </div>
-              <span className="text-[10px] font-bold text-slate-300 group-hover:text-emerald-300">Your Story</span>
-            </button>
-
-            {/* Featured Community & Scholar Stories */}
-            {[
-              {
-                name: 'Dr. Tariq',
-                role: 'Scholar',
-                img: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200',
-                ring: 'from-amber-400 via-rose-500 to-emerald-400',
-                mediaUrl: 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1200',
-                caption: 'The best of deeds are those done regularly, even if small. Never underestimate sincere Istighfar.',
-                time: '1h ago'
-              },
-              {
-                name: 'Ustadh Omar',
-                role: 'Teacher',
-                img: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200',
-                ring: 'from-emerald-400 via-teal-400 to-cyan-400',
-                mediaUrl: 'https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&q=80&w=1200',
-                caption: 'Quranic Tadabbur: Remember Allah in times of ease, and He will know you in times of adversity.',
-                time: '3h ago'
-              },
-              {
-                name: 'Fatima Z.',
-                role: 'Hafiz',
-                img: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=200',
-                ring: 'from-purple-400 via-pink-400 to-amber-300',
-                mediaUrl: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&q=80&w=1200',
-                caption: 'Surah Ad-Duha: Your Lord has not taken leave of you, nor has He detested you. Have deep hope.',
-                time: '4h ago'
-              },
-              {
-                name: 'Hafiz Bilal',
-                role: 'Qari',
-                img: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200',
-                ring: 'from-teal-400 via-indigo-500 to-purple-400',
-                mediaUrl: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&q=80&w=1200',
-                caption: 'Tahajjud before Fajr is the arrow that never misses its target. Stand in prayer with peace.',
-                time: '5h ago'
-              },
-              {
-                name: 'Maryam N.',
-                role: 'Seeker',
-                img: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=200',
-                ring: 'from-rose-400 via-amber-300 to-emerald-400',
-                mediaUrl: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&q=80&w=1200',
-                caption: 'Alhamdulillah for every unseen protection and blessing we take for granted every morning.',
-                time: '6h ago'
-              }
-            ].map((story, idx) => (
-              <button
-                key={idx}
-                onClick={() => {
-                  setLightboxMediaItems([
-                    {
-                      url: story.mediaUrl,
-                      author: story.name,
-                      caption: story.caption,
-                      title: `${story.role} Story - Daily Reflection`,
-                      timestamp: story.time
-                    }
-                  ]);
-                  setLightboxIndex(0);
-                  setIsLightboxOpen(true);
-                }}
-                className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer"
-              >
-                <div className={`w-14 h-14 rounded-full p-[2.5px] bg-gradient-to-tr ${story.ring} shadow-lg group-hover:scale-105 transition-all relative`}>
-                  <div className="w-full h-full rounded-full overflow-hidden border-2 border-slate-950">
-                    <img src={story.img} alt={story.name} className="w-full h-full object-cover" />
-                  </div>
-                  <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-400 rounded-full border-2 border-slate-950 shadow-sm" />
-                </div>
-                <span className="text-[10px] font-bold text-slate-300 truncate max-w-[64px] group-hover:text-white">{story.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        {/* 🌟 INSTAGRAM-STYLE SPIRITUAL STORIES & MOMENTS ROW (Optimized Grid & Horizontal Reel with Lazy-Loading) */}
+        <SpiritualStoriesSection
+          userStories={userStories}
+          currentUser={currentUser}
+          seenStoryIds={seenStoryIds}
+          onOpenStory={(index) => {
+            setActiveStoryViewerIndex(index);
+            const targetStory = userStories[index];
+            if (targetStory) {
+              setSeenStoryIds(prev => new Set([...prev, targetStory.id]));
+            }
+          }}
+          onCreateStory={() => setIsCreateStoryModalOpen(true)}
+          onLikeStory={handleLikeStory}
+        />
 
         {/* Quick Compose Card */}
         <motion.div 
@@ -3843,6 +3511,9 @@ export default function FeedView({
                               <img
                                 src={post.image}
                                 alt="Reflection visual"
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
                                 className={`w-full max-h-[420px] object-cover transition-all group-hover:scale-[1.01] duration-300 ${
                                   post.filterPreset === 'warm' ? 'sepia-[0.25] saturate-125' :
                                   post.filterPreset === 'emerald' ? 'hue-rotate-15 contrast-105' :

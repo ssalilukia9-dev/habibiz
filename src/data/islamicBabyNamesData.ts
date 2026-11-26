@@ -6217,5 +6217,255 @@ export const ISLAMIC_BABY_NAMES: BabyNameItem[] = [
     "pronunciation": "Makarim",
     "isQuranic": false,
     "gender": "girl"
+  },
+  {
+    "id": "b_new_1",
+    "name": "Zayd",
+    "arabic": "زَيْد",
+    "meaning": "Growth, abundance, one who prospers",
+    "origin": "Zayd ibn Harithah (RA), the beloved companion mentioned by name in the Quran",
+    "pronunciation": "ZAYD",
+    "isQuranic": true,
+    "gender": "boy"
+  },
+  {
+    "id": "b_new_2",
+    "name": "Mus'ab",
+    "arabic": "مُصْعَب",
+    "meaning": "Courageous, refined, enduring champion",
+    "origin": "Mus'ab ibn Umayr (RA), first ambassador of Islam in Madinah",
+    "pronunciation": "MOOS-ab",
+    "isQuranic": false,
+    "gender": "boy"
+  },
+  {
+    "id": "b_new_3",
+    "name": "Ilyas",
+    "arabic": "إِلْيَاس",
+    "meaning": "Elijah, prophetic strength and steadfast faith",
+    "origin": "Prophet Ilyas (AS) mentioned in Surah Al-An'am and As-Saffat",
+    "pronunciation": "Il-YAHS",
+    "isQuranic": true,
+    "gender": "boy"
+  },
+  {
+    "id": "b_new_4",
+    "name": "Idris",
+    "arabic": "إِدْرِيس",
+    "meaning": "Studious, elevated scholar, devoted teacher",
+    "origin": "Prophet Idris (AS), elevated to high station in Surah Maryam",
+    "pronunciation": "Id-REES",
+    "isQuranic": true,
+    "gender": "boy"
+  },
+  {
+    "id": "b_new_5",
+    "name": "Rayyan",
+    "arabic": "رَيَّان",
+    "meaning": "Lush, flourishing; the celestial gate of Jannah for fasting believers",
+    "origin": "Prophetic Hadith on Bab Ar-Rayyan (Sahih Bukhari)",
+    "pronunciation": "Ray-YAHN",
+    "isQuranic": false,
+    "gender": "boy"
+  },
+  {
+    "id": "b_new_6",
+    "name": "Tariq",
+    "arabic": "طَارِق",
+    "meaning": "The luminous night star, piercing through darkness with light",
+    "origin": "Surah At-Tariq (86:1)",
+    "pronunciation": "TAH-rik",
+    "isQuranic": true,
+    "gender": "boy"
+  },
+  {
+    "id": "b_new_7",
+    "name": "Imran",
+    "arabic": "عِمْرَان",
+    "meaning": "Prosperity, elevated dwelling, righteous family builder",
+    "origin": "Father of Maryam (AS) & Surah Ali 'Imran",
+    "pronunciation": "Im-RAHN",
+    "isQuranic": true,
+    "gender": "boy"
+  },
+  {
+    "id": "b_new_8",
+    "name": "Hudhaifah",
+    "arabic": "حُذَيْفَة",
+    "meaning": "Wise confidant, keeper of deep trust and vision",
+    "origin": "Hudhaifah ibn Al-Yaman (RA), keeper of secret trusts",
+    "pronunciation": "Hoo-DHAY-fah",
+    "isQuranic": false,
+    "gender": "boy"
+  },
+  {
+    "id": "b_new_9",
+    "name": "Barakah",
+    "arabic": "بَرَكَة",
+    "meaning": "Divine abundance, blessing, continuous spiritual goodness",
+    "origin": "Barakah (Umm Ayman RA), beloved nurse of the Prophet ﷺ",
+    "pronunciation": "BAH-rah-kah",
+    "isQuranic": true,
+    "gender": "boy"
+  },
+  {
+    "id": "b_new_10",
+    "name": "Suhayb",
+    "arabic": "صُهَيْب",
+    "meaning": "Noble warrior of faith, generous trader who bought paradise",
+    "origin": "Suhayb Ar-Rumi (RA)",
+    "pronunciation": "Soo-HAYB",
+    "isQuranic": false,
+    "gender": "boy"
+  },
+  {
+    "id": "g_new_1",
+    "name": "Nusaybah",
+    "arabic": "نُسَيْبَة",
+    "meaning": "Noble lineage, courageous defender of truth",
+    "origin": "Nusaybah bint Ka'b (Umm 'Imarah RA), heroic protector at Uhud",
+    "pronunciation": "Noo-SAY-bah",
+    "isQuranic": false,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_2",
+    "name": "Ruqayyah",
+    "arabic": "رُقَيَّة",
+    "meaning": "Gentle, ascending in elegance and spiritual beauty",
+    "origin": "Daughter of Prophet Muhammad ﷺ & wife of Uthman (RA)",
+    "pronunciation": "Roo-KAY-yah",
+    "isQuranic": false,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_3",
+    "name": "Umm Kulthum",
+    "arabic": "أُمّ كُلْثُوم",
+    "meaning": "Radiant faced, graceful, tender-hearted daughter of nobility",
+    "origin": "Beloved daughter of Prophet Muhammad ﷺ",
+    "pronunciation": "Oom Kool-THOOM",
+    "isQuranic": false,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_4",
+    "name": "Asma",
+    "arabic": "أَسْمَاء",
+    "meaning": "Elevated, high prestige, noble and resolute",
+    "origin": "Asma bint Abi Bakr (RA), 'Dhat an-Nitaqayn'",
+    "pronunciation": "As-MAH",
+    "isQuranic": false,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_5",
+    "name": "Safiyyah",
+    "arabic": "صَفِيَّة",
+    "meaning": "Pure, chosen friend, sincere soul",
+    "origin": "Mother of the Believers Safiyyah bint Huyayy (RA)",
+    "pronunciation": "Sah-FEE-yah",
+    "isQuranic": false,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_6",
+    "name": "Juwayriyyah",
+    "arabic": "جُوَيْرِيَة",
+    "meaning": "Young flower, radiant damask rose, freed captive of honor",
+    "origin": "Mother of the Believers Juwayriyyah bint Al-Harith (RA)",
+    "pronunciation": "Joo-way-REE-yah",
+    "isQuranic": false,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_7",
+    "name": "Maymunah",
+    "arabic": "مَيْمُونَة",
+    "meaning": "Blessed, prosperous, favored with fortune and righteousness",
+    "origin": "Mother of the Believers Maymunah bint Al-Harith (RA)",
+    "pronunciation": "May-MOO-nah",
+    "isQuranic": false,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_8",
+    "name": "Tasneem",
+    "arabic": "تَسْنِيم",
+    "meaning": "Fountain of sublime pure water in the highest gardens of Jannah",
+    "origin": "Surah Al-Mutaffifin (83:27)",
+    "pronunciation": "Tas-NEEM",
+    "isQuranic": true,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_9",
+    "name": "Salsabil",
+    "arabic": "سَلْسَبِيل",
+    "meaning": "Gentle crystalline spring flowing softly in Paradise",
+    "origin": "Surah Al-Insan (76:18)",
+    "pronunciation": "Sal-sah-BEEL",
+    "isQuranic": true,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_10",
+    "name": "Kawthar",
+    "arabic": "كَوْثَر",
+    "meaning": "Abundant celestial goodness; the sacred river gifted to Prophet Muhammad ﷺ",
+    "origin": "Surah Al-Kawthar (108:1)",
+    "pronunciation": "KOW-thar",
+    "isQuranic": true,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_11",
+    "name": "Sidra",
+    "arabic": "سِدْرَة",
+    "meaning": "The Lote Tree of the Ultimate Celestial Boundary (Sidrat al-Muntaha)",
+    "origin": "Surah An-Najm (53:14)",
+    "pronunciation": "SID-rah",
+    "isQuranic": true,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_12",
+    "name": "Rahmah",
+    "arabic": "رَحْمَة",
+    "meaning": "Infinite divine mercy, tenderness, and compassionate embrace",
+    "origin": "Quranic core concept mentioned hundreds of times",
+    "pronunciation": "RAH-mah",
+    "isQuranic": true,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_13",
+    "name": "Afnan",
+    "arabic": "أَفْنَان",
+    "meaning": "Lush fruitful branches blooming in the gardens of Jannah",
+    "origin": "Surah Ar-Rahman (55:48)",
+    "pronunciation": "Af-NAHN",
+    "isQuranic": true,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_14",
+    "name": "Jannat",
+    "arabic": "جَنَّات",
+    "meaning": "Gardens of eternal serenity, bliss, and divine delight",
+    "origin": "Quranic recurrent motif of Paradise",
+    "pronunciation": "Jan-NAHT",
+    "isQuranic": true,
+    "gender": "girl"
+  },
+  {
+    "id": "g_new_15",
+    "name": "Sundus",
+    "arabic": "سُنْدُس",
+    "meaning": "Finest emerald silk garments worn by the righteous in Paradise",
+    "origin": "Surah Al-Kahf (18:31) & Surah Al-Insan (76:21)",
+    "pronunciation": "SOON-doos",
+    "isQuranic": true,
+    "gender": "girl"
   }
 ];

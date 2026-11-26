@@ -138,6 +138,37 @@ export default function CreatePostModal({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Android Hardware Back Button & Escape key support
+  React.useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const handlePopState = () => {
+      onClose();
+    };
+    const handleAndroidBack = () => {
+      onClose();
+    };
+
+    try {
+      window.history.pushState({ modal: 'create_post' }, '');
+    } catch {}
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('android_back_button', handleAndroidBack);
+    window.addEventListener('backbutton', handleAndroidBack);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('android_back_button', handleAndroidBack);
+      window.removeEventListener('backbutton', handleAndroidBack);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleFileChange = (file: File) => {

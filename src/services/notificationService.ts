@@ -182,7 +182,7 @@ class NotificationService {
               }
             }
 
-            // Trigger local device notification across Native Capacitor, Median bridge, and Web Notification APIs
+            // Trigger local device notification across Native Capacitor and Web Notification APIs
             this.notify(title, message, type, actionUrl);
             console.log(`[NotificationService] New announcement received & notified: ${docId}`, { title, actionUrl });
           }
@@ -364,7 +364,7 @@ class NotificationService {
           title: `🌌 Time for Tahajjud (${timeFormatted})`,
           body: 'The Lord descends in the last third of the night. Stand in Qiyam and seek forgiveness.',
           channelId: 'tahajjud',
-          schedule: { at: alarmDate },
+          schedule: { at: alarmDate, allowWhileIdle: true },
           extra: { actionUrl: '/?tab=resources&resId=adhkar#tahajjud' }
         });
       }
@@ -451,7 +451,7 @@ class NotificationService {
           title,
           body,
           channelId: 'whitedays',
-          schedule: { at: alert3DaysEarly },
+          schedule: { at: alert3DaysEarly, allowWhileIdle: true },
           extra: { actionUrl: '/?tab=resources&resId=calendar' }
         });
       }
@@ -475,7 +475,7 @@ class NotificationService {
           title,
           body,
           channelId: 'whitedays',
-          schedule: { at: alert2DaysEarly },
+          schedule: { at: alert2DaysEarly, allowWhileIdle: true },
           extra: { actionUrl: '/?tab=resources&resId=calendar' }
         });
       }
@@ -499,7 +499,7 @@ class NotificationService {
           title,
           body,
           channelId: 'whitedays',
-          schedule: { at: alert1DayEarly },
+          schedule: { at: alert1DayEarly, allowWhileIdle: true },
           extra: { actionUrl: '/?tab=resources&resId=calendar' }
         });
       }
@@ -526,7 +526,7 @@ class NotificationService {
             title,
             body,
             channelId: 'whitedays',
-            schedule: { at: morningDate },
+            schedule: { at: morningDate, allowWhileIdle: true },
             extra: { actionUrl: '/?tab=resources&resId=calendar' }
           });
         }
@@ -600,7 +600,7 @@ class NotificationService {
             title,
             body,
             channelId: 'tahajjud',
-            schedule: { at: new Date(Date.now() + delaySeconds * 1000) },
+            schedule: { at: new Date(Date.now() + delaySeconds * 1000), allowWhileIdle: true },
             extra: { actionUrl: '/resources?tab=adhkar' }
           }]
         });
@@ -644,7 +644,7 @@ class NotificationService {
             title,
             body,
             channelId: 'whitedays',
-            schedule: { at: new Date(Date.now() + delaySeconds * 1000) },
+            schedule: { at: new Date(Date.now() + delaySeconds * 1000), allowWhileIdle: true },
             extra: { actionUrl: '/resources?tab=calendar' }
           }]
         });
@@ -680,7 +680,7 @@ class NotificationService {
             title: rem.title,
             body: rem.body,
             channelId: 'adhkar',
-            schedule: { at: schedDate },
+            schedule: { at: schedDate, allowWhileIdle: true },
             extra: { actionUrl: rem.actionUrl }
           });
         }
@@ -770,7 +770,7 @@ class NotificationService {
             title: `🕌 Time for ${prayer} (${timeStr})`,
             body: `The sacred call to prayer has begun (${adhanVoice}). Come to success.`,
             channelId: 'prayer',
-            schedule: { at: scheduleTime },
+            schedule: { at: scheduleTime, allowWhileIdle: true },
             extra: {
               actionUrl: `/?athan=${encodeURIComponent(prayer)}&time=${encodeURIComponent(timeStr)}#adhan`,
               prayerName: prayer
@@ -866,7 +866,7 @@ class NotificationService {
             title: `🕌 Time for ${prayerName} (${timeStr})`,
             body: `The sacred call to prayer has begun (Makkah Al-Mukarramah). Come to prayer, come to success.`,
             channelId: 'prayer',
-            schedule: { at: scheduleTime },
+            schedule: { at: scheduleTime, allowWhileIdle: true },
             extra: {
               actionUrl: `/?athan=${encodeURIComponent(prayerName)}&time=${encodeURIComponent(timeStr)}#adhan`,
               prayerName
@@ -953,20 +953,6 @@ class NotificationService {
       }
     }
     
-    // Median bridge specific push registration
-    if (permission === 'granted' && ((window as any).median || (window as any).gonative)) {
-      const bridge = (window as any).median || (window as any).gonative;
-      try {
-        // Request deep native integration
-        bridge.nativebridge.postMessage(JSON.stringify({
-          type: 'push',
-          action: 'register'
-        }));
-      } catch (e) {
-        console.warn("Median push registration failed", e);
-      }
-    }
-
     return permission === 'granted';
   }
 
@@ -1000,48 +986,6 @@ class NotificationService {
         });
       } catch (e) {
         console.warn("Capacitor local notification schedule failed, falling back to other layers...", e);
-      }
-    }
-
-    // Median.co / GoNative Bridge support
-    // This triggers native device-level alerts that can wake the screen
-    if ((window as any).median || (window as any).gonative) {
-      const bridge = (window as any).median || (window as any).gonative;
-      try {
-        // Bypass pattern A: Try the high-level Local Notifications API Namespace directly if registered
-        if (bridge.localNotifications && typeof bridge.localNotifications.create === 'function') {
-          bridge.localNotifications.create({
-            title: title,
-            message: body,
-            actionUrl: actionUrl || '/',
-            vibrate: true,
-            sound: true
-          });
-        }
-        
-        // Bypass pattern B: Try standard postMessage commands
-        if (bridge.nativebridge && typeof bridge.nativebridge.postMessage === 'function') {
-          // Native local notification (works without internet if app is in background)
-          bridge.nativebridge.postMessage(JSON.stringify({
-            type: 'localNotification',
-            title,
-            message: body,
-            actionUrl: actionUrl || '/',
-            vibrate: true,
-            sound: true,
-            wakeScreen: true // Attempt to wake screen
-          }));
-          
-          // Also send generic notification message if localNotification is not supported
-          bridge.nativebridge.postMessage(JSON.stringify({
-            type: 'notification',
-            title,
-            message: body,
-            actionUrl: actionUrl || '/'
-          }));
-        }
-      } catch (e) {
-        console.warn("Median bridge call failed, falling back to Web API...", e);
       }
     }
 

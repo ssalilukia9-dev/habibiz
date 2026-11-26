@@ -245,6 +245,7 @@ export default function ChatView({
   const mediaRecorderRef = useRef<any>(null);
   const audioChunksRef = useRef<any[]>([]);
   const recordingTimerRef = useRef<any>(null);
+  const chatTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Attachment Drawer State
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
@@ -981,6 +982,9 @@ export default function ChatView({
     }
 
     setNewMessage('');
+    if (chatTextareaRef.current) {
+      chatTextareaRef.current.style.height = 'auto';
+    }
     setAttachment(null);
     setReplyingTo(null);
     setShowAttachmentMenu(false);
@@ -2803,14 +2807,27 @@ export default function ChatView({
                       </button>
                     </div>
 
-                    {/* WhatsApp Pill Input Box & Send/Mic Button */}
-                    <form onSubmit={handleSendMessage} className="flex-1 min-w-0 flex items-center gap-1.5 sm:gap-2">
-                      <div className="flex-1 min-w-0 flex items-center bg-white/5 border border-white/10 rounded-full px-3 sm:px-4 py-2 text-xs">
-                        <input
+                    {/* Auto-expanding Input Box & Send/Mic Button */}
+                    <form onSubmit={handleSendMessage} className="flex-1 min-w-0 flex items-end gap-1.5 sm:gap-2">
+                      <div className="flex-1 min-w-0 flex items-center bg-white/5 border border-white/10 rounded-2xl px-3 sm:px-4 py-1.5 text-xs transition-all focus-within:border-brand-primary/50">
+                        <textarea
+                          ref={chatTextareaRef}
+                          rows={1}
                           value={newMessage}
-                          onChange={(e) => setNewMessage(e.target.value)}
-                          placeholder="Type a message"
-                          className="w-full min-w-0 bg-transparent text-xs text-app-text outline-none placeholder:text-app-text-dim"
+                          onChange={(e) => {
+                            setNewMessage(e.target.value);
+                            // Smooth downward expansion when typing exceeds space
+                            e.target.style.height = 'auto';
+                            e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px';
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              handleSendMessage(e);
+                            }
+                          }}
+                          placeholder="Type a message (Shift+Enter for new line)..."
+                          className="w-full min-w-0 bg-transparent text-xs sm:text-sm text-app-text outline-none placeholder:text-app-text-dim resize-none overflow-y-auto max-h-40 leading-relaxed py-1"
                         />
                       </div>
 
@@ -2818,7 +2835,7 @@ export default function ChatView({
                       {newMessage.trim() || attachment ? (
                         <button
                           type="submit"
-                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-brand-primary hover:bg-brand-secondary text-brand-depth flex items-center justify-center transition-all shadow-lg cursor-pointer shrink-0 active:scale-95"
+                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-brand-primary hover:bg-brand-secondary text-brand-depth flex items-center justify-center transition-all shadow-lg cursor-pointer shrink-0 active:scale-95 mb-0.5"
                           title="Send message"
                         >
                           <Send size={15} className="ml-0.5" />
@@ -2827,7 +2844,7 @@ export default function ChatView({
                         <button
                           type="button"
                           onClick={handleStartAudioRecording}
-                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-brand-primary hover:bg-brand-secondary text-brand-depth flex items-center justify-center transition-all shadow-lg cursor-pointer shrink-0 active:scale-95"
+                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-brand-primary hover:bg-brand-secondary text-brand-depth flex items-center justify-center transition-all shadow-lg cursor-pointer shrink-0 active:scale-95 mb-0.5"
                           title="Hold to record voice note"
                         >
                           <Mic size={16} />

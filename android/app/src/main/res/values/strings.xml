@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Sanctuary</string>
     <string name="title_activity_main">Sanctuary</string>
-    <string name="package_name">co.median.android.jboner</string>
-    <string name="custom_url_scheme">co.median.android.jboner</string>
+    <string name="package_name">com.base6972dcae305936a313eddb67.app</string>
+    <string name="custom_url_scheme">com.base6972dcae305936a313eddb67.app</string>
 </resources>

@@ -435,245 +435,230 @@ export const EXPANDED_ADHKAR_CATEGORIES: DhikrCategory[] = [
     ]
   },
   {
-    id: "travel_and_journey",
-    category: "Travel, Boarding Vehicles & Safe Journey (أدعية السفر وركوب الدواب والعودة)",
-    iconName: "Compass",
-    items: [
-      {
-        id: "tr1",
-        arabic: "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ ، وَإِنَّا إِلَىٰ رَبِّنَا لَمُنقَلِبُونَ",
-        transliteration: "Subhanal-ladhee sakh-khara lana hadha wa ma kunna lahoo muqrineen, wa inna ila Rabbina lamunqaliboon.",
-        english: "Glory be to Him Who has subjected this to us, whereas we were unable to conquer it by ourselves. And verily, unto our Lord we shall return (Surah Az-Zukhruf 43:13-14).",
-        benefit: "Recited when boarding any car, plane, train, or vehicle for divine protection and safety (Sahih Muslim 1342).",
-        targetCount: 1
-      },
-      {
-        id: "tr2",
-        arabic: "اللَّهُمَّ إِنَّا نَسْأَلُكَ فِي سَفَرِنَا هَذَا الْبِرَّ وَالتَّقْوَى، وَمِنَ الْعَمَلِ مَا تَرْضَى، اللَّهُمَّ هَوِّنْ عَلَيْنَا سَفَرَنَا هَذَا وَاطْوِ عَنَّا بُعْدَهُ",
-        transliteration: "Allahumma inna nas'aluka fee safarina hadhal-birra wat-taqwa, wa minal-'amali ma tarda, Allahumma hawwin 'alayna safarana hadha watwi 'anna bu'dah.",
-        english: "O Allah, we ask You in this journey of ours for righteousness and piety, and deeds pleasing to You. O Allah, make this journey easy for us and shorten its distance.",
-        benefit: "Invites ease into long travels, protects against accidents, and blesses travelers' intentions (Sahih Muslim).",
-        targetCount: 1
-      },
-      {
-        id: "tr3",
-        arabic: "اللَّهُمَّ أَنْتَ الصَّاحِبُ فِي السَّفَرِ، وَالْخَلِيفَةُ فِي الْأَهْلِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ وَعْثَاءِ السَّفَرِ، وَكَآبَةِ الْمَنْظَرِ، وَسُوءِ الْمُنْقَلَبِ فِي الْمَالِ وَالْأَهْلِ",
-        transliteration: "Allahumma Antas-Sahibu fis-safar, wal-Khaleefatu fil-ahl. Allahumma innee a'oodhu bika min wa'tha'is-safar, wa ka'abatil-mandhar, wa soo'il-munqalabi fil-mali wal-ahl.",
-        english: "O Allah, You are our Companion in travel and Guardian of our families in our absence. O Allah, I seek refuge in You from the hardships of travel, sorrowful sights, and finding our wealth and family in adversity upon return.",
-        benefit: "Entrusts family and assets at home directly into Allah's preservation during travel.",
-        targetCount: 1
-      },
-      {
-        id: "tr4",
-        arabic: "آيِبُونَ تَائِبُونَ عَابِدُونَ لِرَبِّنَا حَامِدُونَ",
-        transliteration: "Ayiboona, ta'iboona, 'abidoona, li-Rabbina hamidoon.",
-        english: "We are returning, repenting, worshipping, and praising our Lord.",
-        benefit: "Sunnah supplication when returning safely home from a journey or pilgrimage (Sahih Bukhari 1799).",
-        targetCount: 3
-      }
-    ]
-  },
-  {
-    id: "eating_drinking_fasting",
-    category: "Meals, Eating, Drinking & Fasting (أدعية الطعام والشراب والإفطار والسحور)",
-    iconName: "Utensils",
-    items: [
-      {
-        id: "ed1",
-        arabic: "بِسْمِ اللَّهِ وَعَلَى بَرَكَةِ اللَّهِ",
-        transliteration: "Bismillahi wa 'ala barakatillah.",
-        english: "In the name of Allah and upon the blessings of Allah.",
-        benefit: "Prevents Shaytan from partaking in food and infuses nutritional sustenance with barakah (Abu Dawud).",
-        targetCount: 1
-      },
-      {
-        id: "ed2",
-        arabic: "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ",
-        transliteration: "Alhamdu lillahil-ladhee at'amanee hadha wa razaqaneehi min ghayri hawlin minnee wa la quwwah.",
-        english: "Praise be to Allah Who fed me this and provided it for me without any power or strength on my part.",
-        benefit: "Whoever says this after finishing a meal, all their past sins are forgiven (Jami` at-Tirmidhi 3458).",
-        targetCount: 1
-      },
-      {
-        id: "ed3",
-        arabic: "ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ",
-        transliteration: "Dhahabadh-dhama'u wabtallatil-'urooqu wa thabatal-ajru in sha'Allah.",
-        english: "The thirst has gone, the veins are moistened, and the reward is confirmed, if Allah wills.",
-        benefit: "The Prophetic supplication upon breaking the fast (Iftar) (Sunan Abi Dawud 2357).",
-        targetCount: 1
-      },
-      {
-        id: "ed4",
-        arabic: "اللَّهُمَّ بَارِكْ لَهُمْ فِيمَا رَزَقْتَهُمْ، وَاغْفِرْ لَهُمْ وَارْحَمْهُمْ",
-        transliteration: "Allahumma barik lahum feema razaqtahum, waghfir lahum warhamhum.",
-        english: "O Allah, bless what You have provided for them, forgive them, and have mercy upon them.",
-        benefit: "Supplication for the host or cook who prepared and served food (Sahih Muslim 2042).",
-        targetCount: 1
-      }
-    ]
-  },
-  {
-    id: "entering_leaving_spaces",
-    category: "Entering & Leaving Home, Mosque & Market (أدعية دخول وخروج المنزل والمسجد والسوق)",
-    iconName: "Home",
-    items: [
-      {
-        id: "sp1",
-        arabic: "بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ، لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
-        transliteration: "Bismillahi tawakkaltu 'alallah, la hawla wa la quwwata illa billah.",
-        english: "In the name of Allah, I place my trust in Allah; there is no might and no power except with Allah.",
-        benefit: "Recited when exiting home. The angels respond: 'You have been guided, defended, and protected,' and Satan flees (Abu Dawud 5095).",
-        targetCount: 1
-      },
-      {
-        id: "sp2",
-        arabic: "اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ",
-        transliteration: "Allahummaf-tah lee abwaba rahmatik.",
-        english: "O Allah, open for me the gates of Your mercy.",
-        benefit: "Sunnah when entering the mosque with the right foot (Sahih Muslim 713).",
-        targetCount: 1
-      },
-      {
-        id: "sp3",
-        arabic: "اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ",
-        transliteration: "Allahumma innee as'aluka min fadlik.",
-        english: "O Allah, I ask You from Your divine bounty and grace.",
-        benefit: "Sunnah when leaving the mosque with the left foot (Sahih Muslim 713).",
-        targetCount: 1
-      },
-      {
-        id: "sp4",
-        arabic: "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ يُحْيِي وَيُمِيتُ وَهُوَ حَيٌّ لَا يَمُوتُ بِيَدِهِ الْخَيْرُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
-        transliteration: "La ilaha illallahu wahdahu la shareeka lah, lahul-mulku wa lahul-hamdu yuhyee wa yumeetu wa Huwa Hayyun la yamootu biyadihil-khayru wa Huwa 'ala kulli shay'in qadeer.",
-        english: "None has the right to be worshipped but Allah alone with no partner. His is the dominion and His is the praise; He gives life and causes death, and He is Ever-Living and never dies. In His hand is all good, and He is Able to do all things.",
-        benefit: "Recited when entering the marketplace or shopping mall: Allah records 1,000,000 good deeds, erases 1,000,000 sins, and builds a palace in Jannah (Jami` at-Tirmidhi 3428).",
-        targetCount: 1
-      }
-    ]
-  },
-  {
-    id: "nature_weather_astronomy",
-    category: "Weather, Rain, Thunder, Wind & New Moon (أدعية نزول الغيث والرعد والرياح ورؤية الهلال)",
-    iconName: "CloudRain",
-    items: [
-      {
-        id: "nw1",
-        arabic: "اللَّهُمَّ صَيِّبًا نَافِعًا",
-        transliteration: "Allahumma sayyiban nafi'an.",
-        english: "O Allah, make it a beneficial and productive downpour.",
-        benefit: "Recited as rain begins to fall; prayers made during rain are accepted (Sahih Bukhari 1032).",
-        targetCount: 3
-      },
-      {
-        id: "nw2",
-        arabic: "سُبْحَانَ الَّذِي يُسَبِّحُ الرَّعْدُ بِحَمْدِهِ وَالْمَلَائِكَةُ مِنْ خِيفَتِهِ",
-        transliteration: "Subhanal-ladhee yusabbihur-ra'du bi-hamdihi wal-mala'ikatu min kheefatih.",
-        english: "Glory be to Him Whom the thunder glorifies with His praise, and the angels from the awe of Him (Surah Ar-Ra'd 13:13).",
-        benefit: "Recited by the Prophet ﷺ and Companions whenever thunder was heard (Al-Muwatta 1801).",
-        targetCount: 1
-      },
-      {
-        id: "nw3",
-        arabic: "اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَهَا وَخَيْرَ مَا فِيهَا وَخَيْرَ مَا أُرْسِلَتْ بِهِ، وَأَعُوذُ بِكَ مِنْ شَرِّهَا وَشَرِّ مَا فِيهَا وَشَرِّ مَا أُرْسِلَتْ بِهِ",
-        transliteration: "Allahumma innee as'aluka khayraha wa khayra ma feeha wa khayra ma ursilat bih, wa a'oodhu bika min sharriha wa sharri ma feeha wa sharri ma ursilat bih.",
-        english: "O Allah, I ask You for its goodness, the goodness within it, and the goodness it was sent with. And I seek refuge in You from its evil, the evil within it, and the evil it was sent with.",
-        benefit: "Recited during strong winds or storms for divine safety and protection (Sahih Muslim 899).",
-        targetCount: 1
-      },
-      {
-        id: "nw4",
-        arabic: "اللَّهُ أَكْبَرُ، اللَّهُمَّ أَهِلَّهُ عَلَيْنَا بِالْأَمْنِ وَالْإِيمَانِ، وَالسَّلَامَةِ وَالْإِسْلَامِ، وَالتَّوْفِيقِ لِمَا تُحِبُّ وَتَرْضَى، رَبُّنَا وَرَبُّكَ اللَّهُ",
-        transliteration: "Allahu Akbar, Allahumma ahillahu 'alayna bil-amni wal-iman, was-salamati wal-Islam, wat-tawfeeqi lima tuhibbu wa tarda, Rabbuna wa Rabbukallah.",
-        english: "Allah is the Greatest. O Allah, bring this crescent moon upon us with security, faith, peace, Islam, and success in that which You love and are pleased with. (O moon,) our Lord and your Lord is Allah.",
-        benefit: "Recited upon sighting the new moon of each Islamic month (Jami` at-Tirmidhi 3451).",
-        targetCount: 1
-      }
-    ]
-  },
-  {
-    id: "protection_evil_eye_envy",
-    category: "Protection from Evil Eye, Envy & Shaytan (أدعية الحفظ من العين والحسد والشياطين والوسواس)",
-    iconName: "ShieldCheck",
-    items: [
-      {
-        id: "pe1",
-        arabic: "أُعِيذُكَ بِكَلِمَاتِ اللَّهِ التَّامَّةِ مِنْ كُلِّ شَيْطَانٍ وَهَامَّةٍ وَمِنْ كُلِّ عَيْنٍ لَامَّةٍ",
-        transliteration: "U'eedhuka bi-kalimatillahit-tammati min kulli shaytanin wa hammah, wa min kulli 'aynin lammah.",
-        english: "I seek protection for you in the Perfect Words of Allah from every devil and poisonous creature, and from every evil envious eye.",
-        benefit: "The Prophetic protection recited by Ibrahim upon Ismail & Ishaq, and Muhammad ﷺ upon Hasan & Husain (Sahih Bukhari 3371).",
-        targetCount: 3
-      },
-      {
-        id: "pe2",
-        arabic: "أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ مِنْ هَمْزِهِ وَنَفْخِهِ وَنَفْثِهِ",
-        transliteration: "A'oodhu billahi minash-shaytanir-rajeem min hamzihi wa nafkhihi wa nafthih.",
-        english: "I seek refuge in Allah from the accursed Satan, from his whispering (insanity), his pride (arrogance), and his corrupt poetry.",
-        benefit: "Eliminates distracting intrusive thoughts (waswas) in prayer and daily life (Abu Dawud 775).",
-        targetCount: 3
-      },
-      {
-        id: "pe3",
-        arabic: "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
-        transliteration: "Bismillāhilladhī lā yadurru ma‘as-mihī shay'un fil-ardi wa lā fis-samā'i wa huwas-Samī‘ul-‘Alīm.",
-        english: "In the Name of Allah with Whose Name nothing can cause harm in the earth nor in the heavens, and He is the All-Hearing, the All-Knowing.",
-        benefit: "Recited 3 times morning and evening: Total divine shielding against harm, poison, or sudden catastrophe (Tirmidhi 3388).",
-        targetCount: 3
-      }
-    ]
-  },
-  {
-    id: "bereavement_calamity_janazah",
-    category: "Calamity, Grief, Bereavement & Funerals (أدعية الصبر عند المصيبة والاسترجاع والجنائز)",
+    id: "anxiety_relief_duas",
+    category: "Duas for Relief from Grief, Anxiety & Debt (أدعية تفريج الكرب وقضاء الدين)",
     iconName: "Heart",
     items: [
       {
-        id: "bc1",
-        arabic: "إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ ، اللَّهُمَّ أْجُرْنِي فِي مُصِيبَتِي وَأَخْلِفْ لِي خَيْرًا مِنْهَا",
-        transliteration: "Inna lillahi wa inna ilayhi raji'oon. Allahumma'jurnee fee museebatee wa akhlif lee khayran minha.",
-        english: "Truly to Allah we belong and truly to Him we return. O Allah, reward me for my affliction and replace it for me with something even better.",
-        benefit: "Whoever recites this when afflicted with grief or loss, Allah grants them a better outcome (Sahih Muslim 918).",
+        id: "ar1",
+        arabic: "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ",
+        transliteration: "Allahumma innee a'oodhu bika minal-hammi wal-hazani, wal-'ajzi wal-kasali, wal-bukhli wal-jubni, wa dala'id-dayni, wa ghalabatir-rijal.",
+        english: "O Allah, I seek refuge in You from grief and sorrow, from helplessness and laziness, from miserliness and cowardice, from being heavily in debt and from being overpowered by men.",
+        benefit: "Prophetic antidote for clinical anxiety, emotional burnout, financial hardship, and helplessness (Sahih Bukhari 6369).",
         targetCount: 3
       },
       {
-        id: "bc2",
-        arabic: "اللَّهُمَّ اغْفِرْ لَهُ وَارْحَمْهُ وَعَافِهِ وَاعْفُ عَنْهُ، وَأَكْرِمْ نُزُلَهُ وَوَسِّعْ مُدْخَلَهُ، وَاغْسِلْهُ بِالْمَاءِ وَالثَّلْجِ وَالْبَرَدِ",
-        transliteration: "Allahummagh-fir lahu war-hamhu wa 'afihi wa'fu 'anh, wa akrim nuzulahu wa wassi' mudkhalah, waghsilhu bil-ma'i wath-thalji wal-barad.",
-        english: "O Allah, forgive him, have mercy on him, pardon him, grant him an honorable reception, widen his grave, and cleanse him with water, snow, and hail.",
-        benefit: "The Prophetic Janazah supplication for deceased believers (Sahih Muslim 963).",
+        id: "ar2",
+        arabic: "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ ، أَصْلِحْ لِي شَأْنِي كُلَّهُ ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ",
+        transliteration: "Ya Hayyu Ya Qayyoom, bi-rahmatika astagheeth, aslih lee sha'nee kullahu wa la takilnee ila nafsee tarfata 'ayn.",
+        english: "O Ever-Living, O Self-Subsisting Sustainer of all! By Your mercy I seek relief. Rectify all my affairs, and do not leave me to myself even for the blink of an eye.",
+        benefit: "Supreme call to divine grace during overwhelming life transitions and tough decisions (Sunan an-Nasa'i 10405).",
+        targetCount: 3
+      },
+      {
+        id: "ar3",
+        arabic: "اللَّهُمَّ رَحْمَتَكَ أَرْجُو فَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ ، وَأَصْلِحْ لِي شَأْنِي كُلَّهُ ، لَا إِلَهَ إِلَّا أَنْتَ",
+        transliteration: "Allahumma rahmataka arjoo fala takilnee ila nafsee tarfata 'ayn, wa aslih lee sha'nee kullahu, la ilaha illa Ant.",
+        english: "O Allah, it is Your mercy that I hope for, so do not leave me to myself even for the blink of an eye, and set right all my affairs; there is no deity worthy of worship except You.",
+        benefit: "Supplication for the distressed (Dua al-Karbo wal-Ham - Sunan Abi Dawud 5090).",
+        targetCount: 3
+      },
+      {
+        id: "ar4",
+        arabic: "اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ",
+        transliteration: "Allahummak-finee bi-halalika 'an haramik, wa aghninee bi-fadlika 'amman siwak.",
+        english: "O Allah, suffice me with what is lawful against what is forbidden, and enrich me by Your grace above all others besides You.",
+        benefit: "Prophetic dua for clearing impossible debts and receiving unexpected halal barakah (Jami` at-Tirmidhi 3563).",
+        targetCount: 3
+      },
+      {
+        id: "ar5",
+        arabic: "اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلًا، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلًا",
+        transliteration: "Allahumma la sahla illa ma ja'altahu sahla, wa Anta taj'alul-hazna idha shi'ta sahla.",
+        english: "O Allah, nothing is easy except what You make easy, and You can make sorrow and hardship easy if You will.",
+        benefit: "Recited before challenging exams, tough interviews, complex tasks, and difficult conversations (Sahih Ibn Hibban 974).",
+        targetCount: 3
+      },
+      {
+        id: "ar6",
+        arabic: "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ زَوَالِ نِعْمَتِكَ، وَتَحَوُّلِ عَافِيَتِكَ، وَفُجَاءَةِ نِقْمَتِكَ، وَجَمِيعِ سَخَطِكَ",
+        transliteration: "Allahumma innee a'oodhu bika min zawali ni'matik, wa tahawwuli 'afiyatik, wa fuja'ati niqmatik, wa jamee'i sakhatik.",
+        english: "O Allah, I seek refuge in You from the decline of Your blessings, the departure of Your protection and wellness, the sudden onset of Your punishment, and all of Your displeasure.",
+        benefit: "Shields ongoing blessings, physical health, and family prosperity from sudden calamities (Sahih Muslim 2739).",
+        targetCount: 3
+      }
+    ]
+  },
+  {
+    id: "prophetic_invocations_daily",
+    category: "Prophetic Invocations for Daily Life (الأدعية اليومية والحياة)",
+    iconName: "Compass",
+    items: [
+      {
+        id: "p_daily1",
+        arabic: "بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ ، لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+        transliteration: "Bismillahi tawakkaltu 'alallahi, la hawla wa la quwwata illa billah.",
+        english: "In the Name of Allah, I place my trust in Allah; there is no might nor power except with Allah.",
+        benefit: "Upon leaving the home. Angels say: 'You are guided, defended, and protected,' and Shaytan moves away from you (Abu Dawud 5095).",
         targetCount: 1
       },
       {
-        id: "bc3",
-        arabic: "السَّلَامُ عَلَيْكُمْ أَهْلَ الدِّيَارِ مِنَ الْمُؤْمِنِينَ وَالْمُسْلِمِينَ، وَإِنَّا إِنْ شَاءَ اللَّهُ بِكُمْ لَاحِقُونَ، نَسْأَلُ اللَّهَ لَنَا وَلَكُمُ الْعَافِيَةَ",
-        transliteration: "As-salamu 'alaykum ahlad-diyari minal-mu'mineena wal-muslimeen, wa inna in sha'Allahu bikum lahiqoon, nas'alullaha lana wa lakumul-'afiyah.",
-        english: "Peace be upon you, O dwellers of this place among the believers and Muslims. Verily, if Allah wills, we shall soon join you. We ask Allah for well-being for us and for you.",
-        benefit: "Sunnah when visiting Muslim cemeteries to remind the soul and pray for the departed (Sahih Muslim 975).",
+        id: "p_daily2",
+        arabic: "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ وَإِنَّا إِلَىٰ رَبِّنَا لَمُنقَلِبُونَ",
+        transliteration: "Subhanal-ladhee sakh-khara lana hadha wa ma kunna lahu muqrineen, wa inna ila Rabbina lamunqaliboon.",
+        english: "Glory be to Him Who has subjected this to us, and we could never have achieved it on our own, and verily to our Lord we shall return.",
+        benefit: "Recited when boarding transportation or travelling (Surah Az-Zukhruf 43:13-14 & Sahih Muslim 1342).",
+        targetCount: 1
+      },
+      {
+        id: "p_daily3",
+        arabic: "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مُسْلِمِينَ",
+        transliteration: "Al-hamdu lillahil-ladhee at'amana wa saqana wa ja'alana muslimeen.",
+        english: "All praise is due to Allah Who fed us and gave us drink and made us Muslims.",
+        benefit: "Gratitude after completing a meal with recognition of sustenance (Abu Dawud 3850).",
+        targetCount: 1
+      },
+      {
+        id: "p_daily4",
+        arabic: "اللَّهُمَّ صَيِّبًا نَافِعًا",
+        transliteration: "Allahumma sayyiban nafi'an.",
+        english: "O Allah, make it a beneficial and fruitful rain.",
+        benefit: "Du'a when rain begins to fall (Sahih Bukhari 1032), a guaranteed time of accepted prayers.",
+        targetCount: 3
+      },
+      {
+        id: "p_daily5",
+        arabic: "اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَهَا وَخَيْرَ مَا فِيهَا وَخَيْرَ مَا أُرْسِلَتْ بِهِ، وَأَعُوذُ بِكَ مِنْ شَرِّهَا وَشَرِّ مَا فِيهَا وَشَرِّ مَا أُرْسِلَتْ بِهِ",
+        transliteration: "Allahumma innee as'aluka khayraha wa khayra ma feeha wa khayra ma ursilat bih, wa a'oodhu bika min sharriha wa sharri ma feeha wa sharri ma ursilat bih.",
+        english: "O Allah, I ask You for its good, the good of what is in it, and the good with which it was sent; and I seek refuge in You from its evil, the evil of what is in it, and the evil with which it was sent.",
+        benefit: "Supplication during fierce winds and heavy storms (Sahih Muslim 899).",
+        targetCount: 1
+      },
+      {
+        id: "p_daily6",
+        arabic: "اللَّهُمَّ أَهْلِلْهُ عَلَيْنَا بِالْيُمْنِ وَالإِيمَانِ وَالسَّلامَةِ وَالإِسْلامِ، رَبِّي وَرَبُّكَ اللَّهُ",
+        transliteration: "Allahumma ahlilhu 'alayna bil-yumni wal-eemani was-salamati wal-Islam, Rabbee wa Rabbukallah.",
+        english: "O Allah, bring this crescent moon upon us with blessing, faith, security, and Islam. My Lord and your Lord is Allah.",
+        benefit: "Supplication when sighting the new crescent moon of any Hijri month (Jami` at-Tirmidhi 3451).",
         targetCount: 1
       }
     ]
   },
   {
-    id: "jummah_salawat_blessings",
-    category: "Friday Blessings, Salawat & Duas of Acceptance (أدعية وبركات يوم الجمعة والصلاة على النبي ﷺ)",
-    iconName: "Sparkles",
+    id: "duas_of_prophets",
+    category: "Sacred Duas of the Prophets in the Quran (أدعية الأنبياء)",
+    iconName: "Flame",
     items: [
       {
-        id: "jm1",
-        arabic: "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ النَّبِيِّ الْأُمِّيِّ وَعَلَى آلِهِ وَسَلِّمْ تَسْلِيمًا",
-        transliteration: "Allahumma salli 'ala Muhammadinin-Nabiyyil-ummiyyi wa 'ala aalihi wa sallim tasleema.",
-        english: "O Allah, send blessings upon Muhammad, the Unlettered Prophet, and upon his family, and grant them abundant peace.",
-        benefit: "Increasing blessings on Friday causes them to be presented directly to the Prophet ﷺ (Sunan Abi Dawud 1047).",
-        targetCount: 100
+        id: "prophet_yunus",
+        arabic: "لَّا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ",
+        transliteration: "La ilaha illa Anta subhanaka innee kuntu minadh-dhalimeen.",
+        english: "There is no deity except You; exalted are You. Indeed, I have been of the wrongdoers (Al-Anbiya 21:87).",
+        benefit: "The Dua of Dhun-Nun (Prophet Yunus AS). No Muslim supplication with this in distress except that Allah relieves him (Jami` at-Tirmidhi 3505).",
+        targetCount: 7
       },
       {
-        id: "jm2",
-        arabic: "اللَّهُمَّ يَا سَمِيعَ الدُّعَاءِ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ، بَلِّغْنَا سَاعَةَ اسْتِجَابَتِكَ فِي هَذَا الْيَوْمِ الْمُبَارَكِ وَافْتَحْ لَنَا أَبْوَابَ خَيْرِكَ",
-        transliteration: "Allahumma ya Samee'ad-du'a' ya dhal-Jalali wal-Ikram, ballighna sa'ata-stijabatika fee hadhal-yawmil-mubarak waftah lana abwaba khayrik.",
-        english: "O Allah, O Hearer of supplications, Owner of Majesty and Honor, grant us to catch Your hour of response on this blessed Friday and open for us the gates of Your good.",
-        benefit: "Supplication during Friday afternoon leading up to Maghrib (the golden hour of answered prayer).",
+        id: "prophet_musa",
+        arabic: "رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ",
+        transliteration: "Rabbi innee lima anzalta ilayya min khayrin faqeer.",
+        english: "My Lord, indeed I am, for whatever good You would send down to me, in desperate need (Al-Qasas 28:24).",
+        benefit: "Dua of Prophet Musa (AS) at Madyan when stranded without shelter, work, or spouse; Allah gifted him all three immediately.",
         targetCount: 7
+      },
+      {
+        id: "prophet_ayyub",
+        arabic: "أَنِّي مَسَّنِيَ الضُّرُّ وَأَنتَ أَرْحَمُ الرَّاحِمِينَ",
+        transliteration: "Annee massaniyad-durru wa Anta Arhamur-Rahimeen.",
+        english: "Adversity has touched me, and You are the Most Merciful of the merciful (Al-Anbiya 21:83).",
+        benefit: "Dua of Prophet Ayyub (Job AS) for miraculous bodily healing, recovery from chronic affliction, and relief from long trials.",
+        targetCount: 7
+      },
+      {
+        id: "prophet_zakariyya",
+        arabic: "رَبِّ لَا تَذَرْنِي فَرْدًا وَأَنتَ خَيْرُ الْوَارِثِينَ",
+        transliteration: "Rabbi la tadharnee fardan wa Anta Khayrul-Waritheen.",
+        english: "My Lord, do not leave me alone and childless, though You are the best of inheritors (Al-Anbiya 21:89).",
+        benefit: "Dua of Prophet Zakariyya (AS) seeking righteous children and preservation of legacy.",
+        targetCount: 3
+      },
+      {
+        id: "prophet_adam",
+        arabic: "رَبَّنَا ظَلَمْنَا أَنفُسَنَا وَإِن لَّمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ",
+        transliteration: "Rabbana dhalamna anfusana wa il-lam taghfir lana wa tarhamna lanakoonanna minal-khasireen.",
+        english: "Our Lord, we have wronged ourselves, and if You do not forgive us and have mercy upon us, we will surely be among the losers (Al-A'raf 7:23).",
+        benefit: "The primary repentance dua of Adam and Hawwa (peace be upon them) taught directly by Allah.",
+        targetCount: 3
+      }
+    ]
+  },
+  {
+    id: "duas_illness_shifa",
+    category: "Healing, Health & Shifa Ruqyah (الرقية الشرعية والشفاء)",
+    iconName: "Heart",
+    items: [
+      {
+        id: "shifa1",
+        arabic: "اللَّهُمَّ رَبَّ النَّاسِ أَذْهِبِ الْبَاسَ ، اشْفِ أَنْتَ الشَّافِي ، لا شِفَاءَ إِلا شِفَاؤُكَ ، شِفَاءً لا يُغَادِرُ سَقَمًا",
+        transliteration: "Allahumma Rabban-nas, adh-hibil-ba's, ishfi Antash-Shafee, la shifa'a illa shifa'uk, shifa'an la yughadiru saqama.",
+        english: "O Allah, Lord of mankind, remove the affliction. Grant healing, for You are the Ultimate Healer. There is no cure except Your cure, a cure that leaves behind no illness.",
+        benefit: "Prophetic ruqyah recited when visiting the sick or placing the right hand over pain (Sahih Bukhari 5743).",
+        targetCount: 3
+      },
+      {
+        id: "shifa2",
+        arabic: "بِسْمِ اللَّهِ (3 مرات) ، أَعُوذُ بِاللَّهِ وَقُدْرَتِهِ مِنْ شَرِّ مَا أَجِدُ وَأُحَاذِرُ (7 مرات)",
+        transliteration: "Bismillah (3x), A'oodhu billahi wa qudratihi min sharri ma ajidu wa uhadhir (7x).",
+        english: "In the Name of Allah (3x). I seek refuge in Allah and His omnipotence from the evil of what I find and dread (7x).",
+        benefit: "Prophet's prescription to Uthman bin Abi Al-As for physical aches and chronic bodily pain (Sahih Muslim 2202).",
+        targetCount: 7
+      },
+      {
+        id: "shifa3",
+        arabic: "أَسْأَلُ اللَّهَ الْعَظِيمَ رَبَّ الْعَرْشِ الْعَظِيمِ أَنْ يَشْفِيَكَ",
+        transliteration: "As'alullahal-'Adheema Rabbal-'Arshil-'Adheemi an yashfiyak.",
+        english: "I ask Allah the Tremendous, Lord of the Magnificent Throne, to cure you.",
+        benefit: "Whoever recites this 7 times for a sick person whose term has not come, Allah will cure him (Abu Dawud 3106).",
+        targetCount: 7
+      },
+      {
+        id: "shifa4",
+        arabic: "اللَّهُمَّ عَافِنِي فِي بَدَنِي ، اللَّهُمَّ عَافِنِي فِي سَمْعِي ، اللَّهُمَّ عَافِنِي فِي بَصَرِي ، لا إِلَهَ إِلاَّ أَنْتَ",
+        transliteration: "Allahumma 'afinee fee badanee, Allahumma 'afinee fee sam'ee, Allahumma 'afinee fee basaree, la ilaha illa Ant.",
+        english: "O Allah, grant wellness to my body. O Allah, grant wellness to my hearing. O Allah, grant wellness to my sight. There is no deity worthy of worship except You.",
+        benefit: "Daily preservation of eyesight, hearing, and bodily vitality against decay (Sunan Abi Dawud 5090).",
+        targetCount: 3
+      }
+    ]
+  },
+  {
+    id: "master_istighfar_forgiveness",
+    category: "Master Istighfar & Divine Mercy (سيد الاستغفار والمغفرة)",
+    iconName: "Shield",
+    items: [
+      {
+        id: "sayyidul_istighfar",
+        arabic: "اللَّهُمَّ أَنْتَ رَبِّي لا إِلَهَ إِلاَّ أَنْتَ ، خَلَقْتَنِي وَأَنَا عَبْدُكَ ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لا يَغْفِرُ الذُّنُوبَ إِلاَّ أَنْتَ",
+        transliteration: "Allahumma Anta Rabbee la ilaha illa Ant, khalaqtanee wa ana 'abduk, wa ana 'ala 'ahdika wa wa'dika mastata't, a'oodhu bika min sharri ma sana't, aboo'u laka bi-ni'matika 'alayya, wa aboo'u bi-dhambee faghfir lee fa-innahu la yaghfirudh-dhunooba illa Ant.",
+        english: "O Allah, You are my Lord; there is no deity except You. You created me and I am Your servant, and I uphold Your covenant and promise as much as I am able. I seek refuge in You from the evil of what I have done. I acknowledge before You Your favor upon me, and I acknowledge my sin, so forgive me, for none forgives sins except You.",
+        benefit: "Sayyidul Istighfar (The Supreme Master of Repentance). Whoever recites it by day or night with conviction and passes away enters Jannah (Sahih Bukhari 6306).",
+        targetCount: 1
+      },
+      {
+        id: "istighfar_prophetic",
+        arabic: "أَسْتَغْفِرُ اللَّهَ الَّذِي لا إِلَهَ إِلاَّ هُوَ الْحَيَّ الْقَيُّومَ وَأَتُوبُ إِلَيْهِ",
+        transliteration: "Astaghfirullahal-ladhee la ilaha illa Huwal-Hayyul-Qayyoomu wa atoobu ilayh.",
+        english: "I seek forgiveness from Allah, beside Whom there is no deity, the Ever-Living, the Self-Subsisting Sustainer, and I turn to Him in repentance.",
+        benefit: "Whoever recites this, his sins will be forgiven even if he had fled from the battlefield (Sunan Abi Dawud 1517).",
+        targetCount: 3
+      },
+      {
+        id: "subhanallah_bihamdihi_100",
+        arabic: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+        transliteration: "Subhanallahi wa bihamdih.",
+        english: "Glory be to Allah and all praise is His.",
+        benefit: "Whoever says this 100 times in a day, his sins will be wiped away even if they were like the foam of the ocean (Sahih Bukhari 6405).",
+        targetCount: 100
       }
     ]
   }
 ];
-

@@ -188,7 +188,8 @@ export const RECITERS: ReciterInfo[] = [
   { id: 26, name: 'Islam Sobhi', slug: 'ar.islamsobhi', everyAyahFolder: 'Alafasy_128kbps', sub: 'Calming, soothing recitation' },
   { id: 27, name: 'Raad Al-Kurdi', slug: 'ar.raadalkurdi', everyAyahFolder: 'Minshawy_Murattal_128kbps', sub: 'Kurdish soulful vocal warmth' },
   { id: 28, name: 'Hazza Al-Balushi', slug: 'ar.hazzaalbalushi', everyAyahFolder: 'Abdul_Basit_Murattal_192kbps', sub: 'Soothing Omani melodic delivery' },
-  { id: 29, name: 'Mansour Al-Salimi', slug: 'ar.mansoursalimi', everyAyahFolder: 'Hani_Rifai_192kbps', sub: 'Moving motivational recitation' }
+  { id: 29, name: 'Mansour Al-Salimi', slug: 'ar.mansoursalimi', everyAyahFolder: 'Hani_Rifai_192kbps', sub: 'Moving motivational recitation' },
+  { id: 34, name: 'Ibn Bashiir', slug: 'ar.ibnbashiir', everyAyahFolder: 'Abu_Bakr_Ash-Shaatree_128kbps', sub: 'Soulful East African melody & poignant Khushoo' }
 ];
 
 export function getAyahAudioUrl(

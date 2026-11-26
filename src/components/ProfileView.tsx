@@ -39,7 +39,7 @@ import {
   KeyRound
 } from 'lucide-react';
 import { gatePassService } from '../services/gatePassService.ts';
-import { db, auth, signInWithGoogle, signInWithGithub } from '../lib/firebase.ts';
+import { db, auth, signInWithGoogle } from '../lib/firebase.ts';
 import { doc, onSnapshot, updateDoc, serverTimestamp, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { updateProfile, deleteUser } from 'firebase/auth';
 import { handleFirestoreError, OperationType } from '../lib/utils.ts';
@@ -681,12 +681,12 @@ export default function ProfileView({
   return (
     <div className="space-y-12 pb-20">
       {/* HEADER / PROFILE CARD */}
-      <div className="relative p-8 md:p-12 glass-panel border-brand-primary/20 rounded-[3rem] overflow-hidden shadow-2xl">
+      <div className="relative p-5 sm:p-8 md:p-12 glass-panel border-brand-primary/20 rounded-3xl sm:rounded-[3rem] overflow-hidden shadow-2xl">
         <div className="absolute top-0 right-0 p-8 opacity-5">
            <UserIcon size={120} className="text-brand-primary" />
         </div>
         
-        <div className="relative z-10 flex flex-col md:flex-row items-center gap-8 md:gap-12">
+        <div className="relative z-10 flex flex-col md:flex-row items-center gap-6 sm:gap-8 md:gap-12">
           <div 
             className="relative cursor-pointer group/avatar" 
             onClick={() => {
@@ -723,19 +723,19 @@ export default function ProfileView({
 
           <div className="flex-1 text-center md:text-left space-y-4">
             <div>
-              <div className="flex items-center justify-center md:justify-start gap-2 mb-1 flex-wrap">
-                <span className="text-[10px] font-black text-brand-primary uppercase tracking-[0.4em]">Spirit Seeker Profile</span>
+              <div className="flex items-center justify-center md:justify-start gap-2 mb-1.5 flex-wrap">
+                <span className="text-[11px] font-black text-brand-primary uppercase tracking-[0.3em]">Spirit Seeker Profile</span>
                 {(currentUser?.email === 'ssalilukia9@gmail.com' || userData?.role === 'superadmin' || userData?.isPremium || isHabibiKing) && (
-                  <span className="bg-gradient-to-r from-amber-500/20 to-emerald-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 shadow-lg shadow-amber-500/10">
+                  <span className="bg-gradient-to-r from-amber-500/20 to-emerald-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-amber-500/10">
                     <Crown size={12} className="text-amber-400" /> Google Pro • Super Admin
                   </span>
                 )}
                 {userData.isPremium && !(currentUser?.email === 'ssalilukia9@gmail.com') && (
-                  <span className="bg-brand-primary/10 text-brand-primary border border-brand-primary/30 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest">Premium Elite</span>
+                  <span className="bg-brand-primary/10 text-brand-primary border border-brand-primary/30 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider">Premium Elite</span>
                 )}
                 {isHabibiKing && !(currentUser?.email === 'ssalilukia9@gmail.com') && (
-                  <span className="bg-yellow-500/10 text-yellow-500 border border-yellow-500/30 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest flex items-center gap-1">
-                    <Crown size={8} /> Habibi King
+                  <span className="bg-yellow-500/10 text-yellow-500 border border-yellow-500/30 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                    <Crown size={10} /> Habibi King
                   </span>
                 )}
               </div>
@@ -809,23 +809,15 @@ export default function ProfileView({
                         alert("Secure with Google failed. If you are inside the preview iframe, open a standalone browser window first using the button above.");
                       }
                     }}
-                    className="text-[10px] font-black text-brand-depth bg-brand-primary px-4 py-2.5 rounded-xl uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+                    className="text-[10px] font-black text-brand-depth bg-brand-primary px-4 py-2.5 rounded-xl uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all cursor-pointer flex items-center gap-2"
                   >
-                    Link Google Account
-                  </button>
-
-                  <button
-                    onClick={async () => {
-                      try {
-                        await signInWithGithub();
-                      } catch (err: any) {
-                        console.error("Secure with GitHub failed:", err);
-                        alert("Secure with GitHub failed. If you are inside the preview iframe, open a standalone browser window first using the button above.");
-                      }
-                    }}
-                    className="text-[10px] font-black text-white bg-slate-800 border border-white/10 px-4 py-2.5 rounded-xl uppercase tracking-wider hover:bg-slate-700 active:scale-95 transition-all cursor-pointer"
-                  >
-                    Link GitHub Account
+                    <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.85z" fill="#FBBC05" />
+                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.85c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                    </svg>
+                    <span>Link Google Account</span>
                   </button>
                 </div>
               </div>
@@ -935,8 +927,8 @@ export default function ProfileView({
         )}
       </AnimatePresence>
 
-      {/* VIP GATE PASS REDEMPTION CARD (MH-VIP SYSTEM) */}
-      <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border border-amber-500/30 bg-gradient-to-r from-amber-950/30 via-brand-depth to-black/60 shadow-2xl relative overflow-hidden space-y-4">
+      {/* VIP GATE PASS REDEMPTION CARD (MH-VIP SYSTEM - 365 DAYS COUNTDOWN) */}
+      <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border border-amber-500/30 bg-gradient-to-r from-amber-950/30 via-brand-depth to-black/60 shadow-2xl relative overflow-hidden space-y-5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shadow-lg shrink-0">
@@ -946,21 +938,61 @@ export default function ProfileView({
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-black text-white uppercase tracking-wider">Sanctuary VIP Gate Pass</h3>
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-brand-depth text-[9px] font-black uppercase tracking-widest">
-                  VIP Elite
+                  365-Day Gate
                 </span>
               </div>
               <p className="text-xs text-slate-300">
-                Enter your authorized VIP pass starting with <strong className="text-amber-400 font-mono">MH-VIP</strong> to unlock Sanctuary Elite Lifetime & Premium Access.
+                Enter your authorized VIP pass starting with <strong className="text-amber-400 font-mono">MH-VIP</strong> for 1 Full Year (365 Days) of Sanctuary Elite VIP Access.
               </p>
             </div>
           </div>
 
-          {userData?.isPremium && (
+          {(userData?.isPremium || isHabibiKing) && (
             <div className="px-4 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0">
-              <Crown size={12} className="text-amber-400" /> Premium Active
+              <Crown size={12} className="text-amber-400" /> 365-Day Gate Active
             </div>
           )}
         </div>
+
+        {/* 365-Day Live Countdown Card if Premium is Active */}
+        {(userData?.isPremium || isHabibiKing) && (
+          <div className="p-4 rounded-2xl bg-black/40 border border-amber-500/20 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span className="font-black text-amber-300 uppercase tracking-wider text-[11px]">
+                  VIP Gate Pass Countdown
+                </span>
+              </div>
+              <span className="font-mono font-bold text-white text-xs">
+                {(() => {
+                  const exp = userData?.premiumExpiresAt || localStorage.getItem('sanctuary_premium_expires_at');
+                  if (!exp) return '365 / 365 Days Active';
+                  const diff = new Date(exp).getTime() - Date.now();
+                  if (diff <= 0) return 'Expired';
+                  const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+                  return `${Math.min(365, Math.max(1, days))} Days Remaining (out of 365)`;
+                })()}
+              </span>
+            </div>
+            {/* Progress Bar (365 Days) */}
+            <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+              <div 
+                className="h-full bg-gradient-to-r from-amber-400 via-emerald-400 to-teal-300 rounded-full transition-all duration-500"
+                style={{
+                  width: (() => {
+                    const exp = userData?.premiumExpiresAt || localStorage.getItem('sanctuary_premium_expires_at');
+                    if (!exp) return '100%';
+                    const diff = new Date(exp).getTime() - Date.now();
+                    if (diff <= 0) return '0%';
+                    const days = Math.min(365, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+                    return `${(days / 365) * 100}%`;
+                  })()
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleRedeemVipGatePass} className="space-y-2">
           <div className="flex flex-col sm:flex-row gap-3">
@@ -985,7 +1017,7 @@ export default function ProfileView({
               className="px-8 py-3.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-brand-depth font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl shadow-amber-500/20 transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
             >
               <Ticket size={14} />
-              <span>{vipPassStatus.type === 'loading' ? 'Verifying Pass...' : 'Redeem VIP Pass'}</span>
+              <span>{vipPassStatus.type === 'loading' ? 'Verifying 365-Day Pass...' : 'Redeem 365-Day VIP Pass'}</span>
             </button>
           </div>
 
