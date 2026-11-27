@@ -463,7 +463,7 @@ export default function ToolsView({
   return (
     <div className="space-y-10 pb-20">
       {/* Sub-Nav */}
-      <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar">
+      <div className="flex gap-6 overflow-x-auto pb-0 border-b border-white/10 no-scrollbar">
         {[
           { id: 'tasbih', label: 'Tasbih', icon: Hash },
           { id: 'qibla', label: 'Qibla', icon: Compass },
@@ -474,13 +474,13 @@ export default function ToolsView({
           <button
             key={tool.id}
             onClick={() => setActiveTool(tool.id as any)}
-            className={`flex items-center gap-3 px-6 py-3 rounded-2xl text-xs font-bold transition-all border ${
+            className={`min-h-[44px] flex items-center gap-2 pb-3 border-b-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTool === tool.id 
-              ? 'bg-brand-primary text-brand-depth border-brand-primary shadow-xl shadow-brand-primary/20' 
-              : 'bg-white/5 text-slate-500 border-white/5'
+              ? 'border-brand-primary text-brand-primary' 
+              : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
-            <tool.icon size={16} /> {tool.label}
+            <tool.icon size={15} /> {tool.label}
           </button>
         ))}
       </div>
@@ -659,43 +659,44 @@ export default function ToolsView({
               animate={{ opacity: 1 }}
               className="space-y-6"
             >
-               <div className="text-center mb-10">
-                  <h3 className="text-2xl font-black text-white mb-2">Nearby Mosques</h3>
-                  <p className="text-slate-500 font-medium">Find places of worship in your current vicinity.</p>
+               <div className="pb-4 border-b border-white/10">
+                  <h3 className="text-2xl font-black text-white mb-1">Nearby Mosques</h3>
+                  <p className="text-slate-400 text-xs font-medium">Find places of worship in your current vicinity.</p>
                </div>
                
                {loadingMosques ? (
                   <div className="flex flex-col items-center justify-center py-20 gap-4">
-                     <Loader2 className="w-10 h-10 text-brand-primary animate-spin" />
-                     <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Searching for sanctuaries...</p>
+                     <Loader2 className="w-8 h-8 text-brand-primary animate-spin" />
+                     <p className="text-slate-400 font-semibold text-xs">Searching for sanctuaries...</p>
                   </div>
                ) : mosques.length > 0 ? (
-                 mosques.map((mosque, idx) => (
-                   <div key={idx} className="glass-panel p-6 rounded-3xl border-white/5 flex items-center justify-between hover:border-brand-primary/20 transition-all group">
-                      <div className="flex gap-4 items-center">
-                         <div className={`w-12 h-12 bg-purple-500/20 text-purple-500 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform`}>
-                            <MapPin size={24} />
-                         </div>
-                         <div>
-                            <p className="font-bold text-white mb-1">{mosque.name}</p>
-                            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest flex items-center gap-2">
-                               <Clock size={10} /> Approximately {mosque.dist} away
-                            </p>
-                         </div>
-                      </div>
-                      <a 
-                        href={`https://www.google.com/maps/search/?api=1&query=${mosque.lat},${mosque.lon}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-3 bg-white/5 rounded-xl text-slate-500 hover:text-brand-primary transition-colors"
-                      >
-                         <ExternalLink size={20} />
-                      </a>
-                   </div>
-                 ))
+                 <div className="divide-y divide-white/10 border-b border-white/10">
+                   {mosques.map((mosque, idx) => (
+                     <div key={idx} className="py-4 flex items-center justify-between gap-4 group">
+                        <div className="flex gap-3.5 items-center min-w-0">
+                           <MapPin size={18} className="text-brand-primary shrink-0" />
+                           <div className="min-w-0">
+                              <p className="font-bold text-white text-sm truncate">{mosque.name}</p>
+                              <p className="text-xs text-slate-400 tabular-nums flex items-center gap-1.5 mt-0.5">
+                                 <Clock size={11} /> Approximately {mosque.dist} away
+                              </p>
+                           </div>
+                        </div>
+                        <a 
+                          href={`https://www.google.com/maps/search/?api=1&query=${mosque.lat},${mosque.lon}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-brand-primary transition-colors shrink-0"
+                          title="Open in Maps"
+                        >
+                           <ExternalLink size={18} />
+                        </a>
+                     </div>
+                   ))}
+                 </div>
                ) : (
-                 <div className="text-center py-20">
-                    <p className="text-slate-500">No mosques found nearby or location services disabled.</p>
+                 <div className="text-center py-16">
+                    <p className="text-slate-400 text-sm">No mosques found nearby or location services disabled.</p>
                  </div>
                )}
             </motion.div>
@@ -708,50 +709,44 @@ export default function ToolsView({
               animate={{ opacity: 1, y: 0 }}
               className="space-y-8"
             >
-               <div className="text-center">
-                  <h3 className="text-2xl font-black text-white mb-2">Sanctuary Alerts</h3>
-                  <p className="text-slate-500 font-medium">Customize your spiritual schedule.</p>
+               <div className="pb-4 border-b border-white/10">
+                  <h3 className="text-2xl font-black text-white mb-1">Sanctuary Alerts</h3>
+                  <p className="text-slate-400 text-xs font-medium">Customize your spiritual schedule and prayer notifications.</p>
                </div>
 
                {/* Master Toggle */}
-               <div className={`p-8 rounded-[2.5rem] border transition-all duration-500 ${reminders.Global ? 'glass-panel-purple border-brand-primary/40' : 'bg-white/5 border-white/10'}`}>
-                  <div className="flex items-center justify-between">
-                     <div className="flex gap-5 items-center">
-                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-colors ${reminders.Global ? 'bg-brand-depth text-brand-primary' : 'bg-white/10 text-slate-500'}`}>
-                           <Bell size={28} className={reminders.Global ? 'animate-bounce' : ''} />
-                        </div>
-                        <div>
-                           <p className="font-black text-white text-lg">Push Notifications</p>
-                           <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Android • iOS • Web</p>
-                        </div>
+               <div className="pb-6 border-b border-white/10 flex items-center justify-between gap-4">
+                  <div className="flex gap-4 items-center">
+                     <Bell size={22} className={reminders.Global ? 'text-brand-primary' : 'text-slate-400'} />
+                     <div>
+                        <p className="font-black text-white text-base">Push Notifications</p>
+                        <p className="text-xs text-slate-400">Android · iOS · Web</p>
                      </div>
-                     <button 
-                       onClick={reminders.Global ? () => toggleReminder('Global') : requestNotificationPermission}
-                       className={`w-16 h-8 rounded-full relative transition-colors ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-700'}`}
-                     >
-                        <motion.div 
-                          animate={{ x: reminders.Global ? 36 : 4 }}
-                          className="absolute top-1 w-6 h-6 bg-white rounded-full shadow-lg"
-                        />
-                     </button>
                   </div>
+                  <button 
+                    onClick={reminders.Global ? () => toggleReminder('Global') : requestNotificationPermission}
+                    className={`w-14 h-7 rounded-full relative transition-colors cursor-pointer shrink-0 ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-700'}`}
+                  >
+                     <motion.div 
+                       animate={{ x: reminders.Global ? 30 : 4 }}
+                       className="absolute top-1 w-5 h-5 bg-white rounded-full shadow"
+                     />
+                  </button>
                </div>
 
                {/* Calculation Method */}
-               <div className="glass-panel p-6 rounded-3xl border-white/5 space-y-4">
-                  <div className="flex items-center gap-4">
-                     <div className="w-10 h-10 bg-brand-primary/10 rounded-xl flex items-center justify-center text-brand-primary">
-                        <Settings2 size={20} />
-                     </div>
+               <div className="pb-6 border-b border-white/10 space-y-3">
+                  <div className="flex items-center gap-3">
+                     <Settings2 size={18} className="text-brand-primary" />
                      <div>
-                        <p className="font-bold text-white">Calculation Method</p>
-                        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Regional conventions & schools</p>
+                        <p className="font-bold text-white text-sm">Calculation Method</p>
+                        <p className="text-xs text-slate-400">Regional conventions &amp; schools</p>
                      </div>
                   </div>
                   <select 
                     value={calculationMethod}
                     onChange={(e) => setCalculationMethod(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm font-bold text-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 appearance-none cursor-pointer"
+                    className="w-full bg-transparent border-b border-white/20 py-2.5 text-sm font-bold text-slate-200 focus:outline-none focus:border-brand-primary cursor-pointer"
                   >
                      {CALCULATION_METHODS.map(method => (
                        <option key={method.id} value={method.id} className="bg-brand-sidebar">{method.name}</option>
@@ -760,39 +755,38 @@ export default function ToolsView({
                </div>
 
                {/* Detail Settings (Audio & Interface) */}
-               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pb-6 border-b border-white/10">
                   {/* Adhan Sound Selection */}
-                  <div className="glass-panel p-6 rounded-3xl border-white/5 space-y-6">
+                  <div className="space-y-4">
                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                           <div className="w-10 h-10 bg-brand-primary/10 rounded-xl flex items-center justify-center text-brand-primary">
-                              <Volume2 size={20} />
-                           </div>
+                        <div className="flex items-center gap-3">
+                           <Volume2 size={18} className="text-brand-primary" />
                            <div>
-                              <p className="font-bold text-white">Adhan Selection</p>
-                              <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Choose a voice for call to prayer</p>
+                              <p className="font-bold text-white text-sm">Adhan Selection</p>
+                              <p className="text-xs text-slate-400">Choose a voice for call to prayer</p>
                            </div>
                         </div>
-                        <button onClick={() => toggleReminder('Adhan')} className={`w-12 h-6 rounded-full relative transition-colors ${reminders.Adhan ? 'bg-brand-primary' : 'bg-slate-700'}`}>
+                        <button onClick={() => toggleReminder('Adhan')} className={`w-12 h-6 rounded-full relative transition-colors cursor-pointer ${reminders.Adhan ? 'bg-brand-primary' : 'bg-slate-700'}`}>
                            <motion.div animate={{ x: reminders.Adhan ? 26 : 2 }} className="absolute top-1 w-4 h-4 bg-white rounded-full" />
                         </button>
                      </div>
 
-                     <div className="grid grid-cols-1 gap-2">
+                     <div className="divide-y divide-white/10 border-y border-white/10">
                         {ADHAN_OPTIONS.filter(o => o.id !== 'custom').map(option => (
                            <div 
                              key={option.id}
-                             className={`flex items-center justify-between p-4 rounded-2xl transition-all border ${selectedAdhan === option.id ? 'bg-brand-primary/10 border-brand-primary/30' : 'bg-white/5 border-transparent hover:bg-white/10'}`}
+                             className="flex items-center justify-between py-2.5 gap-2"
                            >
                               <button 
                                 onClick={() => setSelectedAdhan(option.id)}
-                                className="flex-1 text-left"
+                                className="flex-1 text-left cursor-pointer min-h-[36px] flex items-center gap-2"
                               >
-                                 <p className={`text-xs font-black ${selectedAdhan === option.id ? 'text-brand-primary' : 'text-slate-200'}`}>{option.name}</p>
+                                 <span className={`text-xs font-bold ${selectedAdhan === option.id ? 'text-brand-primary' : 'text-slate-200'}`}>{option.name}</span>
                               </button>
                               <button 
                                 onClick={() => playAdhan(option.url)}
-                                className="p-2 text-slate-500 hover:text-brand-primary transition-colors"
+                                className="p-2 text-slate-400 hover:text-brand-primary transition-colors cursor-pointer"
+                                title="Preview Adhan"
                               >
                                  <Speaker size={14} />
                               </button>
@@ -800,17 +794,17 @@ export default function ToolsView({
                         ))}
 
                         {/* Custom URL Option */}
-                        <div className={`p-4 rounded-2xl transition-all border space-y-3 ${selectedAdhan === 'custom' ? 'bg-brand-primary/10 border-brand-primary/30' : 'bg-white/5 border-transparent'}`}>
+                        <div className="py-2.5 space-y-2">
                            <div className="flex items-center justify-between">
                               <button 
                                 onClick={() => setSelectedAdhan('custom')}
-                                className="flex-1 text-left"
+                                className="flex-1 text-left cursor-pointer min-h-[36px]"
                               >
-                                 <p className={`text-xs font-black ${selectedAdhan === 'custom' ? 'text-brand-primary' : 'text-slate-200'}`}>Custom Audio URL</p>
+                                 <p className={`text-xs font-bold ${selectedAdhan === 'custom' ? 'text-brand-primary' : 'text-slate-200'}`}>Custom Audio URL</p>
                               </button>
                               <button 
                                 onClick={() => playAdhan(customAdhanUrl)}
-                                className="p-2 text-slate-500 hover:text-brand-primary transition-colors"
+                                className="p-2 text-slate-400 hover:text-brand-primary transition-colors cursor-pointer"
                                 disabled={!customAdhanUrl}
                               >
                                  <Speaker size={14} />
@@ -822,124 +816,112 @@ export default function ToolsView({
                                value={customAdhanUrl}
                                onChange={(e) => setCustomAdhanUrl(e.target.value)}
                                placeholder="https://example.com/adhan.mp3"
-                               className="w-full bg-brand-depth/40 border border-white/10 rounded-xl px-4 py-2 text-[10px] text-white focus:outline-none focus:border-brand-primary/40"
+                               className="w-full bg-transparent border-b border-white/20 py-2 text-xs text-white focus:outline-none focus:border-brand-primary"
                              />
                            )}
                         </div>
                      </div>
                      
-                     <div className="flex gap-2">
+                     <div className="flex gap-3 pt-1">
                         <button 
                           onClick={() => playAdhan()}
-                          className="flex-1 py-3 bg-brand-primary/10 text-brand-primary text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-brand-primary/20 transition-all"
+                          className="flex-1 py-2.5 bg-brand-primary text-brand-depth text-xs font-black rounded-xl hover:brightness-110 transition-all cursor-pointer"
                         >
                            Play Current
                         </button>
                         <button 
                           onClick={stopAdhan}
-                          className="flex-1 py-3 bg-red-500/10 text-red-500 text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-red-500/20 transition-all underline decoration-dotted"
+                          className="flex-1 py-2.5 border border-rose-500/30 text-rose-400 text-xs font-bold rounded-xl hover:bg-rose-500/10 transition-all cursor-pointer"
                         >
                            Stop Sound
                         </button>
                      </div>
                   </div>
 
-                  {/* Notification Style Mockup Settings */}
-                  <div className="glass-panel p-6 rounded-3xl border-white/5 space-y-6">
-                     <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-brand-primary/10 rounded-xl flex items-center justify-center text-brand-primary">
-                           <Settings2 size={20} />
-                        </div>
+                  {/* Notification Style Settings */}
+                  <div className="space-y-4">
+                     <div className="flex items-center gap-3">
+                        <Settings2 size={18} className="text-brand-primary" />
                         <div>
-                           <p className="font-bold text-white">Interface Optimization</p>
-                           <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Material Design / iOS Human Interface</p>
+                           <p className="font-bold text-white text-sm">Alert Priority</p>
+                           <p className="text-xs text-slate-400">Urgency for prayer &amp; community notifications</p>
                         </div>
                      </div>
 
-                     <div className="space-y-4">
-                        <div className="flex items-center justify-between p-4 bg-white/5 rounded-2xl">
-                           <span className="text-xs font-bold text-slate-300">Priority Level</span>
-                           <div className="flex gap-2">
-                              {['Low', 'High', 'Urgent'].map(p => (
-                                <button 
-                                  key={p} 
-                                  onClick={() => setSelectedPriority(p)}
-                                  className={`px-3 py-1.5 rounded-lg text-[8px] font-black uppercase tracking-widest transition-all ${selectedPriority === p ? 'bg-brand-primary text-brand-depth' : 'text-slate-500 hover:text-white'}`}
-                                >
-                                  {p}
-                                </button>
-                              ))}
-                           </div>
+                     <div className="flex items-center justify-between py-3 border-y border-white/10">
+                        <span className="text-xs font-bold text-slate-300">Priority Level</span>
+                        <div className="flex gap-2">
+                           {['Low', 'High', 'Urgent'].map(p => (
+                             <button 
+                               key={p} 
+                               onClick={() => setSelectedPriority(p)}
+                               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${selectedPriority === p ? 'bg-brand-primary text-brand-depth' : 'text-slate-400 hover:text-white'}`}
+                             >
+                               {p}
+                             </button>
+                           ))}
                         </div>
+                     </div>
 
-                        <div className="p-4 rounded-2xl bg-brand-primary/5 border border-brand-primary/10">
-                           <div className="flex items-center justify-between mb-2">
-                              <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest">Heads-Up Preview</p>
-                              <div className="w-6 h-1 bg-brand-primary/20 rounded-full" />
-                           </div>
-                           <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-lg bg-brand-primary/20 flex items-center justify-center text-brand-primary">
-                                 <Bell size={16} />
-                              </div>
-                              <div>
-                                 <p className="text-[10px] font-black text-white">New Sanctuary Message</p>
-                                 <p className="text-[8px] text-slate-500">Ustad Abu Bakr replied to your reflection.</p>
-                              </div>
+                     <div className="pt-2 space-y-1.5">
+                        <p className="text-xs font-bold text-brand-primary">Alert Preview</p>
+                        <div className="flex items-center gap-3 py-2">
+                           <Bell size={16} className="text-brand-primary shrink-0" />
+                           <div>
+                              <p className="text-xs font-bold text-white">New Sanctuary Message</p>
+                              <p className="text-xs text-slate-400">Ustad Abu Bakr replied to your reflection.</p>
                            </div>
                         </div>
                      </div>
                   </div>
                </div>
 
-               <div className="grid grid-cols-1 gap-4">
-                  {/* Offset & Prayer Matrix */}
-                  <div className="glass-panel rounded-[2rem] border-white/5 overflow-hidden">
-                     <div className="p-4 bg-white/5 flex items-center justify-between">
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Time Adjustments (min)</span>
-                        <Settings2 size={14} className="text-slate-500" />
-                     </div>
-                     <div className="divide-y divide-white/5">
-                        {['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map(prayer => {
-                          const key = prayer.toLowerCase();
-                          return (
-                            <div key={prayer} className="p-5 flex flex-col gap-4">
-                               <div className="flex items-center justify-between">
-                                  <div className="flex items-center gap-4">
-                                     <CheckCircle2 size={18} className={reminders[prayer] ? 'text-brand-primary' : 'text-slate-700'} />
-                                     <span className="font-bold text-white">{prayer}</span>
-                                  </div>
-                                  <button onClick={() => toggleReminder(prayer)} className={`w-12 h-6 rounded-full relative transition-colors ${reminders[prayer] ? 'bg-purple-500' : 'bg-slate-700'}`}>
-                                     <motion.div animate={{ x: reminders[prayer] ? 26 : 2 }} className="absolute top-1 w-4 h-4 bg-white rounded-full" />
-                                  </button>
-                               </div>
-                               
-                               <div className="flex items-center gap-3">
+               {/* Offset & Prayer Matrix */}
+               <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                     <span className="text-xs font-bold text-slate-300">Time Adjustments (minutes)</span>
+                     <Settings2 size={14} className="text-slate-500" />
+                  </div>
+                  <div className="divide-y divide-white/10 border-y border-white/10">
+                     {['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map(prayer => {
+                       const key = prayer.toLowerCase();
+                       return (
+                         <div key={prayer} className="py-3.5 flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                               <CheckCircle2 size={16} className={reminders[prayer] ? 'text-brand-primary' : 'text-slate-600'} />
+                               <span className="font-bold text-white text-sm">{prayer}</span>
+                            </div>
+                            <div className="flex items-center gap-4">
+                               <div className="flex items-center gap-2">
                                   <button 
                                     onClick={() => setPrayerOffsets(prev => ({ ...prev, [key]: (prev[key] || 0) - 1 }))}
-                                    className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white"
+                                    className="w-8 h-8 rounded-lg border border-white/15 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
                                   >
                                     -
                                   </button>
-                                  <div className="flex-1 bg-white/2 rounded-lg py-1.5 text-center text-xs font-black tabular-nums">
+                                  <span className="w-10 text-center text-xs font-black font-mono tabular-nums text-white">
                                     {prayerOffsets[key] > 0 ? '+' : ''}{prayerOffsets[key] || 0}
-                                  </div>
+                                  </span>
                                   <button 
                                     onClick={() => setPrayerOffsets(prev => ({ ...prev, [key]: (prev[key] || 0) + 1 }))}
-                                    className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white"
+                                    className="w-8 h-8 rounded-lg border border-white/15 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
                                   >
                                     +
                                   </button>
                                </div>
+                               <button onClick={() => toggleReminder(prayer)} className={`w-11 h-6 rounded-full relative transition-colors cursor-pointer ${reminders[prayer] ? 'bg-brand-primary' : 'bg-slate-700'}`}>
+                                  <motion.div animate={{ x: reminders[prayer] ? 22 : 2 }} className="w-4 h-4 bg-white rounded-full" />
+                               </button>
                             </div>
-                          );
-                        })}
-                     </div>
+                         </div>
+                       );
+                     })}
                   </div>
                </div>
 
-               <div className="bg-brand-primary/5 p-6 rounded-3xl border border-brand-primary/10 flex gap-4 items-start">
-                  <div className="text-brand-primary shrink-0"><Volume2 size={20} /></div>
-                  <p className="text-xs text-slate-400 leading-relaxed italic">
+               <div className="flex gap-3 items-start pt-2 text-xs text-slate-400 italic">
+                  <Volume2 size={16} className="text-brand-primary shrink-0 mt-0.5" />
+                  <p>
                     Note: Adjustments allow you to account for local community variations in timing. Calculations are processed locally for privacy.
                   </p>
                </div>
@@ -951,37 +933,31 @@ export default function ToolsView({
               key="calendar"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="space-y-8"
+              className="space-y-6"
             >
-               <div className="text-center mb-6">
-                  <h3 className="text-2xl font-black text-white mb-2">Hijri Calendar</h3>
-                  <p className="text-slate-500 font-medium uppercase tracking-[0.2em]">{moment().format('iD iMMMM iYYYY')} AH</p>
+               <div className="text-center pb-4 border-b border-white/10">
+                  <h3 className="text-2xl font-black text-white mb-1">Hijri Calendar</h3>
+                  <p className="text-brand-primary text-xs font-semibold tabular-nums">{moment().format('iD iMMMM iYYYY')} AH</p>
                </div>
 
-               <div className="glass-panel p-8 rounded-[3rem] border-white/5">
-                  <div className="grid grid-cols-7 gap-4 text-center mb-8">
+               <div className="py-4 border-b border-white/10 space-y-6">
+                  <div className="grid grid-cols-7 gap-3 text-center">
                      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, idx) => (
-                       <div key={`${d}-${idx}`} className="text-[10px] font-black text-slate-600 uppercase tracking-widest">{d}</div>
+                       <div key={`${d}-${idx}`} className="text-xs font-bold text-slate-500">{d}</div>
                      ))}
-                     {/* Calendar visual - simplified for performance */}
                      {Array.from({ length: 30 }).map((_, i) => {
                        const currentDay = moment().iDate();
                        return (
-                        <div key={i} className={`h-12 flex items-center justify-center text-sm font-bold rounded-2xl transition-all ${i + 1 === currentDay ? 'bg-brand-primary text-brand-depth shadow-lg shadow-brand-primary/20 scale-110' : 'text-slate-400 hover:bg-white/5'}`}>
+                        <div key={i} className={`h-11 flex items-center justify-center text-sm font-bold tabular-nums rounded-xl transition-all ${i + 1 === currentDay ? 'bg-brand-primary text-brand-depth scale-105' : 'text-slate-300 hover:bg-white/5'}`}>
                            {i + 1}
                         </div>
                        );
                      })}
                   </div>
                   
-                  <div className="space-y-4">
-                     <div className="flex items-center justify-between p-4 bg-white/5 rounded-2xl">
-                        <div className="flex gap-3 items-center">
-                           <div className="w-2 h-2 bg-brand-primary rounded-full" />
-                           <span className="text-sm font-bold text-white">Month: {moment().format('iMMMM')}</span>
-                        </div>
-                        <span className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em]">Year: {moment().format('iYYYY')} AH</span>
-                     </div>
+                  <div className="flex items-center justify-between pt-4 border-t border-white/10 text-sm">
+                     <span className="font-bold text-white">Month: {moment().format('iMMMM')}</span>
+                     <span className="text-xs font-bold text-brand-primary tabular-nums">Year: {moment().format('iYYYY')} AH</span>
                   </div>
                </div>
             </motion.div>

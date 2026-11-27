@@ -139,30 +139,19 @@ export default function OfflineStatusIndicator({ compact = false }: OfflineStatu
         {isOfflineActive && (
           <motion.button
             type="button"
-            initial={{ opacity: 0, scale: 0.9, y: -5 }}
+            initial={{ opacity: 0, scale: 0.95, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: -5 }}
+            exit={{ opacity: 0, scale: 0.95, y: -4 }}
             onClick={() => setShowDetailsModal(true)}
-            className="group relative flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10px] md:text-[11px] font-black uppercase tracking-wider shadow-lg shadow-amber-500/10 transition-all cursor-pointer active:scale-95"
+            className="group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-300 text-[10px] md:text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer active:scale-95"
             title="App is operating in Offline-First mode. Progress is safely cached locally."
           >
-            {/* Animated Pulsing Dot */}
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-            </span>
-
+            <span className="inline-flex rounded-full h-1.5 w-1.5 bg-amber-400" />
             <WifiOff size={12} className="text-amber-400 shrink-0" />
-            
             <span className={compact ? "hidden sm:inline" : ""}>
               Offline-First
             </span>
             {compact && <span className="sm:hidden">Offline</span>}
-
-            {/* Subtle Local Caching Indicator Badge */}
-            <span className="hidden md:inline-flex items-center gap-1 text-[9px] font-mono text-amber-300/80 bg-amber-500/20 px-1.5 py-0.5 rounded-md border border-amber-400/20 lowercase">
-              cached locally
-            </span>
           </motion.button>
         )}
       </AnimatePresence>

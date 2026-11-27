@@ -344,7 +344,7 @@ export default function QuranView({
                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="absolute top-full mt-3 left-0 right-0 md:w-80 bg-brand-sidebar border border-white/10 rounded-[2rem] p-3 shadow-2xl z-50 backdrop-blur-3xl overflow-hidden"
+                className="absolute top-full mt-3 left-0 right-0 md:w-80 bg-brand-sidebar border border-white/10 rounded-2xl p-3 shadow-2xl z-50 backdrop-blur-3xl overflow-hidden"
               >
                 {/* Search input in Reciter Dropdown */}
                 <div className="p-2 mb-2 bg-black/40 rounded-xl border border-white/10 flex items-center gap-2">

@@ -146,21 +146,17 @@ export default function EditIslamicTeachingModal({
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="relative w-full max-w-2xl bg-slate-900 border border-emerald-500/30 rounded-[2.5rem] p-6 sm:p-8 shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
+          className="relative w-full max-w-2xl bg-slate-900 border border-emerald-500/30 rounded-2xl p-6 sm:p-8 shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
         >
-          {/* Top Decorative Glow */}
-          <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-80 h-80 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-
           {/* Header */}
           <div className="flex items-center justify-between border-b border-white/10 pb-4 relative z-10 shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shadow-lg">
+              <div className="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
                 <GraduationCap size={20} />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-black uppercase tracking-wider border border-emerald-500/30">
+                  <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider">
                     Real-time Firestore Sync
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">ID: {teaching.id.slice(0, 8)}...</span>

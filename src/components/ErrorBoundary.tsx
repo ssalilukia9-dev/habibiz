@@ -43,23 +43,23 @@ class ErrorBoundary extends Component<Props, State> {
 
       return (
         <div className="min-h-screen bg-[#0A0B10] flex items-center justify-center p-6 text-slate-200 font-sans">
-          <div className="max-w-md w-full glass-panel-purple p-8 rounded-[2.5rem] border-brand-primary/20 text-center space-y-6 shadow-2xl">
-            <div className="w-20 h-20 bg-red-500/10 rounded-2xl flex items-center justify-center text-red-500 mx-auto border border-red-500/20">
-              <AlertTriangle size={40} />
+          <div className="max-w-md w-full py-8 border-y border-white/10 text-center space-y-6">
+            <div className="w-16 h-16 bg-red-500/10 rounded-2xl flex items-center justify-center text-red-500 mx-auto">
+              <AlertTriangle size={32} />
             </div>
             
             <div className="space-y-2">
               <h2 className="text-2xl font-bold text-white uppercase tracking-tight">Circuit Breach</h2>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-widest leading-relaxed">
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-relaxed">
                 The spiritual sanctuary has encountered a fundamental synchronization error.
               </p>
             </div>
 
-            <div className="bg-black/40 border border-white/5 p-4 rounded-2xl text-[10px] font-mono text-red-400/80 overflow-auto max-h-48 text-left space-y-2">
+            <div className="border-y border-white/10 py-4 text-[11px] font-mono text-red-400/90 overflow-auto max-h-48 text-left space-y-2">
                <p className="font-bold border-b border-white/5 pb-2 text-white">Error Logs:</p>
                <p className="break-words">{displayMessage}</p>
                {errorDetail && (
-                 <div className="pt-2 text-[8px] text-slate-500 uppercase leading-normal">
+                 <div className="pt-2 text-[9px] text-slate-400 uppercase leading-normal">
                    <p>Operation: {errorDetail.operationType}</p>
                    <p>Source: {errorDetail.path}</p>
                    {displayMessage.includes('index') && (
@@ -72,20 +72,20 @@ class ErrorBoundary extends Component<Props, State> {
             <div className="flex flex-col gap-3">
               <button 
                 onClick={() => window.location.reload()}
-                className="w-full py-4 bg-brand-primary text-brand-depth rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
+                className="w-full py-3.5 bg-brand-primary text-brand-depth rounded-xl text-[11px] font-black uppercase tracking-widest hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <RefreshCw size={14} /> Reconnect Sanctuary
               </button>
               
               <button 
                 onClick={() => window.location.href = '/'}
-                className="w-full py-4 bg-white/5 border border-white/10 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center justify-center gap-2"
+                className="w-full py-3.5 border border-white/10 rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-white/5 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Home size={14} /> Return to Axis
               </button>
             </div>
             
-            <p className="text-[9px] font-bold text-slate-600 uppercase tracking-[0.2em]">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">
               Sanctuary Core v1.3.5
             </p>
           </div>

@@ -160,45 +160,37 @@ export default function MarriageDuasCategoryView({
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300 pb-20">
-      {/* Hero Header */}
-      <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[#1b1026] via-[#101b2b] to-[#0a1826] border border-brand-primary/20 p-6 sm:p-10 shadow-2xl">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-pink-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-64 h-64 bg-brand-primary/10 rounded-full blur-3xl pointer-events-none" />
+      {/* Editorial Hero */}
+      <div className="border-b border-white/10 pb-6 space-y-4">
+        <p className="text-[11px] font-black uppercase tracking-[0.2em] text-pink-300 flex items-center gap-2">
+          <Heart size={13} className="fill-pink-400/40 text-pink-400" />
+          <span>Sacred Marital Bond &bull; Hadith & Quranic Supplications</span>
+        </p>
 
-        <div className="relative z-10 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-pink-500/10 border border-pink-500/20 text-pink-300 text-xs font-bold uppercase tracking-wider">
-            <Heart size={14} className="fill-pink-400/40 text-pink-400" />
-            <span>Sacred Marital Bond • Hadith & Quranic Supplications</span>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+          <div className="space-y-2">
+            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+              Duas for <span className="text-brand-primary">Marriage & Spousal Harmony</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl font-light leading-relaxed">
+              Authentic prayers from the Noble Quran and established Hadith collections (Bukhari, Muslim, Tirmidhi, Abu Dawud) for those seeking a righteous spouse, easing marital arrangements, and nurturing enduring love, affection (Mawaddah), and tranquility (Sakinah) in the home.
+            </p>
           </div>
 
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-                Duas for <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-rose-300 to-brand-primary">Marriage & Spousal Harmony</span>
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl font-light leading-relaxed">
-                Authentic prayers from the Noble Quran and established Hadith collections (Bukhari, Muslim, Tirmidhi, Abu Dawud) for those seeking a righteous spouse, easing marital arrangements, and nurturing enduring love, affection (Mawaddah), and tranquility (Sakinah) in the home.
-              </p>
-            </div>
-
-            {/* Quick Stats Pill */}
-            <div className="flex items-center gap-3 bg-black/40 border border-white/10 p-4 rounded-2xl shrink-0">
-              <div className="w-12 h-12 rounded-xl bg-pink-500/20 border border-pink-500/30 flex items-center justify-center text-pink-400">
-                <Users size={22} />
-              </div>
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Authentic Duas</p>
-                <p className="text-lg font-black text-white">{allDuas.length} Supplications</p>
-              </div>
+          <div className="flex items-center gap-3 shrink-0 md:border-l md:border-white/10 md:pl-6">
+            <Users size={20} className="text-pink-400 shrink-0" />
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Authentic Duas</p>
+              <p className="text-lg font-black text-white tabular-nums">{allDuas.length} Supplications</p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Subcategory Pills & Search Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        {/* Filter Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+      {/* Subcategory Underline Tabs & Search Controls */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+        {/* Underline Tabs */}
+        <div className="flex gap-6 overflow-x-auto scrollbar-hide">
           {[
             { id: 'all', label: 'All Marriage Duas', count: allDuas.length, icon: Sparkles },
             { id: 'seeking_marriage', label: 'Seeking a Spouse', count: allDuas.filter(d => d.categoryType === 'seeking_marriage').length, icon: Heart },
@@ -211,17 +203,15 @@ export default function MarriageDuasCategoryView({
               <button
                 key={tab.id}
                 onClick={() => setSelectedSubTab(tab.id as any)}
-                className={`px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all border shrink-0 flex items-center gap-2 cursor-pointer ${
+                className={`pb-2.5 text-xs font-black whitespace-nowrap transition-all border-b-2 shrink-0 flex items-center gap-2 cursor-pointer ${
                   isSelected
-                    ? 'bg-gradient-to-r from-pink-600/80 to-brand-primary text-white border-transparent shadow-lg shadow-pink-500/20'
-                    : 'bg-white/5 border-white/10 text-slate-400 hover:text-white hover:bg-white/10'
+                    ? 'border-brand-primary text-brand-primary'
+                    : 'border-transparent text-slate-400 hover:text-white'
                 }`}
               >
                 <Icon size={14} />
                 <span>{tab.label}</span>
-                <span className={`text-[10px] px-2 py-0.5 rounded-full ${isSelected ? 'bg-black/30 text-white' : 'bg-white/10 text-slate-400'}`}>
-                  {tab.count}
-                </span>
+                <span className="text-[11px] opacity-75 tabular-nums">({tab.count})</span>
               </button>
             );
           })}
@@ -236,7 +226,7 @@ export default function MarriageDuasCategoryView({
               placeholder="Search marriage duas..."
               value={internalSearch}
               onChange={(e) => setInternalSearch(e.target.value)}
-              className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-primary"
+              className="w-full bg-white/[0.04] border border-white/10 rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-primary"
             />
           </div>
 
@@ -250,12 +240,12 @@ export default function MarriageDuasCategoryView({
             Abc
           </button>
 
-          <div className="flex items-center bg-white/5 border border-white/10 rounded-xl p-0.5 text-xs font-bold text-slate-400">
+          <div className="flex items-center border-l border-white/10 pl-3 gap-1 text-xs font-bold text-slate-400">
             {(['sm', 'md', 'lg'] as const).map(s => (
               <button
                 key={s}
                 onClick={() => setFontSizeScale(s)}
-                className={`px-2 py-1 rounded-lg transition-colors uppercase cursor-pointer ${fontSizeScale === s ? 'bg-brand-primary text-white font-black' : 'hover:text-white'}`}
+                className={`px-2 py-1 rounded-lg transition-colors uppercase cursor-pointer ${fontSizeScale === s ? 'bg-brand-primary text-brand-depth font-black' : 'hover:text-white'}`}
               >
                 {s === 'sm' ? 'A-' : s === 'md' ? 'A' : 'A+'}
               </button>
@@ -264,8 +254,8 @@ export default function MarriageDuasCategoryView({
         </div>
       </div>
 
-      {/* Duas Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* Duas Editorial Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2">
         <AnimatePresence>
           {filteredDuas.map((dua, index) => {
             const count = counterMap[dua.id] || 0;
@@ -275,32 +265,27 @@ export default function MarriageDuasCategoryView({
             return (
               <motion.div
                 key={dua.id}
-                initial={{ opacity: 0, y: 15 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.25, delay: index * 0.04 }}
-                className={`relative rounded-[2rem] p-6 sm:p-7 border transition-all flex flex-col justify-between overflow-hidden group ${
-                  isCompleted
-                    ? 'bg-emerald-950/20 border-emerald-500/40 shadow-lg shadow-emerald-500/5'
-                    : 'bg-brand-sidebar/70 hover:bg-brand-sidebar border-white/10 hover:border-pink-500/30'
-                }`}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2, delay: index * 0.03 }}
+                className="py-7 border-b border-white/10 flex flex-col justify-between group"
               >
-                {/* Top Badge: Category & Target */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-3">
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border flex items-center gap-1.5 ${
+                    <span className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
                       dua.categoryType === 'seeking_marriage'
-                        ? 'bg-pink-500/10 border-pink-500/30 text-pink-300'
+                        ? 'text-pink-300'
                         : dua.categoryType === 'married_couples'
-                        ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                        : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                        ? 'text-rose-300'
+                        : 'text-amber-300'
                     }`}>
                       {dua.categoryType === 'seeking_marriage' ? <Heart size={12} className="fill-current" /> : <Users size={12} />}
                       <span>{dua.categoryType === 'seeking_marriage' ? 'Seeking a Spouse' : dua.categoryType === 'married_couples' ? 'Spousal Harmony' : 'Prophetic Gem'}</span>
                     </span>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono font-bold text-slate-400">
+                      <span className="text-[11px] font-mono font-bold text-slate-400 tabular-nums">
                         {count} / {dua.targetCount}x
                       </span>
                       {isCompleted && (
@@ -312,7 +297,7 @@ export default function MarriageDuasCategoryView({
                   </div>
 
                   {/* Arabic Calligraphy */}
-                  <div className="p-4 sm:p-5 rounded-2xl bg-black/40 border border-white/5 text-right">
+                  <div className="py-2 text-right">
                     <p className={`font-arabic font-bold text-slate-100 leading-loose select-all ${fontClass}`} dir="rtl">
                       {dua.arabic}
                     </p>
@@ -332,12 +317,12 @@ export default function MarriageDuasCategoryView({
 
                   {/* Benefit & Sunnah Source Context */}
                   {dua.benefit && (
-                    <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/5 space-y-1">
+                    <div className="pt-2 border-t border-white/5 space-y-1">
                       <p className="text-[10px] font-black uppercase tracking-wider text-pink-400 flex items-center gap-1.5">
                         <ShieldCheck size={12} />
                         <span>Virtue & Hadith Context</span>
                       </p>
-                      <p className="text-[11px] text-slate-300 leading-normal">
+                      <p className="text-[11px] text-slate-400 leading-normal">
                         {dua.benefit}
                       </p>
                     </div>
@@ -345,15 +330,14 @@ export default function MarriageDuasCategoryView({
                 </div>
 
                 {/* Bottom Action Footer */}
-                <div className="pt-6 mt-4 border-t border-white/5 flex items-center justify-between gap-3">
-                  {/* Audio & Copy Controls */}
-                  <div className="flex items-center gap-2">
+                <div className="pt-5 mt-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5">
                     <button
                       onClick={(e) => handlePlayAudio(dua, e)}
-                      className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
+                      className={`p-2 rounded-lg transition-all cursor-pointer ${
                         isPlaying
-                          ? 'bg-pink-500 text-white border-pink-400 shadow-md shadow-pink-500/30'
-                          : 'bg-white/5 border-white/10 text-slate-300 hover:text-white hover:bg-white/10'
+                          ? 'bg-pink-500 text-white'
+                          : 'text-slate-300 hover:text-white hover:bg-white/10'
                       }`}
                       title={isPlaying ? 'Stop Audio' : 'Listen with Audio Recitation'}
                     >
@@ -362,7 +346,7 @@ export default function MarriageDuasCategoryView({
 
                     <button
                       onClick={(e) => handleCopy(dua, e)}
-                      className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                      className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
                       title="Copy Supplication"
                     >
                       {copiedId === dua.id ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
@@ -371,7 +355,7 @@ export default function MarriageDuasCategoryView({
                     {count > 0 && (
                       <button
                         onClick={() => setCounterMap(prev => ({ ...prev, [dua.id]: 0 }))}
-                        className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                        className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
                         title="Reset Counter"
                       >
                         <RotateCcw size={14} />
@@ -379,16 +363,15 @@ export default function MarriageDuasCategoryView({
                     )}
                   </div>
 
-                  {/* Tap to Count Tasbih Button */}
                   <button
                     onClick={(e) => handleIncrement(dua, e)}
-                    className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95 cursor-pointer ${
+                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95 cursor-pointer tabular-nums ${
                       isCompleted
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white shadow-lg shadow-pink-600/20'
+                        ? 'bg-emerald-500/15 text-emerald-300'
+                        : 'bg-brand-primary text-brand-depth hover:opacity-90'
                     }`}
                   >
-                    <Flame size={14} className={count > 0 ? 'text-amber-300' : ''} />
+                    <Flame size={14} />
                     <span>{isCompleted ? 'Recited ✓' : `Tap (${count}/${dua.targetCount})`}</span>
                   </button>
                 </div>
@@ -399,7 +382,7 @@ export default function MarriageDuasCategoryView({
       </div>
 
       {filteredDuas.length === 0 && (
-        <div className="text-center py-16 bg-white/[0.02] border border-white/5 rounded-3xl space-y-3">
+        <div className="text-center py-16 border-y border-white/10 space-y-3">
           <Heart size={36} className="mx-auto text-slate-600" />
           <p className="text-base font-bold text-white">No marriage supplications matched your search</p>
           <p className="text-xs text-slate-500">Try clearing your search query or selecting "All Marriage Duas"</p>

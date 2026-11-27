@@ -471,10 +471,10 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
 
       {/* Main Glassmorphic Auth Card */}
       <motion.div 
-        initial={{ opacity: 0, scale: 0.96, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-md my-auto bg-brand-sidebar/90 backdrop-blur-2xl border border-white/10 rounded-[3rem] p-6 sm:p-10 shadow-3xl flex flex-col gap-6"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-10 w-full max-w-md my-auto bg-brand-depth/80 backdrop-blur-2xl border-y sm:border border-white/10 sm:rounded-3xl p-6 sm:p-8 flex flex-col gap-6"
       >
         {/* Header Branding with Secret Admin Unlock on 3 Taps */}
         <div className="flex flex-col items-center text-center gap-3">

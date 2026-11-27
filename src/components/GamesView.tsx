@@ -217,7 +217,7 @@ export default function GamesView({ addHasanat }: { addHasanat: (amount: number)
                  else setLives(lives - 1);
                }
              }}
-             className="p-8 rounded-[2rem] bg-brand-sidebar border border-white/10 hover:border-brand-primary text-2xl font-black transition-all"
+             className="p-6 sm:p-8 rounded-2xl border border-white/15 hover:border-brand-primary hover:bg-white/[0.03] text-2xl font-black transition-all"
            >
               <span className="arabic-text text-3xl mb-2 block">{n.name}</span>
            </button>
@@ -273,14 +273,14 @@ export default function GamesView({ addHasanat }: { addHasanat: (amount: number)
              </div>
            ))}
         </div>
-        <div className="grid grid-cols-2 gap-4">
-           <div className="glass-panel p-6 rounded-3xl border-brand-primary/10">
+        <div className="grid grid-cols-2 gap-6 border-t border-white/10 pt-6 divide-x divide-white/10">
+           <div className="pr-4">
               <h4 className="text-[10px] font-black uppercase text-center mb-4 text-brand-primary">Islam</h4>
-              <div className="space-y-2">{islam.map(i => <div key={i} className="text-xs text-center font-bold text-white/50">{i}</div>)}</div>
+              <div className="space-y-2">{islam.map(i => <div key={i} className="text-xs text-center font-bold text-white/70">{i}</div>)}</div>
            </div>
-           <div className="glass-panel p-6 rounded-3xl border-white/5">
+           <div className="pl-4">
               <h4 className="text-[10px] font-black uppercase text-center mb-4 text-blue-400">Iman</h4>
-              <div className="space-y-2">{iman.map(i => <div key={i} className="text-xs text-center font-bold text-white/50">{i}</div>)}</div>
+              <div className="space-y-2">{iman.map(i => <div key={i} className="text-xs text-center font-bold text-white/70">{i}</div>)}</div>
            </div>
         </div>
       </div>
@@ -289,55 +289,60 @@ export default function GamesView({ addHasanat }: { addHasanat: (amount: number)
 
   if (gameState === 'playing') {
     return (
-      <div className="glass-panel p-10 md:p-16 rounded-[3.5rem] border-white/5 min-h-[500px]">
-         <div className="flex justify-between items-center mb-12">
+      <div className="py-6 border-y border-white/10 min-h-[460px]">
+         <div className="flex justify-between items-center pb-6 mb-10 border-b border-white/10">
             <h3 className="text-2xl font-black text-white">{GAMES.find(g => g.id === selectedGame)?.title}</h3>
-            <button onClick={() => setGameState('lobby')}><XCircle size={28} className="text-slate-600 hover:text-white" /></button>
+            <button onClick={() => setGameState('lobby')} className="p-2 text-slate-400 hover:text-white cursor-pointer"><XCircle size={26} /></button>
          </div>
          {selectedGame === 'quiz' && <TriviaGame />}
          {selectedGame === 'memory' && <MemoryGame />}
          {selectedGame === 'names' && <NamesGame />}
          {selectedGame === 'timeline' && <TimelineGame />}
          {selectedGame === 'pillars' && <PillarsGame />}
-         {selectedGame === 'seerah' && <div className="text-center py-20"><RefreshCw size={48} className="animate-spin mb-4 mx-auto text-brand-primary" /><p className="text-white font-black">Level Generation...</p><button onClick={() => finishGame(250)} className="mt-8 bg-brand-primary text-brand-depth px-8 py-3 rounded-xl font-black uppercase text-[10px]">Preview Finish</button></div>}
+         {selectedGame === 'seerah' && <div className="text-center py-20"><RefreshCw size={48} className="animate-spin mb-4 mx-auto text-brand-primary" /><p className="text-white font-black">Level Generation...</p><button onClick={() => finishGame(250)} className="mt-8 bg-brand-primary text-brand-depth px-8 py-3 rounded-xl font-black uppercase text-[10px] cursor-pointer">Preview Finish</button></div>}
       </div>
     );
   }
 
   if (gameState === 'result') {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center space-y-10">
-        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className={`w-32 h-32 rounded-full flex items-center justify-center border-4 ${score > 0 ? 'bg-brand-primary/20 text-brand-primary' : 'bg-rose-500/20 text-rose-500'}`}>
-           {score > 0 ? <Trophy size={64} className="animate-bounce" /> : <XCircle size={64} />}
+      <div className="flex flex-col items-center justify-center py-16 text-center space-y-8 border-y border-white/10">
+        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className={`w-28 h-28 rounded-full flex items-center justify-center border-2 ${score > 0 ? 'border-brand-primary text-brand-primary' : 'border-rose-500 text-rose-500'}`}>
+           {score > 0 ? <Trophy size={54} /> : <XCircle size={54} />}
         </motion.div>
-        <div className="space-y-4">
-           <h2 className="text-5xl font-black text-white">{score > 0 ? 'MASHALLAH!' : 'TRY AGAIN'}</h2>
-           <p className="text-xl text-brand-primary font-bold">{score > 0 ? `Earned ${score} Hasanat` : 'Keep studying!'}</p>
+        <div className="space-y-3">
+           <h2 className="text-4xl sm:text-5xl font-black text-white">{score > 0 ? 'MASHALLAH!' : 'TRY AGAIN'}</h2>
+           <p className="text-xl text-brand-primary font-bold tabular-nums">{score > 0 ? `Earned ${score} Hasanat` : 'Keep studying!'}</p>
         </div>
-        <button onClick={() => setGameState('lobby')} className="bg-brand-primary text-brand-depth px-12 py-4 rounded-[2rem] font-black uppercase text-xs">Continue</button>
+        <button onClick={() => setGameState('lobby')} className="bg-brand-primary text-brand-depth px-10 py-3.5 rounded-2xl font-black uppercase text-xs cursor-pointer">Continue</button>
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-      {GAMES.map((game, idx) => (
-        <motion.div key={game.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }} className={`group p-8 rounded-[3rem] border border-white/5 bg-gradient-to-br ${game.color} backdrop-blur-md shadow-2xl relative overflow-hidden h-full flex flex-col justify-between`}>
-          <div className="space-y-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-10 border-t border-white/10">
+      {GAMES.map((game) => (
+        <div key={game.id} className="group py-8 border-b border-white/10 flex flex-col justify-between gap-6">
+          <div className="space-y-5">
             <div className="flex justify-between items-start">
-               <div className="w-16 h-16 rounded-2xl bg-brand-depth border border-white/10 flex items-center justify-center group-hover:rotate-12 transition-transform"><game.icon className="w-8 h-8 text-brand-primary" /></div>
-               <div className="text-right">
-                  <div className="px-3 py-1 bg-white/10 rounded-full text-[8px] font-black uppercase tracking-widest text-white mb-2">{game.difficulty}</div>
-                  <div className="flex items-center gap-1 text-brand-primary text-[10px] font-black"><Sparkles size={10} /> {game.reward} pts</div>
+               <game.icon className="w-8 h-8 text-brand-primary group-hover:scale-110 transition-transform" />
+               <div className="text-right tabular-nums space-y-1">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">{game.difficulty}</div>
+                  <div className="flex items-center justify-end gap-1 text-brand-primary text-[11px] font-black"><Sparkles size={11} /> {game.reward} pts</div>
                </div>
             </div>
-            <div className="space-y-2">
-               <h3 className="text-2xl font-black text-white">{game.title}</h3>
+            <div className="space-y-1.5">
+               <h3 className="text-2xl font-black text-white group-hover:text-brand-primary transition-colors">{game.title}</h3>
                <p className="text-sm text-slate-400 font-medium">{game.desc}</p>
             </div>
           </div>
-          <button onClick={() => { setSelectedGame(game.id); setGameState('playing'); setCurrentStep(0); setLives(3); setGameLevel(1); }} className="mt-8 w-full bg-brand-primary text-brand-depth font-black text-[10px] uppercase py-4 rounded-2xl opacity-0 group-hover:opacity-100 transition-all translate-y-2 group-hover:translate-y-0">Enter Arena</button>
-        </motion.div>
+          <button
+            onClick={() => { setSelectedGame(game.id); setGameState('playing'); setCurrentStep(0); setLives(3); setGameLevel(1); }}
+            className="min-h-[42px] px-6 py-2.5 self-start bg-brand-primary text-brand-depth rounded-2xl font-black text-[11px] uppercase tracking-widest hover:brightness-110 transition-all cursor-pointer"
+          >
+            Enter Arena
+          </button>
+        </div>
       ))}
     </div>
   );

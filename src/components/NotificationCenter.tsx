@@ -74,11 +74,11 @@ export default function NotificationCenter() {
     <div className="relative">
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2.5 bg-white/5 rounded-xl border border-white/5 text-slate-400 hover:text-brand-primary transition-all group"
+        className="relative p-2.5 bg-white/5 rounded-xl border border-white/5 text-slate-400 hover:text-brand-primary transition-all group cursor-pointer"
       >
-        <Bell size={20} className={unreadCount > 0 ? 'animate-bounce' : ''} />
+        <Bell size={20} className={unreadCount > 0 ? 'text-brand-primary' : ''} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-4 h-4 bg-brand-primary text-brand-depth text-[10px] font-black rounded-full flex items-center justify-center border-2 border-brand-depth">
+          <span className="absolute -top-1 -right-1 w-4 h-4 bg-brand-primary text-brand-depth text-[10px] font-black rounded-full flex items-center justify-center border-2 border-brand-depth tabular-nums">
             {unreadCount}
           </span>
         )}
@@ -92,10 +92,10 @@ export default function NotificationCenter() {
               onClick={() => setIsOpen(false)}
             />
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: -20 }}
+              initial={{ opacity: 0, scale: 0.95, y: -12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: -20 }}
-              className="fixed inset-x-4 top-24 md:absolute md:inset-auto md:right-0 md:top-full mt-4 w-auto md:w-96 bg-brand-depth/98 backdrop-blur-3xl rounded-[2.5rem] border border-white/15 shadow-[0_30px_70px_rgba(0,0,0,0.8)] z-[9999] overflow-hidden"
+              exit={{ opacity: 0, scale: 0.95, y: -12 }}
+              className="fixed inset-x-4 top-24 md:absolute md:inset-auto md:right-0 md:top-full mt-4 w-auto md:w-96 bg-brand-depth/98 backdrop-blur-3xl rounded-2xl border border-white/15 shadow-2xl z-[9999] overflow-hidden"
             >
               <div className="p-4 border-b border-white/5 flex items-center justify-between">
                 <h3 className="text-xs font-black text-white uppercase tracking-widest flex items-center gap-2">

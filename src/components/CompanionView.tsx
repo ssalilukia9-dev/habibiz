@@ -992,12 +992,12 @@ export default function CompanionView({
                 {isLoading && (
                   <div className="flex items-start gap-3">
                     <div className="w-7 h-7 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0 text-emerald-300">
-                      <Sparkles size={13} className="animate-pulse" />
+                      <Sparkles size={13} />
                     </div>
                     <div className="px-3.5 py-2.5 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-1.5">
-                      <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                      <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                      <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce" />
+                      <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full opacity-90" />
+                      <div className="w-1.5 h-1.5 bg-emerald-400/70 rounded-full" />
+                      <div className="w-1.5 h-1.5 bg-emerald-400/40 rounded-full" />
                     </div>
                   </div>
                 )}
@@ -1074,7 +1074,7 @@ export default function CompanionView({
                     onClick={toggleListening}
                     className={`min-w-[40px] min-h-[40px] p-2 rounded-full transition-all cursor-pointer flex items-center justify-center shrink-0 ${
                       isListening 
-                        ? 'bg-rose-500/20 text-rose-400 animate-pulse' 
+                        ? 'bg-rose-500/20 text-rose-400 ring-1 ring-rose-500/40' 
                         : 'text-slate-300 hover:text-white hover:bg-white/10'
                     }`}
                     title={isListening ? "Stop dictation" : "Dictate"}
@@ -1138,7 +1138,7 @@ export default function CompanionView({
                   }}
                   className={`w-28 h-28 sm:w-32 sm:h-32 rounded-full flex flex-col items-center justify-center transition-all shadow-2xl relative border-2 cursor-pointer ${
                     isListening 
-                      ? 'bg-rose-500/20 border-rose-500 text-rose-400 ring-8 ring-rose-500/15 animate-pulse'
+                      ? 'bg-rose-500/20 border-rose-500 text-rose-400 ring-8 ring-rose-500/15'
                       : isSpeaking 
                       ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 ring-8 ring-emerald-500/20'
                       : 'bg-white/5 border-white/15 hover:border-emerald-400/50 text-slate-200'
@@ -1146,12 +1146,12 @@ export default function CompanionView({
                 >
                   {isListening ? (
                     <>
-                      <Mic size={32} className="animate-bounce" />
+                      <Mic size={32} />
                       <span className="text-[10px] font-bold uppercase mt-1.5">Listening</span>
                     </>
                   ) : isSpeaking ? (
                     <>
-                      <Volume2 size={32} className="animate-pulse" />
+                      <Volume2 size={32} />
                       <span className="text-[10px] font-bold uppercase mt-1.5">Speaking</span>
                     </>
                   ) : isLoading ? (

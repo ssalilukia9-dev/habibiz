@@ -175,40 +175,34 @@ export default function OfflineManagerView({ selectedReciter, currentUser }: Off
   return (
     <div className="space-y-8 pb-20">
       {/* Header */}
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-brand-sidebar/40 p-8 rounded-[2.5rem] border border-white/5">
-        <div className="space-y-2">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
+        <div className="space-y-1.5">
           <div className="flex items-center gap-3">
-             <div className="w-10 h-10 bg-brand-primary/20 rounded-xl flex items-center justify-center text-brand-primary">
-                <HardDrive size={20} />
-             </div>
-             <h2 className="text-2xl font-black text-white uppercase italic tracking-tighter">Storage & Offline</h2>
+             <HardDrive size={20} className="text-brand-primary" />
+             <h2 className="text-2xl font-black text-white tracking-tight">Storage &amp; Offline</h2>
           </div>
           <p className="text-slate-400 text-sm font-medium">Manage your sacred downloads and offline access.</p>
         </div>
 
         <button 
           onClick={toggleOfflineMode}
-          className={`flex items-center gap-4 px-6 py-4 rounded-2xl border transition-all ${
+          className={`flex items-center gap-3 py-2.5 px-4 border-b-2 transition-all cursor-pointer whitespace-nowrap self-start md:self-auto ${
             offlineMode 
-            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500 shadow-lg shadow-emerald-500/10' 
-            : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+            ? 'border-emerald-400 text-emerald-400' 
+            : 'border-white/20 text-slate-300 hover:text-white'
           }`}
         >
           <div className="flex flex-col items-end">
-            <span className="text-[10px] font-black uppercase tracking-widest leading-none">Offline Protocol</span>
-            <span className="text-xs font-bold">{offlineMode ? 'Mandatory Cache' : 'Dynamic Live'}</span>
+            <span className="text-xs font-semibold leading-none opacity-75">Offline Protocol</span>
+            <span className="text-xs font-bold mt-1">{offlineMode ? 'Mandatory Cache' : 'Dynamic Live'}</span>
           </div>
-          {offlineMode ? <WifiOff size={24} /> : <Wifi size={24} />}
+          {offlineMode ? <WifiOff size={20} /> : <Wifi size={20} />}
         </button>
       </header>
 
-      {/* Sync Status Card */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="glass-panel p-8 rounded-[2.5rem] border-white/5 space-y-6 relative overflow-hidden">
-           <div className="absolute top-0 right-0 p-8 opacity-5 text-brand-primary pointer-events-none">
-              <RefreshCcw size={80} />
-           </div>
-           
+      {/* Sync Status Columns */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:divide-x divide-white/10 pb-8 border-b border-white/10">
+        <div className="space-y-5 md:pr-6">
            <div className="space-y-1">
              <h3 className="text-lg font-bold text-white tracking-tight">Full Quran Sync</h3>
              <p className="text-xs text-slate-400 font-medium">Download text and basic metadata for all 114 Surahs.</p>
@@ -216,236 +210,219 @@ export default function OfflineManagerView({ selectedReciter, currentUser }: Off
 
            <div className="flex flex-col gap-3">
              {isSyncing ? (
-               <div className="space-y-4">
+               <div className="space-y-3">
                   <div className="flex justify-between items-end">
                      <div className="flex items-center gap-2 text-brand-primary">
                         <Loader2 size={16} className="animate-spin" />
-                        <span className="text-xs font-black uppercase tracking-widest">
+                        <span className="text-xs font-bold tabular-nums">
                           {syncType === 'text' ? `Syncing Text ${syncProgress?.current}/114` : `Syncing Audio ${syncProgress?.current}/114`}
                         </span>
                      </div>
-                     <span className="text-sm font-bold text-white">{Math.round((syncProgress?.current || 0) / 114 * 100)}%</span>
+                     <span className="text-sm font-bold text-white tabular-nums">{Math.round((syncProgress?.current || 0) / 114 * 100)}%</span>
                   </div>
-                  <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-white/10 overflow-hidden">
                      <motion.div 
                        initial={{ width: 0 }}
                        animate={{ width: `${(syncProgress?.current || 0) / 114 * 100}%` }}
-                       className="h-full bg-brand-primary shadow-[0_0_15px_rgba(168,85,247,0.5)]"
+                       className="h-full bg-brand-primary"
                      />
                   </div>
                </div>
              ) : (
-               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+               <div className="flex flex-wrap gap-3">
                  <button 
                    onClick={handleFullSync}
-                   className="flex-1 bg-white/5 border border-white/10 text-slate-300 font-black py-4 rounded-xl text-[10px] uppercase tracking-widest hover:bg-white/10 active:scale-95 transition-all"
+                   className="flex-1 border border-white/15 text-slate-200 font-bold py-3 px-4 rounded-xl text-xs hover:bg-white/5 transition-all cursor-pointer whitespace-nowrap"
                  >
                    Sync Text Only
                  </button>
                  <button 
                    onClick={handleAudioSync}
-                   className="flex-1 bg-brand-primary text-brand-depth font-black py-4 rounded-xl text-[10px] uppercase tracking-widest hover:scale-[1.02] active:scale-95 transition-all shadow-xl shadow-brand-primary/20 flex flex-col items-center justify-center leading-tight"
+                   className="flex-1 bg-brand-primary text-brand-depth font-black py-3 px-4 rounded-xl text-xs hover:brightness-110 transition-all cursor-pointer flex flex-col items-center justify-center leading-tight whitespace-nowrap"
                  >
-                   <span>Download All Audio</span>
-                   <span className="text-[8px] opacity-70">For {activeReciter?.name.split(' ').pop()}</span>
+                   <span>Download Audio</span>
+                   <span className="text-[10px] opacity-75">{activeReciter?.name.split(' ').pop()}</span>
                  </button>
                </div>
              )}
            </div>
 
-           <div className="flex items-start gap-3 p-4 bg-white/5 rounded-2xl border border-white/5">
-              <AlertCircle size={16} className="text-slate-500 shrink-0 mt-0.5" />
-              <p className="text-[10px] text-slate-400 font-medium leading-relaxed italic">
-                Note: This syncs text data and Sahih International translation. Audio must be downloaded per Surah from the reader view to manage storage effectively.
+           <div className="flex items-start gap-2.5 pt-2 text-xs text-slate-400 leading-relaxed italic">
+              <AlertCircle size={15} className="text-slate-500 shrink-0 mt-0.5" />
+              <p>
+                Syncs Arabic script and translation. Manage individual reciter audio from the reader view.
               </p>
            </div>
         </div>
 
-        <div className="glass-panel p-8 rounded-[2.5rem] border-white/5 space-y-6 flex flex-col justify-between">
+        <div className="space-y-5 flex flex-col justify-between md:px-6">
            <div className="space-y-4">
               <div className="flex justify-between items-start">
                  <div className="space-y-1">
-                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Local Sanctuary Data</p>
-                    <h3 className="text-3xl font-black text-white italic">{cacheSize}</h3>
+                    <p className="text-xs font-semibold text-slate-400">Local Sanctuary Data</p>
+                    <h3 className="text-3xl font-black text-white tabular-nums">{cacheSize}</h3>
                  </div>
-                 <div className="w-12 h-12 bg-white/5 rounded-2xl flex items-center justify-center text-slate-400">
-                    <HardDrive size={24} />
-                 </div>
+                 <HardDrive size={22} className="text-slate-400" />
               </div>
 
-              <div className="space-y-3">
-                 <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-widest">
-                    <span className="text-slate-500">Recitation Cache</span>
-                    <span className="text-brand-primary">{Object.keys(downloadedSurahs).filter(k => k.includes('_')).length} Surahs</span>
+              <div className="space-y-2">
+                 <div className="flex justify-between items-center text-xs font-bold">
+                    <span className="text-slate-400">Recitation Cache</span>
+                    <span className="text-brand-primary tabular-nums">{Object.keys(downloadedSurahs).filter(k => k.includes('_')).length} Surahs</span>
                  </div>
-                 <div className="h-1 bg-white/5 rounded-full overflow-hidden">
-                    <div className="h-full bg-brand-primary/40 w-1/3" />
+                 <div className="h-1 bg-white/10 overflow-hidden">
+                    <div className="h-full bg-brand-primary/50 w-1/3" />
                  </div>
               </div>
            </div>
 
            <button 
              onClick={clearCache}
-             className="w-full py-4 text-rose-500 font-black text-[10px] uppercase tracking-widest hover:bg-rose-500/10 rounded-xl transition-all border border-rose-500/20"
+             className="w-full py-3 text-rose-400 font-bold text-xs hover:bg-rose-500/10 rounded-xl transition-all border border-rose-500/25 cursor-pointer"
            >
              Flush Offline Storage
            </button>
         </div>
 
-      {/* CLOUD CARD START */}
-      <div className="glass-panel p-8 rounded-[2.5rem] border-white/5 space-y-6 flex flex-col justify-between relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-8 opacity-5 text-brand-primary pointer-events-none">
-          <Server size={80} />
+        {/* CLOUD COLUMN */}
+        <div className="space-y-5 flex flex-col justify-between md:pl-6">
+          <div className="space-y-4">
+            <div className="flex justify-between items-start">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-400">Cloud Sync Console</p>
+                <h3 className="text-3xl font-black text-white tabular-nums">
+                  {cloudSyncedCount !== null ? `${cloudSyncedCount} Synced` : 'Guest Mode'}
+                </h3>
+              </div>
+              <Server size={22} className={`text-slate-400 ${isCloudSyncing ? 'animate-bounce' : ''}`} />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex justify-between items-center text-xs font-bold">
+                <span className="text-slate-400">Cloud Register</span>
+                <span className="text-brand-primary font-mono text-xs">
+                  {currentUser && !currentUser.uid.startsWith('local_') ? 'Registered' : 'Offline Profile'}
+                </span>
+              </div>
+              <div className="h-1 bg-white/10 overflow-hidden">
+                <div className={`h-full ${currentUser && !currentUser.uid.startsWith('local_') ? 'bg-emerald-500' : 'bg-amber-500'} w-full`} />
+              </div>
+            </div>
+          </div>
+
+          {currentUser && !currentUser.uid.startsWith('local_') ? (
+            <button 
+              onClick={backupToCloud}
+              disabled={isCloudSyncing}
+              className="w-full py-3 border border-brand-primary/35 hover:bg-brand-primary/10 text-brand-primary font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {isCloudSyncing ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  Backing up...
+                </>
+              ) : (
+                <>
+                  <RefreshCcw size={14} />
+                  Sync with Cloud
+                </>
+              )}
+            </button>
+          ) : (
+            <p className="text-xs text-slate-400 text-center py-2.5 border-t border-white/10">
+              Sign in to back up downloads to your cloud console.
+            </p>
+          )}
         </div>
-
-        <div className="space-y-4">
-          <div className="flex justify-between items-start">
-            <div className="space-y-1">
-              <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Firebase Sync Console</p>
-              <h3 className="text-3xl font-black text-white italic">
-                {cloudSyncedCount !== null ? `${cloudSyncedCount} Synced` : 'Guest Mode'}
-              </h3>
-            </div>
-            <div className="w-12 h-12 bg-white/5 rounded-2xl flex items-center justify-center text-slate-400">
-              <Server size={24} className={isCloudSyncing ? "animate-bounce" : ""} />
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-widest">
-              <span className="text-slate-500">Cloud Register status</span>
-              <span className="text-brand-primary font-mono text-[9px]">
-                {currentUser && !currentUser.uid.startsWith('local_') ? 'Registered' : 'Offline Profile'}
-              </span>
-            </div>
-            <div className="h-1 bg-white/5 rounded-full overflow-hidden">
-              <div className={`h-full ${currentUser && !currentUser.uid.startsWith('local_') ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-amber-500'} w-full`} />
-            </div>
-          </div>
-        </div>
-
-        {currentUser && !currentUser.uid.startsWith('local_') ? (
-          <button 
-            onClick={backupToCloud}
-            disabled={isCloudSyncing}
-            className="w-full py-4 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary font-black text-[10px] uppercase tracking-widest rounded-xl transition-all border border-brand-primary/20 flex items-center justify-center gap-2"
-          >
-            {isCloudSyncing ? (
-              <>
-                <Loader2 size={12} className="animate-spin" />
-                Backing up...
-              </>
-            ) : (
-              <>
-                <RefreshCcw size={12} />
-                Sync with Cloud
-              </>
-            )}
-          </button>
-        ) : (
-          <div className="text-[10px] text-slate-500 text-center py-4 bg-white/5 rounded-xl border border-white/5">
-            Log in to sync with Firebase Console
-          </div>
-        )}
-      </div>
       </div>
 
       {/* Downloaded Surahs List */}
       <section className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-           <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-brand-primary/10 rounded-lg flex items-center justify-center text-brand-primary">
-                 <CheckCircle2 size={16} />
-              </div>
-              <h2 className="text-lg font-black text-white uppercase italic tracking-tighter">Content Management</h2>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-white/10">
+           <div className="flex items-center gap-2.5">
+              <CheckCircle2 size={18} className="text-brand-primary" />
+              <h2 className="text-lg font-black text-white tracking-tight">Content Management</h2>
            </div>
            
-           <div className="flex flex-wrap items-center gap-3">
-              <div className="relative">
-                <input 
-                  type="text"
-                  placeholder="Search Surah #..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-xs text-white focus:border-brand-primary/50 outline-none w-32"
-                />
-              </div>
+           <div className="flex flex-wrap items-center gap-4">
+              <input 
+                type="text"
+                placeholder="Search Surah #..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="bg-transparent border-b border-white/20 px-2 py-1.5 text-xs text-white focus:border-brand-primary outline-none w-36"
+              />
               <select 
                 value={activeReciterId}
                 onChange={(e) => setActiveReciterId(e.target.value === 'default' ? 'default' : Number(e.target.value))}
-                className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-xs text-brand-primary font-bold focus:border-brand-primary/50 outline-none"
+                className="bg-transparent border-b border-white/20 px-2 py-1.5 text-xs text-brand-primary font-bold focus:border-brand-primary outline-none cursor-pointer"
               >
-                <option value="default">All Sources</option>
-                <option value="text">Text Core</option>
+                <option value="default" className="bg-brand-sidebar">All Sources</option>
+                <option value="text" className="bg-brand-sidebar">Text Core</option>
                 {RECITERS.map(r => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
+                  <option key={r.id} value={r.id} className="bg-brand-sidebar">{r.name}</option>
                 ))}
               </select>
            </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-           {filteredSurahs.length === 0 ? (
-             <div className="col-span-full py-12 text-center bg-white/5 rounded-[2rem] border border-dashed border-white/10">
-                <Download size={32} className="mx-auto mb-4 text-slate-600 opacity-20" />
-                <p className="text-slate-500 text-sm font-medium">No surahs match your criteria.</p>
-             </div>
-           ) : (
-             filteredSurahs.map(([key, meta]: [string, any]) => {
+        {filteredSurahs.length === 0 ? (
+          <div className="py-12 text-center border-b border-white/10">
+             <Download size={28} className="mx-auto mb-3 text-slate-500 opacity-50" />
+             <p className="text-slate-400 text-sm font-medium">No surahs match your criteria.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-white/10 border-b border-white/10">
+            {filteredSurahs.map(([key, meta]: [string, any]) => {
               const [surahNum, recId] = key.split('_');
               const reciter = RECITERS.find(r => r.id === (recId === 'default' ? selectedReciter : Number(recId)));
               const isTextOnly = recId === 'default' && !meta.isFullyCached;
               
               return (
-                <div key={key} className="bg-white/5 border border-white/5 p-5 rounded-2xl hover:border-brand-primary/20 transition-all group relative">
-                   <div className="flex justify-between items-start mb-4">
-                      <div className="w-8 h-8 bg-brand-primary rounded-lg flex items-center justify-center text-brand-depth text-[10px] font-black">
+                <div key={key} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                   <div className="flex items-center gap-4 min-w-0">
+                      <span className="font-mono tabular-nums text-sm font-black text-brand-primary w-8 shrink-0">
                          {surahNum}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {meta.isFullyCached ? (
-                          <div className="flex items-center gap-1 text-[8px] font-black text-emerald-500 uppercase tracking-widest bg-emerald-500/10 px-2 py-1 rounded-full">
-                             <ShieldCheck size={10} /> Fully Offline
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1 text-[8px] font-black text-amber-500 uppercase tracking-widest bg-amber-500/10 px-2 py-1 rounded-full">
-                             <AlertCircle size={10} /> Partial
-                          </div>
-                        )}
-                        <button 
-                          onClick={async () => {
-                            if (confirm(`Remove offline data for Surah ${surahNum}?`)) {
-                              await offlineService.removeDownloadedSurah(Number(surahNum), recId === 'default' ? undefined : Number(recId));
-                              loadStatus();
-                            }
-                          }}
-                          className="p-1.5 text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition-colors border border-white/5"
-                        >
-                          <Trash2 size={12} />
-                        </button>
+                      </span>
+                      <div className="min-w-0">
+                         <p className="text-sm font-bold text-white truncate">{isTextOnly ? 'Uthmani Text Core' : reciter?.name || 'Reciter Entry'}</p>
+                         <div className="flex items-center gap-2 text-xs text-slate-400 tabular-nums mt-0.5">
+                            <span>{new Date(meta.timestamp).toLocaleDateString()}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{meta.ayahCount} Ayahs</span>
+                            <span aria-hidden="true">·</span>
+                            <span className={meta.isFullyCached ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
+                               {meta.isFullyCached ? 'Fully Offline' : 'Partial'}
+                            </span>
+                         </div>
                       </div>
                    </div>
-                   <div className="space-y-1">
-                      <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mb-1">Source Interface</p>
-                      <p className="text-sm font-bold text-white truncate">{isTextOnly ? 'Uthmani Text Core' : reciter?.name || 'Reciter Entry'}</p>
-                   </div>
-                   <div className="mt-4 pt-4 border-t border-white/5 flex flex-col gap-3">
-                      <div className="flex justify-between items-center text-[8px] font-bold text-slate-500 uppercase tracking-widest">
-                         <span>{new Date(meta.timestamp).toLocaleDateString()}</span>
-                         <span>{meta.ayahCount} Ayahs</span>
-                      </div>
-                      <div className="h-1 bg-white/5 rounded-full overflow-hidden">
+
+                   <div className="flex items-center gap-4 shrink-0 self-end sm:self-auto">
+                      <div className="w-24 h-1 bg-white/10 overflow-hidden">
                          <div 
-                           className={`h-full transition-all duration-1000 ${meta.isFullyCached ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-amber-500'}`} 
+                           className={`h-full transition-all duration-1000 ${meta.isFullyCached ? 'bg-emerald-500' : 'bg-amber-500'}`} 
                            style={{ width: `${meta.isFullyCached ? 100 : 30}%` }}
                          />
                       </div>
+                      <button 
+                        onClick={async () => {
+                          if (confirm(`Remove offline data for Surah ${surahNum}?`)) {
+                            await offlineService.removeDownloadedSurah(Number(surahNum), recId === 'default' ? undefined : Number(recId));
+                            loadStatus();
+                          }
+                        }}
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
+                        title="Remove offline data"
+                      >
+                        <Trash2 size={15} />
+                      </button>
                    </div>
                 </div>
               );
-            })
-           )}
-        </div>
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

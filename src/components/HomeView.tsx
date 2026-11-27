@@ -680,7 +680,7 @@ export default function HomeView({
     { name: 'Asr', time: formatTime(prayerData.asr), icon: CloudSun, active: prayerData.currentPrayer === 'Asr' },
     { name: 'Maghrib', time: formatTime(prayerData.maghrib), icon: Sunset, active: prayerData.currentPrayer === 'Maghrib' },
     { name: 'Isha', time: formatTime(prayerData.isha), icon: Moon, active: prayerData.currentPrayer === 'Isha' },
-  ];
+  ] : [];
 
   return (
     <div className="relative space-y-8 md:space-y-10 pb-24 max-w-7xl mx-auto">

@@ -2092,7 +2092,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
         <motion.div 
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          className="w-full max-w-md bg-brand-sidebar/95 backdrop-blur-2xl border border-white/10 rounded-[3rem] p-8 md:p-10 shadow-3xl flex flex-col gap-6 text-center relative overflow-hidden"
+          className="w-full max-w-md bg-brand-sidebar/95 backdrop-blur-2xl border border-white/10 rounded-3xl p-8 md:p-10 shadow-3xl flex flex-col gap-6 text-center relative overflow-hidden"
         >
           <div className="w-20 h-20 rounded-3xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-400 shadow-xl shadow-amber-500/10">
             <ShieldCheck size={40} />
@@ -2179,35 +2179,31 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       </AnimatePresence>
 
       {/* ADMIN HEADER & CONTROL BAR */}
-      <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-gradient-to-r from-brand-sidebar via-brand-depth to-black/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
-        
-        <div className="flex items-center gap-5 relative z-10">
-          <div className="w-16 h-16 rounded-3xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-xl shadow-amber-500/20 shrink-0">
-            <Crown size={32} />
+      <div className="pb-6 border-b border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+            <Crown size={26} />
           </div>
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[9px] font-black uppercase tracking-[0.35em] text-amber-400">Master Console</span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[8px] font-black uppercase tracking-wider flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" /> Live Sync Active
-              </span>
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.25em]">
+              <span className="text-amber-400">Master Console</span>
+              <span className="text-white/25">·</span>
+              <span className="text-emerald-400">Live Sync Active</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-black text-white italic tracking-tight">
               Habibi Sanctuary Central Command
             </h1>
-            <p className="text-xs text-slate-400 font-medium">
-              Administrator: <span className="text-white font-mono font-bold">{currentUser?.displayName || currentUser?.email || 'Authorized Overseer'}</span> • Real-Time Database Latency: <span className="text-emerald-400 font-mono font-bold">18ms</span>
+            <p className="text-xs text-slate-400 font-medium tabular-nums">
+              Administrator: <span className="text-white font-mono font-bold">{currentUser?.displayName || currentUser?.email || 'Authorized Overseer'}</span> · Real-Time Latency: <span className="text-emerald-400 font-mono font-bold">18ms</span>
             </p>
           </div>
         </div>
 
         {/* Quick Nav Tabs & Admin Logout & Back Navigation */}
-        <div className="flex flex-wrap items-center gap-2 relative z-10 w-full md:w-auto">
-          {/* Direct Back Button to Sanctuary */}
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <button
             onClick={() => navigate('/home')}
-            className="px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-all cursor-pointer shadow-lg active:scale-95"
+            className="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-white/15 hover:bg-white/5 text-white transition-all cursor-pointer active:scale-95"
             title="Return to Main Sanctuary App"
           >
             <ArrowLeft size={15} className="text-amber-400" />
@@ -2220,8 +2216,8 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             { id: 'market_and_wisdom', label: 'YouTube Market & Wisdom Hub', icon: Sparkles },
             { id: 'khatam_videos', label: `YouTube Videos (${khatamVideos.length})`, icon: Video },
             { id: 'islamic_wisdom', label: `Islamic Wisdom (${teachings.length})`, icon: GraduationCap },
-            { id: 'post_reports', label: postReports.filter(r => r.status === 'pending').length > 0 ? `🚩 Reports (${postReports.filter(r => r.status === 'pending').length} Pending)` : `Reports (${postReports.length})`, icon: Flag },
-            { id: 'market_moderation', label: adminListings.filter(l => l.isFlagged).length > 0 ? `🚩 Market (${adminListings.filter(l => l.isFlagged).length} Flagged)` : `Market (${adminListings.length})`, icon: ShoppingBag },
+            { id: 'post_reports', label: postReports.filter(r => r.status === 'pending').length > 0 ? `Reports (${postReports.filter(r => r.status === 'pending').length} Pending)` : `Reports (${postReports.length})`, icon: Flag },
+            { id: 'market_moderation', label: adminListings.filter(l => l.isFlagged).length > 0 ? `Market (${adminListings.filter(l => l.isFlagged).length} Flagged)` : `Market (${adminListings.length})`, icon: ShoppingBag },
             { id: 'broadcast', label: 'Broadcast', icon: Radio },
             { id: 'audit', label: 'Activity Feed', icon: Activity },
             { id: 'security', label: 'Security & Access', icon: Key }
@@ -2229,10 +2225,10 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
                 activeTab === tab.id
-                  ? 'bg-amber-500 text-brand-depth shadow-lg shadow-amber-500/20'
-                  : 'bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10'
+                  ? 'bg-amber-500 text-brand-depth'
+                  : 'text-slate-300 hover:text-white border border-white/10 hover:bg-white/5'
               }`}
             >
               <tab.icon size={14} />
@@ -2240,10 +2236,9 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             </button>
           ))}
 
-          {/* Admin Session Logout Button */}
           <button
             onClick={handleAdminLogout}
-            className="px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 transition-all cursor-pointer shadow-lg active:scale-95"
+            className="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 text-red-300 border border-red-500/30 hover:bg-red-500/15 transition-all cursor-pointer active:scale-95"
             title="Lock and Log Out Administrator Session"
           >
             <LogOut size={14} />
@@ -2256,48 +2251,47 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       {activeTab === 'analytics' && (
         <div className="space-y-8">
           
-          {/* Top Key Metrics Bento Grid */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            <div className="glass-panel p-6 rounded-[2.5rem] border-white/10 bg-white/[0.02] space-y-3">
+          {/* Top Key Metrics Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 border-y border-white/10 divide-y lg:divide-y-0 lg:divide-x divide-white/10">
+            <div className="py-5 px-4 space-y-2">
               <div className="flex items-center justify-between text-slate-400">
                 <span className="text-[10px] font-black uppercase tracking-widest">Active Pilgrims</span>
-                <Users size={18} className="text-blue-400" />
+                <Users size={16} className="text-blue-400" />
               </div>
-              <p className="text-3xl sm:text-4xl font-black text-white font-mono">{metrics.totalUsers}</p>
+              <p className="text-3xl sm:text-4xl font-black text-white font-mono tabular-nums">{metrics.totalUsers}</p>
               <p className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
                 <TrendingUp size={12} /> 100% Real-Time Synchronized
               </p>
             </div>
 
-            <div className="glass-panel p-6 rounded-[2.5rem] border-white/10 bg-white/[0.02] space-y-3">
+            <div className="py-5 px-4 space-y-2">
               <div className="flex items-center justify-between text-slate-400">
                 <span className="text-[10px] font-black uppercase tracking-widest">Total Hasanat</span>
-                <Sparkles size={18} className="text-amber-400" />
+                <Sparkles size={16} className="text-amber-400" />
               </div>
-              <p className="text-3xl sm:text-4xl font-black text-amber-300 font-mono">{metrics.totalHasanat.toLocaleString()}</p>
+              <p className="text-3xl sm:text-4xl font-black text-amber-300 font-mono tabular-nums">{metrics.totalHasanat.toLocaleString()}</p>
               <p className="text-[10px] text-slate-400 font-bold">
                 Across all registered sessions
               </p>
             </div>
 
-            <div className="glass-panel p-6 rounded-[2.5rem] border-white/10 bg-white/[0.02] space-y-3 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-orange-500/10 rounded-full blur-[30px]" />
+            <div className="py-5 px-4 space-y-2">
               <div className="flex items-center justify-between text-slate-400">
-                <span className="text-[10px] font-black uppercase tracking-widest">7+ Day Fire Club 🔥</span>
-                <Flame size={18} className="text-orange-400 animate-pulse" />
+                <span className="text-[10px] font-black uppercase tracking-widest">7+ Day Fire Club</span>
+                <Flame size={16} className="text-orange-400" />
               </div>
-              <p className="text-3xl sm:text-4xl font-black text-orange-400 font-mono">{metrics.fireStreakCount}</p>
+              <p className="text-3xl sm:text-4xl font-black text-orange-400 font-mono tabular-nums">{metrics.fireStreakCount}</p>
               <p className="text-[10px] text-orange-300 font-bold">
-                Active Fire Animations Running
+                Active Fire Streaks Running
               </p>
             </div>
 
-            <div className="glass-panel p-6 rounded-[2.5rem] border-white/10 bg-white/[0.02] space-y-3">
+            <div className="py-5 px-4 space-y-2">
               <div className="flex items-center justify-between text-slate-400">
                 <span className="text-[10px] font-black uppercase tracking-widest">Verses Recited</span>
-                <BookOpen size={18} className="text-emerald-400" />
+                <BookOpen size={16} className="text-emerald-400" />
               </div>
-              <p className="text-3xl sm:text-4xl font-black text-emerald-400 font-mono">{metrics.totalVerses.toLocaleString()}</p>
+              <p className="text-3xl sm:text-4xl font-black text-emerald-400 font-mono tabular-nums">{metrics.totalVerses.toLocaleString()}</p>
               <p className="text-[10px] text-slate-400 font-bold">
                 Holy Quran Recitations
               </p>
@@ -2305,22 +2299,17 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           </div>
 
           {/* MAIN CHART 1: 24-Hour Live Hasanat Velocity (Interactive Area Chart) */}
-          <div className="glass-panel p-6 sm:p-10 rounded-[3.5rem] border-white/10 bg-black/40 space-y-6 shadow-2xl">
+          <div className="py-6 border-b border-white/10 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span className="text-[10px] font-black uppercase tracking-[0.3em] text-brand-primary">Live Activity Flow</span>
-                </div>
+                <span className="text-[10px] font-black uppercase tracking-[0.3em] text-brand-primary block mb-1">Live Activity Flow</span>
                 <h3 className="text-2xl font-black text-white italic">24-Hour Hasanat Velocity & Peak Traffic</h3>
                 <p className="text-xs text-slate-400">Hourly good deeds calculated from active Salah completions, Adhkar, and Quran reading.</p>
               </div>
 
-              <div className="flex items-center gap-3">
-                <span className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-slate-300">
-                  Peak at Maghrib (19:00)
-                </span>
-              </div>
+              <span className="text-xs font-mono text-slate-300">
+                Peak at Maghrib (19:00)
+              </span>
             </div>
 
             {/* SVG Area & Line Chart */}
@@ -2390,16 +2379,16 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           </div>
 
           {/* TWO COLUMN GRAPHS: Prayer Completion & Streaks Retention */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:divide-x lg:divide-white/10">
             
             {/* Prayer Completion Rates */}
-            <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-black/40 space-y-6">
+            <div className="py-4 space-y-6 lg:pr-6">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-[0.3em] text-emerald-400">Salah Adherence</span>
                   <h4 className="text-xl font-black text-white">Salah & 5 Pillars Adherence Radar</h4>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-mono font-bold">
+                <span className="text-emerald-300 text-xs font-mono font-bold tabular-nums">
                   81% Avg Adherence
                 </span>
               </div>
@@ -2409,11 +2398,11 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                   <div key={p.name} className="space-y-1.5">
                     <div className="flex justify-between text-xs font-black uppercase tracking-wider">
                       <span className="text-slate-300">{p.name}</span>
-                      <span className="font-mono text-white">{p.completed}% Completed</span>
+                      <span className="font-mono text-white tabular-nums">{p.completed}% Completed</span>
                     </div>
-                    <div className="h-3 w-full bg-black/60 rounded-full overflow-hidden border border-white/10 p-[1.5px]">
+                    <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden">
                       <div 
-                        className="h-full rounded-full transition-all duration-700 shadow-lg"
+                        className="h-full rounded-full transition-all duration-700"
                         style={{ width: `${p.completed}%`, backgroundColor: p.color }}
                       />
                     </div>
@@ -2423,13 +2412,13 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             </div>
 
             {/* Streak Cohort Breakdown */}
-            <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-black/40 space-y-6">
+            <div className="py-4 space-y-6 lg:pl-6">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-[0.3em] text-orange-400">Istiqamah Retention</span>
                   <h4 className="text-xl font-black text-white">Devotion Streak Cohort</h4>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 text-xs font-mono font-bold flex items-center gap-1">
+                <span className="text-orange-300 text-xs font-mono font-bold flex items-center gap-1">
                   <Flame size={12} /> Fire Club Active
                 </span>
               </div>
@@ -2441,11 +2430,11 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                     <div key={sc.label} className="space-y-1.5">
                       <div className="flex justify-between text-xs font-black uppercase tracking-wider">
                         <span className="text-slate-300">{sc.label}</span>
-                        <span className="font-mono text-white">{sc.count} Users ({pct}%)</span>
+                        <span className="font-mono text-white tabular-nums">{sc.count} Users ({pct}%)</span>
                       </div>
-                      <div className="h-3 w-full bg-black/60 rounded-full overflow-hidden border border-white/10 p-[1.5px]">
+                      <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden">
                         <div 
-                          className="h-full rounded-full transition-all duration-700 shadow-lg"
+                          className="h-full rounded-full transition-all duration-700"
                           style={{ width: `${Math.max(8, pct)}%`, backgroundColor: sc.color }}
                         />
                       </div>
@@ -2463,56 +2452,48 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
         <div className="space-y-6">
           
           {/* User Management Header & Metrics Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="glass-panel p-4 rounded-2xl border-white/10 bg-white/[0.02] flex items-center justify-between">
+          <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-white/10 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+            <div className="py-4 px-4 flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Registered</p>
-                <p className="text-xl font-black text-white font-mono">{users.length}</p>
+                <p className="text-xl font-black text-white font-mono tabular-nums">{users.length}</p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                <Users size={18} />
-              </div>
+              <Users size={18} className="text-blue-400" />
             </div>
 
-            <div className="glass-panel p-4 rounded-2xl border-white/10 bg-white/[0.02] flex items-center justify-between">
+            <div className="py-4 px-4 flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Active Pilgrims</p>
-                <p className="text-xl font-black text-emerald-400 font-mono">
+                <p className="text-xl font-black text-emerald-400 font-mono tabular-nums">
                   {users.filter(u => u.status !== 'banned' && !u.isBanned).length}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-                <UserCheck size={18} />
-              </div>
+              <UserCheck size={18} className="text-emerald-400" />
             </div>
 
-            <div className="glass-panel p-4 rounded-2xl border-white/10 bg-white/[0.02] flex items-center justify-between">
+            <div className="py-4 px-4 flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Fire Club (7+d)</p>
-                <p className="text-xl font-black text-orange-400 font-mono">
-                  {users.filter(u => (u.streak || 0) >= 7).length} 🔥
+                <p className="text-xl font-black text-orange-400 font-mono tabular-nums">
+                  {users.filter(u => (u.streak || 0) >= 7).length}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-orange-500/10 text-orange-400 flex items-center justify-center">
-                <Flame size={18} />
-              </div>
+              <Flame size={18} className="text-orange-400" />
             </div>
 
-            <div className="glass-panel p-4 rounded-2xl border-white/10 bg-white/[0.02] flex items-center justify-between">
+            <div className="py-4 px-4 flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Banned Accounts</p>
-                <p className="text-xl font-black text-red-400 font-mono">
+                <p className="text-xl font-black text-red-400 font-mono tabular-nums">
                   {users.filter(u => u.status === 'banned' || u.isBanned).length}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-red-500/10 text-red-400 flex items-center justify-center">
-                <UserX size={18} />
-              </div>
+              <UserX size={18} className="text-red-400" />
             </div>
           </div>
 
           {/* Controls Bar: Search, Filters & View Toggle */}
-          <div className="glass-panel p-4 rounded-3xl border-white/10 bg-black/40 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+          <div className="pb-4 border-b border-white/10 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
             
             {/* Search Input */}
             <div className="relative flex-1 max-w-md">
@@ -2593,12 +2574,11 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-4 bg-gradient-to-r from-amber-950/40 via-red-950/30 to-black/80 border border-amber-500/30 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xl backdrop-blur-md"
+              className="p-4 border-y border-amber-500/30 flex flex-wrap items-center justify-between gap-3"
             >
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
                 <span className="text-xs font-black text-white">
-                  <span className="text-amber-400 font-mono">{selectedUserUids.length}</span> user accounts selected
+                  <span className="text-amber-400 font-mono tabular-nums">{selectedUserUids.length}</span> user accounts selected
                 </span>
               </div>
 
@@ -2631,7 +2611,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
 
           {/* VIEW 1: USER MANAGEMENT TABLE */}
           {userViewMode === 'table' && (
-            <div className="glass-panel rounded-[2.5rem] border-white/10 bg-black/40 overflow-hidden shadow-2xl">
+            <div className="border-y border-white/10 overflow-hidden">
               <div className="overflow-x-auto max-w-full">
                 <table className="w-full text-left border-collapse min-w-[1000px]">
                   {/* Table Header */}
@@ -2782,7 +2762,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                                     <span className="absolute -top-2 -right-1 text-xs" title="Crowned Habibi King">👑</span>
                                   )}
                                   {hasFire && !u.isHabibiKing && (
-                                    <span className="absolute -top-2 -right-1 text-xs animate-pulse" title="7+ Day Fire Devotion Streak">🔥</span>
+                                    <span className="absolute -top-2 -right-1 text-xs" title="7+ Day Fire Devotion Streak">🔥</span>
                                   )}
                                 </div>
 
@@ -2889,7 +2869,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                                   hasFire ? 'text-orange-400' : 'text-slate-300'
                                 }`}>
                                   <span>{u.streak || 0} days</span>
-                                  {hasFire && <span className="animate-pulse">🔥</span>}
+                                  {hasFire && <span>🔥</span>}
                                 </div>
 
                                 <div className="flex items-center gap-1">
@@ -2999,7 +2979,6 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                   Showing <span className="text-white font-bold">{filteredUsers.length}</span> of <span className="text-white font-bold">{users.length}</span> total registered accounts
                 </div>
                 <div className="flex items-center gap-2 text-[11px]">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   <span>Real-Time Cloud Firestore Sync Enabled</span>
                 </div>
               </div>
@@ -3017,12 +2996,8 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                 return (
                   <div 
                     key={u.uid}
-                    className={`glass-panel p-6 rounded-[2.5rem] border transition-all flex flex-col justify-between gap-5 relative overflow-hidden group ${
-                      isBanned
-                        ? 'border-red-500/40 bg-red-950/20'
-                        : hasFire
-                          ? 'border-orange-500/40 bg-gradient-to-b from-orange-950/20 to-black/60 shadow-lg shadow-orange-500/10'
-                          : 'border-white/10 bg-white/[0.02]'
+                    className={`py-5 border-b border-white/10 transition-all flex flex-col justify-between gap-5 ${
+                      isBanned ? 'opacity-80' : ''
                     }`}
                   >
                     {/* Top: Avatar, Name, Role */}
@@ -3033,13 +3008,13 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                             <img 
                               src={u.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.uid}`} 
                               alt={u.displayName} 
-                              className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 object-cover"
+                              className="w-12 h-12 rounded-full bg-white/5 border border-white/10 object-cover"
                             />
                             {u.isHabibiKing && (
                               <span className="absolute -top-2 -right-1 text-xs">👑</span>
                             )}
                             {hasFire && !u.isHabibiKing && (
-                              <span className="absolute -top-2 -right-1 text-xs animate-pulse">🔥</span>
+                              <span className="absolute -top-2 -right-1 text-xs">🔥</span>
                             )}
                           </div>
 
@@ -3047,32 +3022,32 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                             <h4 className="text-base font-black text-white leading-snug flex items-center gap-1.5">
                               {u.displayName}
                               {u.role === 'superadmin' && (
-                                <span className="text-[8px] bg-amber-500 text-brand-depth font-black px-1.5 py-0.5 rounded-md uppercase">Super</span>
+                                <span className="text-[9px] text-amber-400 font-black uppercase tracking-wider">· Super</span>
                               )}
                             </h4>
                             <p className="text-[10px] text-slate-400 font-mono truncate max-w-[170px]">{u.email}</p>
                           </div>
                         </div>
 
-                        <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider border ${
+                        <span className={`text-[10px] font-black uppercase tracking-wider ${
                           isBanned
-                            ? 'bg-red-500/20 text-red-300 border-red-500/30'
+                            ? 'text-red-400'
                             : u.role === 'superadmin' || u.role === 'admin'
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                              : 'bg-white/5 text-slate-300 border-white/10'
+                              ? 'text-amber-300'
+                              : 'text-slate-400'
                         }`}>
                           {u.status === 'banned' ? 'BANNED' : u.role}
                         </span>
                       </div>
 
-                      {/* Stats Pill Matrix */}
-                      <div className="grid grid-cols-3 gap-2 bg-black/40 p-3 rounded-2xl border border-white/5 text-center">
+                      {/* Stats Matrix */}
+                      <div className="grid grid-cols-3 gap-2 py-3 border-y border-white/10 text-center">
                         <div>
-                          <p className="text-xs font-black font-mono text-amber-400">{(u.hasanat || 0).toLocaleString()}</p>
+                          <p className="text-xs font-black font-mono text-amber-400 tabular-nums">{(u.hasanat || 0).toLocaleString()}</p>
                           <p className="text-[8px] font-bold text-slate-400 uppercase">Hasanat</p>
                         </div>
                         <div>
-                          <p className={`text-xs font-black font-mono flex items-center justify-center gap-0.5 ${
+                          <p className={`text-xs font-black font-mono flex items-center justify-center gap-0.5 tabular-nums ${
                             hasFire ? 'text-orange-400' : 'text-slate-200'
                           }`}>
                             {u.streak || 0}d {hasFire ? '🔥' : ''}
@@ -3080,7 +3055,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                           <p className="text-[8px] font-bold text-slate-400 uppercase">Streak</p>
                         </div>
                         <div>
-                          <p className="text-xs font-black font-mono text-emerald-400">Lvl {u.level || 1}</p>
+                          <p className="text-xs font-black font-mono text-emerald-400 tabular-nums">Lvl {u.level || 1}</p>
                           <p className="text-[8px] font-bold text-slate-400 uppercase">{u.rank || 'Seeker'}</p>
                         </div>
                       </div>
@@ -3219,11 +3194,9 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
 
       {/* TAB 3: SYSTEM GLOBAL BROADCAST */}
       {activeTab === 'broadcast' && (
-        <div className="max-w-2xl mx-auto glass-panel p-8 sm:p-10 rounded-[3.5rem] border-white/10 bg-black/40 space-y-6 shadow-2xl">
-          <div className="space-y-1 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto shadow-lg">
-              <Radio size={28} />
-            </div>
+        <div className="max-w-2xl mx-auto py-4 space-y-6">
+          <div className="space-y-1 text-center pb-5 border-b border-white/10">
+            <Radio size={28} className="text-amber-400 mx-auto" />
             <h3 className="text-2xl font-black text-white italic">Ummah Global Broadcast Transmitter</h3>
             <p className="text-xs text-slate-400">
               Transmit instant alerts, adhan reminders, and blessings directly to all active app users.
@@ -3292,16 +3265,13 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
 
       {/* TAB 4: REAL-TIME AUDIT ACTIVITY FEED */}
       {activeTab === 'audit' && (
-        <div className="glass-panel p-6 sm:p-10 rounded-[3.5rem] border-white/10 bg-black/40 space-y-8 shadow-2xl">
+        <div className="space-y-8">
           {/* Header Bar */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-5 border-b border-white/10">
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                <span className="text-[10px] font-black uppercase tracking-[0.3em] text-emerald-400">
-                  ● Real-Time Firestore Stream Active
-                </span>
-              </div>
+              <span className="text-[10px] font-black uppercase tracking-[0.3em] text-emerald-400 block">
+                Real-Time Firestore Stream Active
+              </span>
               <h3 className="text-2xl sm:text-3xl font-black text-white italic">
                 Real-Time Admin Activity & Audit Feed
               </h3>
@@ -3384,7 +3354,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                 )}
               </div>
 
-              <span className="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-mono shrink-0">
+              <span className="text-emerald-400 text-[11px] font-mono shrink-0 tabular-nums">
                 Listening to /activity_logs ({activityLogs.length} total)
               </span>
             </div>
@@ -3422,7 +3392,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           </div>
 
           {/* Activity List */}
-          <div className="space-y-3">
+          <div className="divide-y divide-white/10">
             {activityLogs
               .filter(l => {
                 if (activityFilter === 'all') return true;
@@ -3466,34 +3436,10 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                     key={act.id}
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
-                    className={`p-4 sm:p-5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                      isUserDel || isProdDel
-                        ? 'bg-rose-950/25 border-rose-500/40 shadow-lg shadow-rose-950/30'
-                        : isProdEdit
-                        ? 'bg-amber-950/25 border-amber-500/40 shadow-lg shadow-amber-950/30'
-                        : isReg
-                        ? 'bg-emerald-950/20 border-emerald-500/30'
-                        : isRedeem
-                        ? 'bg-blue-950/20 border-blue-500/30'
-                        : isDhikr
-                        ? 'bg-purple-950/20 border-purple-500/30'
-                        : 'bg-white/5 border-white/10'
-                    }`}
+                    className="py-4 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-start sm:items-center gap-3.5">
-                      <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border text-base ${
-                        isUserDel || isProdDel
-                          ? 'bg-red-500/20 border-red-500/40 text-red-300'
-                          : isProdEdit
-                          ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                          : isReg
-                          ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                          : isRedeem
-                          ? 'bg-blue-500/20 border-blue-500/40 text-blue-300'
-                          : isDhikr
-                          ? 'bg-purple-500/20 border-purple-500/40 text-purple-300'
-                          : 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300'
-                      }`}>
+                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-base">
                         {isUserDel ? '🗑️' : isProdDel ? '📦' : isProdEdit ? '✏️' : isReg ? '🌟' : isRedeem ? '💎' : isDhikr ? '📿' : '⚡'}
                       </div>
 
@@ -3503,18 +3449,18 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                             {act.title || act.message}
                           </p>
                           {act.badge && (
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase font-mono tracking-wider border ${
+                            <span className={`text-[10px] font-black uppercase font-mono tracking-wider ${
                               isUserDel || isProdDel
-                                ? 'bg-red-500/20 text-red-300 border-red-500/40'
+                                ? 'text-red-400'
                                 : isProdEdit
-                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                ? 'text-amber-300'
                                 : isReg
-                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                ? 'text-emerald-300'
                                 : isRedeem
-                                ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
-                                : 'bg-white/10 text-slate-300 border-white/20'
+                                ? 'text-blue-300'
+                                : 'text-slate-400'
                             }`}>
-                              {act.badge}
+                              · {act.badge}
                             </span>
                           )}
                         </div>
@@ -3528,23 +3474,21 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                           {act.userEmail && <span>({act.userEmail})</span>}
                           {act.targetName && (
                             <>
-                              <span>•</span>
+                              <span>·</span>
                               <span>Target: <strong className="text-amber-300">{act.targetName}</strong></span>
                             </>
                           )}
-                          <span>•</span>
-                          <span>{new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+                          <span>·</span>
+                          <span className="tabular-nums">{new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
                         </div>
                       </div>
                     </div>
 
                     {/* Amount / Price / Reward Tag */}
                     {act.amount ? (
-                      <div className="text-right sm:text-right shrink-0">
-                        <span className={`px-3 py-1.5 rounded-xl text-xs font-mono font-black border ${
-                          isRedeem
-                            ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
-                            : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      <div className="text-right shrink-0">
+                        <span className={`text-xs font-mono font-black tabular-nums ${
+                          isRedeem ? 'text-blue-300' : 'text-emerald-300'
                         }`}>
                           {isRedeem ? `-${act.amount.toLocaleString()} Hasanat` : `+${act.amount.toLocaleString()} Hasanat`}
                         </span>
@@ -3555,8 +3499,8 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               })}
 
             {activityLogs.length === 0 && (
-              <div className="text-center py-12 space-y-3 bg-white/[0.02] border border-white/5 rounded-3xl">
-                <Activity size={32} className="mx-auto text-slate-500 animate-pulse" />
+              <div className="text-center py-12 space-y-3 border-y border-white/10">
+                <Activity size={28} className="mx-auto text-slate-500" />
                 <p className="text-sm font-bold text-slate-300">Awaiting Real-Time Activity Events...</p>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   Click the test buttons above to simulate live administrative actions and user events in Firestore.
@@ -3571,13 +3515,12 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       {activeTab === 'security' && (
         <div className="space-y-8">
           {/* Header Banner */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 bg-gradient-to-r from-purple-950/40 via-brand-depth to-black/40 relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="pb-6 border-b border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-2 max-w-xl">
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[9px] font-black uppercase tracking-widest">
-                  Live Firestore Sync
-                </span>
-                <span className="text-[10px] text-slate-400 font-mono">/admin_config/security_settings</span>
+              <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest">
+                <span className="text-purple-300">Live Firestore Sync</span>
+                <span className="text-white/25">·</span>
+                <span className="text-slate-400 font-mono normal-case">/admin_config/security_settings</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white italic">
                 Overseer Access & Dynamic Authority
@@ -3591,10 +3534,10 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               <button
                 onClick={handleToggleMaintenance}
                 disabled={savingConfig}
-                className={`px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 border transition-all cursor-pointer ${
+                className={`px-5 py-3 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                   adminConfig.maintenanceMode
-                    ? 'bg-red-500 text-white border-red-400 shadow-lg shadow-red-500/20'
-                    : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+                    ? 'bg-red-500 text-white border-red-400'
+                    : 'text-slate-300 border-white/15 hover:bg-white/5'
                 }`}
               >
                 <AlertTriangle size={14} />
@@ -3603,20 +3546,18 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:divide-x lg:divide-white/10">
             {/* Allowed Admin Accounts */}
-            <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 bg-white/[0.02] space-y-6">
-              <div className="flex items-center justify-between border-b border-white/5 pb-4">
+            <div className="space-y-6 lg:pr-6">
+              <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                    <ShieldCheck size={20} />
-                  </div>
+                  <ShieldCheck size={20} className="text-amber-400" />
                   <div>
                     <h3 className="text-base font-black text-white">Authorized Overseers</h3>
                     <p className="text-[10px] text-slate-400 uppercase tracking-wider">Permitted Admin Emails & UIDs</p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 font-mono text-xs font-bold">
+                <span className="text-amber-400 font-mono text-xs font-bold tabular-nums">
                   {adminConfig.allowedAdminEmails.length} Active
                 </span>
               </div>
@@ -3628,13 +3569,13 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                   value={newAdminEmail}
                   onChange={(e) => setNewAdminEmail(e.target.value)}
                   placeholder="Enter pilgrim email (e.g. overseer@domain.com)"
-                  className="flex-1 bg-black/40 border border-white/10 rounded-2xl py-3 px-4 text-white text-xs outline-none focus:border-amber-400"
+                  className="flex-1 bg-black/40 border border-white/15 rounded-xl py-3 px-4 text-white text-xs outline-none focus:border-amber-400"
                   required
                 />
                 <button
                   type="submit"
                   disabled={savingConfig}
-                  className="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-lg shadow-amber-500/20 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                 >
                   <Plus size={16} />
                   <span>Add</span>
@@ -3642,18 +3583,18 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               </form>
 
               {/* Email List */}
-              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              <div className="divide-y divide-white/10 max-h-72 overflow-y-auto pr-1">
                 {adminConfig.allowedAdminEmails.map((email, idx) => {
                   const isSuper = adminConfig.superAdminEmails.map(e => e.toLowerCase()).includes(email.toLowerCase()) || email === 'ssalilukia9@gmail.com';
                   return (
                     <div
                       key={idx}
-                      className="p-3.5 rounded-2xl bg-white/5 border border-white/5 flex items-center justify-between gap-3 hover:border-white/15 transition-all"
+                      className="py-3 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-7 h-7 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                        <span className="text-amber-400 shrink-0">
                           {isSuper ? <Crown size={14} /> : <Shield size={14} />}
-                        </div>
+                        </span>
                         <div className="truncate">
                           <p className="text-xs font-bold text-white truncate font-mono">{email}</p>
                           <span className="text-[9px] text-slate-400 uppercase tracking-widest">
@@ -3679,24 +3620,22 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             </div>
 
             {/* Passcode & Security Policies */}
-            <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 bg-white/[0.02] space-y-6">
-              <div className="flex items-center justify-between border-b border-white/5 pb-4">
+            <div className="space-y-6 lg:pl-6">
+              <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                    <Key size={20} />
-                  </div>
+                  <Key size={20} className="text-emerald-400" />
                   <div>
                     <h3 className="text-base font-black text-white">Security Passcode & Access</h3>
                     <p className="text-[10px] text-slate-400 uppercase tracking-wider">Dynamic Firestore Credential Lock</p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 font-mono text-xs font-bold">
+                <span className="text-emerald-400 font-mono text-xs font-bold">
                   Active
                 </span>
               </div>
 
               {/* Change Passcode */}
-              <form onSubmit={handleUpdateAdminPasscode} className="space-y-3 bg-black/30 p-5 rounded-2xl border border-white/5">
+              <form onSubmit={handleUpdateAdminPasscode} className="space-y-3 pb-5 border-b border-white/10">
                 <label className="text-[11px] font-bold text-slate-300 block">
                   Update Master Security Passcode
                 </label>
@@ -3706,13 +3645,13 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                     value={newPasscode}
                     onChange={(e) => setNewPasscode(e.target.value)}
                     placeholder="Enter new 4+ character passcode"
-                    className="flex-1 bg-black/50 border border-white/10 rounded-2xl py-3 px-4 text-white text-xs outline-none focus:border-emerald-400 font-mono tracking-widest"
+                    className="flex-1 bg-black/50 border border-white/15 rounded-xl py-3 px-4 text-white text-xs outline-none focus:border-emerald-400 font-mono tracking-widest"
                     required
                   />
                   <button
                     type="submit"
                     disabled={savingConfig || !newPasscode.trim()}
-                    className="px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-brand-depth font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-lg shadow-emerald-500/20 cursor-pointer disabled:opacity-50"
+                    className="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-brand-depth font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                   >
                     <Save size={16} />
                     <span>Save</span>
@@ -3724,17 +3663,17 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               </form>
 
               {/* System Audit Information */}
-              <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/5 space-y-3 text-xs">
+              <div className="space-y-3 text-xs">
                 <h4 className="font-bold text-slate-200 flex items-center gap-2">
                   <Cpu size={14} className="text-purple-400" />
                   <span>Live Security Parameters</span>
                 </h4>
-                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-400">
-                  <div className="p-2.5 rounded-xl bg-black/20 border border-white/5">
+                <div className="grid grid-cols-2 gap-4 text-[11px] font-mono text-slate-400 pt-1">
+                  <div>
                     <span className="block text-[9px] text-slate-500 uppercase">Config Document</span>
                     <span className="text-slate-200">admin_config/security_settings</span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-black/20 border border-white/5">
+                  <div>
                     <span className="block text-[9px] text-slate-500 uppercase">Route Guard</span>
                     <span className="text-emerald-400 font-bold">AdminRouteGuard Active</span>
                   </div>
@@ -3744,18 +3683,15 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           </div>
 
           {/* 🎟️ VIP GATE PASS SYSTEM MANAGER (MH-VIP Single-Use Code Generator & Ledger) */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 bg-gradient-to-br from-amber-950/20 via-brand-depth to-black/60 shadow-2xl space-y-6">
+          <div className="pt-6 border-t border-white/10 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500/20 to-amber-600/30 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-lg">
-                  <Ticket size={24} />
-                </div>
+                <Ticket size={24} className="text-amber-400 shrink-0" />
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-black uppercase tracking-wider border border-amber-500/30">
-                      Single-Use Protection
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-mono">Prefix: MH-VIP-XXXX</span>
+                  <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider">
+                    <span className="text-amber-300">Single-Use Protection</span>
+                    <span className="text-white/25">·</span>
+                    <span className="text-slate-400 font-mono">Prefix: MH-VIP-XXXX</span>
                   </div>
                   <h3 className="text-lg font-black text-white mt-0.5">VIP Gate Pass Generator & Ledger</h3>
                   <p className="text-xs text-slate-300">
@@ -3796,15 +3732,13 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             </div>
 
             {/* Master VIP Unlimited Pass Highlight */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-brand-depth to-black/60 border border-amber-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="py-4 border-b border-amber-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/30 text-amber-300 border border-amber-400/40 flex items-center justify-center font-bold">
-                  <Crown size={20} />
-                </div>
+                <Crown size={20} className="text-amber-400 shrink-0" />
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-black uppercase text-white tracking-wider">Permanent Master VIP Code</span>
-                    <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-black uppercase tracking-wider">Unlimited Lifetime Access</span>
+                    <span className="text-amber-300 text-[10px] font-black uppercase tracking-wider">· Unlimited Lifetime Access</span>
                   </div>
                   <p className="text-[11px] text-slate-300 font-mono mt-0.5">Code: <strong className="text-amber-300 text-xs">MH-VIP-2214</strong> (Grants lifetime VIP access & unlocks all features)</p>
                 </div>
@@ -3815,7 +3749,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                   navigator.clipboard.writeText('MH-VIP-2214');
                   showActionFeedback('Copied Master VIP Code MH-VIP-2214 to clipboard!');
                 }}
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shadow-md shrink-0"
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
               >
                 <Copy size={13} />
                 <span>Copy Master Code</span>
@@ -3824,7 +3758,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
 
             {/* Generated Unclaimed / Ready Passes */}
             {generatedPassList.length > 0 && (
-              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-3">
+              <div className="py-4 border-b border-amber-500/25 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                     <Sparkles size={13} />
@@ -3840,7 +3774,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                         navigator.clipboard.writeText(code);
                         showActionFeedback(`Copied ${code} to clipboard!`);
                       }}
-                      className="p-3 rounded-xl bg-black/60 border border-amber-500/40 hover:border-amber-400 flex items-center justify-between font-mono font-bold text-amber-300 text-xs cursor-pointer transition-all hover:scale-[1.02] shadow-sm group"
+                      className="p-3 rounded-xl border border-amber-500/30 hover:border-amber-400 flex items-center justify-between font-mono font-bold text-amber-300 text-xs cursor-pointer transition-all group"
                     >
                       <span>{code}</span>
                       <Copy size={13} className="text-slate-400 group-hover:text-white" />
@@ -3855,20 +3789,20 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-2">
                   <span>Firestore Redeemed Passes Ledger</span>
-                  <span className="px-2 py-0.5 rounded-full bg-white/10 text-slate-400 font-mono text-[10px]">
-                    {redeemedPasses.length} Redeemed
+                  <span className="text-slate-400 font-mono text-[10px] tabular-nums">
+                    · {redeemedPasses.length} Redeemed
                   </span>
                 </h4>
               </div>
 
               {redeemedPasses.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl bg-black/30 border border-white/5 space-y-2">
+                <div className="py-8 text-center border-y border-white/10 space-y-2">
                   <Ticket size={24} className="mx-auto text-slate-600" />
                   <p className="text-xs text-slate-400">No gate passes have been redeemed yet.</p>
                   <p className="text-[11px] text-slate-500">Users can redeem MH-VIP passes in their Sanctuary Profile or Upgrade modal.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-white/10 bg-black/40">
+                <div className="overflow-x-auto border-y border-white/10">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-white/10 bg-white/5 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
@@ -3912,14 +3846,15 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       {activeTab === 'market_and_wisdom' && (
         <div className="space-y-8">
           {/* Header Banner */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-gradient-to-r from-amber-950/40 via-brand-depth to-black/70 shadow-2xl relative overflow-hidden flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="pb-6 border-b border-white/10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5">
+              <div className="flex items-center gap-2 flex-wrap text-[10px] font-black uppercase tracking-widest">
+                <span className="text-amber-300 flex items-center gap-1.5">
                   <Sparkles size={12} className="text-amber-400" /> Admin Command: YouTube Market & Wisdom Engine
                 </span>
-                <span className="px-3 py-1 rounded-full bg-white/10 text-slate-300 border border-white/10 text-[9px] font-mono">
-                  {adminListings.filter(l => l.videoUrl || l.isDigital).length} YouTube Products • {teachings.length} Wisdom Posts
+                <span className="text-white/25">·</span>
+                <span className="text-slate-400 font-mono normal-case tabular-nums">
+                  {adminListings.filter(l => l.videoUrl || l.isDigital).length} YouTube Products · {teachings.length} Wisdom Posts
                 </span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white italic">
@@ -3930,28 +3865,28 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               </p>
             </div>
 
-            {/* Quick Stats Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full lg:w-auto">
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-amber-400 font-mono">
+            {/* Quick Stats Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-white/10 divide-x divide-white/10 w-full lg:w-auto">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-amber-400 font-mono tabular-nums">
                   {adminListings.filter(l => (l.videoUrl || l.isDigital) && l.isVisible !== false && l.status !== 'hidden').length}
                 </p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Visible Market</p>
               </div>
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-rose-400 font-mono">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-rose-400 font-mono tabular-nums">
                   {adminListings.filter(l => (l.videoUrl || l.isDigital) && (l.isVisible === false || l.status === 'hidden')).length}
                 </p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Hidden Market</p>
               </div>
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-emerald-400 font-mono">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-emerald-400 font-mono tabular-nums">
                   {teachings.filter(t => t.isVisible !== false).length}
                 </p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Visible Wisdom</p>
               </div>
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-cyan-400 font-mono">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-cyan-400 font-mono tabular-nums">
                   {teachings.filter(t => t.isVisible === false).length}
                 </p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Hidden Wisdom</p>
@@ -3960,19 +3895,17 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           </div>
 
           {/* TWO CREATOR PANELS: YOUTUBE MARKET AUTO-POPULATOR & ISLAMIC WISDOM IMAGE UPLOADER */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:divide-x lg:divide-white/10">
             
             {/* CREATOR 1: YOUTUBE MARKET AUTO-POPULATOR */}
-            <div className="glass-panel p-6 sm:p-7 rounded-[2.5rem] border border-amber-500/30 bg-gradient-to-b from-amber-950/20 via-black/50 to-black/80 space-y-6 shadow-2xl relative overflow-hidden">
+            <div className="py-2 lg:pr-6 space-y-6">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-red-500/20 text-red-400 border border-red-500/30 flex items-center justify-center shadow-lg">
-                    <Video size={20} />
-                  </div>
+                  <Video size={20} className="text-red-400 shrink-0" />
                   <div>
                     <h3 className="text-lg font-black text-white flex items-center gap-2">
                       <span>YouTube Market Auto-Populator</span>
-                      <span className="px-2 py-0.5 rounded-md bg-amber-500 text-black text-[9px] font-black uppercase">Database</span>
+                      <span className="text-amber-400 text-[10px] font-black uppercase tracking-wider">· Database</span>
                     </h3>
                     <p className="text-xs text-slate-400">Paste YouTube URL to auto-extract thumbnail & publish to Suq</p>
                   </div>
@@ -4120,16 +4053,14 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             </div>
 
             {/* CREATOR 2: ISLAMIC WISDOM CARD CREATOR & IMAGE UPLOADER */}
-            <div className="glass-panel p-6 sm:p-7 rounded-[2.5rem] border border-emerald-500/30 bg-gradient-to-b from-emerald-950/20 via-black/50 to-black/80 space-y-6 shadow-2xl relative overflow-hidden">
+            <div className="py-2 lg:pl-6 space-y-6">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shadow-lg">
-                    <GraduationCap size={20} />
-                  </div>
+                  <GraduationCap size={20} className="text-emerald-400 shrink-0" />
                   <div>
                     <h3 className="text-lg font-black text-white flex items-center gap-2">
                       <span>Islamic Wisdom Card Image Uploader</span>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-500 text-black text-[9px] font-black uppercase">Visuals</span>
+                      <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider">· Visuals</span>
                     </h3>
                     <p className="text-xs text-slate-400">Upload sacred imagery, add Hadith/Ayah, and publish to feed</p>
                   </div>
@@ -4315,7 +4246,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           <div className="space-y-6">
             
             {/* Sub-tab Navigation Bar for Management Lists */}
-            <div className="p-4 sm:p-6 rounded-[2.5rem] bg-brand-sidebar/60 border border-white/10 backdrop-blur-xl shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="py-4 border-y border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <button
                   onClick={() => setMarketWisdomSubTab('youtube_market')}
@@ -4393,15 +4324,13 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                       return (
                         <div
                           key={item.id}
-                          className={`glass-panel rounded-[2rem] border overflow-hidden flex flex-col justify-between shadow-xl transition-all duration-300 ${
-                            isVisible 
-                              ? 'border-white/10 bg-slate-900/60 hover:border-amber-500/40' 
-                              : 'border-rose-500/30 bg-black/80 opacity-75'
+                          className={`pb-5 border-b border-white/10 flex flex-col justify-between transition-all duration-300 ${
+                            isVisible ? '' : 'opacity-65'
                           }`}
                         >
                           <div>
                             {/* Thumbnail */}
-                            <div className="relative aspect-video bg-black/60 overflow-hidden group">
+                            <div className="relative aspect-video rounded-2xl bg-black/60 overflow-hidden group">
                               <img
                                 src={item.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
                                 alt={item.title}
@@ -4486,8 +4415,8 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                     })}
 
                   {adminListings.filter(l => l.videoUrl || l.isDigital).length === 0 && (
-                    <div className="col-span-full py-16 text-center space-y-3 glass-panel rounded-3xl border-white/10 bg-slate-900/40">
-                      <Video size={40} className="mx-auto text-slate-600" />
+                    <div className="col-span-full py-16 text-center space-y-3 border-y border-white/10">
+                      <Video size={36} className="mx-auto text-slate-600" />
                       <p className="text-white font-bold text-sm">No YouTube market products added yet</p>
                       <p className="text-xs text-slate-400">Paste any YouTube URL in the form above to add one instantly!</p>
                     </div>
@@ -4525,15 +4454,13 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                       return (
                         <div
                           key={teaching.id}
-                          className={`glass-panel rounded-[2rem] border overflow-hidden flex flex-col justify-between shadow-xl transition-all duration-300 ${
-                            isVisible 
-                              ? 'border-white/10 bg-slate-900/60 hover:border-emerald-500/40' 
-                              : 'border-rose-500/30 bg-black/80 opacity-75'
+                          className={`pb-5 border-b border-white/10 flex flex-col justify-between transition-all duration-300 ${
+                            isVisible ? '' : 'opacity-65'
                           }`}
                         >
                           <div>
                             {/* Card Image Thumbnail */}
-                            <div className="relative aspect-video bg-black/60 overflow-hidden group">
+                            <div className="relative aspect-video rounded-2xl bg-black/60 overflow-hidden group">
                               <img
                                 src={teaching.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
                                 alt={teaching.title}
@@ -4634,8 +4561,8 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                     })}
 
                   {teachings.length === 0 && (
-                    <div className="col-span-full py-16 text-center space-y-3 glass-panel rounded-3xl border-white/10 bg-slate-900/40">
-                      <GraduationCap size={40} className="mx-auto text-slate-600" />
+                    <div className="col-span-full py-16 text-center space-y-3 border-y border-white/10">
+                      <GraduationCap size={36} className="mx-auto text-slate-600" />
                       <p className="text-white font-bold text-sm">No Islamic wisdom posts found</p>
                       <p className="text-xs text-slate-400">Use the form above to upload a visual card and publish wisdom!</p>
                     </div>
@@ -4653,14 +4580,15 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       {activeTab === 'khatam_videos' && (
         <div className="space-y-8">
           {/* Top Hero & Video Management Overview */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-gradient-to-r from-brand-sidebar via-brand-depth to-black/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xl relative overflow-hidden">
+          <div className="pb-6 border-b border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5">
-                  <Video size={12} className="text-red-400" /> YouTube & Media Hub
+              <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest">
+                <span className="text-red-400 flex items-center gap-1.5">
+                  <Video size={12} /> YouTube & Media Hub
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase tracking-wider flex items-center gap-1">
-                  <Database size={11} className="text-emerald-400" /> {khatamVideos.length} Saved in Firestore
+                <span className="text-white/25">·</span>
+                <span className="text-emerald-400 tabular-nums">
+                  {khatamVideos.length} Saved in Firestore
                 </span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white italic tracking-tight">
@@ -4701,12 +4629,10 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           </div>
 
           {/* Quick Add Video Form */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 bg-black/40 shadow-xl space-y-6">
+          <div className="py-4 border-b border-white/10 space-y-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-red-500/20 text-red-400 flex items-center justify-center">
-                  <Video size={20} />
-                </div>
+                <Video size={20} className="text-red-400 shrink-0" />
                 <div>
                   <h3 className="text-lg font-black text-white">Paste YouTube Link to Save to Firestore</h3>
                   <p className="text-xs text-slate-400">Supports YouTube watch URLs, youtu.be shortlinks, YouTube Shorts, and MP4 streams</p>
@@ -4948,10 +4874,10 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                 .map((video) => (
                   <div
                     key={video.id}
-                    className="glass-panel rounded-3xl border border-white/10 hover:border-white/20 bg-black/40 overflow-hidden flex flex-col justify-between group shadow-lg"
+                    className="pb-5 border-b border-white/10 flex flex-col justify-between group"
                   >
                     {/* Thumbnail */}
-                    <div className="relative aspect-video w-full bg-black overflow-hidden">
+                    <div className="relative aspect-video w-full rounded-2xl bg-black overflow-hidden">
                       <img
                         src={video.thumbnailUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
                         alt={video.title}
@@ -5070,21 +4996,22 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       {activeTab === 'market_moderation' && (
         <div className="space-y-8">
           {/* Header Banner */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-gradient-to-r from-emerald-950/40 via-brand-depth to-black/60 shadow-2xl relative overflow-hidden flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="pb-6 border-b border-white/10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5">
+              <div className="flex items-center gap-2 flex-wrap text-[10px] font-black uppercase tracking-widest">
+                <span className="text-emerald-300 flex items-center gap-1.5">
                   <ShoppingBag size={12} /> Suq Al-Mubaraki Moderation Hub
                 </span>
-                <span className="px-3 py-1 rounded-full bg-white/10 text-slate-300 border border-white/10 text-[9px] font-mono">
+                <span className="text-white/25">·</span>
+                <span className="text-slate-400 font-mono normal-case tabular-nums">
                   {adminListings.length} Active Listings
                 </span>
                 <button
                   onClick={() => setShowAddMarketModal(true)}
-                  className="px-3.5 py-1 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 cursor-pointer transition-transform active:scale-95 ml-auto sm:ml-0"
+                  className="px-3.5 py-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-transform active:scale-95 ml-auto sm:ml-2"
                 >
                   <Plus size={12} />
-                  <span>+ Post New Product</span>
+                  <span>Post New Product</span>
                 </button>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white italic">
@@ -5095,30 +5022,26 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               </p>
             </div>
 
-            {/* Quick Stats Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full lg:w-auto">
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-white font-mono">{adminListings.length}</p>
+            {/* Quick Stats Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-white/10 divide-x divide-white/10 w-full lg:w-auto">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-white font-mono tabular-nums">{adminListings.length}</p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Total Items</p>
               </div>
-              <div className={`p-3.5 rounded-2xl border text-center transition-all ${
-                adminListings.filter(l => l.isFlagged).length > 0 
-                  ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 shadow-lg shadow-rose-500/20 animate-pulse' 
-                  : 'bg-white/5 border-white/10 text-slate-400'
-              }`}>
-                <p className="text-xl font-black font-mono text-rose-400">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black font-mono text-rose-400 tabular-nums">
                   {adminListings.filter(l => l.isFlagged).length}
                 </p>
-                <p className="text-[9px] font-bold uppercase">Flagged</p>
+                <p className="text-[9px] font-bold text-rose-300 uppercase">Flagged</p>
               </div>
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-cyan-400 font-mono">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-cyan-400 font-mono tabular-nums">
                   {adminListings.filter(l => l.isDigital).length}
                 </p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Digital</p>
               </div>
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-amber-400 font-mono">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-amber-400 font-mono tabular-nums">
                   {adminListings.filter(l => !l.isDigital).length}
                 </p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Physical</p>
@@ -5128,11 +5051,9 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
 
           {/* Red Alert Banner for Flagged Items */}
           {adminListings.filter(l => l.isFlagged).length > 0 && (
-            <div className="p-5 rounded-3xl bg-rose-950/60 border border-rose-500/50 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="py-4 border-b border-rose-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3 text-rose-300">
-                <div className="w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center shrink-0">
-                  <AlertTriangle size={20} className="text-rose-400" />
-                </div>
+                <AlertTriangle size={20} className="text-rose-400 shrink-0" />
                 <div>
                   <h4 className="text-sm font-black text-white">Action Required: Flagged Items Pending Moderation</h4>
                   <p className="text-xs text-rose-200/80">
@@ -5143,7 +5064,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
 
               <button
                 onClick={() => setMarketFilter('flagged')}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shadow-lg shadow-rose-600/30"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap"
               >
                 View Flagged Only ({adminListings.filter(l => l.isFlagged).length})
               </button>
@@ -5151,7 +5072,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           )}
 
           {/* Search and Filters Bar */}
-          <div className="p-4 sm:p-6 rounded-[2rem] bg-brand-sidebar/40 border border-white/10 backdrop-blur-xl space-y-4 shadow-xl">
+          <div className="pb-4 border-b border-white/10 space-y-4">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="relative flex-1 w-full">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
@@ -5217,15 +5138,13 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               .map((p) => (
                 <div
                   key={p.id}
-                  className={`glass-panel rounded-[2rem] border overflow-hidden flex flex-col justify-between shadow-xl transition-all ${
-                    p.isFlagged 
-                      ? 'border-rose-500/60 bg-gradient-to-b from-rose-950/20 to-black/60 shadow-lg shadow-rose-500/10' 
-                      : 'border-white/10 bg-slate-900/60'
+                  className={`pb-5 border-b flex flex-col justify-between transition-all ${
+                    p.isFlagged ? 'border-rose-500/40' : 'border-white/10'
                   }`}
                 >
                   {/* Top: Image & Status Badges */}
                   <div>
-                    <div className="relative aspect-video bg-black/50 overflow-hidden">
+                    <div className="relative aspect-video rounded-2xl bg-black/50 overflow-hidden">
                       {p.imageUrl ? (
                         <img src={p.imageUrl} alt={p.title} className="w-full h-full object-cover" />
                       ) : (
@@ -5348,7 +5267,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                         onClick={() => handleAdminDeleteListing(p.id, p.title)}
                         className={`px-3 py-1.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
                           p.isFlagged 
-                            ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/30 active:scale-95 animate-pulse' 
+                            ? 'bg-rose-600 hover:bg-rose-500 text-white active:scale-95' 
                             : 'bg-red-500/15 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30'
                         }`}
                         title="Admin: Permanently delete listing from marketplace"
@@ -5362,7 +5281,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               ))}
 
             {adminListings.length === 0 && (
-              <div className="col-span-full py-16 text-center space-y-3 glass-panel rounded-3xl border-white/10 bg-slate-900/40">
+              <div className="col-span-full py-16 text-center space-y-3 border-y border-white/10">
                 <ShoppingBag size={36} className="mx-auto text-slate-600" />
                 <p className="text-white font-bold text-sm">No items in marketplace</p>
               </div>
@@ -5375,19 +5294,23 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       {activeTab === 'post_reports' && (
         <div className="space-y-8">
           {/* Header Banner */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-gradient-to-r from-rose-950/40 via-brand-depth to-black/70 shadow-2xl relative overflow-hidden flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="pb-6 border-b border-white/10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5">
+              <div className="flex items-center gap-2 flex-wrap text-[10px] font-black uppercase tracking-widest">
+                <span className="text-rose-300 flex items-center gap-1.5">
                   <Flag size={12} /> Community Moderation Hub
                 </span>
-                <span className="px-3 py-1 rounded-full bg-white/10 text-slate-300 border border-white/10 text-[9px] font-mono">
+                <span className="text-white/25">·</span>
+                <span className="text-slate-400 font-mono normal-case tabular-nums">
                   {postReports.length} Reports Recorded
                 </span>
                 {postReports.filter(r => r.status === 'pending').length > 0 && (
-                  <span className="px-3 py-1 rounded-full bg-rose-600 text-white text-[9px] font-black uppercase tracking-wider animate-pulse">
-                    {postReports.filter(r => r.status === 'pending').length} Pending Action
-                  </span>
+                  <>
+                    <span className="text-white/25">·</span>
+                    <span className="text-rose-400 tabular-nums">
+                      {postReports.filter(r => r.status === 'pending').length} Pending Action
+                    </span>
+                  </>
                 )}
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white italic">
@@ -5398,30 +5321,26 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               </p>
             </div>
 
-            {/* Quick Stats Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full lg:w-auto">
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-white font-mono">{postReports.length}</p>
+            {/* Quick Stats Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-white/10 divide-x divide-white/10 w-full lg:w-auto">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-white font-mono tabular-nums">{postReports.length}</p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Total</p>
               </div>
-              <div className={`p-3.5 rounded-2xl border text-center transition-all ${
-                postReports.filter(r => r.status === 'pending').length > 0
-                  ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 shadow-lg shadow-rose-500/20'
-                  : 'bg-white/5 border-white/10 text-slate-400'
-              }`}>
-                <p className="text-xl font-black font-mono text-rose-400">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black font-mono text-rose-400 tabular-nums">
                   {postReports.filter(r => r.status === 'pending').length}
                 </p>
-                <p className="text-[9px] font-bold uppercase">Pending</p>
+                <p className="text-[9px] font-bold text-rose-300 uppercase">Pending</p>
               </div>
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-emerald-400 font-mono">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-emerald-400 font-mono tabular-nums">
                   {postReports.filter(r => r.status === 'dismissed').length}
                 </p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Dismissed</p>
               </div>
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center">
-                <p className="text-xl font-black text-amber-400 font-mono">
+              <div className="py-3 px-4 text-center">
+                <p className="text-xl font-black text-amber-400 font-mono tabular-nums">
                   {postReports.filter(r => r.status === 'actioned').length}
                 </p>
                 <p className="text-[9px] font-bold text-slate-400 uppercase">Actioned</p>
@@ -5430,7 +5349,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           </div>
 
           {/* Search & Filter Bar */}
-          <div className="p-4 sm:p-6 rounded-[2rem] bg-brand-sidebar/40 border border-white/10 backdrop-blur-xl flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+          <div className="pb-4 border-b border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="relative flex-1 w-full">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
               <input
@@ -5483,45 +5402,41 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                 <motion.div
                   key={report.id}
                   layout
-                  className={`glass-panel p-6 rounded-[2.2rem] border transition-all ${
-                    report.status === 'pending'
-                      ? 'border-rose-500/40 bg-gradient-to-r from-rose-950/20 to-slate-900/60 shadow-lg'
-                      : report.status === 'actioned'
-                      ? 'border-amber-500/30 bg-slate-900/40'
-                      : 'border-white/10 bg-slate-900/30 opacity-75'
+                  className={`py-5 border-b border-white/10 transition-all ${
+                    report.status === 'dismissed' ? 'opacity-70' : ''
                   }`}
                 >
                   <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
                     {/* Report Information */}
                     <div className="space-y-3 flex-1">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                      <div className="flex items-center gap-2.5 flex-wrap text-[10px]">
+                        <span className={`font-black uppercase tracking-wider ${
                           report.status === 'pending'
-                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse'
+                            ? 'text-rose-400'
                             : report.status === 'actioned'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            ? 'text-amber-300'
+                            : 'text-emerald-300'
                         }`}>
-                          ● Status: {report.status}
+                          Status: {report.status}
                         </span>
-
-                        <span className="px-3 py-1 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/20 text-[10px] font-bold">
+                        <span className="text-white/25">·</span>
+                        <span className="text-rose-300 font-bold">
                           Reason: {report.reason}
                         </span>
-
-                        <span className="text-[10px] font-mono text-slate-400">
+                        <span className="text-white/25">·</span>
+                        <span className="font-mono text-slate-400 tabular-nums">
                           {new Date(report.createdAt).toLocaleDateString()} at {new Date(report.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
 
-                      {/* Reported Post Box */}
-                      <div className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-2">
+                      {/* Reported Post */}
+                      <div className="py-3 border-y border-white/10 space-y-2">
                         <div className="flex items-center justify-between text-xs text-slate-400">
                           <span>Post Author: <strong className="text-white">{report.postAuthor || 'Community Member'}</strong></span>
                           <span className="text-[10px] font-mono text-slate-500">Post ID: {report.postId}</span>
                         </div>
                         {report.postContent && (
-                          <p className="text-xs text-slate-200 italic font-medium leading-relaxed bg-white/[0.02] p-3 rounded-xl border border-white/5">
+                          <p className="text-xs text-slate-200 italic font-medium leading-relaxed">
                             "{report.postContent}"
                           </p>
                         )}
@@ -5598,7 +5513,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               ))}
 
             {postReports.length === 0 && (
-              <div className="glass-panel p-16 rounded-[2.5rem] border-white/10 text-center space-y-3 bg-slate-900/40">
+              <div className="py-16 border-y border-white/10 text-center space-y-3">
                 <Flag size={36} className="mx-auto text-slate-600" />
                 <h3 className="text-base font-black text-white">No Reports Submitted</h3>
                 <p className="text-xs text-slate-400 max-w-sm mx-auto">
@@ -5614,16 +5529,18 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       {activeTab === 'islamic_wisdom' && (
         <div className="space-y-8">
           {/* Header Banner */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-gradient-to-r from-emerald-950/50 via-brand-depth to-black/70 shadow-2xl relative overflow-hidden flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="pb-6 border-b border-white/10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5">
+              <div className="flex items-center gap-2 flex-wrap text-[10px] font-black uppercase tracking-widest">
+                <span className="text-emerald-300 flex items-center gap-1.5">
                   <GraduationCap size={12} /> Ilm & Teachings Repository
                 </span>
-                <span className="px-3 py-1 rounded-full bg-white/10 text-slate-300 border border-white/10 text-[9px] font-mono">
+                <span className="text-white/25">·</span>
+                <span className="text-slate-400 font-mono normal-case tabular-nums">
                   {teachings.length} Active Teachings
                 </span>
-                <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-mono">
+                <span className="text-white/25">·</span>
+                <span className="text-amber-300 font-mono tabular-nums">
                   {teachings.filter(t => t.featured).length} Featured
                 </span>
               </div>
@@ -5639,7 +5556,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
               <button
                 onClick={() => setShowBulkWisdomModal(true)}
-                className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/20 cursor-pointer flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <Layers size={15} />
                 <span>Bulk Upload Teachings</span>
@@ -5647,7 +5564,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
 
               <button
                 onClick={handleDeleteAllCustomTeachings}
-                className="w-full sm:w-auto px-4 py-3 rounded-2xl bg-red-500/15 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-red-500/10 cursor-pointer flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-4 py-3 rounded-xl bg-red-500/15 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2"
                 title="Delete all custom wisdom teachings posted by admin"
               >
                 <Trash2 size={14} />
@@ -5657,12 +5574,10 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           </div>
 
           {/* Quick Add Form with Dual-View Interface (Editor + Live Global Feed Preview) */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 bg-slate-900/60 shadow-xl space-y-6">
+          <div className="pb-6 border-b border-white/10 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                  <Plus size={20} />
-                </div>
+                <Plus size={20} className="text-emerald-400 shrink-0" />
                 <div>
                   <h3 className="text-base font-black text-white">Upload New Islamic Teaching Card</h3>
                   <p className="text-xs text-slate-400">Add picture, Arabic calligraphy, and reflection with dual-view live preview</p>
@@ -5947,18 +5862,17 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
 
               {/* RIGHT COLUMN: DUAL-VIEW LIVE GLOBAL FEED PREVIEW */}
               {wisdomLayoutMode === 'dual' && (
-                <div className="lg:col-span-5 space-y-3 lg:sticky lg:top-6">
+                <div className="lg:col-span-5 space-y-3 lg:sticky lg:top-6 lg:border-l lg:border-white/10 lg:pl-6">
                   <div className="flex items-center justify-between px-1">
                     <div className="flex items-center gap-2 text-emerald-300 text-xs font-black uppercase tracking-wider">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
                       <Eye size={14} />
-                      <span>Live Feed Preview Card</span>
+                      <span>Live Feed Preview</span>
                     </div>
                     <span className="text-[10px] text-slate-400 font-mono">Realtime Mockup</span>
                   </div>
 
-                  {/* Visual Live Card Container */}
-                  <div className="glass-panel rounded-[2.2rem] border border-emerald-500/30 overflow-hidden shadow-2xl bg-gradient-to-b from-slate-900/90 to-black/90 flex flex-col justify-between transition-all">
+                  {/* Visual Live Preview */}
+                  <div className="rounded-2xl border border-emerald-500/25 overflow-hidden flex flex-col justify-between transition-all">
                     <div>
                       {/* Image Header with Scrim */}
                       <div className="relative aspect-video w-full bg-black/60 overflow-hidden group">
@@ -6043,7 +5957,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           </div>
 
           {/* Search and Category Filter */}
-          <div className="p-4 sm:p-6 rounded-[2rem] bg-brand-sidebar/40 border border-white/10 backdrop-blur-xl flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+          <div className="pb-4 border-b border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="relative flex-1 w-full">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
               <input
@@ -6103,15 +6017,11 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                 <motion.div
                   key={item.id}
                   layout
-                  className={`glass-panel rounded-[2.2rem] border overflow-hidden flex flex-col justify-between shadow-xl transition-all ${
-                    item.featured
-                      ? 'border-amber-500/40 bg-gradient-to-b from-amber-950/20 to-slate-900/60 shadow-amber-500/10'
-                      : 'border-white/10 bg-slate-900/50'
-                  }`}
+                  className="pb-5 border-b border-white/10 flex flex-col justify-between transition-all"
                 >
                   <div>
                     {/* Picture Preview */}
-                    <div className="relative aspect-video bg-black/50 overflow-hidden group">
+                    <div className="relative aspect-video rounded-2xl bg-black/50 overflow-hidden group">
                       <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
                       <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-80" />
 
@@ -6182,7 +6092,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               ))}
 
             {teachings.length === 0 && (
-              <div className="col-span-full py-16 text-center space-y-3 glass-panel rounded-3xl border-white/10 bg-slate-900/40">
+              <div className="col-span-full py-16 text-center space-y-3 border-y border-white/10">
                 <GraduationCap size={36} className="mx-auto text-slate-600" />
                 <p className="text-white font-bold text-sm">No Islamic teachings uploaded yet</p>
                 <p className="text-xs text-slate-400">Use the form above to add your first sacred picture card.</p>
@@ -6200,7 +6110,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-4xl bg-brand-sidebar border border-white/10 rounded-[2.5rem] overflow-hidden shadow-3xl space-y-4"
+              className="w-full max-w-4xl bg-brand-sidebar border border-white/10 rounded-3xl overflow-hidden shadow-3xl space-y-4"
             >
               <div className="relative aspect-video w-full bg-black">
                 {previewingVideo.embedUrl ? (
@@ -6249,7 +6159,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-[3rem] p-8 space-y-6 shadow-3xl"
+              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-3xl p-8 space-y-6 shadow-3xl"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
@@ -6338,7 +6248,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg bg-brand-sidebar border border-white/10 rounded-[3rem] p-8 space-y-6 shadow-3xl max-h-[90vh] overflow-y-auto"
+              className="w-full max-w-lg bg-brand-sidebar border border-white/10 rounded-3xl p-8 space-y-6 shadow-3xl max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
@@ -6466,7 +6376,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-brand-sidebar border border-white/10 rounded-[3rem] p-8 space-y-6 shadow-3xl"
+              className="w-full max-w-md bg-brand-sidebar border border-white/10 rounded-3xl p-8 space-y-6 shadow-3xl"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
@@ -6528,7 +6438,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-4xl bg-brand-sidebar border border-white/10 rounded-[2.5rem] overflow-hidden shadow-3xl flex flex-col"
+              className="w-full max-w-4xl bg-brand-sidebar border border-white/10 rounded-3xl overflow-hidden shadow-3xl flex flex-col"
             >
               {/* Header */}
               <div className="p-4 sm:p-6 border-b border-white/10 flex items-center justify-between bg-black/40">
@@ -6600,7 +6510,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-[3rem] p-6 sm:p-8 space-y-6 shadow-3xl"
+              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6 shadow-3xl"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
@@ -6691,7 +6601,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-[3rem] overflow-hidden shadow-3xl flex flex-col"
+              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-3xl overflow-hidden shadow-3xl flex flex-col"
             >
               <div className="relative aspect-video w-full bg-black">
                 <img
@@ -6941,7 +6851,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-[3rem] p-6 sm:p-8 space-y-6 shadow-3xl"
+              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6 shadow-3xl"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
@@ -7032,7 +6942,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               initial={{ opacity: 0, scale: 0.92, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.92, y: 10 }}
-              className="w-full max-w-lg bg-slate-950 border-2 border-rose-500/40 rounded-[2.5rem] p-6 sm:p-8 space-y-6 shadow-3xl relative overflow-hidden"
+              className="w-full max-w-lg bg-slate-950 border-2 border-rose-500/40 rounded-3xl p-6 sm:p-8 space-y-6 shadow-3xl relative overflow-hidden"
             >
               {/* Decorative background glow */}
               <div className="absolute -top-24 -right-24 w-48 h-48 bg-rose-600/20 rounded-full blur-3xl pointer-events-none" />
@@ -7040,8 +6950,8 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
               {/* Modal Header */}
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center shrink-0 shadow-lg shadow-rose-500/10">
-                    <ShieldAlert size={26} className="animate-pulse" />
+                  <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center shrink-0">
+                    <ShieldAlert size={26} />
                   </div>
                   <div>
                     <span className="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[9px] font-black uppercase tracking-widest inline-block mb-1">

@@ -1944,7 +1944,7 @@ export default function FeedView({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-[2.5rem] overflow-hidden shadow-3xl space-y-4"
+              className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-3xl overflow-hidden shadow-3xl space-y-4"
             >
               <div className="relative aspect-video w-full bg-black overflow-hidden">
                 <img
@@ -1959,7 +1959,7 @@ export default function FeedView({
                 >
                   <X size={16} />
                 </button>
-                <span className="absolute bottom-4 left-4 px-3 py-1 rounded-xl bg-emerald-500/80 text-slate-950 font-black text-xs uppercase tracking-wider">
+                <span className="absolute bottom-4 left-4 text-emerald-300 font-black text-xs uppercase tracking-wider">
                   {previewingWisdomCard.categoryLabel || previewingWisdomCard.category}
                 </span>
               </div>
@@ -1967,7 +1967,7 @@ export default function FeedView({
               <div className="p-6 space-y-4">
                 <h3 className="text-xl font-black text-white">{previewingWisdomCard.title}</h3>
                 {previewingWisdomCard.arabicText && (
-                  <p className="text-sm text-amber-200 font-serif text-right bg-amber-500/10 p-3 rounded-2xl border border-amber-500/20 leading-loose">
+                  <p className="text-base text-amber-200 font-serif text-right py-3 border-y border-amber-500/20 leading-loose">
                     {previewingWisdomCard.arabicText}
                   </p>
                 )}
@@ -2002,7 +2002,7 @@ export default function FeedView({
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="glass-panel border-white/10 p-8 rounded-[3rem] max-w-sm w-full text-center space-y-6 shadow-2xl"
+              className="bg-brand-sidebar border border-white/10 p-8 rounded-3xl max-w-sm w-full text-center space-y-6 shadow-2xl"
             >
               <div className={`w-16 h-16 rounded-3xl mx-auto flex items-center justify-center ${confirmAction.type.startsWith('delete') ? 'bg-red-500/10 text-red-500' : 'bg-noor-gold/10 text-noor-gold'}`}>
                 {confirmAction.type.startsWith('delete') ? <Trash2 size={32} /> : <AlertCircle size={32} />}
@@ -2040,7 +2040,7 @@ export default function FeedView({
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="w-full max-w-md bg-slate-900 border border-white/15 rounded-[2.5rem] p-6 space-y-5 shadow-3xl overflow-hidden relative"
+              className="w-full max-w-md bg-slate-900 border border-white/15 rounded-3xl p-6 space-y-5 shadow-3xl overflow-hidden relative"
             >
               {/* Header with Close */}
               <div className="flex items-center justify-between">

@@ -1519,7 +1519,7 @@ export default function KhatamJourneyView({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-brand-sidebar border border-white/10 rounded-3xl sm:rounded-[2.5rem] p-4 sm:p-8 space-y-5 shadow-3xl"
+              className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-brand-sidebar border border-white/10 rounded-2xl p-4 sm:p-8 space-y-5 shadow-3xl"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
@@ -1681,7 +1681,7 @@ export default function KhatamJourneyView({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-brand-sidebar border border-red-500/40 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 space-y-6 shadow-3xl text-center"
+              className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-brand-sidebar border border-red-500/40 rounded-2xl p-5 sm:p-8 space-y-6 shadow-3xl text-center"
             >
               <div className="w-14 h-14 rounded-full bg-red-500/20 text-red-400 mx-auto flex items-center justify-center">
                 <Trash2 size={24} />

@@ -27,27 +27,21 @@ export default function ConstructionBanner({
         exit={{ opacity: 0, height: 0 }}
         className={`w-full relative z-30 ${className}`}
       >
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border border-amber-500/30 p-3 sm:p-4 shadow-lg backdrop-blur-md">
-          {/* Subtle animated background glow */}
-          <div className="absolute -right-10 -top-10 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
-
-          <div className="flex items-center justify-between gap-3 relative z-10">
+        <div className="border-y border-amber-500/25 py-3">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              {/* Construction Icon Indicator */}
-              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0 shadow-inner">
-                <AlertTriangle size={18} className="animate-pulse" />
+              <div className="w-8 h-8 rounded-lg bg-amber-500/15 flex items-center justify-center text-amber-400 shrink-0">
+                <AlertTriangle size={16} />
               </div>
 
-              {/* Text content */}
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-black uppercase tracking-wider">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+                  <span className="text-amber-300 text-[10px] font-black uppercase tracking-wider">
                     Still Under Construction
                   </span>
                   {moduleName && (
                     <span className="text-[11px] font-bold text-amber-200/80">
-                      • {moduleName}
+                      &bull; {moduleName}
                     </span>
                   )}
                 </div>
@@ -57,7 +51,6 @@ export default function ConstructionBanner({
               </div>
             </div>
 
-            {/* Optional dismiss button */}
             {allowDismiss && (
               <button
                 onClick={() => setDismissed(true)}

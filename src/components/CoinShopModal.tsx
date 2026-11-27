@@ -364,11 +364,8 @@ export default function CoinShopModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.92, y: 25 }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-3xl bg-slate-950/95 border border-amber-500/30 rounded-[2rem] sm:rounded-[2.5rem] p-4 sm:p-6 md:p-8 shadow-2xl shadow-amber-500/10 space-y-5 overflow-hidden max-h-[94vh] flex flex-col"
+        className="relative w-full max-w-3xl bg-slate-950/95 border border-amber-500/30 rounded-2xl p-4 sm:p-6 md:p-8 shadow-2xl space-y-5 overflow-hidden max-h-[94vh] flex flex-col"
       >
-        {/* Background Ambient Glow */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none" />
 
         {/* Top Header with Back Button and Close */}
         <div className="flex items-center justify-between border-b border-white/10 pb-3 sm:pb-4 shrink-0">
@@ -391,7 +388,7 @@ export default function CoinShopModal({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500/30 hover:to-teal-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-black uppercase tracking-wider cursor-pointer shadow-sm"
             title="Claim 250 Hasanat Gift to test exchange"
           >
-            <Gift size={13} className="text-amber-400 animate-bounce" />
+            <Gift size={13} className="text-amber-400" />
             <span>+250 Free Hasanat Gift</span>
           </motion.button>
 
@@ -408,7 +405,7 @@ export default function CoinShopModal({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-400 flex items-center justify-center text-black shadow-lg shadow-amber-500/20 shrink-0">
-              <Coins size={24} className="animate-pulse" />
+              <Coins size={24} />
             </div>
             <div>
               <span className="text-[10px] font-black uppercase tracking-[0.25em] text-amber-400">

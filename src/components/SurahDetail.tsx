@@ -474,7 +474,7 @@ export default function SurahDetail({
     return (
       <div className="space-y-12 pb-32 animate-pulse">
         {/* Skeleton Header */}
-        <div className="bg-brand-sidebar/95 backdrop-blur-xl p-4 md:p-8 rounded-[1.5rem] md:rounded-[2.5rem] border border-brand-border flex items-center justify-between sticky top-4 z-40">
+        <div className="py-4 md:py-6 border-b border-white/10 flex items-center justify-between sticky top-0 z-40">
           <div className="flex items-center gap-6">
             <div className="w-12 h-12 bg-white/5 rounded-2xl" />
             <div className="space-y-2">
@@ -503,7 +503,7 @@ export default function SurahDetail({
                 </div>
               </div>
               <div className="space-y-4 flex flex-col items-center">
-                <div className="w-3/4 h-16 bg-white/5 rounded-[2rem]" />
+                <div className="w-3/4 h-16 bg-white/5 rounded-2xl" />
                 <div className="w-1/2 h-4 bg-white/5 rounded-full mt-8" />
                 <div className="w-1/3 h-4 bg-white/5 rounded-full" />
               </div>
@@ -608,7 +608,7 @@ export default function SurahDetail({
               initial={{ opacity: 0, y: 10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className="absolute top-full mt-4 right-0 w-[calc(100vw-2rem)] max-w-xs sm:w-80 glass-panel rounded-3xl p-2 border-brand-primary/20 shadow-2xl z-50 backdrop-blur-3xl"
+              className="absolute top-full mt-4 right-0 w-[calc(100vw-2rem)] max-w-xs sm:w-80 bg-brand-sidebar border border-brand-border rounded-2xl p-2 shadow-2xl z-50"
             >
               <div className="p-3 border-b border-white/5 flex items-center justify-between">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Select Reciter</p>
@@ -670,7 +670,7 @@ export default function SurahDetail({
               initial={{ opacity: 0, y: 10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className="absolute top-full mt-4 right-0 w-[calc(100vw-2rem)] max-w-xs sm:w-72 glass-panel rounded-3xl p-2 border-brand-primary/20 shadow-2xl z-50 backdrop-blur-3xl"
+              className="absolute top-full mt-4 right-0 w-[calc(100vw-2rem)] max-w-xs sm:w-72 bg-brand-sidebar border border-brand-border rounded-2xl p-2 shadow-2xl z-50"
             >
               <div className="p-4 border-b border-white/5 flex items-center justify-between">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Select Translation</p>

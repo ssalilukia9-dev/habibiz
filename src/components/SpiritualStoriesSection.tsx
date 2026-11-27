@@ -119,7 +119,7 @@ const StoryGridCard = memo(({
 
         {/* Live Indicator / Seen Badge */}
         {!isSeen && (
-          <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/90 text-slate-950 text-[9px] font-black uppercase tracking-wider shadow-md animate-pulse">
+          <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/90 text-slate-950 text-[9px] font-black uppercase tracking-wider shadow-sm">
             New
           </span>
         )}
@@ -270,20 +270,18 @@ export const SpiritualStoriesSection: React.FC<SpiritualStoriesSectionProps> = (
   }, [userStories, selectedCategory]);
 
   return (
-    <div className="glass-panel p-4 sm:p-5 rounded-[2.2rem] border-white/10 bg-gradient-to-r from-emerald-950/30 via-slate-900/50 to-teal-950/30 backdrop-blur-2xl shadow-xl space-y-3.5 transition-all">
+    <div className="pb-5 border-b border-white/10 space-y-3.5 transition-all">
       {/* Header with Title, Count, Add Button and Mode Switcher */}
-      <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400" />
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-black uppercase text-amber-300 tracking-wider">
-                Spiritual Stories & Moments
-              </span>
-              <span className="text-[10px] text-slate-400 font-mono font-bold bg-white/5 px-2 py-0.5 rounded-full border border-white/10">
-                {userStories.length} active
-              </span>
-            </div>
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-black uppercase text-amber-300 tracking-wider">
+              Spiritual Stories & Moments
+            </span>
+            <span className="text-[10px] text-slate-400 font-mono font-bold tabular-nums">
+              &bull; {userStories.length} active
+            </span>
           </div>
         </div>
 
@@ -394,10 +392,10 @@ export const SpiritualStoriesSection: React.FC<SpiritualStoriesSectionProps> = (
           {userStories.length === 0 && (
             <div 
               onClick={onCreateStory}
-              className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 cursor-pointer text-slate-400 hover:text-emerald-300 transition-all flex-1 min-w-[240px]"
+              className="flex items-center gap-2.5 px-3 py-2 cursor-pointer text-slate-400 hover:text-emerald-300 transition-all flex-1 min-w-[240px]"
             >
-              <Sparkles size={16} className="text-amber-400 shrink-0 animate-spin" />
-              <span className="text-xs font-medium">Be the first to share a 24h spiritual moment with the Ummah 🌿</span>
+              <Sparkles size={16} className="text-amber-400 shrink-0" />
+              <span className="text-xs font-medium">Be the first to share a 24h spiritual moment with the Ummah</span>
             </div>
           )}
         </div>

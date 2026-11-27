@@ -20,59 +20,49 @@ export default function SponsorsDrawerSection({ onCloseDrawer }: SponsorsDrawerS
             Sanctuary Sponsors
           </span>
         </div>
-        <span className="text-[9px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
+        <span className="text-[9px] font-mono font-bold text-emerald-400 uppercase tracking-wider">
           Verified Waqf
         </span>
       </div>
 
-      {/* Spaced Sponsors List for Mobile Drawer with 1rem visual separation */}
-      <div className="flex flex-col gap-4">
+      {/* Hairline-Divided Sponsors List */}
+      <div className="divide-y divide-white/10">
         {SANCTUARY_SPONSORS.map((sponsor) => (
-          <motion.div
+          <button
+            type="button"
             key={sponsor.id}
-            whileHover={{ scale: 1.02, x: 2 }}
-            whileTap={{ scale: 0.98 }}
             onClick={() => setSelectedSponsor(sponsor)}
-            style={{ marginBottom: '1rem' }}
-            className="group relative p-4 rounded-2xl bg-gradient-to-br from-white/[0.08] to-white/[0.03] hover:from-white/[0.14] hover:to-white/[0.06] border border-white/10 hover:border-brand-primary/40 transition-all cursor-pointer shadow-lg overflow-hidden last:mb-0"
+            className="w-full text-left group py-3.5 transition-all cursor-pointer flex items-center gap-3.5 hover:bg-white/[0.03] px-1 rounded-xl"
           >
-            {/* Background Accent Glow */}
-            <div 
-              className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full blur-2xl opacity-20 pointer-events-none group-hover:opacity-40 transition-opacity" 
-              style={{ backgroundColor: sponsor.accent }}
-            />
-
-            <div className="flex items-center gap-3.5 relative z-10">
-              {/* Logo / Monogram Badge */}
-              <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${sponsor.logoBg} flex items-center justify-center font-black text-white text-[11px] tracking-wider shadow-md shrink-0 border border-white/20 px-1 text-center leading-tight`}>
-                {sponsor.logoText}
-              </div>
-
-              {/* Info Block with comfortable line spacing */}
-              <div className="flex-1 min-w-0 pr-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <h4 className="text-xs font-black text-white tracking-wide uppercase truncate group-hover:text-brand-primary transition-colors">
-                    {sponsor.name}
-                  </h4>
-                  <span className={`text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${sponsor.badgeColor}`}>
-                    {sponsor.tier}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-400 font-medium truncate leading-tight">
-                  {sponsor.role}
-                </p>
-              </div>
-
-              <ChevronRight size={16} className="text-slate-500 group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all shrink-0 ml-1" />
+            {/* Logo / Monogram Badge */}
+            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${sponsor.logoBg} flex items-center justify-center font-black text-white text-[10px] tracking-wider shrink-0 px-1 text-center leading-tight`}>
+              {sponsor.logoText}
             </div>
-          </motion.div>
+
+            {/* Info Block */}
+            <div className="flex-1 min-w-0 pr-1">
+              <div className="flex items-center gap-2 mb-0.5">
+                <h4 className="text-xs font-black text-white tracking-wide uppercase truncate group-hover:text-brand-primary transition-colors">
+                  {sponsor.name}
+                </h4>
+                <span className="text-[9px] font-black uppercase tracking-wider text-brand-primary/80 shrink-0">
+                  &bull; {sponsor.tier}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 font-medium truncate leading-tight">
+                {sponsor.role}
+              </p>
+            </div>
+
+            <ChevronRight size={16} className="text-slate-500 group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+          </button>
         ))}
       </div>
 
       {/* Footer Note */}
       <div className="text-center pt-2 pb-1">
         <p className="text-[10px] text-slate-500 font-medium tracking-wide">
-          Aloha • ISIS Wrist • Spiritual Ecosystem
+          Aloha &bull; ISIS Wrist &bull; Spiritual Ecosystem
         </p>
       </div>
 
@@ -84,7 +74,7 @@ export default function SponsorsDrawerSection({ onCloseDrawer }: SponsorsDrawerS
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="relative w-full max-w-sm rounded-[2rem] bg-brand-sidebar border border-brand-border p-6 shadow-2xl space-y-5 text-left overflow-hidden"
+              className="relative w-full max-w-sm rounded-3xl bg-brand-sidebar border border-brand-border p-6 shadow-2xl space-y-5 text-left overflow-hidden"
             >
               {/* Header */}
               <div className="flex items-start justify-between">

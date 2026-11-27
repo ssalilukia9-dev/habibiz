@@ -668,7 +668,7 @@ export default function AdhkarView({
           className="fixed bottom-20 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-40 p-4 rounded-2xl bg-brand-depth/95 backdrop-blur-2xl border border-brand-primary/30 shadow-2xl shadow-black/80 flex items-center justify-between gap-3 text-app-text"
         >
           <div className="flex items-center gap-3 overflow-hidden">
-            <div className="w-10 h-10 rounded-xl bg-brand-primary/20 border border-brand-primary/30 flex items-center justify-center text-brand-primary shrink-0 animate-pulse">
+            <div className="w-10 h-10 rounded-xl bg-brand-primary/20 border border-brand-primary/30 flex items-center justify-center text-brand-primary shrink-0">
               <Volume2 size={18} />
             </div>
             <div className="truncate">

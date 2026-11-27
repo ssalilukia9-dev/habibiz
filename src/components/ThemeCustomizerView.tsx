@@ -231,43 +231,39 @@ export default function ThemeCustomizerView({
       </AnimatePresence>
 
       {/* 1. HERO HEADER: SANCTUARY THEME & SPIRITUAL ATMOSPHERE STUDIO */}
-      <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border border-white/10 bg-gradient-to-br from-brand-sidebar via-brand-depth to-black shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-primary/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="pb-6 border-b border-white/10 space-y-5">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             {onBack && (
               <button
                 onClick={onBack}
-                className="p-3 bg-white/5 hover:bg-white/10 text-white rounded-2xl border border-white/10 transition-all active:scale-95 cursor-pointer shrink-0"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300 hover:text-white border-b border-white/20 hover:border-brand-primary transition-all cursor-pointer shrink-0"
                 title="Return to Previous Screen"
               >
                 <ArrowLeft size={18} />
               </button>
             )}
 
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-3 py-1 rounded-full bg-brand-primary/20 text-brand-primary border border-brand-primary/30 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
-                  <Palette size={12} /> Spiritual Aesthetics & Atmosphere Studio
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-white/5 text-slate-300 text-[9px] font-mono border border-white/10 flex items-center gap-1">
-                  <Sparkles size={10} className="text-amber-400" /> Active: {theme === 'custom' ? 'Custom Studio Palette' : currentThemeData.name}
-                </span>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap text-xs text-slate-400">
+                <Palette size={13} className="text-brand-primary" />
+                <span className="font-semibold text-brand-primary">Spiritual Aesthetics &amp; Atmosphere Studio</span>
+                <span aria-hidden="true">·</span>
+                <span>Active: <strong className="text-white">{theme === 'custom' ? 'Custom Studio Palette' : currentThemeData.name}</strong></span>
               </div>
-              <h1 className="text-2xl sm:text-4xl font-black text-white italic tracking-tight">
+              <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight text-balance">
                 Sanctuary Theme Customizer
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl font-medium">
+              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
                 Personalize your digital sanctuary with curated Islamic spiritual palettes or design a bespoke aesthetic reflecting your heart's mood.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full md:w-auto shrink-0 flex-wrap">
+          <div className="flex items-center gap-4 w-full md:w-auto shrink-0 flex-wrap">
             <button
               onClick={copyThemeShareCode}
-              className="flex-1 md:flex-initial px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="flex-1 md:flex-initial py-2.5 px-4 border-b border-white/20 hover:border-brand-primary text-slate-200 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
               title="Copy Theme Configuration JSON"
             >
               {copiedCode ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
@@ -276,7 +272,7 @@ export default function ThemeCustomizerView({
 
             <button
               onClick={() => handleApplyCuratedTheme('aloha')}
-              className="flex-1 md:flex-initial px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="flex-1 md:flex-initial py-2.5 px-4 border-b border-white/20 hover:border-brand-primary text-slate-300 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
               title="Reset to Aloha Oceanic Gold default"
             >
               <RefreshCw size={14} />
@@ -286,19 +282,19 @@ export default function ThemeCustomizerView({
         </div>
 
         {/* Sacred Quote Callout */}
-        <div className="mt-6 pt-4 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400 font-serif italic">
+        <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400 font-serif italic">
           <span>«إِنَّ اللَّهَ جَمِيلٌ يُحِبُّ الْجَمَالَ» — «Indeed, Allah is Beautiful and He loves beauty.» (Sahih Muslim)</span>
-          <span className="text-[10px] font-sans font-mono text-brand-primary not-italic uppercase tracking-widest">Instant Live Re-skinning</span>
+          <span className="text-xs font-sans text-brand-primary not-italic font-medium">Instant Live Re-skinning</span>
         </div>
       </div>
 
       {/* 2. STUDIO NAVIGATION TABS */}
-      <div className="flex bg-black/40 p-1.5 rounded-2xl border border-white/10 gap-1 overflow-x-auto scrollbar-none font-sans">
+      <div className="flex border-b border-white/10 gap-6 overflow-x-auto scrollbar-none font-sans">
         {[
-          { id: 'curated', label: 'Curated Spiritual Palettes', icon: Sparkles, count: CURATED_THEMES.length },
-          { id: 'mood', label: 'Heart State & Mood Matcher', icon: Heart, count: SPIRITUAL_MOODS.length },
-          { id: 'builder', label: 'Custom Palette Studio', icon: Sliders },
-          { id: 'saved', label: 'My Saved Presets', icon: Layers, count: savedThemes.length }
+          { id: 'curated', label: 'Curated Palettes', icon: Sparkles, count: CURATED_THEMES.length },
+          { id: 'mood', label: 'Mood Matcher', icon: Heart, count: SPIRITUAL_MOODS.length },
+          { id: 'builder', label: 'Custom Studio', icon: Sliders },
+          { id: 'saved', label: 'Saved Presets', icon: Layers, count: savedThemes.length }
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeStudioTab === tab.id;
@@ -306,18 +302,16 @@ export default function ThemeCustomizerView({
             <button
               key={tab.id}
               onClick={() => setActiveStudioTab(tab.id as any)}
-              className={`flex-1 min-w-[140px] px-4 py-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0 ${
+              className={`min-h-[44px] pb-3 border-b-2 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                 isActive
-                  ? 'bg-brand-primary text-black shadow-lg font-black'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  ? 'border-brand-primary text-brand-primary'
+                  : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
               <Icon size={14} />
               <span>{tab.label}</span>
               {tab.count !== undefined && (
-                <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono ${isActive ? 'bg-black/30 text-black' : 'bg-white/10 text-slate-300'}`}>
-                  {tab.count}
-                </span>
+                <span className="text-xs font-mono tabular-nums opacity-70">({tab.count})</span>
               )}
             </button>
           );
@@ -330,24 +324,24 @@ export default function ThemeCustomizerView({
       {activeStudioTab === 'curated' && (
         <div className="space-y-6 animate-in fade-in duration-300">
           
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {/* Category Filter Bar */}
+          <div className="flex items-center gap-4 overflow-x-auto pb-2 border-b border-white/10 scrollbar-none">
             {[
               { id: 'all', label: 'All Palettes' },
-              { id: 'light', label: '☀️ Lighter & Cool (Muslim Pro)' },
-              { id: 'tranquility', label: '🕊️ Peace & Tranquility' },
-              { id: 'devotion', label: '🤲 Devotion & Sacred' },
-              { id: 'focus', label: '🌌 Solitude & Night' },
-              { id: 'dawn', label: '🌅 Dawn & Barakah' },
-              { id: 'heritage', label: '🏛️ Islamic Heritage' }
+              { id: 'light', label: 'Lighter & Cool' },
+              { id: 'tranquility', label: 'Peace & Tranquility' },
+              { id: 'devotion', label: 'Devotion & Sacred' },
+              { id: 'focus', label: 'Solitude & Night' },
+              { id: 'dawn', label: 'Dawn & Barakah' },
+              { id: 'heritage', label: 'Islamic Heritage' }
             ].map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`py-2 px-1 border-b-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                   selectedCategory === cat.id
-                    ? 'bg-white text-black shadow-md font-black'
-                    : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10'
+                    ? 'border-brand-primary text-white'
+                    : 'border-transparent text-slate-400 hover:text-white'
                 }`}
               >
                 {cat.label}
@@ -356,41 +350,31 @@ export default function ThemeCustomizerView({
           </div>
 
           {/* Curated Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2 divide-y divide-white/10 md:divide-y-0">
             {filteredCuratedThemes.map((item) => {
               const isSelected = theme === item.id;
               return (
-                <motion.div
+                <div
                   key={item.id}
-                  whileHover={{ y: -4 }}
                   onClick={() => handleApplyCuratedTheme(item.id)}
-                  className={`p-6 rounded-[2rem] border transition-all relative overflow-hidden flex flex-col justify-between gap-5 group cursor-pointer ${
+                  className={`py-5 border-b transition-all flex flex-col justify-between gap-4 group cursor-pointer ${
                     isSelected
-                      ? 'bg-white/10 border-brand-primary shadow-2xl ring-2 ring-brand-primary/40'
-                      : 'bg-white/[0.03] border-white/10 hover:border-white/20 hover:bg-white/[0.06]'
+                      ? 'border-brand-primary'
+                      : 'border-white/10 hover:border-white/30'
                   }`}
-                  style={{
-                    backgroundColor: isSelected ? undefined : `${item.colors.depth}66`
-                  }}
                 >
-                  {/* Subtle Background Radial Glow */}
-                  <div
-                    className="absolute -top-10 -right-10 w-36 h-36 rounded-full blur-2xl pointer-events-none opacity-40 group-hover:opacity-75 transition-opacity"
-                    style={{ backgroundColor: item.colors.primary }}
-                  />
-
-                  <div className="space-y-3 relative z-10">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-400 px-2.5 py-1 rounded-lg bg-black/40 border border-white/5">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-400 capitalize">
                         {item.category}
                       </span>
                       {isSelected ? (
-                        <span className="px-3 py-1 rounded-full bg-brand-primary text-black font-black text-[10px] uppercase tracking-wider flex items-center gap-1 shadow-md">
-                          <CheckCircle2 size={12} /> Active Atmosphere
+                        <span className="text-brand-primary font-bold flex items-center gap-1">
+                          <CheckCircle2 size={13} /> Active Atmosphere
                         </span>
                       ) : (
-                        <span className="text-[10px] font-bold text-slate-500 group-hover:text-white transition-colors flex items-center gap-1">
-                          Click to Apply <ChevronRight size={12} />
+                        <span className="text-slate-500 group-hover:text-white transition-colors flex items-center gap-1">
+                          Apply <ChevronRight size={12} />
                         </span>
                       )}
                     </div>
@@ -407,47 +391,47 @@ export default function ThemeCustomizerView({
                       <p className="text-xs text-brand-primary font-bold mt-0.5">
                         {item.mood}
                       </p>
-                      <p className="text-xs text-slate-300 mt-2 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-slate-300 mt-1.5 line-clamp-2 leading-relaxed">
                         {item.moodDescription}
                       </p>
                     </div>
                   </div>
 
                   {/* Palette Swatches Row */}
-                  <div className="space-y-3 relative z-10 pt-4 border-t border-white/10">
+                  <div className="space-y-2.5 pt-2">
                     <div className="flex items-center gap-2">
                       <div
-                        className="w-8 h-8 rounded-xl shadow-md border border-white/20 flex items-center justify-center text-white"
+                        className="w-7 h-7 rounded-lg border border-white/20 flex items-center justify-center text-white"
                         style={{ backgroundColor: item.colors.primary }}
                         title={`Primary Accent: ${item.colors.primary}`}
                       >
-                        <Sparkles size={12} />
+                        <Sparkles size={11} />
                       </div>
                       <div
-                        className="w-8 h-8 rounded-xl shadow-md border border-white/20 flex items-center justify-center text-white"
+                        className="w-7 h-7 rounded-lg border border-white/20 flex items-center justify-center text-white"
                         style={{ backgroundColor: item.colors.secondary }}
                         title={`Secondary Hue: ${item.colors.secondary}`}
                       >
-                        <Waves size={12} />
+                        <Waves size={11} />
                       </div>
                       <div
-                        className="w-8 h-8 rounded-xl shadow-md border border-white/20 flex items-center justify-center text-white"
+                        className="w-7 h-7 rounded-lg border border-white/20 flex items-center justify-center text-white"
                         style={{ backgroundColor: item.colors.depth }}
                         title={`Background Depth: ${item.colors.depth}`}
                       >
-                        <Moon size={12} />
+                        <Moon size={11} />
                       </div>
 
-                      <div className="ml-auto font-mono text-[9px] text-slate-400 bg-black/40 px-2 py-1 rounded-md border border-white/5">
+                      <span className="ml-auto font-mono text-xs tabular-nums text-slate-400">
                         {item.colors.primary}
-                      </div>
+                      </span>
                     </div>
 
-                    <p className="text-[11px] font-serif italic text-slate-400 border-l-2 border-brand-primary/40 pl-2.5 line-clamp-2">
+                    <p className="text-xs font-serif italic text-slate-400 line-clamp-2">
                       {item.reflection}
                     </p>
                   </div>
-                </motion.div>
+                </div>
               );
             })}
           </div>
@@ -459,16 +443,16 @@ export default function ThemeCustomizerView({
       {/* ------------------------------------------------------------------ */}
       {activeStudioTab === 'mood' && (
         <div className="space-y-6 animate-in fade-in duration-300">
-          <div className="p-6 rounded-[2rem] bg-brand-primary/5 border border-brand-primary/20 space-y-2">
+          <div className="pb-4 border-b border-white/10 space-y-1.5">
             <h3 className="text-base font-black text-white flex items-center gap-2">
               <Heart size={18} className="text-brand-primary" /> How is your heart feeling today?
             </h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
               Select your current spiritual intention or emotional state. Sanctuary will harmonize your atmosphere with colors and verses chosen to comfort, elevate, and inspire your soul.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2">
             {SPIRITUAL_MOODS.map((mood) => {
               const isMoodSelected = selectedMood?.id === mood.id;
               const matchingTheme = CURATED_THEMES.find(t => t.id === mood.recommendedThemeId);
@@ -477,24 +461,22 @@ export default function ThemeCustomizerView({
                 <div
                   key={mood.id}
                   onClick={() => handleApplyMoodTheme(mood)}
-                  className={`p-6 rounded-[2rem] border transition-all relative overflow-hidden flex flex-col justify-between gap-4 cursor-pointer ${
+                  className={`py-5 border-b transition-all flex flex-col justify-between gap-4 cursor-pointer ${
                     isMoodSelected
-                      ? 'bg-white/10 border-brand-primary shadow-2xl ring-2 ring-brand-primary/40'
-                      : 'bg-white/[0.03] border-white/10 hover:border-white/20 hover:bg-white/[0.06]'
+                      ? 'border-brand-primary'
+                      : 'border-white/10 hover:border-white/30'
                   }`}
                 >
                   <div className="flex items-start gap-4">
-                    <div className="text-3xl p-3 bg-black/40 rounded-2xl border border-white/10 shrink-0">
+                    <div className="text-2xl pt-0.5 shrink-0">
                       {mood.icon}
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                    <div className="space-y-1 flex-1">
+                      <div className="flex items-center justify-between gap-2">
                         <h4 className="text-base font-black text-white">{mood.label}</h4>
                         {theme === mood.recommendedThemeId && (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">
-                            Active
-                          </span>
+                          <span className="text-emerald-400 text-xs font-bold">Active</span>
                         )}
                       </div>
                       <p className="arabic-text text-sm font-bold text-amber-300/80">
@@ -506,27 +488,22 @@ export default function ThemeCustomizerView({
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs text-slate-400">
-                      <span className="font-bold text-slate-300">Recommended Atmosphere:</span>
-                      <span
-                        className="px-2.5 py-1 rounded-lg text-black font-black text-[11px]"
-                        style={{ backgroundColor: matchingTheme?.colors.primary || '#c58f54' }}
-                      >
-                        {matchingTheme?.name}
-                      </span>
+                  <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-slate-400">
+                      <span>Recommended:</span>
+                      <span className="font-bold text-brand-primary">{matchingTheme?.name}</span>
                     </div>
 
                     <button
                       type="button"
-                      className="px-3 py-1.5 bg-brand-primary text-black font-black text-[10px] uppercase tracking-wider rounded-xl transition-all hover:scale-105"
+                      className="px-4 py-1.5 bg-brand-primary text-black font-black text-xs rounded-lg transition-all hover:brightness-110 cursor-pointer whitespace-nowrap self-start sm:self-auto"
                     >
                       Apply Mood
                     </button>
                   </div>
 
                   {/* Quranic Reflection Verse */}
-                  <p className="text-[11px] font-serif italic text-amber-200/80 bg-black/30 p-2.5 rounded-xl border border-white/5">
+                  <p className="text-xs font-serif italic text-amber-200/80 pt-2 border-t border-white/5">
                     {mood.quranVerse}
                   </p>
                 </div>
@@ -542,7 +519,7 @@ export default function ThemeCustomizerView({
       {activeStudioTab === 'builder' && (
         <div className="space-y-8 animate-in fade-in duration-300">
           
-          <div className="p-6 rounded-[2rem] bg-white/[0.03] border border-white/10 space-y-6">
+          <div className="py-4 border-b border-white/10 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h3 className="text-lg font-black text-white flex items-center gap-2">
@@ -796,10 +773,8 @@ export default function ThemeCustomizerView({
       {activeStudioTab === 'saved' && (
         <div className="space-y-6 animate-in fade-in duration-300">
           {savedThemes.length === 0 ? (
-            <div className="p-12 rounded-[2.5rem] bg-white/[0.02] border border-white/10 text-center space-y-4">
-              <div className="w-16 h-16 rounded-full bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center text-brand-primary mx-auto">
-                <Palette size={24} />
-              </div>
+            <div className="py-12 border-b border-white/10 text-center space-y-4">
+              <Palette size={28} className="text-brand-primary mx-auto opacity-80" />
               <h3 className="text-lg font-black text-white">No Custom Themes Saved Yet</h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto">
                 You haven't created any custom palettes yet. Visit the Custom Palette Studio to mix your own colors and save them here!
@@ -807,23 +782,23 @@ export default function ThemeCustomizerView({
               <button
                 type="button"
                 onClick={() => setActiveStudioTab('builder')}
-                className="px-5 py-2.5 bg-brand-primary text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all hover:scale-105 cursor-pointer"
+                className="px-5 py-2.5 bg-brand-primary text-black font-black text-xs uppercase tracking-wider rounded-xl transition-all hover:brightness-110 cursor-pointer"
               >
                 Open Custom Palette Studio
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2">
               {savedThemes.map((st) => {
                 const isActive = theme === 'custom' && activeCustomConfig?.id === st.id;
                 return (
                   <div
                     key={st.id}
                     onClick={() => handleApplySavedCustom(st)}
-                    className={`p-6 rounded-[2rem] border transition-all flex flex-col justify-between gap-4 cursor-pointer relative overflow-hidden group ${
+                    className={`py-5 border-b transition-all flex flex-col justify-between gap-4 cursor-pointer group ${
                       isActive
-                        ? 'bg-white/10 border-brand-primary ring-2 ring-brand-primary/40 shadow-2xl'
-                        : 'bg-white/[0.03] border-white/10 hover:border-white/20'
+                        ? 'border-brand-primary'
+                        : 'border-white/10 hover:border-white/30'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -833,9 +808,7 @@ export default function ThemeCustomizerView({
                             {st.name}
                           </h4>
                           {isActive && (
-                            <span className="px-2.5 py-0.5 rounded-full bg-brand-primary text-black font-black text-[9px] uppercase">
-                              Active
-                            </span>
+                            <span className="text-brand-primary font-bold text-xs">· Active</span>
                           )}
                         </div>
                         {st.arabicTitle && (
@@ -843,7 +816,7 @@ export default function ThemeCustomizerView({
                             {st.arabicTitle}
                           </p>
                         )}
-                        <p className="text-[11px] text-slate-400 font-mono mt-1">
+                        <p className="text-xs text-slate-400 font-mono tabular-nums mt-1">
                           Created {new Date(st.createdAt).toLocaleDateString()}
                         </p>
                       </div>
@@ -851,26 +824,24 @@ export default function ThemeCustomizerView({
                       <button
                         type="button"
                         onClick={(e) => handleDeleteSavedCustom(st.id, e)}
-                        className="p-2 bg-white/5 hover:bg-red-500/20 text-slate-400 hover:text-red-400 rounded-xl transition-all"
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
                         title="Delete custom preset"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={15} />
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2 pt-3 border-t border-white/10">
-                      <div className="w-7 h-7 rounded-lg shadow" style={{ backgroundColor: st.primary }} title="Primary" />
-                      <div className="w-7 h-7 rounded-lg shadow" style={{ backgroundColor: st.secondary }} title="Secondary" />
-                      <div className="w-7 h-7 rounded-lg shadow" style={{ backgroundColor: st.depth }} title="Depth" />
+                    <div className="flex items-center gap-2 pt-2">
+                      <div className="w-7 h-7 rounded-lg" style={{ backgroundColor: st.primary }} title="Primary" />
+                      <div className="w-7 h-7 rounded-lg" style={{ backgroundColor: st.secondary }} title="Secondary" />
+                      <div className="w-7 h-7 rounded-lg" style={{ backgroundColor: st.depth }} title="Depth" />
 
-                      <div className="ml-auto flex items-center gap-2">
-                        <button
-                          type="button"
-                          className="px-3 py-1.5 bg-brand-primary text-black font-black text-[10px] uppercase rounded-lg hover:scale-105 transition-all"
-                        >
-                          Activate
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        className="ml-auto px-4 py-1.5 bg-brand-primary text-black font-black text-xs rounded-lg hover:brightness-110 transition-all cursor-pointer"
+                      >
+                        Activate
+                      </button>
                     </div>
                   </div>
                 );
@@ -883,77 +854,70 @@ export default function ThemeCustomizerView({
       {/* ------------------------------------------------------------------ */}
       {/* 5. LIVE INTERACTIVE SANCTUARY SIMULATOR & PREVIEW CANVAS */}
       {/* ------------------------------------------------------------------ */}
-      <div className="p-6 sm:p-8 rounded-[2.5rem] bg-black/60 border border-white/10 space-y-6 shadow-2xl relative overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+      <div className="pt-4 border-t border-white/10 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center text-brand-primary">
-              <Eye size={18} />
-            </div>
+            <Eye size={18} className="text-brand-primary" />
             <div>
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-primary">Live Canvas</span>
+              <span className="text-xs font-bold text-brand-primary block">Live Canvas</span>
               <h3 className="text-base font-black text-white">Interactive Sanctuary Preview</h3>
             </div>
           </div>
 
-          <span className="text-[10px] font-mono text-slate-400 bg-white/5 px-3 py-1.5 rounded-full border border-white/10">
+          <span className="text-xs font-mono text-slate-400">
             Simulating live components with active CSS variables
           </span>
         </div>
 
         {/* Mock Interface Canvas */}
-        <div className="p-6 rounded-3xl bg-brand-depth border border-brand-primary/30 shadow-2xl space-y-5 relative overflow-hidden">
+        <div className="py-5 px-4 sm:px-6 border-y border-brand-primary/30 bg-brand-depth/60 space-y-5">
           
           {/* Mock Top Navigation */}
-          <div className="flex items-center justify-between border-b border-white/10 pb-4">
+          <div className="flex items-center justify-between border-b border-white/10 pb-3">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-brand-primary flex items-center justify-center text-brand-depth font-black shadow-lg">
+              <div className="w-9 h-9 rounded-xl bg-brand-primary flex items-center justify-center text-brand-depth font-black">
                 <BookOpen size={16} />
               </div>
               <div>
                 <p className="text-xs font-black text-white">Habibi Sanctuary</p>
-                <p className="text-[9px] text-brand-primary font-bold uppercase tracking-widest">
+                <p className="text-xs text-brand-primary font-semibold">
                   {theme === 'custom' ? customForm.name : currentThemeData.name}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-brand-primary/20 text-brand-primary text-[10px] font-mono font-bold border border-brand-primary/30">
-                1,420 Hasanat
-              </span>
-              <div className="w-8 h-8 rounded-full bg-white/10 border border-brand-primary/40 flex items-center justify-center text-xs font-bold text-white">
-                👤
-              </div>
+            <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-brand-primary font-bold">
+              <span>1,420 Hasanat</span>
             </div>
           </div>
 
-          {/* Mock Main Dashboard Widgets Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Mock Main Dashboard Widgets Strip */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:divide-x divide-white/10">
             
-            {/* Widget 1: Next Prayer Card */}
-            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
-              <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Next Prayer</span>
+            {/* Widget 1: Next Prayer */}
+            <div className="space-y-2 md:pr-4">
+              <span className="text-xs font-semibold text-slate-400">Next Prayer</span>
               <div className="flex items-baseline justify-between">
                 <h4 className="text-base font-black text-white">Asr Prayer</h4>
-                <span className="text-xs font-mono font-bold text-brand-primary">in 42m</span>
+                <span className="text-xs font-mono tabular-nums font-bold text-brand-primary">in 42m</span>
               </div>
-              <div className="w-full bg-white/5 rounded-full h-1.5 overflow-hidden">
-                <div className="bg-brand-primary h-full rounded-full w-3/4" />
+              <div className="w-full bg-white/10 h-1.5 overflow-hidden">
+                <div className="bg-brand-primary h-full w-3/4" />
               </div>
             </div>
 
             {/* Widget 2: Interactive Digital Tasbih Bead */}
-            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+            <div className="flex items-center justify-between md:px-4">
               <div>
-                <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Interactive Tasbih</span>
+                <span className="text-xs font-semibold text-slate-400">Interactive Tasbih</span>
                 <p className="arabic-text text-sm font-bold text-amber-300">{previewDhikrPhrase}</p>
-                <p className="text-[10px] text-slate-400 font-mono">Count: {previewDhikrCount}</p>
+                <p className="text-xs text-slate-400 font-mono tabular-nums">Count: {previewDhikrCount}</p>
               </div>
 
               <button
                 type="button"
                 onClick={() => setPreviewDhikrCount(prev => prev + 1)}
-                className="w-11 h-11 rounded-2xl bg-brand-primary text-black font-black text-xs shadow-lg shadow-brand-primary/30 flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
+                className="w-11 h-11 rounded-full bg-brand-primary text-black font-black text-xs flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
                 title="Tap to count Dhikr"
               >
                 +1
@@ -961,34 +925,27 @@ export default function ThemeCustomizerView({
             </div>
 
             {/* Widget 3: Live Audio Bar */}
-            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+            <div className="flex items-center justify-between md:pl-4">
               <div className="space-y-0.5">
-                <span className="text-[9px] font-black uppercase tracking-widest text-brand-primary flex items-center gap-1">
-                  <Volume2 size={10} /> Recitation Audio
+                <span className="text-xs font-semibold text-brand-primary flex items-center gap-1">
+                  <Volume2 size={12} /> Recitation Audio
                 </span>
-                <p className="text-xs font-bold text-white truncate max-w-[130px]">Surah Ar-Rahman</p>
-                <p className="text-[9px] text-slate-400 font-mono">Mishary Alafasy</p>
+                <p className="text-xs font-bold text-white truncate max-w-[160px]">Surah Ar-Rahman</p>
+                <p className="text-xs text-slate-400 font-mono">Mishary Alafasy</p>
               </div>
 
-              <div className="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-white">
-                <Radio size={14} className="text-brand-primary animate-pulse" />
-              </div>
+              <Radio size={18} className="text-brand-primary shrink-0" />
             </div>
           </div>
 
-          {/* Widget 4: Quranic Ayah Card with Uthmani Calligraphy */}
-          <div className="p-6 rounded-2xl bg-white/[0.03] border border-brand-primary/20 space-y-3 text-center relative overflow-hidden">
+          {/* Widget 4: Quranic Ayah Open Callout */}
+          <div className="pt-4 border-t border-white/10 space-y-2 text-center">
             <div className="arabic-text text-2xl sm:text-3xl font-bold text-white leading-loose">
               «فَإِنَّ مَعَ الْعُسْرِ يُسْرًا • إِنَّ مَعَ الْعُسْرِ يُسْرًا»
             </div>
             <p className="text-xs text-slate-300 font-medium">
-              “For indeed, with hardship comes ease. Indeed, with hardship comes ease.” (Ash-Sharh 94:5-6)
+              “For indeed, with hardship comes ease. Indeed, with hardship comes ease.” (Ash-Sharh 94:5-6 · Ayah 5-6)
             </p>
-            <div className="pt-2 flex items-center justify-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-brand-primary/20 text-brand-primary text-[10px] font-mono font-bold border border-brand-primary/30">
-                Surah Ash-Sharh • Ayah 5-6
-              </span>
-            </div>
           </div>
         </div>
       </div>

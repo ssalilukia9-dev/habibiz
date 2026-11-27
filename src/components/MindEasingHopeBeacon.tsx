@@ -184,85 +184,66 @@ export default function MindEasingHopeBeacon({
   return (
     <motion.div 
       id="mind-easing-hope-beacon"
-      initial={{ opacity: 0, y: -16, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -16, scale: 0.98 }}
-      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      className="relative w-full z-20 overflow-hidden rounded-[2rem] sm:rounded-[2.2rem] bg-gradient-to-br from-[#062118]/98 via-[#081926]/98 to-[#121b14]/98 border border-emerald-400/40 shadow-2xl backdrop-blur-2xl p-4 sm:p-5 group my-1 ring-1 ring-emerald-400/20"
+      initial={{ opacity: 0, y: -12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -12 }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+      className="relative w-full z-20 border-y border-emerald-400/25 py-5 my-1"
     >
-      {/* ⏳ 15-Second Spotlight Animated Progress Bar */}
-      <div className="absolute top-0 left-0 right-0 h-1.5 bg-black/40 overflow-hidden">
+      {/* 15-Second Spotlight Animated Progress Bar */}
+      <div className="absolute top-0 left-0 right-0 h-1 bg-white/5 overflow-hidden">
         <motion.div 
-          className="h-full bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300 shadow-[0_0_12px_rgba(52,211,153,0.8)]"
+          className="h-full bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300"
           initial={{ width: '100%' }}
           animate={{ width: `${progressPercentage}%` }}
           transition={{ duration: 1, ease: 'linear' }}
         />
       </div>
 
-      {/* Subtle Ambient Glowing Aurora */}
-      <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-[90px] pointer-events-none -mr-20 -mt-20" />
-      <div className="absolute bottom-0 left-0 w-72 h-72 bg-amber-500/10 rounded-full blur-[80px] pointer-events-none -ml-20 -mb-20" />
-
-      {/* Shimmering Top Accent Line */}
-      <motion.div 
-        animate={{ x: ['-100%', '200%'] }}
-        transition={{ duration: 6, repeat: Infinity, ease: 'linear' }}
-        className="absolute top-0 left-0 h-[2px] w-1/3 bg-gradient-to-r from-transparent via-emerald-300 to-transparent pointer-events-none opacity-70"
-      />
-
-      <div className="relative z-10 space-y-4 pt-1">
+      <div className="space-y-4 pt-1">
         {/* Header: Title, 15-Second Spotlight Timer & Skip Action */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-black shadow-lg shadow-emerald-500/25 shrink-0">
-              <Sparkles size={18} className="animate-spin-slow" />
+            <div className="w-9 h-9 rounded-xl bg-emerald-400/15 flex items-center justify-center text-emerald-300 shrink-0">
+              <Sparkles size={16} />
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300">
-                  Heart At Ease &bull; سكينة القلب
-                </span>
-                <span className="text-[9px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-                  Today's Solace
-                </span>
-              </div>
-              <h3 className="text-sm sm:text-base font-black text-white tracking-tight flex items-center gap-1.5">
-                <span>{dailyItem.title}</span>
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">
+                Heart At Ease &bull; سكينة القلب &bull; Today's Solace
+              </p>
+              <h3 className="text-sm sm:text-base font-black text-white tracking-tight">
+                {dailyItem.title}
               </h3>
             </div>
           </div>
 
-          {/* 15s Timer Status Badge & Controls */}
+          {/* 15s Timer & Controls */}
           <div className="flex items-center gap-2 self-end sm:self-center flex-wrap">
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-black/50 border border-emerald-400/30 text-emerald-300 text-xs font-mono font-bold backdrop-blur-md shadow-inner">
-              <Clock size={12} className="animate-pulse text-emerald-400" />
-              <span>{timeLeft}s remaining</span>
-            </div>
+            <span className="flex items-center gap-1.5 text-emerald-300 text-xs font-mono font-bold tabular-nums">
+              <Clock size={12} className="text-emerald-400" />
+              <span>{timeLeft}s</span>
+            </span>
 
-            {/* Pause / Resume Timer Button */}
             <button
               onClick={() => setIsPaused(!isPaused)}
-              className="p-1.5 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
               title={isPaused ? "Resume auto-timer" : "Pause auto-timer to read longer"}
             >
               {isPaused ? <Play size={13} className="text-emerald-400" /> : <Pause size={13} />}
             </button>
 
-            {/* Direct Transition to Ayah of the Day */}
             <button
               onClick={handleDismiss}
-              className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 hover:text-emerald-200 border border-emerald-400/30 text-[11px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer shadow-sm"
+              className="px-3 py-1 rounded-lg text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10 text-[11px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer"
               title="Skip directly to Ayah of the Day"
             >
               <span>Ayah of Day</span>
               <ArrowRight size={13} />
             </button>
 
-            {/* Close Button */}
             <button 
               onClick={handleDismiss}
-              className="p-1.5 rounded-xl bg-white/5 hover:bg-white/15 text-slate-400 hover:text-white transition-all cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
               title="Close Heart at Ease"
             >
               <X size={15} />
@@ -270,8 +251,8 @@ export default function MindEasingHopeBeacon({
           </div>
         </div>
 
-        {/* Single Specific Daily Sacred Relief Script & Reflection Box */}
-        <div className="space-y-3 bg-black/40 border border-white/5 p-4 sm:p-5 rounded-2xl sm:rounded-3xl backdrop-blur-md">
+        {/* Daily Sacred Relief Script & Reflection */}
+        <div className="space-y-3 py-1">
           {dailyItem.arabic && (
             <div className="text-right" dir="rtl">
               <p className="font-arabic text-xl sm:text-2xl text-amber-200 leading-[2] tracking-wide selection:bg-amber-500/30">
@@ -284,23 +265,20 @@ export default function MindEasingHopeBeacon({
             "{dailyItem.translation.replace(/^["“]/, '').replace(/["”]$/, '')}"
           </p>
 
-          {/* Reflection & Mind-Easing Commentary */}
-          <div className="pt-2 border-t border-white/5 text-xs text-slate-300 font-medium leading-relaxed space-y-1.5">
-            <div className="flex items-center gap-1.5 text-emerald-300 font-bold text-[11px] uppercase tracking-wider">
-              <span>💡 Sacred Solace Context:</span>
-            </div>
+          <div className="pt-2 border-t border-white/5 text-xs text-slate-300 font-medium leading-relaxed space-y-1">
+            <span className="text-emerald-300 font-bold text-[11px] uppercase tracking-wider block">
+              Sacred Solace Context
+            </span>
             <p className="text-slate-300/90 leading-relaxed">
               {dailyItem.reflection}
             </p>
           </div>
 
-          {/* Reference & Tag Footer */}
           <div className="flex items-center justify-between pt-2 text-[10px] font-bold text-slate-400 border-t border-white/5 flex-wrap gap-2">
-            <span className="text-amber-300/90 flex items-center gap-1 font-mono">
-              <span>📖 {dailyItem.reference}</span>
-              {dailyItem.narrator && <span>&bull; Narrated by {dailyItem.narrator}</span>}
+            <span className="text-amber-300/90 font-mono">
+              {dailyItem.reference}{dailyItem.narrator ? ` • Narrated by ${dailyItem.narrator}` : ''}
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-white/5 text-slate-300 border border-white/10 text-[9px]">
+            <span className="text-slate-400 uppercase tracking-wider">
               {dailyItem.tag}
             </span>
           </div>
@@ -308,14 +286,13 @@ export default function MindEasingHopeBeacon({
 
         {/* Interactive Action Controls */}
         <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
-          <div className="flex items-center gap-1.5">
-            {/* Audio Voice Recitation */}
+          <div className="flex items-center gap-2">
             <button
               onClick={handleToggleAudio}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                 isPlayingAudio 
-                  ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/30 animate-pulse'
-                  : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'text-emerald-300 hover:bg-emerald-500/10'
               }`}
               title="Listen with serene voice recitation"
             >
@@ -323,14 +300,13 @@ export default function MindEasingHopeBeacon({
               <span className="hidden sm:inline">{isPlayingAudio ? 'Pause Narration' : 'Serene Voice'}</span>
             </button>
 
-            {/* Read Full Story / Tafsir Modal */}
             {dailyItem.type === 'story' && (
               <button
                 onClick={() => {
                   setIsExpandedModalOpen(true);
                   setIsPaused(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-amber-300 hover:bg-amber-500/10 text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
               >
                 <BookOpen size={13} />
                 <span className="hidden sm:inline">Read Full Story</span>
@@ -338,34 +314,30 @@ export default function MindEasingHopeBeacon({
             )}
           </div>
 
-          {/* Social & Persistence Actions */}
-          <div className="flex items-center gap-1.5">
-            {/* Copy Text */}
+          <div className="flex items-center gap-1">
             <button
               onClick={handleCopyText}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white border border-white/5 transition-all cursor-pointer"
+              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
               title="Copy blessing to clipboard"
             >
               {copiedText ? <Check size={14} className="text-emerald-400" /> : <Quote size={14} />}
             </button>
 
-            {/* Bookmark Favorite */}
             <button
               onClick={handleToggleBookmark}
-              className={`p-2 rounded-xl border transition-all cursor-pointer ${
+              className={`p-2 rounded-lg transition-all cursor-pointer ${
                 isBookmarked 
-                  ? 'bg-amber-500/20 text-amber-400 border-amber-500/40' 
-                  : 'bg-white/5 border-white/5 text-slate-300 hover:text-white'
+                  ? 'text-amber-400' 
+                  : 'text-slate-300 hover:text-white hover:bg-white/10'
               }`}
               title="Save to sanctuary bookmarks"
             >
               <Bookmark size={14} className={isBookmarked ? 'fill-amber-400' : ''} />
             </button>
 
-            {/* Share Hope */}
             <button
               onClick={handleShareHope}
-              className="p-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-all cursor-pointer flex items-center gap-1 text-xs font-black"
+              className="px-2.5 py-1.5 rounded-lg text-emerald-300 hover:bg-emerald-500/10 transition-all cursor-pointer flex items-center gap-1 text-xs font-black"
               title="Share ray of hope"
             >
               <Share2 size={14} />
@@ -375,7 +347,7 @@ export default function MindEasingHopeBeacon({
         </div>
       </div>
 
-      {/* 📖 Full Mind-Easing Story Reader Modal */}
+      {/* Full Mind-Easing Story Reader Modal */}
       <AnimatePresence>
         {isExpandedModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -394,11 +366,11 @@ export default function MindEasingHopeBeacon({
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl bg-gradient-to-br from-[#09221b] via-[#0b1c2b] to-[#121c16] border border-emerald-400/40 rounded-[2.5rem] p-6 sm:p-8 text-slate-100 shadow-2xl space-y-5 overflow-y-auto max-h-[85vh] z-10"
+              className="relative w-full max-w-2xl bg-gradient-to-br from-[#09221b] via-[#0b1c2b] to-[#121c16] border border-emerald-400/40 rounded-3xl p-6 sm:p-8 text-slate-100 shadow-2xl space-y-5 overflow-y-auto max-h-[85vh] z-10"
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-emerald-400/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 text-xl font-bold">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-400/20 flex items-center justify-center text-emerald-300 text-xl font-bold">
                     {dailyItem.icon}
                   </div>
                   <div>
@@ -423,20 +395,20 @@ export default function MindEasingHopeBeacon({
                 </div>
               )}
 
-              <div className="bg-black/40 p-4 rounded-2xl border border-white/5 text-sm font-bold text-amber-100 italic">
+              <div className="border-y border-white/10 py-3 text-sm font-bold text-amber-100 italic">
                 {dailyItem.translation}
               </div>
 
               <div className="space-y-3 text-sm text-slate-200 leading-relaxed font-normal">
-                <div className="flex items-center gap-2 text-emerald-300 font-black text-xs uppercase tracking-wider">
-                  <span>📜 Historical Context:</span>
+                <div className="text-emerald-300 font-black text-xs uppercase tracking-wider">
+                  Historical Context
                 </div>
-                <p className="text-slate-300 bg-white/5 p-3.5 rounded-2xl border border-white/5">
+                <p className="text-slate-300 pb-3 border-b border-white/10">
                   {dailyItem.context}
                 </p>
 
-                <div className="flex items-center gap-2 text-emerald-300 font-black text-xs uppercase tracking-wider pt-2">
-                  <span>🕊️ Divine Solace & Life Lesson:</span>
+                <div className="text-emerald-300 font-black text-xs uppercase tracking-wider pt-1">
+                  Divine Solace & Life Lesson
                 </div>
                 <p className="whitespace-pre-line text-slate-100 leading-relaxed">
                   {dailyItem.reflection}

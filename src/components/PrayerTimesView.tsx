@@ -740,7 +740,7 @@ export default function PrayerTimesView() {
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 border-y border-white/10 divide-y sm:divide-y-0 md:divide-x divide-white/10">
           {loading ? (
             Array(6).fill(0).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse px-4 py-5" />
+              <div key={i} className="h-24 bg-white/[0.02] px-4 py-5" />
             ))
           ) : (
             prayerData.map((prayer) => {

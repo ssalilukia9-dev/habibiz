@@ -435,7 +435,7 @@ export default function HajjGame3D({ onClose, addHasanat }: HajjGame3DProps) {
             <div className="absolute bottom-1 w-full h-1 bg-brand-primary/20" />
           )}
           {/* Pure spiritual light core inside the player */}
-          <div className="w-1.5 h-1.5 rounded-full bg-brand-primary/40 animate-ping" />
+          <div className="w-1.5 h-1.5 rounded-full bg-brand-primary/60" />
         </div>
 
         {/* Left Arm / Hands raised in supplication/stone-throwing */}
@@ -520,7 +520,7 @@ export default function HajjGame3D({ onClose, addHasanat }: HajjGame3DProps) {
 
   return (
     <div className="fixed inset-0 z-[9999] bg-brand-depth/95 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto no-scrollbar">
-      <div className="w-full max-w-4xl bg-brand-sidebar border border-brand-primary/20 rounded-[3rem] p-6 md:p-10 relative shadow-2xl overflow-hidden flex flex-col md:flex-row gap-8 max-h-[95vh]">
+      <div className="w-full max-w-4xl bg-brand-sidebar border border-brand-primary/20 rounded-3xl p-6 md:p-8 relative shadow-2xl overflow-hidden flex flex-col md:flex-row gap-8 max-h-[95vh]">
         {/* Absolute Background Ambient Glows */}
         <div className="absolute top-0 right-0 w-64 h-64 bg-brand-primary/5 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl -ml-20 -mb-20 pointer-events-none" />
@@ -618,7 +618,7 @@ export default function HajjGame3D({ onClose, addHasanat }: HajjGame3DProps) {
                   exit={{ opacity: 0 }}
                   className="space-y-6 text-center"
                 >
-                  <div className="w-20 h-20 bg-brand-primary/10 rounded-[2rem] flex items-center justify-center text-brand-primary mx-auto animate-float">
+                  <div className="w-16 h-16 bg-brand-primary/10 rounded-2xl flex items-center justify-center text-brand-primary mx-auto animate-float">
                     <Sparkles size={40} />
                   </div>
                   <div className="space-y-2">
@@ -983,7 +983,7 @@ export default function HajjGame3D({ onClose, addHasanat }: HajjGame3DProps) {
         </div>
 
         {/* Right Side: Immersive 3D Visual Sandbox */}
-        <div className="w-full md:w-[380px] bg-brand-depth/40 border border-white/5 rounded-[2rem] p-6 flex flex-col justify-between relative overflow-hidden shrink-0">
+        <div className="w-full md:w-[380px] bg-brand-depth/40 border border-white/10 rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden shrink-0">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.01)_1px,transparent_1px)] bg-[size:16px_16px]" />
           
           <div className="flex items-center justify-between relative z-10">

@@ -108,11 +108,8 @@ export default function AddCustomSupplicationModal({
           initial={{ opacity: 0, scale: 0.92, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.92, y: 15 }}
-          className="w-full max-w-lg bg-slate-900 border border-brand-primary/40 rounded-[2rem] p-6 md:p-8 shadow-2xl relative overflow-hidden text-white max-h-[90vh] flex flex-col"
+          className="w-full max-w-lg bg-slate-900 border border-brand-primary/40 rounded-2xl p-6 md:p-8 shadow-2xl relative overflow-hidden text-white max-h-[90vh] flex flex-col"
         >
-          {/* Background Decorative Glow */}
-          <div className="absolute top-0 right-0 w-48 h-48 bg-brand-primary/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
           {/* Close Button */}
           <button

@@ -366,17 +366,17 @@ VITE_APP_VERSION=2.0.0
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="max-w-md w-full glass-panel p-8 md:p-10 rounded-[2.5rem] border border-amber-500/20 bg-brand-sidebar/80 backdrop-blur-xl text-center space-y-6 shadow-2xl"
+          className="max-w-md w-full py-8 border-y border-white/10 text-center space-y-6"
         >
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/10">
-            <Shield size={32} />
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
+            <Shield size={28} />
           </div>
 
           <div>
-            <span className="text-[10px] font-black tracking-[0.3em] uppercase text-amber-400 bg-amber-400/10 px-3 py-1 rounded-full border border-amber-400/20">
+            <span className="text-[10px] font-black tracking-[0.3em] uppercase text-amber-400">
               Admin Authorization Required
             </span>
-            <h2 className="text-2xl font-black text-white italic uppercase tracking-tight mt-3">
+            <h2 className="text-2xl font-black text-white italic uppercase tracking-tight mt-2">
               Sanctuary <span className="text-brand-primary">OS</span> Core
             </h2>
             <p className="text-xs text-slate-400 mt-2 leading-relaxed">
@@ -394,21 +394,21 @@ VITE_APP_VERSION=2.0.0
                   setPinError(null);
                 }}
                 placeholder="Enter Admin PIN Key..."
-                className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-center text-white tracking-widest text-lg font-mono focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/20 transition-all placeholder:text-slate-600"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-3.5 text-center text-white tracking-widest text-lg font-mono focus:border-amber-400 focus:outline-none transition-all placeholder:text-slate-600"
                 autoFocus
               />
               <Key size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
             </div>
 
             {pinError && (
-              <p className="text-xs text-rose-400 font-bold bg-rose-500/10 py-2 rounded-xl border border-rose-500/20">
+              <p className="text-xs text-rose-400 font-bold py-1.5">
                 {pinError}
               </p>
             )}
 
             <button
               type="submit"
-              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black py-3.5 rounded-2xl uppercase tracking-widest text-xs transition-all shadow-xl shadow-amber-500/20 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black py-3.5 rounded-xl uppercase tracking-widest text-xs transition-all cursor-pointer"
             >
               Verify Administrative Clearance
             </button>
@@ -429,21 +429,20 @@ VITE_APP_VERSION=2.0.0
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
-      {/* 🌟 1. MASTER HEADER & STATUS BAR */}
-      <div className="glass-panel p-8 md:p-10 rounded-[3rem] border border-white/10 bg-brand-sidebar/60 backdrop-blur-xl relative overflow-hidden shadow-2xl">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-primary/5 rounded-full blur-3xl pointer-events-none" />
-        
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
-          <div className="flex items-center gap-6">
-            <div className="w-20 h-20 bg-gradient-to-br from-brand-primary/20 to-teal-500/20 border border-brand-primary/30 rounded-[2rem] flex items-center justify-center text-brand-primary shadow-2xl shadow-brand-primary/20">
-              <Terminal size={36} />
+      {/* 1. MASTER HEADER & STATUS BAR */}
+      <div className="pb-6 border-b border-white/10">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="flex items-center gap-5">
+            <div className="w-16 h-16 bg-brand-primary/10 border border-brand-primary/30 rounded-2xl flex items-center justify-center text-brand-primary shrink-0">
+              <Terminal size={32} />
             </div>
             <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1">
+              <div className="flex items-center gap-2 mb-1 text-[10px] font-black uppercase tracking-widest flex-wrap">
+                <span className="text-emerald-400 flex items-center gap-1">
                   <CheckCircle2 size={12} /> Admin Clearance Verified
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-[10px] font-black text-cyan-400 uppercase tracking-widest">
+                <span className="text-slate-600" aria-hidden="true">·</span>
+                <span className="text-cyan-400">
                   Mobile Build v2.0
                 </span>
               </div>
@@ -459,7 +458,7 @@ VITE_APP_VERSION=2.0.0
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => copyToClipboard(ENV_MOBILE_SNIPPET, 'env_all')}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-brand-primary text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-brand-primary/20 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-primary text-slate-950 font-black text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer"
             >
               {copiedKey === 'env_all' ? <Check size={16} /> : <Copy size={16} />}
               <span>{copiedKey === 'env_all' ? 'Copied .env File!' : 'Copy .env.production'}</span>
@@ -468,7 +467,7 @@ VITE_APP_VERSION=2.0.0
             {onBack && (
               <button
                 onClick={onBack}
-                className="px-4 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                className="px-4 py-2.5 rounded-xl hover:bg-white/5 border border-white/15 text-white font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
               >
                 Exit Core
               </button>
@@ -477,7 +476,7 @@ VITE_APP_VERSION=2.0.0
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2 mt-8 pt-6 border-t border-white/5">
+        <div className="flex flex-wrap gap-6 mt-8 pt-4 border-t border-white/10">
           {[
             { id: 'variables', label: 'All Required Variables', icon: Key },
             { id: 'mobile_setup', label: 'Mobile Native Permissions', icon: Smartphone },
@@ -490,10 +489,10 @@ VITE_APP_VERSION=2.0.0
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 pb-2.5 border-b-2 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                   isActive
-                    ? 'bg-brand-primary text-slate-950 font-black shadow-lg shadow-brand-primary/20'
-                    : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10'
+                    ? 'border-brand-primary text-brand-primary font-black'
+                    : 'border-transparent text-slate-400 hover:text-white'
                 }`}
               >
                 <TabIcon size={14} />
@@ -504,16 +503,14 @@ VITE_APP_VERSION=2.0.0
         </div>
       </div>
 
-      {/* 🌟 2. TAB 1: ALL REQUIRED VARIABLES (FIREBASE + ALIYAH) */}
+      {/* 2. TAB 1: ALL REQUIRED VARIABLES (FIREBASE + ALIYAH) */}
       {activeTab === 'variables' && (
-        <div className="space-y-8">
+        <div className="space-y-10">
           {/* A. Firebase Infrastructure Variables */}
-          <div className="glass-panel p-6 md:p-8 rounded-[2.5rem] border border-white/10 bg-brand-sidebar/40 space-y-6">
-            <div className="flex items-center justify-between">
+          <div className="space-y-4 pb-8 border-b border-white/10">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-                  <Flame size={24} />
-                </div>
+                <Flame size={22} className="text-amber-400 shrink-0" />
                 <div>
                   <h3 className="text-xl font-black text-white italic uppercase tracking-tight">
                     1. Firebase Cloud & Storage Variables
@@ -521,23 +518,23 @@ VITE_APP_VERSION=2.0.0
                   <p className="text-xs text-slate-400">Required for User Auth, Cloud Firestore Sync, Realtime Listeners & Storage</p>
                 </div>
               </div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 bg-amber-400/10 px-3 py-1 rounded-full border border-amber-400/20">
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 tabular-nums">
                 {FIREBASE_VARIABLES.length} Keys Configured
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3">
+            <div className="divide-y divide-white/10">
               {FIREBASE_VARIABLES.map((item, idx) => (
                 <div
                   key={idx}
-                  className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-amber-500/30 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 group"
+                  className="py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 group"
                 >
-                  <div className="space-y-1 flex-1">
-                    <div className="flex items-center gap-2">
-                      <code className="text-xs font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md">
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <code className="text-xs font-mono font-bold text-amber-400">
                         {item.key}
                       </code>
-                      <span className="text-[10px] text-slate-500 font-semibold">• {item.requiredFor}</span>
+                      <span className="text-[10px] text-slate-500 font-semibold">· {item.requiredFor}</span>
                     </div>
                     <p className="text-xs text-slate-300 font-mono break-all">{item.value}</p>
                     <p className="text-[11px] text-slate-500">{item.purpose}</p>
@@ -545,7 +542,7 @@ VITE_APP_VERSION=2.0.0
 
                   <button
                     onClick={() => copyToClipboard(`${item.key}=${item.value}`, item.key)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-300 hover:text-white transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5 text-xs font-bold text-slate-300 hover:text-white transition-all cursor-pointer shrink-0"
                   >
                     {copiedKey === item.key ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
                     <span>{copiedKey === item.key ? 'Copied' : 'Copy'}</span>
@@ -556,12 +553,10 @@ VITE_APP_VERSION=2.0.0
           </div>
 
           {/* B. Aliyah AI & Voice Recognition Variables */}
-          <div className="glass-panel p-6 md:p-8 rounded-[2.5rem] border border-white/10 bg-brand-sidebar/40 space-y-6">
-            <div className="flex items-center justify-between">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400">
-                  <Sparkles size={24} />
-                </div>
+                <Sparkles size={22} className="text-teal-400 shrink-0" />
                 <div>
                   <h3 className="text-xl font-black text-white italic uppercase tracking-tight">
                     2. Aliyah AI & Cognitive Engine Variables
@@ -569,23 +564,23 @@ VITE_APP_VERSION=2.0.0
                   <p className="text-xs text-slate-400">Powers Gemini 2.5 Pro/Flash, Tarteel Voice Detective, Tajweed Deep Auditor & Quran Audio CDNs</p>
                 </div>
               </div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-teal-400 bg-teal-400/10 px-3 py-1 rounded-full border border-teal-400/20">
+              <span className="text-[10px] font-black uppercase tracking-wider text-teal-400 tabular-nums">
                 {ALIYAH_VARIABLES.length} Endpoints Active
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3">
+            <div className="divide-y divide-white/10">
               {ALIYAH_VARIABLES.map((item, idx) => (
                 <div
                   key={idx}
-                  className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-teal-500/30 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 group"
+                  className="py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 group"
                 >
-                  <div className="space-y-1 flex-1">
-                    <div className="flex items-center gap-2">
-                      <code className="text-xs font-mono font-bold text-teal-400 bg-teal-500/10 px-2 py-0.5 rounded-md">
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <code className="text-xs font-mono font-bold text-teal-400">
                         {item.key}
                       </code>
-                      <span className="text-[10px] text-slate-500 font-semibold">• {item.requiredFor}</span>
+                      <span className="text-[10px] text-slate-500 font-semibold">· {item.requiredFor}</span>
                     </div>
                     <p className="text-xs text-slate-300 font-mono break-all">{item.value}</p>
                     <p className="text-[11px] text-slate-500">{item.purpose}</p>
@@ -593,7 +588,7 @@ VITE_APP_VERSION=2.0.0
 
                   <button
                     onClick={() => copyToClipboard(`${item.key}=${item.value}`, item.key)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-300 hover:text-white transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5 text-xs font-bold text-slate-300 hover:text-white transition-all cursor-pointer shrink-0"
                   >
                     {copiedKey === item.key ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
                     <span>{copiedKey === item.key ? 'Copied' : 'Copy'}</span>
@@ -605,118 +600,118 @@ VITE_APP_VERSION=2.0.0
         </div>
       )}
 
-      {/* 🌟 3. TAB 2: MOBILE NATIVE PERMISSIONS & CONFIGURATION */}
+      {/* 3. TAB 2: MOBILE NATIVE PERMISSIONS & CONFIGURATION */}
       {activeTab === 'mobile_setup' && (
         <div className="space-y-6">
-          <div className="glass-panel p-6 md:p-8 rounded-[2.5rem] border border-white/10 bg-brand-sidebar/40 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-xl font-black text-white italic uppercase tracking-tight">
-                  Mobile OS Hardware Permissions
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Required in AndroidManifest.xml and Info.plist for compiled APK/IPA builds
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 bg-white/5 p-1 rounded-xl">
-                <button
-                  onClick={() => setSelectedPlatform('android')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    selectedPlatform === 'android' ? 'bg-emerald-500 text-slate-950 font-black' : 'text-slate-400'
-                  }`}
-                >
-                  Android
-                </button>
-                <button
-                  onClick={() => setSelectedPlatform('ios')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    selectedPlatform === 'ios' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'
-                  }`}
-                >
-                  iOS (Apple)
-                </button>
-              </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+            <div>
+              <h3 className="text-xl font-black text-white italic uppercase tracking-tight">
+                Mobile OS Hardware Permissions
+              </h3>
+              <p className="text-xs text-slate-400">
+                Required in AndroidManifest.xml and Info.plist for compiled APK/IPA builds
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4">
-              {MOBILE_PERMISSIONS.map((perm, idx) => (
-                <div
-                  key={idx}
-                  className="p-5 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-white/15 transition-all space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-white">{perm.permission}</span>
-                      {perm.critical && (
-                        <span className="text-[9px] font-black uppercase tracking-wider text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-md border border-rose-500/20">
-                          Critical
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      onClick={() => copyToClipboard(selectedPlatform === 'android' ? perm.android : perm.ios, `perm_${idx}`)}
-                      className="flex items-center gap-1 text-xs text-slate-400 hover:text-brand-primary transition-colors cursor-pointer"
-                    >
-                      {copiedKey === `perm_${idx}` ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                      <span>{copiedKey === `perm_${idx}` ? 'Copied' : 'Copy Snippet'}</span>
-                    </button>
+            <div className="flex items-center gap-5 border-b border-white/10 sm:border-b-0">
+              <button
+                onClick={() => setSelectedPlatform('android')}
+                className={`pb-1.5 border-b-2 text-xs font-bold transition-all cursor-pointer ${
+                  selectedPlatform === 'android' ? 'border-emerald-400 text-emerald-400 font-black' : 'border-transparent text-slate-400 hover:text-white'
+                }`}
+              >
+                Android
+              </button>
+              <button
+                onClick={() => setSelectedPlatform('ios')}
+                className={`pb-1.5 border-b-2 text-xs font-bold transition-all cursor-pointer ${
+                  selectedPlatform === 'ios' ? 'border-cyan-400 text-cyan-400 font-black' : 'border-transparent text-slate-400 hover:text-white'
+                }`}
+              >
+                iOS (Apple)
+              </button>
+            </div>
+          </div>
+
+          <div className="divide-y divide-white/10">
+            {MOBILE_PERMISSIONS.map((perm, idx) => (
+              <div
+                key={idx}
+                className="py-5 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-sm text-white">{perm.permission}</span>
+                    {perm.critical && (
+                      <span className="text-[10px] font-black uppercase tracking-wider text-rose-400">
+                        · Critical
+                      </span>
+                    )}
                   </div>
-
-                  <p className="text-xs text-slate-400">{perm.why}</p>
-
-                  <pre className="p-3 bg-black/40 rounded-xl text-[11px] font-mono text-slate-300 overflow-x-auto border border-white/5 whitespace-pre-wrap">
-                    {selectedPlatform === 'android' ? perm.android : perm.ios}
-                  </pre>
+                  <button
+                    onClick={() => copyToClipboard(selectedPlatform === 'android' ? perm.android : perm.ios, `perm_${idx}`)}
+                    className="flex items-center gap-1 text-xs text-slate-400 hover:text-brand-primary transition-colors cursor-pointer"
+                  >
+                    {copiedKey === `perm_${idx}` ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                    <span>{copiedKey === `perm_${idx}` ? 'Copied' : 'Copy Snippet'}</span>
+                  </button>
                 </div>
-              ))}
-            </div>
+
+                <p className="text-xs text-slate-400">{perm.why}</p>
+
+                <pre className="p-3 bg-black/40 rounded-xl text-[11px] font-mono text-slate-300 overflow-x-auto border border-white/10 whitespace-pre-wrap">
+                  {selectedPlatform === 'android' ? perm.android : perm.ios}
+                </pre>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* 🌟 4. TAB 3: SANCTUARY OS ARCHITECTURE */}
+      {/* 4. TAB 3: SANCTUARY OS ARCHITECTURE */}
       {activeTab === 'architecture' && (
-        <div className="glass-panel p-8 md:p-10 rounded-[3rem] border border-white/10 bg-brand-sidebar/40 space-y-8">
-          <div className="flex flex-col md:flex-row items-center gap-8 mb-6">
-            <div className="w-16 h-16 bg-brand-primary/10 rounded-[1.5rem] flex items-center justify-center text-brand-primary shadow-2xl shadow-brand-primary/20">
-              <Activity size={32} />
+        <div className="space-y-8">
+          <div className="flex flex-col md:flex-row items-start md:items-center gap-5 pb-6 border-b border-white/10">
+            <div className="w-14 h-14 bg-brand-primary/10 rounded-2xl flex items-center justify-center text-brand-primary shrink-0">
+              <Activity size={28} />
             </div>
             <div>
               <h3 className="text-2xl font-black text-white italic uppercase tracking-tight">
                 Sanctuary OS Signal & Notification Engine v2.0
               </h3>
               <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">
-                Local Prayer Scheduler • Cloud Firestore Listeners • Background FCM Dispatcher
+                Local Prayer Scheduler · Cloud Firestore Listeners · Background FCM Dispatcher
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:divide-x divide-white/10">
             {/* Column 1: Sources */}
-            <div className="space-y-4">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">1. Event Sources</p>
-              {[
-                { icon: <Clock size={16} />, title: 'Prayer Engine', desc: 'Local Scheduler (30s Tick)', color: 'text-amber-400 bg-amber-500/10' },
-                { icon: <Share2 size={16} />, title: 'Cloud Sync', desc: 'Firebase FCM Listeners', color: 'text-blue-400 bg-blue-500/10' },
-                { icon: <MessageCircle size={16} />, title: 'Community', desc: 'Real-time WebSocket & Chat', color: 'text-emerald-400 bg-emerald-500/10' }
-              ].map((item, i) => (
-                <div key={i} className="p-5 bg-white/5 rounded-2xl border border-white/5 hover:border-brand-primary/20 transition-all">
-                  <div className={`w-10 h-10 rounded-xl ${item.color} flex items-center justify-center mb-3`}>
-                    {item.icon}
+            <div className="space-y-4 lg:pr-4">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">1. Event Sources</p>
+              <div className="divide-y divide-white/10">
+                {[
+                  { icon: <Clock size={16} />, title: 'Prayer Engine', desc: 'Local Scheduler (30s Tick)', color: 'text-amber-400' },
+                  { icon: <Share2 size={16} />, title: 'Cloud Sync', desc: 'Firebase FCM Listeners', color: 'text-blue-400' },
+                  { icon: <MessageCircle size={16} />, title: 'Community', desc: 'Real-time WebSocket & Chat', color: 'text-emerald-400' }
+                ].map((item, i) => (
+                  <div key={i} className="py-4 flex items-center gap-3">
+                    <div className={`${item.color} shrink-0`}>{item.icon}</div>
+                    <div>
+                      <h4 className="text-sm font-bold text-white">{item.title}</h4>
+                      <p className="text-[11px] text-slate-400">{item.desc}</p>
+                    </div>
                   </div>
-                  <h4 className="text-sm font-bold text-white mb-1">{item.title}</h4>
-                  <p className="text-[10px] text-slate-400">{item.desc}</p>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
             {/* Column 2: Logic Center */}
-            <div className="space-y-4">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">2. Middleware Logic</p>
-              <div className="p-8 bg-brand-primary/5 border border-brand-primary/20 rounded-[2.5rem] h-full flex flex-col items-center justify-center text-center space-y-6">
-                <div className="w-16 h-16 bg-brand-primary rounded-3xl flex items-center justify-center text-brand-depth shadow-2xl shadow-brand-primary/30">
-                  <Terminal size={32} />
+            <div className="space-y-4 lg:px-6 flex flex-col justify-center">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">2. Middleware Logic</p>
+              <div className="py-6 space-y-4">
+                <div className="w-12 h-12 bg-brand-primary rounded-2xl flex items-center justify-center text-brand-depth">
+                  <Terminal size={24} />
                 </div>
                 <div>
                   <h4 className="text-lg font-black text-white italic uppercase mb-2">Signal Dispatcher</h4>
@@ -724,45 +719,40 @@ VITE_APP_VERSION=2.0.0
                     Validates user preferences, checks "Do Not Disturb" windows during sleep/tahajjud, and selects target interface layer.
                   </p>
                 </div>
-                <div className="w-full h-px bg-white/5" />
-                <div className="flex gap-2">
-                  <span className="px-3 py-1 bg-white/5 rounded-lg text-[9px] font-black text-brand-primary uppercase tracking-wider">Prioritizing</span>
-                  <span className="px-3 py-1 bg-white/5 rounded-lg text-[9px] font-black text-slate-400 uppercase tracking-wider">Halal Filtered</span>
-                </div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-brand-primary pt-2 border-t border-white/10">
+                  Prioritizing · Halal Filtered
+                </p>
               </div>
             </div>
 
             {/* Column 3: Output Channels */}
-            <div className="space-y-4">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">3. Output Layers</p>
-              <div className="p-6 bg-white/5 border border-white/5 rounded-2xl space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center text-brand-primary">
-                    <Bell size={20} />
+            <div className="space-y-4 lg:pl-6">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">3. Output Layers</p>
+              <div className="divide-y divide-white/10">
+                <div className="py-4 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <Bell size={18} className="text-brand-primary" />
+                    <div>
+                      <h4 className="text-xs font-black text-white uppercase tracking-wider">Heads-Up Banner</h4>
+                      <p className="text-[10px] text-slate-400 font-bold uppercase italic">In-App Foreground</p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-black text-white uppercase tracking-wider">Heads-Up Banner</h4>
-                    <p className="text-[9px] text-slate-400 font-bold uppercase italic">In-App Foreground</p>
-                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Smooth non-blocking notification with quick actions.
+                  </p>
                 </div>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Smooth non-blocking notification pill with action buttons.
-                </p>
-              </div>
 
-              <div className="p-6 bg-white/5 border border-white/5 rounded-2xl space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center text-slate-400">
-                    <Smartphone size={20} />
+                <div className="py-4 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <Smartphone size={18} className="text-slate-400" />
+                    <div>
+                      <h4 className="text-xs font-black text-white uppercase tracking-wider">Native Push Alert (FCM)</h4>
+                      <p className="text-[10px] text-slate-400 font-bold uppercase italic">System Lockscreen & Background</p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-black text-white uppercase tracking-wider">Native Push Alert (FCM)</h4>
-                    <p className="text-[9px] text-slate-400 font-bold uppercase italic">System Lockscreen & Background</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="h-9 bg-white/5 rounded-lg flex items-center justify-center text-[9px] font-black text-slate-400 uppercase tracking-widest">Android APK</div>
-                  <div className="h-9 bg-white/5 rounded-lg flex items-center justify-center text-[9px] font-black text-slate-400 uppercase tracking-widest">iOS IPA</div>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                    Android APK · iOS IPA
+                  </p>
                 </div>
               </div>
             </div>
@@ -770,89 +760,83 @@ VITE_APP_VERSION=2.0.0
         </div>
       )}
 
-      {/* 🌟 5. TAB 4: ONE-CLICK BUILD FILES */}
+      {/* 5. TAB 4: ONE-CLICK BUILD FILES */}
       {activeTab === 'export' && (
         <div className="space-y-6">
-          <div className="glass-panel p-6 md:p-8 rounded-[2.5rem] border border-white/10 bg-brand-sidebar/40 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-xl font-black text-white italic uppercase tracking-tight">
-                  One-Click Mobile Compilation Configs
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Ready-to-use production files for Capacitor, Android Studio, and Xcode
-                </p>
-              </div>
-
-              <button
-                onClick={() => {
-                  const blob = new Blob([ENV_MOBILE_SNIPPET], { type: 'text/plain;charset=utf-8' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = '.env.production';
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider hover:scale-105 transition-all cursor-pointer self-start"
-              >
-                <Download size={14} />
-                <span>Download .env.production</span>
-              </button>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+            <div>
+              <h3 className="text-xl font-black text-white italic uppercase tracking-tight">
+                One-Click Mobile Compilation Configs
+              </h3>
+              <p className="text-xs text-slate-400">
+                Ready-to-use production files for Capacitor, Android Studio, and Xcode
+              </p>
             </div>
 
-            {/* Config Panels */}
-            <div className="space-y-6">
-              {/* Capacitor Config */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-cyan-400 font-mono">capacitor.config.json</span>
-                  <button
-                    onClick={() => copyToClipboard(CAPACITOR_CONFIG_SNIPPET, 'cap_conf')}
-                    className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-bold cursor-pointer"
-                  >
-                    {copiedKey === 'cap_conf' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-                    <span>{copiedKey === 'cap_conf' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-                <pre className="p-4 bg-black/50 rounded-2xl text-xs font-mono text-slate-300 overflow-x-auto border border-white/5">
-                  {CAPACITOR_CONFIG_SNIPPET}
-                </pre>
-              </div>
+            <button
+              onClick={() => {
+                const blob = new Blob([ENV_MOBILE_SNIPPET], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = '.env.production';
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider hover:opacity-95 transition-all cursor-pointer self-start"
+            >
+              <Download size={14} />
+              <span>Download .env.production</span>
+            </button>
+          </div>
 
-              {/* Android Manifest */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-400 font-mono">android/app/src/main/AndroidManifest.xml</span>
-                  <button
-                    onClick={() => copyToClipboard(ANDROID_MANIFEST_SNIPPET, 'and_man')}
-                    className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-bold cursor-pointer"
-                  >
-                    {copiedKey === 'and_man' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-                    <span>{copiedKey === 'and_man' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-                <pre className="p-4 bg-black/50 rounded-2xl text-xs font-mono text-slate-300 overflow-x-auto border border-white/5">
-                  {ANDROID_MANIFEST_SNIPPET}
-                </pre>
+          <div className="space-y-6">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-cyan-400 font-mono">capacitor.config.json</span>
+                <button
+                  onClick={() => copyToClipboard(CAPACITOR_CONFIG_SNIPPET, 'cap_conf')}
+                  className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-bold cursor-pointer"
+                >
+                  {copiedKey === 'cap_conf' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                  <span>{copiedKey === 'cap_conf' ? 'Copied' : 'Copy'}</span>
+                </button>
               </div>
+              <pre className="p-4 bg-black/50 rounded-xl text-xs font-mono text-slate-300 overflow-x-auto border border-white/10">
+                {CAPACITOR_CONFIG_SNIPPET}
+              </pre>
+            </div>
 
-              {/* iOS Info.plist */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-purple-400 font-mono">ios/App/App/Info.plist</span>
-                  <button
-                    onClick={() => copyToClipboard(IOS_INFO_PLIST_SNIPPET, 'ios_plist')}
-                    className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-bold cursor-pointer"
-                  >
-                    {copiedKey === 'ios_plist' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-                    <span>{copiedKey === 'ios_plist' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-                <pre className="p-4 bg-black/50 rounded-2xl text-xs font-mono text-slate-300 overflow-x-auto border border-white/5">
-                  {IOS_INFO_PLIST_SNIPPET}
-                </pre>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-400 font-mono">android/app/src/main/AndroidManifest.xml</span>
+                <button
+                  onClick={() => copyToClipboard(ANDROID_MANIFEST_SNIPPET, 'and_man')}
+                  className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-bold cursor-pointer"
+                >
+                  {copiedKey === 'and_man' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                  <span>{copiedKey === 'and_man' ? 'Copied' : 'Copy'}</span>
+                </button>
               </div>
+              <pre className="p-4 bg-black/50 rounded-xl text-xs font-mono text-slate-300 overflow-x-auto border border-white/10">
+                {ANDROID_MANIFEST_SNIPPET}
+              </pre>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-purple-400 font-mono">ios/App/App/Info.plist</span>
+                <button
+                  onClick={() => copyToClipboard(IOS_INFO_PLIST_SNIPPET, 'ios_plist')}
+                  className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-bold cursor-pointer"
+                >
+                  {copiedKey === 'ios_plist' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                  <span>{copiedKey === 'ios_plist' ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+              <pre className="p-4 bg-black/50 rounded-xl text-xs font-mono text-slate-300 overflow-x-auto border border-white/10">
+                {IOS_INFO_PLIST_SNIPPET}
+              </pre>
             </div>
           </div>
         </div>

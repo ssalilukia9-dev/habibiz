@@ -268,21 +268,19 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="relative w-full max-w-xl bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-emerald-500/20 rounded-[2.5rem] shadow-2xl shadow-emerald-950/40 overflow-hidden my-auto"
+          className="relative w-full max-w-xl bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-emerald-500/20 rounded-2xl shadow-2xl shadow-emerald-950/40 overflow-hidden my-auto"
         >
           {/* Top Header */}
           <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-white/10">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-400 via-emerald-400 to-teal-500 p-[2px] shadow-lg">
-                <div className="w-full h-full rounded-[14px] bg-slate-950 flex items-center justify-center text-amber-300">
-                  <Sparkles size={18} />
-                </div>
+              <div className="w-10 h-10 rounded-full border border-emerald-400/40 flex items-center justify-center text-amber-300">
+                <Sparkles size={18} />
               </div>
               <div>
                 <h3 className="text-base font-black text-white flex items-center gap-2">
                   Spiritual Story & Moment
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
-                    24h Noor
+                  <span className="text-emerald-400 text-[10px] font-bold uppercase tracking-wider">
+                    • 24h Noor
                   </span>
                 </h3>
                 <p className="text-xs text-slate-400">Share your real-time spiritual reflection with the Ummah</p>

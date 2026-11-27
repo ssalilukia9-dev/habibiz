@@ -491,7 +491,7 @@ export default function UmmahHubView({
         {loading ? (
           <div className="divide-y divide-white/10 border-y border-white/10">
             {[1, 2, 3, 4, 5, 6].map(i => (
-              <div key={i} className="py-5 h-20 bg-white/[0.02] animate-pulse" />
+              <div key={i} className="py-5 h-20 bg-white/[0.02]" />
             ))}
           </div>
         ) : (

@@ -159,22 +159,22 @@ export default function EditKhatamVideoModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 15 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-2xl bg-gradient-to-b from-[#0a1928] to-[#040c16] border border-amber-500/30 rounded-[2.5rem] shadow-2xl p-6 sm:p-8 space-y-6 text-white my-8 overflow-hidden"
+          className="relative w-full max-w-2xl bg-gradient-to-b from-[#0a1928] to-[#040c16] border border-amber-500/30 rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6 text-white my-8 overflow-hidden"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-white/10 pb-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center font-bold shadow-md">
-                <Video size={22} />
+              <div className="w-10 h-10 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center font-bold">
+                <Video size={20} />
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-black uppercase tracking-wider border border-amber-500/30">
+                  <span className="text-amber-400 text-[10px] font-black uppercase tracking-wider">
                     Admin Video Customizer
                   </span>
                   {isDefaultVideo && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-bold border border-emerald-500/30">
-                      Default Broadcast Card
+                    <span className="text-emerald-400 text-[10px] font-bold">
+                      • Default Broadcast Card
                     </span>
                   )}
                 </div>

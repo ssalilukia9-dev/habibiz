@@ -841,7 +841,7 @@ out center 90;`;
               initial={{ opacity: 0, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.92 }}
-              className="glass-panel max-w-md w-full p-7 rounded-3xl border-white/15 space-y-6 relative overflow-hidden bg-brand-sidebar shadow-2xl"
+              className="max-w-md w-full p-7 rounded-3xl border border-white/15 space-y-6 relative overflow-hidden bg-brand-sidebar shadow-2xl"
             >
               <div className="flex justify-between items-start">
                 <div>

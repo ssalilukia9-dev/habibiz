@@ -190,21 +190,21 @@ export default function IslamicWisdomView({
         )}
       </AnimatePresence>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-8">
-        {/* Header Hero Banner */}
-        <div className="glass-panel p-6 sm:p-8 rounded-[3rem] border-white/10 bg-gradient-to-br from-emerald-600/15 via-brand-depth to-black/85 relative overflow-hidden shadow-2xl">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-[110px] pointer-events-none" />
-          
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-10">
+        {/* Header Editorial Section */}
+        <div className="pb-6 border-b border-white/10 space-y-6">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5">
-                  <GraduationCap size={13} className="text-emerald-400" /> Sacred Ilm Repository
+              <div className="flex items-center gap-2.5 flex-wrap text-[10px] font-black uppercase tracking-widest">
+                <span className="text-emerald-400 flex items-center gap-1.5">
+                  <GraduationCap size={13} /> Sacred Ilm Repository
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-black uppercase tracking-wider">
+                <span className="text-slate-600" aria-hidden="true">·</span>
+                <span className="text-amber-300 tabular-nums">
                   {teachings.length} Curated Teachings
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[9px] font-black uppercase tracking-wider">
+                <span className="text-slate-600" aria-hidden="true">·</span>
+                <span className="text-purple-300 tabular-nums">
                   {readTeachingIds.length} Studied
                 </span>
               </div>
@@ -219,34 +219,30 @@ export default function IslamicWisdomView({
               </p>
             </div>
 
-            {/* Quick Actions & Admin Upload Navigation */}
-            <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-              {onOpenAdmin && (
-                <button
-                  onClick={onOpenAdmin}
-                  className="px-5 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-2xl text-xs transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20 cursor-pointer w-full sm:w-auto justify-center"
-                >
-                  <Shield size={16} />
-                  <span>Admin Upload Teachings</span>
-                </button>
-              )}
-            </div>
+            {onOpenAdmin && (
+              <button
+                onClick={onOpenAdmin}
+                className="px-5 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer w-full sm:w-auto justify-center"
+              >
+                <Shield size={16} />
+                <span>Admin Upload Teachings</span>
+              </button>
+            )}
           </div>
 
           {/* Search & Category Filter Bar */}
-          <div className="mt-8 pt-6 border-t border-white/10 flex flex-col md:flex-row gap-4 items-center justify-between">
-            {/* Category Pills */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 w-full md:w-auto no-scrollbar">
+          <div className="pt-4 border-t border-white/10 flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+            <div className="flex items-center gap-5 overflow-x-auto pb-1 w-full md:w-auto no-scrollbar">
               {categories.map(cat => {
                 const isActive = activeCategory === cat.id;
                 return (
                   <button
                     key={cat.id}
                     onClick={() => setActiveCategory(cat.id)}
-                    className={`px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wider transition-all shrink-0 cursor-pointer ${
+                    className={`pb-2 border-b-2 text-xs font-black uppercase tracking-wider transition-all shrink-0 cursor-pointer whitespace-nowrap ${
                       isActive
-                        ? 'bg-emerald-400 text-slate-950 shadow-md shadow-emerald-400/20'
-                        : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/5'
+                        ? 'border-emerald-400 text-emerald-400'
+                        : 'border-transparent text-slate-400 hover:text-white'
                     }`}
                   >
                     {cat.label}
@@ -255,7 +251,6 @@ export default function IslamicWisdomView({
               })}
             </div>
 
-            {/* In-page Search Bar */}
             <div className="relative w-full md:w-72">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={14} />
               <input
@@ -263,7 +258,7 @@ export default function IslamicWisdomView({
                 placeholder="Search teachings, scholars..."
                 value={internalSearch}
                 onChange={(e) => setInternalSearch(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-2xl pl-9 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition-colors"
+                className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition-colors"
               />
               {internalSearch && (
                 <button
@@ -277,63 +272,57 @@ export default function IslamicWisdomView({
           </div>
         </div>
 
-        {/* Featured Wisdom Spotlight (if available) */}
+        {/* Featured Wisdom Spotlight */}
         {filteredTeachings.some(t => t.featured) && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 px-1">
+          <div className="space-y-4 pb-8 border-b border-white/10">
+            <div className="flex items-center gap-2">
               <Sparkles size={16} className="text-amber-400" />
               <h2 className="text-xs font-black uppercase tracking-widest text-slate-400">Featured Teachings of the Week</h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {filteredTeachings.filter(t => t.featured).slice(0, 2).map((item) => (
-                <motion.div
+                <div
                   key={item.id}
-                  whileHover={{ y: -4 }}
-                  className="glass-panel border-white/10 rounded-[2.5rem] overflow-hidden bg-gradient-to-br from-white/[0.04] to-black/60 shadow-xl flex flex-col group"
+                  className="space-y-4 flex flex-col justify-between group pb-6 border-b border-white/10 md:border-b-0"
                 >
-                  {/* Image with zoom click */}
-                  <div className="relative h-56 w-full overflow-hidden bg-slate-900 cursor-pointer" onClick={() => setSelectedImageModal(item.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800')}>
-                    <img
-                      src={item.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
-                      alt={item.title}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800';
-                      }}
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
-                    
-                    <div className="absolute top-4 left-4 flex items-center gap-2">
-                      <span className="px-3 py-1 rounded-full bg-emerald-500/80 backdrop-blur-md text-slate-950 font-black text-[10px] uppercase tracking-wider shadow-lg">
-                        {item.categoryLabel || item.category}
-                      </span>
-                      <span className="px-2 py-1 rounded-full bg-amber-500/80 backdrop-blur-md text-slate-950 font-black text-[9px] uppercase tracking-wider flex items-center gap-1">
-                        <Sparkles size={10} /> Featured
-                      </span>
+                  {item.imageUrl ? (
+                    <div className="relative h-52 w-full rounded-2xl overflow-hidden bg-slate-900 cursor-pointer" onClick={() => setSelectedImageModal(item.imageUrl)}>
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedImageModal(item.imageUrl);
+                        }}
+                        className="absolute bottom-3 right-3 p-2 rounded-xl bg-black/60 hover:bg-black/90 text-white transition-colors"
+                        title="View Fullscreen Picture"
+                      >
+                        <Maximize2 size={14} />
+                      </button>
                     </div>
+                  ) : null}
 
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedImageModal(item.imageUrl);
-                      }}
-                      className="absolute bottom-4 right-4 p-2 rounded-xl bg-black/60 hover:bg-black/90 text-white backdrop-blur-md transition-colors border border-white/10"
-                      title="View Fullscreen Picture"
-                    >
-                      <Maximize2 size={14} />
-                    </button>
-                  </div>
-
-                  {/* Content Body */}
-                  <div className="p-6 space-y-4 flex-1 flex flex-col justify-between">
-                    <div className="space-y-3">
+                  <div className="space-y-3 flex-1 flex flex-col justify-between">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider">
+                        <span className="text-emerald-400">{item.categoryLabel || item.category}</span>
+                        <span className="text-slate-600" aria-hidden="true">·</span>
+                        <span className="text-amber-400 inline-flex items-center gap-1"><Sparkles size={10} /> Featured</span>
+                      </div>
                       <h3 className="text-lg font-black text-white group-hover:text-emerald-300 transition-colors">
                         {item.title}
                       </h3>
 
                       {item.arabicText && (
-                        <p className="text-right font-serif text-lg font-bold text-amber-200/90 leading-relaxed bg-amber-500/5 p-3 rounded-2xl border border-amber-500/10">
+                        <p className="text-right font-serif text-lg font-bold text-amber-200/90 leading-relaxed py-2 border-y border-amber-500/15">
                           {item.arabicText}
                         </p>
                       )}
@@ -343,7 +332,7 @@ export default function IslamicWisdomView({
                       </p>
                     </div>
 
-                    <div className="pt-4 border-t border-white/5 flex items-center justify-between">
+                    <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
                       <div className="text-[11px] text-slate-400 font-medium">
                         <span>Source: </span>
                         <span className="font-bold text-white">{item.scholarOrSource || 'Sacred Tradition'}</span>
@@ -352,10 +341,10 @@ export default function IslamicWisdomView({
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleLikeTeaching(item.id)}
-                          className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                          className={`p-2 rounded-lg transition-colors cursor-pointer ${
                             likedTeachingIds.includes(item.id)
-                              ? 'bg-rose-500/20 border-rose-500/40 text-rose-400'
-                              : 'bg-white/5 border-white/5 text-slate-400 hover:text-white'
+                              ? 'text-rose-400'
+                              : 'text-slate-400 hover:text-white'
                           }`}
                           title="Love Teaching"
                         >
@@ -363,7 +352,7 @@ export default function IslamicWisdomView({
                         </button>
                         <button
                           onClick={() => handleCopyTeaching(item)}
-                          className="p-2 rounded-xl bg-white/5 border border-white/5 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                          className="p-2 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
                           title="Copy Teaching"
                         >
                           {copiedId === item.id ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
@@ -373,8 +362,8 @@ export default function IslamicWisdomView({
                           disabled={readTeachingIds.includes(item.id)}
                           className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all flex items-center gap-1.5 cursor-pointer ${
                             readTeachingIds.includes(item.id)
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                              : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/20'
+                              ? 'text-emerald-400 border border-emerald-500/30'
+                              : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
                           }`}
                         >
                           {readTeachingIds.includes(item.id) ? (
@@ -392,93 +381,89 @@ export default function IslamicWisdomView({
                       </div>
                     </div>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
           </div>
         )}
 
         {/* All Teachings Grid */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between px-1">
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <BookOpen size={16} className="text-emerald-400" />
-              <h2 className="text-xs font-black uppercase tracking-widest text-slate-400">
+              <h2 className="text-xs font-black uppercase tracking-widest text-slate-400 tabular-nums">
                 Wisdom & Teachings Gallery ({filteredTeachings.length})
               </h2>
             </div>
             <span className="text-xs text-slate-500 font-mono">
-              Click any photo to enlarge
+              Tap photo to enlarge
             </span>
           </div>
 
           {filteredTeachings.length === 0 ? (
-            <div className="glass-panel border-white/10 rounded-[2.5rem] p-12 text-center space-y-4">
+            <div className="py-12 border-y border-white/10 text-center space-y-4">
               <GraduationCap size={40} className="text-slate-500 mx-auto" />
               <h3 className="text-base font-black text-white">No teachings found</h3>
               <p className="text-xs text-slate-400">Try adjusting your search terms or filter category.</p>
               {onOpenAdmin && (
                 <button
                   onClick={onOpenAdmin}
-                  className="px-5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-all"
+                  className="px-5 py-2 rounded-xl border border-white/15 hover:bg-white/5 text-white text-xs font-bold transition-all"
                 >
                   Upload First Teaching via Admin Hub
                 </button>
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-8">
               {filteredTeachings.map((item) => {
                 const isRead = readTeachingIds.includes(item.id);
                 const isLiked = likedTeachingIds.includes(item.id);
 
                 return (
-                  <motion.div
+                  <div
                     key={item.id}
-                    layout
-                    whileHover={{ y: -4 }}
-                    className="glass-panel border-white/10 rounded-[2.2rem] overflow-hidden bg-slate-900/60 shadow-xl flex flex-col justify-between group"
+                    className="pb-6 border-b border-white/10 flex flex-col justify-between group space-y-4"
                   >
-                    {/* Picture area */}
-                    <div 
-                      className="relative h-48 w-full overflow-hidden bg-slate-950 cursor-pointer"
-                      onClick={() => setSelectedImageModal(item.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800')}
-                    >
-                      <img
-                        src={item.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
-                        alt={item.title}
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800';
-                        }}
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
-                      
-                      <span className="absolute top-3.5 left-3.5 px-2.5 py-0.5 rounded-full bg-slate-900/80 backdrop-blur-md border border-white/10 text-emerald-300 text-[10px] font-black uppercase tracking-wider">
-                        {item.categoryLabel || item.category}
-                      </span>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedImageModal(item.imageUrl);
-                        }}
-                        className="absolute bottom-3 right-3 p-1.5 rounded-lg bg-black/60 hover:bg-black/90 text-white backdrop-blur-md transition-colors border border-white/10"
-                        title="View Fullscreen"
+                    {item.imageUrl && (
+                      <div 
+                        className="relative h-44 w-full rounded-2xl overflow-hidden bg-slate-950 cursor-pointer"
+                        onClick={() => setSelectedImageModal(item.imageUrl)}
                       >
-                        <Maximize2 size={13} />
-                      </button>
-                    </div>
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedImageModal(item.imageUrl);
+                          }}
+                          className="absolute bottom-3 right-3 p-1.5 rounded-lg bg-black/60 hover:bg-black/90 text-white transition-colors"
+                          title="View Fullscreen"
+                        >
+                          <Maximize2 size={13} />
+                        </button>
+                      </div>
+                    )}
 
-                    {/* Content area */}
-                    <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                    <div className="space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-2">
+                        <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider block">
+                          {item.categoryLabel || item.category}
+                        </span>
                         <h3 className="font-black text-white text-sm group-hover:text-emerald-300 transition-colors line-clamp-2">
                           {item.title}
                         </h3>
 
                         {item.arabicText && (
-                          <p className="text-right font-serif text-sm font-bold text-amber-200/90 leading-relaxed bg-amber-500/5 p-2 rounded-xl border border-amber-500/10 line-clamp-2">
+                          <p className="text-right font-serif text-sm font-bold text-amber-200/90 leading-relaxed py-2 border-y border-amber-500/15 line-clamp-2">
                             {item.arabicText}
                           </p>
                         )}
@@ -488,19 +473,18 @@ export default function IslamicWisdomView({
                         </p>
                       </div>
 
-                      {/* Footer */}
-                      <div className="pt-3.5 border-t border-white/5 flex items-center justify-between">
-                        <span className="text-[10px] text-slate-400 font-bold truncate max-w-[120px]">
+                      <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-slate-400 font-bold truncate max-w-[140px]">
                           {item.scholarOrSource || 'Sacred Tradition'}
                         </span>
 
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => handleLikeTeaching(item.id)}
-                            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                               isLiked
-                                ? 'bg-rose-500/20 border-rose-500/40 text-rose-400'
-                                : 'bg-white/5 border-white/5 text-slate-400 hover:text-white'
+                                ? 'text-rose-400'
+                                : 'text-slate-400 hover:text-white'
                             }`}
                             title="Love Teaching"
                           >
@@ -509,7 +493,7 @@ export default function IslamicWisdomView({
                           
                           <button
                             onClick={() => handleCopyTeaching(item)}
-                            className="p-1.5 rounded-lg bg-white/5 border border-white/5 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
                             title="Copy Teaching"
                           >
                             {copiedId === item.id ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
@@ -520,8 +504,8 @@ export default function IslamicWisdomView({
                             disabled={isRead}
                             className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all flex items-center gap-1 cursor-pointer ${
                               isRead
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
-                                : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm'
+                                ? 'text-emerald-400 border border-emerald-500/20'
+                                : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
                             }`}
                           >
                             {isRead ? (
@@ -539,7 +523,7 @@ export default function IslamicWisdomView({
                         </div>
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 );
               })}
             </div>

@@ -362,18 +362,15 @@ export default function NearbyMosquesMap() {
   return (
     <div className="space-y-6">
       {/* Header Bar with Live GPS Button */}
-      <div className="p-6 md:p-8 rounded-[2.5rem] bg-brand-sidebar/80 border border-white/10 shadow-2xl backdrop-blur-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-emerald-400">
-              Live Real-Time Mosque Navigator
-            </span>
-          </div>
-          <h2 className="text-2xl md:text-4xl font-black text-white italic tracking-tight">
+      <div className="pb-6 border-b border-white/10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div className="space-y-1.5">
+          <span className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-400 block">
+            Live Real-Time Mosque Navigator
+          </span>
+          <h2 className="text-2xl md:text-4xl font-black text-white tracking-tight">
             Sanctuaries Near You
           </h2>
-          <p className="text-xs text-slate-300 max-w-xl font-medium">
+          <p className="text-xs text-slate-400 max-w-xl font-medium">
             {liveLocationStatus}
           </p>
         </div>
@@ -382,7 +379,7 @@ export default function NearbyMosquesMap() {
           <button
             onClick={detectLiveLocation}
             disabled={loadingLocation}
-            className="flex-1 lg:flex-none px-6 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2.5 shadow-xl shadow-emerald-500/20 hover:scale-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+            className="flex-1 lg:flex-none px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
           >
             {loadingLocation ? (
               <>
@@ -397,15 +394,15 @@ export default function NearbyMosquesMap() {
             )}
           </button>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
             {Object.keys(POPULAR_CITY_PRESETS).map((city) => (
               <button
                 key={city}
                 onClick={() => handleCitySelect(city)}
-                className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${
+                className={`px-3 py-1.5 text-[11px] font-black uppercase tracking-wider transition-all whitespace-nowrap border-b-2 cursor-pointer ${
                   selectedCity === city && !userLocation
-                    ? 'bg-brand-primary text-brand-depth'
-                    : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10'
+                    ? 'border-brand-primary text-brand-primary'
+                    : 'border-transparent text-slate-400 hover:text-white'
                 }`}
               >
                 {city.split('&')[0]}
@@ -455,7 +452,7 @@ export default function NearbyMosquesMap() {
       {/* Main Grid: Interactive Map + Synchronized Mosque Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Leaflet Interactive Map */}
-        <div className="lg:col-span-7 h-[420px] md:h-[540px] rounded-[3rem] overflow-hidden border border-white/10 shadow-2xl relative">
+        <div className="lg:col-span-7 h-[420px] md:h-[540px] rounded-2xl overflow-hidden border border-white/10 relative">
           <MapContainer
             center={mapCenter}
             zoom={zoomLevel}
@@ -540,69 +537,55 @@ export default function NearbyMosquesMap() {
           </div>
         </div>
 
-        {/* Right: Mosque Cards & Navigation Drawer */}
-        <div className="lg:col-span-5 space-y-4 max-h-[540px] overflow-y-auto no-scrollbar pr-1">
+        {/* Right: Mosque Details & Navigation List */}
+        <div className="lg:col-span-5 space-y-6 max-h-[540px] overflow-y-auto no-scrollbar pr-1">
           {selectedMosque && (
-            <div className="p-6 rounded-3xl bg-gradient-to-br from-brand-primary/20 via-brand-sidebar to-brand-depth border border-brand-primary/40 shadow-xl space-y-4">
+            <div className="pb-6 border-b border-white/10 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-brand-primary">Selected Destination</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-brand-primary">Selected Destination</span>
                   <h3 className="text-xl font-black text-white leading-tight">{selectedMosque.name}</h3>
                   <p className="text-xs text-slate-300">{selectedMosque.address}</p>
                 </div>
-                <div className="w-10 h-10 rounded-2xl bg-brand-primary text-brand-depth flex items-center justify-center font-bold text-lg shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-brand-primary/15 text-brand-primary flex items-center justify-center font-bold text-lg shrink-0">
                   🕌
                 </div>
               </div>
 
               {/* Transit Estimates */}
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <div className="p-3 rounded-2xl bg-black/40 border border-white/5 flex items-center gap-3">
+              <div className="grid grid-cols-2 gap-4 py-2 border-y border-white/10">
+                <div className="flex items-center gap-3">
                   <Footprints size={18} className="text-emerald-400" />
                   <div>
                     <p className="text-[9px] font-black text-slate-400 uppercase">Walking</p>
-                    <p className="text-sm font-black text-white">~{selectedMosque.walkingMinutes || 8} mins</p>
+                    <p className="text-sm font-black text-white tabular-nums">~{selectedMosque.walkingMinutes || 8} mins</p>
                   </div>
                 </div>
-                <div className="p-3 rounded-2xl bg-black/40 border border-white/5 flex items-center gap-3">
+                <div className="flex items-center gap-3 border-l border-white/10 pl-4">
                   <Car size={18} className="text-amber-400" />
                   <div>
                     <p className="text-[9px] font-black text-slate-400 uppercase">Driving</p>
-                    <p className="text-sm font-black text-white">~{selectedMosque.drivingMinutes || 3} mins</p>
+                    <p className="text-sm font-black text-white tabular-nums">~{selectedMosque.drivingMinutes || 3} mins</p>
                   </div>
                 </div>
               </div>
 
-              {/* Facilities tags */}
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {selectedMosque.hasJumuah && (
-                  <span className="text-[9px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    Jumu'ah Held
-                  </span>
-                )}
-                {selectedMosque.hasWomensSection && (
-                  <span className="text-[9px] font-bold px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                    Women's Musallah
-                  </span>
-                )}
-                {selectedMosque.hasWudu && (
-                  <span className="text-[9px] font-bold px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                    Wudu Area
-                  </span>
-                )}
-                {selectedMosque.hasWheelchair && (
-                  <span className="text-[9px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                    Wheelchair Access
-                  </span>
-                )}
-              </div>
+              {/* Facilities summary */}
+              <p className="text-[11px] font-semibold text-slate-300">
+                {[
+                  selectedMosque.hasJumuah && "Jumu'ah Held",
+                  selectedMosque.hasWomensSection && "Women's Musallah",
+                  selectedMosque.hasWudu && 'Wudu Area',
+                  selectedMosque.hasWheelchair && 'Wheelchair Access'
+                ].filter(Boolean).join('  •  ')}
+              </p>
 
               {/* Direct Navigation Action */}
               <a
                 href={`https://www.google.com/maps/dir/?api=1&destination=${selectedMosque.lat},${selectedMosque.lng}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-3.5 bg-brand-primary hover:bg-brand-primary/90 text-brand-depth font-black rounded-2xl flex items-center justify-center gap-2 text-xs uppercase tracking-widest shadow-xl shadow-brand-primary/20 hover:scale-102 active:scale-98 transition-all cursor-pointer"
+                className="w-full py-3 bg-brand-primary hover:bg-brand-primary/90 text-brand-depth font-black rounded-xl flex items-center justify-center gap-2 text-xs uppercase tracking-widest active:scale-98 transition-all cursor-pointer"
               >
                 <Navigation size={14} className="fill-current" />
                 Launch Live Turn-by-Turn Route
@@ -611,7 +594,7 @@ export default function NearbyMosquesMap() {
           )}
 
           {/* List of remaining mosques */}
-          <div className="space-y-2.5">
+          <div className="divide-y divide-white/10">
             {filteredMosques.map((m) => {
               const isSelected = selectedMosque?.id === m.id;
               return (
@@ -622,26 +605,26 @@ export default function NearbyMosquesMap() {
                     setMapCenter([m.lat, m.lng]);
                     setZoomLevel(15);
                   }}
-                  className={`w-full p-4 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                  className={`w-full py-3.5 px-2 text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
                     isSelected
-                      ? 'bg-brand-sidebar border-brand-primary/50 shadow-lg'
-                      : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-white/10'
+                      ? 'text-brand-primary bg-brand-primary/5 rounded-xl'
+                      : 'hover:bg-white/[0.03]'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-base ${
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold text-base shrink-0 ${
                       isSelected ? 'bg-brand-primary text-brand-depth' : 'bg-white/5 text-slate-400'
                     }`}>
                       🕌
                     </div>
-                    <div>
-                      <h4 className="text-xs font-black text-white">{m.name}</h4>
-                      <p className="text-[10px] text-slate-400 font-medium">{m.address}</p>
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-black text-white truncate">{m.name}</h4>
+                      <p className="text-[10px] text-slate-400 font-medium truncate">{m.address}</p>
                     </div>
                   </div>
 
                   {m.distanceKm !== undefined && (
-                    <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-lg border border-amber-400/20 shrink-0">
+                    <span className="text-[11px] font-mono font-bold text-amber-400 shrink-0 tabular-nums">
                       {m.distanceKm} km
                     </span>
                   )}

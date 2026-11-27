@@ -1314,7 +1314,7 @@ export default function MarketView({
                         : 'bg-gradient-to-r from-amber-400 to-orange-500 text-black shadow-amber-500/20'
                     }`}
                   >
-                    <Download size={20} className="animate-bounce" />
+                    <Download size={20} />
                     <span>
                       {isUnlocked
                         ? `Download File Now (${activeProduct.downloadFormat || 'PDF'} • ${activeProduct.downloadSize || 'Direct'})`
@@ -1763,7 +1763,7 @@ export default function MarketView({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 whileHover={{ y: -3 }}
-                className="group glass-panel rounded-2xl border border-white/10 hover:border-amber-400/35 overflow-hidden flex flex-col h-full bg-slate-900/75 cursor-pointer shadow-lg relative transition-colors"
+                className="group rounded-2xl border border-white/10 hover:border-amber-400/35 overflow-hidden flex flex-col h-full bg-slate-900/75 cursor-pointer shadow-lg relative transition-colors"
                 onClick={() => navigate(`/market/${p.id}`)}
               >
                 {/* Compact Image Cover */}
@@ -1980,7 +1980,7 @@ export default function MarketView({
                initial={{ opacity: 0, scale: 0.95, y: 20 }}
                animate={{ opacity: 1, scale: 1, y: 0 }}
                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-               className="relative w-full max-w-xl bg-slate-950 border border-amber-500/30 rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+               className="relative w-full max-w-xl bg-slate-950 border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
              >
                 {/* Modal Header */}
                 <div className="p-6 md:p-7 border-b border-white/10 flex items-center justify-between bg-black/40 shrink-0">
@@ -2371,7 +2371,7 @@ export default function MarketView({
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-xl bg-slate-950 border border-amber-500/40 rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+              className="relative w-full max-w-xl bg-slate-950 border border-amber-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
             >
               {/* Modal Header */}
               <div className="p-6 border-b border-white/10 flex items-center justify-between bg-black/40 shrink-0">

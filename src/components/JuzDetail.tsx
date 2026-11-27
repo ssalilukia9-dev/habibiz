@@ -477,7 +477,7 @@ export default function JuzDetail({
                     </button>
                     <button 
                       onClick={() => downloadSingleAyah(ayah)} 
-                      className={`p-2 ${ayah.audioBlob ? 'text-emerald-500' : downloadingAyah === ayah.number ? 'text-brand-primary animate-pulse' : 'text-slate-500 hover:text-brand-primary'}`}
+                      className={`p-2 ${ayah.audioBlob ? 'text-emerald-500' : downloadingAyah === ayah.number ? 'text-brand-primary' : 'text-slate-500 hover:text-brand-primary'}`}
                     >
                       {downloadingAyah === ayah.number ? <span className="text-[8px]">{downloadingAyahProgress}%</span> : ayah.audioBlob ? <Check size={16} /> : <Download size={16} />}
                     </button>

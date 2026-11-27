@@ -65,7 +65,7 @@ function ProfileImage({ src, name, size = 'lg', isEditing = false }: ProfileImag
   const [loading, setLoading] = useState(true);
   const initials = name?.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) || 'U';
 
-  const sizeClasses = size === 'lg' ? 'w-32 h-32 md:w-40 md:h-40 rounded-[2.5rem]' : 'w-10 h-10 rounded-xl';
+  const sizeClasses = size === 'lg' ? 'w-32 h-32 md:w-40 md:h-40 rounded-full' : 'w-10 h-10 rounded-full';
 
   return (
     <div className={`relative ${sizeClasses} overflow-hidden border-4 border-brand-primary/20 shadow-2xl shadow-brand-primary/20 bg-brand-sidebar group`}>
@@ -1392,7 +1392,7 @@ export default function ProfileView({
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm p-4 md:p-8"
           >
-            <div className="bg-brand-sidebar w-full max-w-2xl rounded-[3rem] overflow-hidden flex flex-col h-[80vh] border border-white/10">
+            <div className="bg-brand-sidebar w-full max-w-2xl rounded-3xl overflow-hidden flex flex-col h-[80vh] border border-white/10">
               <div className="p-6 border-b border-white/5 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                    <div className="w-8 h-8 bg-brand-primary/20 rounded-lg flex items-center justify-center text-brand-primary">

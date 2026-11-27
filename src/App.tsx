@@ -2977,7 +2977,9 @@ export default function App() {
                     } />
                     <Route path="/ummah" element={
                       (isPremium || !trialExpired) ? (
-                        <UmmahHubView searchQuery={searchQuery} setSearchQuery={setSearchQuery} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} />
+                        <div id="tour-ummah-container">
+                          <UmmahHubView searchQuery={searchQuery} setSearchQuery={setSearchQuery} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} />
+                        </div>
                       ) : (
                         <TrialExpiredPaywallModal
                           currentUser={currentUser}

@@ -268,17 +268,17 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
   }, []);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300 pb-20 max-w-7xl mx-auto">
+    <div className="space-y-10 animate-in fade-in duration-300 pb-20 max-w-7xl mx-auto">
       
-      {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-r from-brand-sidebar via-brand-primary/15 to-brand-sidebar border border-brand-primary/20 p-6 md:p-10 shadow-2xl">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
+      {/* Open Editorial Header */}
+      <div className="border-b border-white/10 pb-8 space-y-8">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-brand-primary text-xs font-black uppercase tracking-[0.25em]">
               <CalendarIcon size={16} />
-              <span>Sacred Islamic Lunar Calendar • التقويم الهجري</span>
+              <span>Sacred Islamic Lunar Calendar · التقويم الهجري</span>
             </div>
-            <h2 className="text-3xl md:text-5xl font-black text-white italic tracking-tight">
+            <h2 className="text-3xl md:text-5xl font-black text-white italic tracking-tight tabular-nums">
               {currentHijriMonthName} {currentHijriYear} AH
             </h2>
             <p className="text-xs md:text-sm text-slate-300 font-light max-w-2xl">
@@ -286,11 +286,10 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
             </p>
           </div>
 
-          {/* Quick Action Buttons */}
           <div className="flex items-center gap-3">
             <button
               onClick={resetToToday}
-              className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/10 text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+              className="min-h-[42px] px-4 py-2 text-white hover:text-brand-primary border-b border-white/20 text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
             >
               <RefreshCw size={14} />
               <span>Jump to Today</span>
@@ -298,9 +297,9 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
           </div>
         </div>
 
-        {/* Live Moon Phase Card */}
-        <div className="mt-8 pt-6 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-4 rounded-2xl bg-black/40 border border-white/5 flex items-center gap-4">
+        {/* Open Hairline-Divided Moon Phase & Date Strip */}
+        <div className="pt-6 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:divide-x sm:divide-white/10 tabular-nums">
+          <div className="flex items-center gap-4 sm:pr-4">
             <span className="text-3xl">{moonPhase.iconEmoji}</span>
             <div>
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Current Moon Phase</p>
@@ -309,10 +308,8 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-black/40 border border-white/5 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-orange-500/10 text-orange-400 flex items-center justify-center font-black">
-              <Flame size={20} />
-            </div>
+          <div className="flex items-center gap-4 sm:px-4">
+            <Flame size={22} className="text-orange-400 shrink-0" />
             <div>
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Next White Days Fast</p>
               <p className="text-sm font-bold text-white">13th, 14th & 15th {currentHijriMonthName}</p>
@@ -320,10 +317,8 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-black/40 border border-white/5 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center font-black">
-              <Sparkles size={20} />
-            </div>
+          <div className="flex items-center gap-4 sm:pl-4">
+            <Sparkles size={22} className="text-purple-400 shrink-0" />
             <div>
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Today's Corresponding Date</p>
               <p className="text-sm font-bold text-white font-mono">{moment().format('dddd, D MMMM YYYY')}</p>
@@ -334,22 +329,20 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
       </div>
 
       {/* Main Calendar View Grid & Side Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 border-b border-white/10 pb-10">
         
-        {/* Left 8 Cols: Interactive Hijri Month Calendar Grid */}
-        <div className="lg:col-span-8 glass-panel p-6 md:p-8 rounded-[2.5rem] border-white/5 space-y-6">
-          
-          {/* Calendar Month Navigation Header */}
+        {/* Left 8 Cols: Open Hijri Month Calendar Grid */}
+        <div className="lg:col-span-8 space-y-6">
           <div className="flex items-center justify-between">
             <button
               onClick={prevHijriMonth}
-              className="p-3 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+              className="min-h-[40px] px-3 py-2 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
             >
               <ChevronLeft size={16} />
               <span>Previous</span>
             </button>
 
-            <div className="text-center">
+            <div className="text-center tabular-nums">
               <h3 className="text-2xl font-black text-white uppercase tracking-tight">
                 {currentHijriMonthName} {currentHijriYear}
               </h3>
@@ -360,7 +353,7 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
 
             <button
               onClick={nextHijriMonth}
-              className="p-3 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+              className="min-h-[40px] px-3 py-2 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
             >
               <span>Next</span>
               <ChevronRight size={16} />
@@ -368,10 +361,10 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
           </div>
 
           {/* Weekday Labels */}
-          <div className="grid grid-cols-7 gap-2 text-center">
+          <div className="grid grid-cols-7 gap-2 text-center border-b border-white/10 pb-2">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
-              <div key={d} className={`text-[11px] font-black uppercase tracking-wider py-2 rounded-xl ${
-                i === 5 ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400'
+              <div key={d} className={`text-[11px] font-black uppercase tracking-wider py-1 ${
+                i === 5 ? 'text-emerald-400' : 'text-slate-400'
               }`}>
                 {d}
               </div>
@@ -379,34 +372,30 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
           </div>
 
           {/* Day Cells Grid */}
-          <div className="grid grid-cols-7 gap-2">
-            {/* Empty padding cells */}
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
             {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-              <div key={`empty-${i}`} className="min-h-[72px] md:min-h-[84px] rounded-2xl bg-white/[0.01] border border-transparent" />
+              <div key={`empty-${i}`} className="min-h-[70px] md:min-h-[82px]" />
             ))}
 
-            {/* Actual Days */}
             {calendarDays.map((dayItem) => {
               const isSelected = selectedDayObj?.hijriDay === dayItem.hijriDay;
               return (
-                <motion.div
+                <button
+                  type="button"
                   key={dayItem.hijriDay}
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
                   onClick={() => setSelectedDayObj(dayItem)}
-                  className={`min-h-[76px] md:min-h-[92px] p-2 md:p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between relative overflow-hidden ${
+                  className={`min-h-[74px] md:min-h-[88px] p-2 md:p-2.5 text-left border-b transition-all cursor-pointer flex flex-col justify-between ${
                     dayItem.isToday
-                      ? 'bg-gradient-to-br from-amber-500/20 via-brand-primary/20 to-brand-sidebar border-amber-400/80 shadow-lg shadow-amber-500/20'
+                      ? 'border-b-2 border-amber-400 bg-amber-400/10'
                       : isSelected
-                      ? 'bg-brand-primary/30 border-brand-primary shadow-md'
+                      ? 'border-b-2 border-brand-primary bg-brand-primary/15'
                       : dayItem.event
-                      ? 'bg-purple-500/10 border-purple-500/30 hover:border-purple-500/60'
-                      : 'bg-white/[0.02] border-white/5 hover:bg-white/5 hover:border-white/15'
+                      ? 'border-purple-400/50 bg-purple-500/[0.06]'
+                      : 'border-white/10 hover:bg-white/[0.04]'
                   }`}
                 >
-                  {/* Top Bar inside cell: Hijri number and badges */}
-                  <div className="flex items-center justify-between">
-                    <span className={`text-base md:text-xl font-black ${
+                  <div className="flex items-center justify-between w-full tabular-nums">
+                    <span className={`text-base md:text-lg font-black ${
                       dayItem.isToday ? 'text-amber-300' : 'text-white'
                     }`}>
                       {dayItem.hijriDay}
@@ -422,26 +411,25 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
                     </div>
                   </div>
 
-                  {/* Bottom Bar: Gregorian date & event tag */}
-                  <div className="space-y-0.5">
+                  <div className="space-y-0.5 w-full">
                     {dayItem.event && (
                       <p className="text-[8px] md:text-[9px] font-bold text-amber-300 line-clamp-1 leading-tight">
                         ★ {dayItem.event.title}
                       </p>
                     )}
-                    <p className="text-[9px] md:text-[10px] font-mono text-slate-400">
+                    <p className="text-[9px] md:text-[10px] font-mono text-slate-400 tabular-nums">
                       {dayItem.gregFormatted}
                     </p>
                   </div>
-                </motion.div>
+                </button>
               );
             })}
           </div>
 
           {/* Legend */}
-          <div className="flex flex-wrap items-center justify-center gap-6 pt-4 border-t border-white/5 text-[11px] text-slate-400">
+          <div className="flex flex-wrap items-center justify-center gap-6 pt-4 border-t border-white/10 text-[11px] text-slate-400">
             <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-amber-400 border border-amber-300" />
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
               <span>Today's Date</span>
             </div>
             <div className="flex items-center gap-2">
@@ -457,22 +445,20 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
               <span>Islamic Event</span>
             </div>
           </div>
-
         </div>
 
-        {/* Right 4 Cols: Selected Day Inspector & Upcoming Holy Events */}
-        <div className="lg:col-span-4 space-y-6">
+        {/* Right 4 Cols: Selected Day Inspector & Date Converter */}
+        <div className="lg:col-span-4 space-y-8 lg:border-l lg:border-white/10 lg:pl-8">
           
-          {/* Selected Day Card */}
-          <div className="glass-panel p-6 rounded-[2.5rem] border-white/5 space-y-4">
+          <div className="space-y-4 border-b border-white/10 pb-6">
             <h4 className="text-xs font-black text-brand-primary uppercase tracking-widest flex items-center gap-2">
               <Sparkles size={14} />
               <span>Day Inspection</span>
             </h4>
 
             {selectedDayObj ? (
-              <div className="space-y-3">
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
+              <div className="space-y-4">
+                <div className="space-y-1 tabular-nums">
                   <p className="text-2xl font-black text-white">
                     {selectedDayObj.hijriDay} {HIJRI_MONTH_NAMES[selectedDayObj.hijriMonth - 1]} {selectedDayObj.hijriYear} AH
                   </p>
@@ -482,7 +468,7 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
                 </div>
 
                 {selectedDayObj.event && (
-                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-1.5">
+                  <div className="pt-3 border-t border-white/10 space-y-1.5">
                     <p className="text-xs font-black text-amber-300 uppercase tracking-wide">
                       ★ {selectedDayObj.event.title}
                     </p>
@@ -496,51 +482,50 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
                 )}
 
                 {selectedDayObj.isWhiteDay && (
-                  <div className="p-3 rounded-xl bg-orange-500/10 border border-orange-500/20 text-orange-300 text-xs font-bold">
-                    🌕 White Day Fast: Sins wiped as if fasting a whole year!
-                  </div>
+                  <p className="text-orange-300 text-xs font-bold pt-2 border-t border-white/10">
+                    White Day Fast: Fasting the 13th, 14th & 15th carries the reward of fasting a lifetime.
+                  </p>
                 )}
 
                 {selectedDayObj.isMondayOrThursday && (
-                  <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs font-bold">
-                    🕊️ Sunnah Fast Day: Deeds presented to Allah on Mondays and Thursdays.
-                  </div>
+                  <p className="text-blue-300 text-xs font-bold pt-2 border-t border-white/10">
+                    Sunnah Fast Day: Deeds are presented to Allah on Mondays and Thursdays.
+                  </p>
                 )}
               </div>
             ) : (
-              <div className="p-6 text-center text-slate-400 text-xs space-y-2">
-                <CalendarIcon size={24} className="mx-auto text-slate-500 mb-2" />
+              <div className="py-4 text-slate-400 text-xs space-y-2">
                 <p>Tap any day on the calendar grid to inspect holy events, fasting recommendations, and details.</p>
               </div>
             )}
           </div>
 
           {/* Quick Date Converter */}
-          <div className="glass-panel p-6 rounded-[2.5rem] border-white/5 space-y-4">
+          <div className="space-y-4">
             <h4 className="text-xs font-black text-brand-primary uppercase tracking-widest flex items-center gap-2">
               <Clock size={14} />
               <span>Date Converter</span>
             </h4>
 
-            <div className="space-y-2">
-              <label className="text-[10px] font-bold text-slate-400 uppercase">Select Gregorian Date</label>
+            <div className="space-y-3">
+              <label className="text-[10px] font-bold text-slate-400 uppercase block">Select Gregorian Date</label>
               <div className="flex gap-2">
                 <input
                   type="date"
                   value={gregInput}
                   onChange={(e) => setGregInput(e.target.value)}
-                  className="flex-1 p-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
+                  className="flex-1 py-2 border-b border-white/15 bg-transparent text-white text-xs outline-none focus:border-brand-primary"
                 />
                 <button
                   onClick={handleConvertGregToHijri}
-                  className="px-4 py-2.5 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
+                  className="px-4 py-2 bg-brand-primary hover:brightness-110 text-brand-depth rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
                 >
                   Convert
                 </button>
               </div>
 
               {hijriConvertedOutput && (
-                <div className="mt-2 p-3 rounded-xl bg-white/5 border border-white/10">
+                <div className="pt-2 border-t border-white/10">
                   <p className="text-xs font-mono font-bold text-emerald-400">{hijriConvertedOutput}</p>
                 </div>
               )}
@@ -552,42 +537,40 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
       </div>
 
       {/* Major Islamic Events Timeline Across the Year */}
-      <div className="glass-panel p-6 md:p-8 rounded-[2.5rem] border-white/5 space-y-6">
-        <div className="flex items-center justify-between">
+      <div className="space-y-6">
+        <div className="flex items-baseline justify-between border-b border-white/10 pb-4">
           <div>
             <h3 className="text-xl font-black text-white italic">Major Islamic Holy Events Timeline</h3>
             <p className="text-xs text-slate-400 mt-0.5">Annual sacred occasions across the 12 Hijri months.</p>
           </div>
-          <span className="text-xs font-bold text-brand-primary bg-brand-primary/10 px-3 py-1.5 rounded-full border border-brand-primary/20">
+          <span className="text-xs font-bold text-brand-primary font-mono tabular-nums">
             1447–1448 AH
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8">
           {ISLAMIC_EVENTS.map((ev, idx) => (
             <div 
               key={idx}
-              className="p-5 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-brand-primary/30 transition-all space-y-3 flex flex-col justify-between"
+              className="py-6 border-b border-white/10 space-y-2.5 flex flex-col justify-between"
             >
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-1 rounded-lg bg-white/5 text-[10px] font-mono font-bold text-slate-300">
+                <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider tabular-nums">
+                  <span className="font-mono text-slate-300">
                     {ev.hijriDay} {ev.monthName}
                   </span>
                   {ev.isMajor && (
-                    <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[9px] font-black uppercase tracking-wider">
-                      Major
-                    </span>
+                    <span className="text-amber-300">Major</span>
                   )}
                 </div>
 
-                <h4 className="text-sm font-black text-white">{ev.title}</h4>
+                <h4 className="text-base font-black text-white">{ev.title}</h4>
                 <p className="arabic-text text-base text-brand-primary">{ev.arabicTitle}</p>
                 <p className="text-xs text-slate-300 leading-relaxed font-light">{ev.description}</p>
               </div>
 
-              <div className="pt-2 border-t border-white/5">
-                <p className="text-[10px] text-emerald-400 font-medium">💡 {ev.virtue}</p>
+              <div className="pt-2">
+                <p className="text-[11px] text-emerald-400 font-medium">{ev.virtue}</p>
               </div>
             </div>
           ))}

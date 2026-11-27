@@ -752,14 +752,14 @@ export default function WalkthroughTour({
           >
             {/* Top Tag / Focus Beacon */}
             <div className="absolute -top-3.5 left-4 px-2.5 py-0.5 rounded-full bg-black/90 border border-brand-primary/80 flex items-center gap-1.5 shadow-xl">
-              <span className="w-2 h-2 rounded-full bg-brand-primary animate-ping" />
+              <span className="w-2 h-2 rounded-full bg-brand-primary" />
               <span className="text-[9px] font-black uppercase tracking-wider text-brand-primary">
                 Active Focus
               </span>
             </div>
 
             {/* Corner Accent Sparkle */}
-            <div className="absolute -top-2.5 -right-2.5 w-6 h-6 bg-brand-primary rounded-full flex items-center justify-center text-brand-depth shadow-lg animate-bounce">
+            <div className="absolute -top-2.5 -right-2.5 w-6 h-6 bg-brand-primary rounded-full flex items-center justify-center text-brand-depth shadow-lg">
               <Sparkles size={13} />
             </div>
 
@@ -812,7 +812,7 @@ export default function WalkthroughTour({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: isMobile ? 8 : (showAbove ? -15 : 15), scale: 0.96 }}
             transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className={`pointer-events-auto w-[92vw] sm:w-full max-w-lg bg-gradient-to-b from-[#191428] via-[#0f111a] to-black border-2 border-brand-primary/40 rounded-[1.75rem] sm:rounded-[2.5rem] p-4 sm:p-6 md:p-8 shadow-[0_0_60px_rgba(0,0,0,0.95)] backdrop-blur-2xl flex flex-col justify-between max-h-[85dvh] sm:max-h-[82vh] overflow-hidden ${
+            className={`pointer-events-auto w-[92vw] sm:w-full max-w-lg bg-gradient-to-b from-[#191428] via-[#0f111a] to-black border-2 border-brand-primary/40 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-[0_0_60px_rgba(0,0,0,0.95)] backdrop-blur-2xl flex flex-col justify-between max-h-[85dvh] sm:max-h-[82vh] overflow-hidden ${
               targetRect && !isMobile
                 ? showAbove ? 'mb-auto mt-20' : 'mt-auto mb-20'
                 : ''

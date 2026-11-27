@@ -101,7 +101,7 @@ export default function TahajjudAlarmModal({
 
           {/* Animated Glowing Moon Icon with Audio Waves */}
           <div className="relative mx-auto w-24 h-24 flex items-center justify-center">
-            <div className="absolute inset-0 bg-purple-500/30 rounded-full blur-xl animate-ping" />
+            <div className="absolute inset-0 bg-purple-500/20 rounded-full blur-xl" />
             <div className="absolute -inset-2 bg-gradient-to-tr from-purple-600 to-amber-400 rounded-full opacity-40 blur-md animate-spin-slow" />
             <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-purple-700 to-indigo-900 border-2 border-purple-400/60 flex items-center justify-center text-purple-200 shadow-2xl">
               <Moon size={38} className="text-amber-300 drop-shadow-[0_0_15px_rgba(245,158,11,0.8)]" />

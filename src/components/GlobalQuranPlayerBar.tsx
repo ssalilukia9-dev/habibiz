@@ -130,11 +130,6 @@ export default function GlobalQuranPlayerBar({
               {/* Ambient Glow Aura */}
               <div className="absolute w-5 h-5 rounded-full bg-amber-400/30 blur-sm group-hover:bg-amber-400/60 group-hover:w-6 group-hover:h-6 transition-all duration-200" />
               
-              {/* Active Audio Pulse Ring when playing */}
-              {isPlaying && (
-                <div className="absolute w-4 h-4 rounded-full bg-amber-400/40 animate-ping opacity-60 pointer-events-none" />
-              )}
-
               {/* Core Handle */}
               <div className="relative w-2.5 h-2.5 group-hover:w-3.5 group-hover:h-3.5 rounded-full bg-gradient-to-br from-white via-amber-100 to-amber-300 border border-brand-primary/80 shadow-[0_0_10px_2px_rgba(245,158,11,0.7)] group-hover:shadow-[0_0_14px_4px_rgba(245,158,11,0.9)] transition-all duration-200 transform flex items-center justify-center">
                 <div className="w-1 h-1 rounded-full bg-amber-700/80 group-hover:bg-amber-900" />
@@ -171,10 +166,7 @@ export default function GlobalQuranPlayerBar({
                 </div>
                 
                 {isPlaying && (
-                  <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                  </span>
+                  <span className="absolute -top-0.5 -right-0.5 inline-flex rounded-full h-2 w-2 bg-emerald-400" />
                 )}
               </button>
 
@@ -249,8 +241,8 @@ export default function GlobalQuranPlayerBar({
             {/* Arabic Live Verse Teaser */}
             {currentTrack.textArabic && (
               <div className="mt-2 pt-2 border-t border-white/5 flex items-center justify-between gap-3 text-right">
-                <span className="text-[8px] font-mono uppercase tracking-wider text-emerald-400/90 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20 shrink-0 font-semibold">
-                  Continuous Background Play
+                <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-400/90 shrink-0 font-semibold">
+                  Continuous Play
                 </span>
                 <p className="font-arabic text-xs text-amber-200/90 truncate dir-rtl flex-1">
                   {currentTrack.textArabic}

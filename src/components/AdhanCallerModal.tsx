@@ -479,7 +479,7 @@ export default function AdhanCallerModal({
                     {isMuted ? (
                       <VolumeX className="w-4 h-4 text-red-400" />
                     ) : volume > 1.0 ? (
-                      <Zap className="w-4 h-4 text-amber-400 animate-pulse" />
+                      <Zap className="w-4 h-4 text-amber-400" />
                     ) : (
                       <Volume2 className="w-4 h-4 text-emerald-400" />
                     )}
@@ -502,7 +502,7 @@ export default function AdhanCallerModal({
                         Adhan Volume Override
                       </h3>
                       {showVolumeSavedToast && (
-                        <span className="text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 animate-pulse">
+                        <span className="text-[10px] text-emerald-400 font-bold">
                           ✓ Saved
                         </span>
                       )}
@@ -600,7 +600,7 @@ export default function AdhanCallerModal({
                   onClick={() => handleVolumeChange(1.5)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border flex items-center gap-1 ${
                     !isMuted && Math.abs(volume - 1.5) < 0.05
-                      ? 'bg-amber-400 text-black border-amber-300 shadow-md font-extrabold animate-pulse'
+                      ? 'bg-amber-400 text-black border-amber-300 shadow-md font-extrabold'
                       : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30'
                   }`}
                   title="Amplified volume boost designed to awaken you for Fajr"

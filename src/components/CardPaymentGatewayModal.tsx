@@ -124,7 +124,7 @@ export default function CardPaymentGatewayModal({
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="w-full max-w-lg bg-[#0F172A] border border-amber-400/30 rounded-[2.5rem] shadow-2xl overflow-hidden relative"
+        className="w-full max-w-lg bg-[#0F172A] border border-amber-400/30 rounded-2xl shadow-2xl overflow-hidden relative"
       >
         {/* Header */}
         <div className="p-6 bg-white/5 border-b border-white/10 flex items-center justify-between">
@@ -260,7 +260,7 @@ export default function CardPaymentGatewayModal({
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-4 animate-fade-in">
               <div className="relative">
                 <div className="w-16 h-16 rounded-full border-4 border-amber-400/20 border-t-amber-400 animate-spin flex items-center justify-center" />
-                <Lock size={20} className="absolute inset-0 m-auto text-amber-400 animate-pulse" />
+                <Lock size={20} className="absolute inset-0 m-auto text-amber-400" />
               </div>
               <div className="space-y-1">
                 <h4 className="text-sm font-bold text-white">Redirecting to PayTrust Portal...</h4>

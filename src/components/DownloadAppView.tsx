@@ -143,30 +143,28 @@ export default function DownloadAppView() {
       </header>
 
       {/* Main Download & Build Options Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {downloadOptions.map((opt) => (
-          <motion.div 
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:divide-x divide-white/10 pb-10 border-b border-white/10">
+        {downloadOptions.map((opt, idx) => (
+          <div 
             key={opt.id}
-            whileHover={{ y: -5 }}
-            className="glass-panel p-6 rounded-[2.5rem] border-white/5 relative overflow-hidden group flex flex-col justify-between"
+            className={`space-y-5 flex flex-col justify-between ${idx > 0 ? 'md:pl-6 pt-6 md:pt-0 border-t md:border-t-0 border-white/10' : 'md:pr-2'}`}
           >
-            <div className="absolute -right-8 -top-8 w-32 h-32 bg-brand-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-            
-            <div className="space-y-5 relative z-10">
-              <div className="flex justify-between items-start">
-                <div className="w-12 h-12 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center text-brand-primary">
-                  <opt.icon size={24} />
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <div className="w-11 h-11 rounded-xl flex items-center justify-center text-brand-primary border border-white/10">
+                  <opt.icon size={22} />
                 </div>
-                <span className="px-3 py-1 bg-brand-primary/10 border border-brand-primary/30 text-[8px] font-black text-brand-primary uppercase tracking-[0.2em] rounded-full">
+                <span className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em]">
                   {opt.format}
                 </span>
               </div>
 
               <div>
                 <h3 className="text-lg font-black text-white">{opt.title}</h3>
-                <div className="flex items-center gap-3 mt-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{opt.version}</span>
-                  <span className="text-[10px] text-slate-500 font-mono">{opt.size}</span>
+                <div className="flex items-center gap-2 mt-1 text-[10px] font-bold text-slate-400">
+                  <span className="uppercase tracking-widest">{opt.version}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">{opt.size}</span>
                 </div>
               </div>
 
@@ -175,11 +173,11 @@ export default function DownloadAppView() {
               </p>
             </div>
 
-            <div className="pt-6 relative z-10 space-y-3">
+            <div className="pt-4 space-y-3">
               <button 
                 onClick={() => handleDownload(opt.id)}
                 disabled={!!downloadingFormat}
-                className="w-full py-3.5 rounded-2xl text-xs font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all bg-white/10 hover:bg-brand-primary hover:text-brand-depth text-white border border-white/10 hover:border-brand-primary cursor-pointer"
+                className="w-full py-3 rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all hover:bg-brand-primary hover:text-brand-depth text-white border border-white/15 hover:border-brand-primary cursor-pointer"
               >
                 {downloadingFormat === opt.id ? (
                   <>Preparing Guide <Loader2 size={14} className="animate-spin" /></>
@@ -188,46 +186,44 @@ export default function DownloadAppView() {
                 )}
               </button>
 
-              <div className="flex items-center gap-2 pt-2 border-t border-white/5">
+              <div className="flex items-center gap-2 pt-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
                 <CheckCircle2 size={12} className="text-brand-primary" />
-                <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">{opt.highlight}</span>
+                <span>{opt.highlight}</span>
               </div>
             </div>
-          </motion.div>
+          </div>
         ))}
       </div>
 
-      {/* Quick 3-Command Compilation Terminal Box */}
-      <section className="bg-brand-sidebar border border-brand-border rounded-[2.5rem] p-6 sm:p-8 space-y-6 shadow-2xl">
+      {/* Quick 3-Command Compilation Terminal Section */}
+      <section className="space-y-6 pb-10 border-b border-white/10">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center text-brand-primary">
-              <Terminal size={20} />
-            </div>
+            <Terminal size={20} className="text-brand-primary" />
             <div>
               <h3 className="text-lg font-black text-white uppercase tracking-tight">Easy 1-Minute Mobile Compilation</h3>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Run in your downloaded project folder</p>
             </div>
           </div>
-          <span className="px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest rounded-full self-start sm:self-auto">
+          <span className="text-emerald-400 text-[10px] font-black uppercase tracking-widest self-start sm:self-auto">
             Ready to Build
           </span>
         </div>
 
-        <div className="space-y-3 font-mono text-xs">
+        <div className="divide-y divide-white/10 font-mono text-xs">
           {[
             { id: "cmd1", label: "1. Install packages", cmd: "npm install" },
             { id: "cmd2", label: "2. Build web bundle & sync with Android/iOS", cmd: "npm run cap:build" },
             { id: "cmd3", label: "3. Open in Android Studio to export APK/AAB", cmd: "npm run cap:open" }
           ].map((item) => (
-            <div key={item.id} className="bg-black/60 border border-white/5 p-4 rounded-2xl flex items-center justify-between gap-4 group">
+            <div key={item.id} className="py-4 flex items-center justify-between gap-4 group">
               <div className="space-y-1 min-w-0">
                 <p className="text-[10px] text-slate-500 font-sans font-bold uppercase tracking-wider">{item.label}</p>
                 <p className="text-brand-primary font-bold truncate select-all">{item.cmd}</p>
               </div>
               <button
                 onClick={() => copyToClipboard(item.cmd, item.id)}
-                className="p-2 rounded-xl bg-white/5 hover:bg-brand-primary hover:text-brand-depth text-slate-300 transition-all active:scale-90 shrink-0 cursor-pointer"
+                className="p-2 rounded-lg hover:bg-brand-primary hover:text-brand-depth text-slate-300 transition-all active:scale-90 shrink-0 cursor-pointer"
                 title="Copy command"
               >
                 {copiedIndex === item.id ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
@@ -364,25 +360,23 @@ export default function DownloadAppView() {
       </AnimatePresence>
 
       {/* Safe & Secure Guarantee */}
-      <section className="space-y-6 bg-white/[0.02] border border-white/5 rounded-[3rem] p-8">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-emerald-500/10 rounded-2xl flex items-center justify-center text-emerald-500">
-            <ShieldCheck size={24} />
-          </div>
+      <section className="space-y-6">
+        <div className="flex items-center gap-3">
+          <ShieldCheck size={22} className="text-emerald-500" />
           <div>
             <h2 className="text-xl font-black text-white uppercase tracking-tight">Mobile Native Compatibility</h2>
-            <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Capacitor 8.x + Offline Support + Adhan Notifications</p>
+            <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Capacitor 8.x · Offline Support · Adhan Notifications</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:divide-x divide-white/10">
           {[
             { step: "01", title: "Local Notifications", desc: "Native local notifications configured for all 5 daily prayers and Adhan." },
             { step: "02", title: "Offline Holy Quran", desc: "Cached Quran text, Arabic fonts, and translations for offline access." },
             { step: "03", title: "Instant Sync", desc: "Automatic Firestore cloud synchronization of Hasanat, Duas, and memorisation progress." }
           ].map((item, i) => (
-            <div key={i} className="space-y-2">
-              <span className="text-2xl font-black text-brand-primary/30 font-mono">{item.step}</span>
+            <div key={i} className={`space-y-2 ${i > 0 ? 'sm:pl-6' : ''}`}>
+              <span className="text-2xl font-black text-brand-primary/40 font-mono tabular-nums">{item.step}</span>
               <h4 className="text-sm font-black text-white uppercase tracking-tight">{item.title}</h4>
               <p className="text-[11px] text-slate-400 leading-relaxed font-medium">{item.desc}</p>
             </div>

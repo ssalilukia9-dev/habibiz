@@ -124,9 +124,9 @@ export default function FirdawsLogo({
           <Emblem />
         </div>
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10B981]/15 border border-[#10B981]/30 text-emerald-300 text-[9px] font-black uppercase tracking-[0.2em]">
-            ★ Official Humanitarian Partner
-          </div>
+          <p className="text-emerald-300 text-[10px] font-black uppercase tracking-[0.2em]">
+            Official Humanitarian Partner
+          </p>
           <h3 className={`text-2xl sm:text-3xl font-black tracking-wider ${dark ? 'text-white' : 'text-[#0B5345]'}`}>
             FIRDAWS <span className="text-amber-400">CHARITY ORGANIZATION</span>
           </h3>
@@ -140,16 +140,15 @@ export default function FirdawsLogo({
 
   if (variant === 'card') {
     return (
-      <div className={`glass-panel rounded-3xl p-6 border border-[#D4AF37]/30 bg-gradient-to-br from-[#063E33]/60 via-[#0B1E2E]/80 to-black/90 shadow-2xl relative overflow-hidden ${className}`}>
-        <div className="absolute -top-10 -right-10 w-40 h-40 bg-[#D4AF37]/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="flex flex-col sm:flex-row items-center gap-5 relative z-10">
+      <div className={`py-5 border-y border-[#D4AF37]/25 ${className}`}>
+        <div className="flex flex-col sm:flex-row items-center gap-5">
           <div className="w-20 h-20 shrink-0 filter drop-shadow-[0_0_15px_rgba(245,208,97,0.3)]">
             <Emblem />
           </div>
           <div className="space-y-1.5 text-center sm:text-left">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#F5D061] text-[9px] font-black uppercase tracking-widest">
-              ★ Official Humanitarian Partner
-            </div>
+            <p className="text-[#F5D061] text-[10px] font-black uppercase tracking-widest">
+              Official Humanitarian Partner
+            </p>
             <h4 className="text-xl font-black text-white tracking-wide">
               FIRDAWS <span className="text-amber-400">CHARITY ORGANIZATION</span>
             </h4>

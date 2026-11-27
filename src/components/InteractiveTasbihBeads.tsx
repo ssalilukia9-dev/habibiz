@@ -287,7 +287,7 @@ export default function InteractiveTasbihBeads({
 
             {/* Tap instruction or Voice indicator */}
             {isVoiceActive ? (
-              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-[10px] font-bold text-emerald-300 animate-pulse">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-400">
                 <Mic size={10} />
                 <span>Voice Listening</span>
               </div>

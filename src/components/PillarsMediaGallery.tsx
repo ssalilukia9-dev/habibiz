@@ -422,14 +422,15 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
   return (
     <div className="space-y-8">
       {/* 1. TOP VIDEO SEARCH & QUICK SEARCH CHIPS */}
-      <div className="p-6 sm:p-8 rounded-[2.5rem] bg-gradient-to-r from-amber-500/15 via-black/60 to-emerald-500/15 border border-white/10 shadow-2xl space-y-4">
+      <div className="pb-6 border-b border-white/10 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-black uppercase tracking-widest border border-amber-400/30">
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest">
+              <span className="text-amber-300">
                 5 Pillars Video Guide Hub
               </span>
-              <span className="text-xs text-slate-400 font-medium">Authentic YouTube Video Tutorials</span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span className="text-xs text-slate-400 font-medium normal-case tracking-normal">Authentic YouTube Video Tutorials</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-black text-white">
               Visual Learning & Video Guides for the 5 Pillars
@@ -606,16 +607,17 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
         
         {/* COLUMN 1: EMBEDDED INLINE VIDEO PLAYER & CHAPTERS (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
-          <div className="p-6 sm:p-8 rounded-[2.5rem] bg-black/50 border border-white/15 shadow-2xl space-y-6">
+          <div className="space-y-6">
             
             {/* Active Video Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
               <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-black text-[9px] uppercase border border-red-500/30">
+                <div className="flex items-center gap-2 mb-1 text-[11px] font-black uppercase">
+                  <span className="text-red-400">
                     {activeVideo.category}
                   </span>
-                  <span className="text-[11px] font-mono text-slate-400">{activeVideo.duration} Guide</span>
+                  <span className="text-slate-600" aria-hidden="true">·</span>
+                  <span className="font-mono text-slate-400 normal-case tabular-nums">{activeVideo.duration} Guide</span>
                 </div>
                 <h4 className="text-base sm:text-lg font-black text-white">{activeVideo.title}</h4>
                 <p className="text-xs text-slate-400">{activeVideo.subtitle}</p>
@@ -717,10 +719,7 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
 
         {/* COLUMN 2: KINETIC ANIMATION CANVAS (5 cols) */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="p-6 sm:p-8 rounded-[2.5rem] bg-black/40 border border-amber-500/20 shadow-2xl space-y-6 relative overflow-hidden">
-            
-            {/* Ambient Background Glow */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
+          <div className="lg:pl-6 lg:border-l lg:border-white/10 space-y-6 relative">
 
             {/* Animation Title & Control Bar */}
             <div className="relative z-10 flex items-center justify-between gap-4 border-b border-white/10 pb-4">

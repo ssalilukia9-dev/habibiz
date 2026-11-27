@@ -310,7 +310,7 @@ export default function HabibiVoiceAssistantModal({
           {activeTab === 'commands' && (
             <div className="flex flex-col items-center text-center space-y-5 relative z-10 overflow-y-auto no-scrollbar">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-brand-primary animate-ping" />
+                <span className="w-2 h-2 rounded-full bg-brand-primary" />
                 <span className="text-[10px] font-black text-brand-primary uppercase tracking-[0.3em]">
                   Habibi Voice Assistant
                 </span>

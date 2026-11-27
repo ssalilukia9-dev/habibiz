@@ -1675,7 +1675,7 @@ export default function ChatView({
   if (!myUser) return null;
 
   return (
-    <div className="flex h-[calc(100vh-140px)] min-h-[520px] md:h-[700px] bg-brand-depth rounded-3xl md:rounded-[2.5rem] border border-white/10 overflow-hidden shadow-2xl relative font-sans w-full max-w-full min-w-0">
+    <div className="flex h-[calc(100vh-140px)] min-h-[520px] md:h-[700px] bg-brand-depth rounded-2xl border border-white/10 overflow-hidden relative font-sans w-full max-w-full min-w-0">
       
       {/* 1. Left Sidebar Panel (WhatsApp Left Chats Panel) */}
       <div className={`w-full md:w-80 lg:w-84 border-r border-white/10 flex flex-col transition-all duration-300 bg-brand-sidebar shrink-0 ${mobileViewState === 'chat' ? 'hidden md:flex' : 'flex'}`}>
@@ -1693,11 +1693,11 @@ export default function ChatView({
             <div>
               <h2 className="text-sm font-bold text-app-text leading-tight flex items-center gap-1.5">
                 <span>Habibi Chat</span>
-                <span className="text-[9px] px-1.5 py-0.5 bg-brand-primary/20 text-brand-primary rounded-full font-semibold border border-brand-primary/30">Ummah</span>
+                <span className="text-[10px] text-brand-primary font-semibold">&bull; Ummah</span>
               </h2>
-              <p className="text-[10px] text-brand-primary font-medium flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-brand-primary inline-block animate-pulse" />
-                Online • {friends.length} Sanctuary Friends
+              <p className="text-[10px] text-brand-primary font-medium flex items-center gap-1.5 tabular-nums">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
+                Online &bull; {friends.length} Sanctuary Friends
               </p>
             </div>
           </div>
@@ -2672,7 +2672,7 @@ export default function ChatView({
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
-                    className="p-2 bg-white/5 border-l-4 border-brand-primary rounded-lg flex items-center justify-between text-xs"
+                    className="p-2 bg-white/5 border border-brand-primary/30 rounded-lg flex items-center justify-between text-xs"
                   >
                     <div className="flex items-center gap-2 truncate text-app-text">
                       <CornerUpLeft size={13} className="text-brand-primary shrink-0" />
@@ -2752,7 +2752,7 @@ export default function ChatView({
                 {isRecordingAudio ? (
                   <div className="flex-1 min-w-0 flex items-center justify-between p-2 sm:p-2.5 bg-white/5 border border-red-500/40 rounded-full px-3 sm:px-4">
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                      <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-red-500 animate-ping shrink-0" />
+                      <div className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
                       <span className="text-xs font-bold text-red-400 font-mono truncate">
                         Recording... 0:{recordingSeconds < 10 ? `0${recordingSeconds}` : recordingSeconds}
                       </span>

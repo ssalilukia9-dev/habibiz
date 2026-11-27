@@ -1248,17 +1248,21 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
                 <img src="/habibi-logo.svg" alt="Habibi Sanctuary" className="w-full h-full object-contain" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em]">
+                  <span className="text-emerald-600 dark:text-emerald-400">
                     Holy Aliyah Studio
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 tabular-nums">
                     604 Pages
                   </span>
                   {isPremium && (
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1">
-                      <Crown size={10} /> VIP
-                    </span>
+                    <>
+                      <span className="text-slate-500" aria-hidden="true">·</span>
+                      <span className="text-amber-400 inline-flex items-center gap-1">
+                        <Crown size={10} /> VIP
+                      </span>
+                    </>
                   )}
                 </div>
                 <h1 className="text-base sm:text-lg font-black leading-tight">
@@ -1273,13 +1277,12 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
             {/* Aliyah Talk Pal Button */}
             <button
               onClick={() => setShowAliyahTalkModal(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 hover:scale-105 transition-all cursor-pointer relative"
+              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 hover:opacity-95 transition-all cursor-pointer relative"
               title="Talk with Aliyah AI Companion"
             >
               <Bot size={14} />
               <span className="hidden sm:inline">Aliyah Talk Pal</span>
               <span className="sm:hidden">Aliyah</span>
-              <span className="w-2 h-2 rounded-full bg-slate-950 animate-ping" />
             </button>
 
             {/* Google Gemini Pro Tajweed Audit Trigger */}
@@ -1351,24 +1354,23 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="p-4 rounded-2xl bg-purple-950/40 border border-purple-500/40 backdrop-blur-xl shadow-xl flex flex-wrap items-center justify-between gap-3 text-xs"
+              className="py-3.5 border-y border-purple-500/30 flex flex-wrap items-center justify-between gap-3 text-xs"
             >
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-purple-400 animate-ping" />
                 <span className="font-black text-purple-300 uppercase tracking-wider">
                   Recitation Simulator Engine
                 </span>
-                <span className="text-[10px] text-slate-300 hidden md:inline">
-                  (Test voice follow-along, animations & Tajweed feedback instantly)
+                <span className="text-[10px] text-slate-400 hidden md:inline">
+                  (Test voice follow-along & Tajweed feedback)
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={toggleAutoSimulation}
-                  className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer shadow-md transition-all ${
+                  className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
                     isAutoSimulating
-                      ? 'bg-rose-500 text-white animate-pulse'
+                      ? 'bg-rose-500 text-white'
                       : 'bg-gradient-to-r from-purple-500 to-indigo-500 text-white hover:opacity-90'
                   }`}
                 >
@@ -1405,10 +1407,10 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
         </AnimatePresence>
 
         {/* 2. DEDICATED PAGE SELECTION & JUMP STRIP */}
-        <div className={`p-3 rounded-2xl border shadow-md flex flex-wrap items-center justify-between gap-3 ${
+        <div className={`py-3 border-b flex flex-wrap items-center justify-between gap-3 ${
           mushafTheme === 'parchment'
-            ? 'bg-white/80 border-[#D4C8B5]'
-            : 'bg-white/5 border-white/10'
+            ? 'border-[#D4C8B5]'
+            : 'border-white/10'
         }`}>
           {/* Quick Page Navigator */}
           <div className="flex items-center gap-2">
@@ -1504,21 +1506,21 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
         </div>
 
         {/* 3. 5 DISTINCT TARTEEL HIFZ MODES BAR */}
-        <div className={`p-1.5 rounded-2xl border flex flex-wrap items-center justify-between gap-1 shadow-md ${
+        <div className={`pb-2 border-b flex flex-wrap items-center justify-between gap-2 ${
           mushafTheme === 'parchment'
-            ? 'bg-white/80 border-[#D4C8B5]'
-            : 'bg-white/5 border-white/10'
+            ? 'border-[#D4C8B5]'
+            : 'border-white/10'
         }`}>
-          <div className="flex items-center gap-1 flex-1 min-w-[280px] overflow-x-auto">
+          <div className="flex items-center gap-4 flex-1 min-w-[280px] overflow-x-auto">
             <button
               onClick={() => {
                 setTarteelMode('case1_detective');
                 setIsCase1Locked(false);
               }}
-              className={`flex-1 min-w-[120px] py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`py-2 px-1 border-b-2 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                 tarteelMode === 'case1_detective'
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-md font-black'
-                  : 'opacity-70 hover:opacity-100'
+                  ? 'border-emerald-400 text-emerald-400 font-black'
+                  : 'border-transparent opacity-70 hover:opacity-100'
               }`}
             >
               <Compass size={14} />
@@ -1530,10 +1532,10 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
                 setTarteelMode('case2_correction');
                 setIsCase1Locked(false);
               }}
-              className={`flex-1 min-w-[120px] py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`py-2 px-1 border-b-2 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                 tarteelMode === 'case2_correction'
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md font-black'
-                  : 'opacity-70 hover:opacity-100'
+                  ? 'border-amber-400 text-amber-400 font-black'
+                  : 'border-transparent opacity-70 hover:opacity-100'
               }`}
             >
               <CheckCircle2 size={14} />
@@ -1545,10 +1547,10 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
                 setTarteelMode('case3_reveal');
                 setIsCase1Locked(false);
               }}
-              className={`flex-1 min-w-[120px] py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`py-2 px-1 border-b-2 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                 tarteelMode === 'case3_reveal'
-                  ? 'bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 shadow-md font-black'
-                  : 'opacity-70 hover:opacity-100'
+                  ? 'border-cyan-400 text-cyan-400 font-black'
+                  : 'border-transparent opacity-70 hover:opacity-100'
               }`}
             >
               <Sparkles size={14} />
@@ -1560,10 +1562,10 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
                 setTarteelMode('first_letters');
                 setIsCase1Locked(false);
               }}
-              className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+              className={`py-2 px-1 border-b-2 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
                 tarteelMode === 'first_letters'
-                  ? 'bg-purple-500 text-white shadow-md font-black'
-                  : 'opacity-50 hover:opacity-80'
+                  ? 'border-purple-400 text-purple-400 font-black'
+                  : 'border-transparent opacity-60 hover:opacity-90'
               }`}
               title="First Letters Memory Clues"
             >
@@ -1575,9 +1577,9 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
           <div className="flex items-center gap-1">
             <button
               onClick={() => setShowTranslation(!showTranslation)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`px-2 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                 showTranslation
-                  ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                  ? 'text-emerald-500 dark:text-emerald-400'
                   : 'opacity-60 hover:opacity-100'
               }`}
               title="Toggle English Translation"
@@ -1589,10 +1591,10 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
         </div>
 
         {/* 4. REAL-TIME TARTEEL VOICE ENGINE CONTROLLER (CENTRAL HERO MIC) */}
-        <div className={`relative overflow-hidden p-5 sm:p-6 rounded-3xl border shadow-xl ${
+        <div className={`relative py-5 border-b ${
           mushafTheme === 'parchment'
-            ? 'bg-gradient-to-r from-[#EFE8DC] to-[#E5DCCF] border-[#D4C8B5]'
-            : 'bg-gradient-to-r from-[#111A22] to-[#0E161E] border-white/10'
+            ? 'border-[#D4C8B5]'
+            : 'border-white/10'
         }`}>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
             <div className="flex items-center gap-4">
@@ -1636,7 +1638,6 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
 
               <div>
                 <div className="flex items-center gap-2">
-                  <span className={`w-2.5 h-2.5 rounded-full ${isListening ? 'bg-emerald-400 animate-ping' : 'bg-slate-400'}`} />
                   <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                     {isListening ? 'Tarteel Voice Engine Listening...' : 'Tarteel Voice Engine Ready'}
                   </span>
@@ -1728,8 +1729,8 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/30 text-[10px] font-black uppercase text-emerald-200">
-                  Continuous Flow Active 🌊
+                <span className="text-[10px] font-black uppercase text-emerald-300">
+                  Continuous Flow Active
                 </span>
                 <button
                   onClick={() => {
@@ -1941,10 +1942,10 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`p-4 rounded-2xl border shadow-md space-y-1 ${
+            className={`py-4 border-t space-y-1 ${
               mushafTheme === 'parchment'
-                ? 'bg-white/90 border-[#D4C8B5]'
-                : 'bg-white/5 border-white/10'
+                ? 'border-[#D4C8B5]'
+                : 'border-white/10'
             }`}
           >
             <div className="flex items-center justify-between text-xs font-bold opacity-70">
@@ -2128,7 +2129,7 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="w-full max-w-xl max-h-[90vh] rounded-[2.5rem] bg-slate-900 border border-amber-500/30 shadow-2xl flex flex-col overflow-hidden"
+              className="w-full max-w-xl max-h-[90vh] rounded-3xl bg-slate-900 border border-amber-500/30 shadow-2xl flex flex-col overflow-hidden"
             >
               <div className="p-5 border-b border-white/10 bg-gradient-to-r from-amber-500/20 via-orange-500/10 to-transparent flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -2236,23 +2237,19 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
         )}
       </AnimatePresence>
 
-      {/* 8. FLOATING ALIYAH TALK PAL QUICK PILL (FIXED BOTTOM DOCK) */}
+      {/* 8. FLOATING ALIYAH TALK PAL QUICK BUTTON (FIXED BOTTOM DOCK) */}
       <div className="fixed bottom-6 right-5 z-40">
         <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
+          whileHover={{ scale: 1.04 }}
+          whileTap={{ scale: 0.96 }}
           onClick={() => setShowAliyahTalkModal(true)}
-          className="px-4 py-2.5 rounded-full bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white font-black text-xs shadow-2xl shadow-emerald-500/40 border border-emerald-400/40 flex items-center gap-2.5 cursor-pointer backdrop-blur-md hover:shadow-emerald-500/60 transition-all group"
+          className="px-4 py-2.5 rounded-full bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white font-black text-xs shadow-2xl shadow-emerald-500/40 border border-emerald-400/40 flex items-center gap-2.5 cursor-pointer backdrop-blur-md transition-all group"
         >
-          <div className="relative">
-            <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping absolute inset-0" />
-            <span className="w-2.5 h-2.5 rounded-full bg-white block" />
-          </div>
           <Bot size={16} className="text-emerald-200 group-hover:rotate-12 transition-transform" />
           <div className="text-left leading-tight hidden sm:block">
             <div className="text-[11px] font-black text-white">Talk with Aliyah</div>
             <div className="text-[9px] text-emerald-200 font-medium">
-              {firestoreSynced ? '🧠 Remembers Previous Topics' : '☁️ Connecting Memory...'}
+              {firestoreSynced ? 'Remembers Previous Topics' : 'Connecting Memory...'}
             </div>
           </div>
           <span className="sm:hidden font-black">Aliyah Pal</span>
@@ -2277,9 +2274,6 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
                         <Bot size={20} className="text-emerald-400" />
                       </div>
                     </div>
-                    {isAliyahSpeaking && (
-                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-cyan-400 rounded-full border-2 border-slate-950 animate-ping" />
-                    )}
                   </div>
 
                   <div>
@@ -2287,16 +2281,13 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
                       <h3 className="text-base font-black text-white leading-tight">
                         Aliyah • Gemini Talk Pal
                       </h3>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
-                        <Construction size={10} /> Under Construction
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                        <Sparkles size={10} /> Lifelong Memory
-                      </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                      <span>Currently under active beta development & fine-tuning</span>
+                    <p className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap">
+                      <span className="text-amber-300 font-semibold">Beta</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-emerald-300 font-semibold">Lifelong Memory</span>
+                      <span aria-hidden="true">·</span>
+                      <span>Active development</span>
                     </p>
                   </div>
                 </div>

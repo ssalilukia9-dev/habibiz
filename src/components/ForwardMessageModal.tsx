@@ -103,7 +103,7 @@ export default function ForwardMessageModal({
 
           {/* Message Preview Snippet */}
           <div className="p-3.5 bg-black/40 border-b border-white/10">
-            <div className="p-3 rounded-xl bg-white/5 border-l-4 border-brand-primary text-xs space-y-1">
+            <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs space-y-1">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-bold text-brand-primary">{message.senderName}</span>
                 <span className="text-[9px] text-slate-400 uppercase tracking-wider">Original</span>

@@ -115,16 +115,16 @@ export default function IslamicGuides({
 
   return (
     <div className="space-y-10">
-      <div className="flex flex-col sm:flex-row gap-4 p-1 bg-white/5 rounded-2xl w-full sm:w-fit mx-auto">
+      <div className="flex gap-8 border-b border-white/10 w-full sm:w-fit mx-auto justify-center">
         <button 
           onClick={() => setActiveTab('hajj')}
-          className={`px-4 sm:px-8 py-3 rounded-xl text-xs font-bold transition-all flex-1 sm:flex-none ${activeTab === 'hajj' ? 'bg-brand-primary text-brand-depth shadow-xl' : 'text-slate-500'}`}
+          className={`pb-3 text-xs sm:text-sm font-black uppercase tracking-wider transition-all border-b-2 cursor-pointer ${activeTab === 'hajj' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-slate-400 hover:text-white'}`}
         >
           Hajj Guide
         </button>
         <button 
           onClick={() => setActiveTab('names')}
-          className={`px-4 sm:px-8 py-3 rounded-xl text-xs font-bold transition-all flex-1 sm:flex-none ${activeTab === 'names' ? 'bg-brand-primary text-brand-depth shadow-xl' : 'text-slate-500'}`}
+          className={`pb-3 text-xs sm:text-sm font-black uppercase tracking-wider transition-all border-b-2 cursor-pointer ${activeTab === 'names' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-slate-400 hover:text-white'}`}
         >
           Names
         </button>
@@ -144,7 +144,7 @@ export default function IslamicGuides({
                 onNavigate={(view) => {
                   if (view === 'hajj') setHajjView('guide');
                   else if (view === 'maps') setHajjView('map');
-                  else setHajjView('guide'); // Fallback for others
+                  else setHajjView('guide');
                 }} 
                 addHasanat={addHasanat}
                 incrementDua={incrementDua}
@@ -153,7 +153,7 @@ export default function IslamicGuides({
 
             {hajjView === 'map' && (
               <div className="max-w-4xl mx-auto space-y-6">
-                <button onClick={() => setHajjView('hub')} className="flex items-center gap-2 text-slate-500 hover:text-white transition-colors mb-4 ml-4 md:ml-0">
+                <button onClick={() => setHajjView('hub')} className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors mb-4 ml-4 md:ml-0 cursor-pointer">
                   <ArrowLeft size={16} /> Back to Hub
                 </button>
                 <HajjMap isPremium={isPremium} onShowPremium={onShowPremium} />
@@ -161,35 +161,38 @@ export default function IslamicGuides({
             )}
 
             {hajjView === 'guide' && (
-              <div className="max-w-4xl mx-auto space-y-12">
-                <button onClick={() => setHajjView('hub')} className="flex items-center gap-2 text-slate-500 hover:text-white transition-colors mb-4 ml-4 md:ml-0">
+              <div className="max-w-4xl mx-auto space-y-10">
+                <button onClick={() => setHajjView('hub')} className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors mb-4 ml-4 md:ml-0 cursor-pointer">
                   <ArrowLeft size={16} /> Back to Hub
                 </button>
-                <div className="text-center space-y-4 px-4">
-                  <h3 className="text-2xl md:text-4xl font-black text-white italic tracking-tighter">The Journey of a Lifetime</h3>
-                  <p className="text-sm md:text-lg text-slate-500 font-medium max-w-xl mx-auto">A step-by-step spiritual guide to performing Umrah and Hajj correctly.</p>
+                <div className="text-center space-y-3 px-4 pb-6 border-b border-white/10">
+                  <h3 className="text-2xl md:text-4xl font-black text-white tracking-tight">The Journey of a Lifetime</h3>
+                  <p className="text-sm md:text-base text-slate-400 font-medium max-w-xl mx-auto">A step-by-step spiritual guide to performing Umrah and Hajj correctly.</p>
                 </div>
 
-                <div className="grid grid-cols-1 gap-6 px-4 md:px-0">
+                <div className="divide-y divide-white/10 px-4 md:px-0">
                   {filteredHajjSteps.map((step, idx) => (
                     <div 
                       key={idx} 
-                      className="glass-panel p-6 md:p-8 rounded-[2rem] md:rounded-[2.5rem] border-white/5 flex flex-col gap-6 hover:border-brand-primary/20 transition-all cursor-pointer group"
+                      className="py-6 md:py-8 flex flex-col gap-5 cursor-pointer group"
                       onClick={() => setExpandedStep(expandedStep === idx ? null : idx)}
                     >
                        <div className="flex gap-4 md:gap-6 items-start">
-                          <div className="w-12 h-12 md:w-16 md:h-16 bg-brand-primary/10 rounded-2xl md:rounded-3xl flex items-center justify-center text-brand-primary font-black text-xl md:text-2xl shrink-0 group-hover:scale-110 transition-transform">
+                          <div className="w-11 h-11 md:w-14 md:h-14 bg-brand-primary/10 rounded-xl flex items-center justify-center text-brand-primary font-black text-lg md:text-xl shrink-0 tabular-nums">
                              {idx + 1}
                           </div>
-                          <div className="flex-1">
+                          <div className="flex-1 min-w-0">
                              <div className="flex items-center justify-between mb-1 md:mb-2 gap-2">
                                 <h4 className="text-lg md:text-2xl font-black text-white uppercase tracking-tight">{step.title}</h4>
                                 <div className="flex flex-col items-end shrink-0">
-                                  <span className="text-[8px] md:text-[10px] font-black text-brand-primary uppercase tracking-widest">{step.day}</span>
-                                  <span className="text-[7px] md:text-[9px] font-bold text-slate-500 uppercase tracking-widest">{step.date}</span>
+                                  <span className="text-[10px] font-black text-brand-primary uppercase tracking-widest">{step.day}</span>
+                                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{step.date}</span>
                                 </div>
                              </div>
-                             <p className="text-slate-400 text-xs md:text-sm leading-relaxed font-bold opacity-80">{step.desc}</p>
+                             <p className="text-slate-300 text-xs md:text-sm leading-relaxed font-medium">{step.desc}</p>
+                          </div>
+                          <div className={`p-2 transition-transform shrink-0 ${expandedStep === idx ? 'text-brand-primary rotate-90' : 'text-slate-500'}`}>
+                             <ChevronRight size={18} />
                           </div>
                        </div>
 
@@ -199,43 +202,25 @@ export default function IslamicGuides({
                               initial={{ height: 0, opacity: 0 }}
                               animate={{ height: 'auto', opacity: 1 }}
                               exit={{ height: 0, opacity: 0 }}
-                              className="overflow-hidden space-y-6 pt-4 border-t border-white/5"
+                              className="overflow-hidden space-y-5 pt-4 pl-0 md:pl-20 border-t border-white/10"
                             >
-                               <div className="space-y-3">
-                                  <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Rituals & Actions</p>
-                                  <div className="flex flex-wrap gap-2">
-                                     {step.rituals.map((r, i) => (
-                                       <span key={i} className="px-3 py-1.5 bg-white/5 rounded-lg text-[10px] md:text-xs text-white font-bold border border-white/5">
-                                          • {r}
-                                       </span>
-                                     ))}
-                                  </div>
+                               <div className="space-y-2">
+                                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Rituals & Actions</p>
+                                  <p className="text-xs md:text-sm text-slate-200 font-semibold">
+                                    {step.rituals.join('  •  ')}
+                                  </p>
                                </div>
 
-                               <div className="p-6 bg-brand-primary/5 rounded-3xl border border-brand-primary/10 space-y-4">
-                                  <div className="flex items-center justify-between">
-                                     <div className="flex items-center gap-2">
-                                        <div className="w-1.5 h-4 bg-brand-primary rounded-full" />
-                                        <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest">Key Supplication</p>
-                                     </div>
-                                  </div>
-                                  <div className="space-y-3">
-                                     <p className="text-sm md:text-lg text-white font-serif leading-relaxed italic">"{step.supplication}"</p>
-                                     <div className="h-[1px] bg-brand-primary/10 w-full" />
-                                     <p className="text-[10px] md:text-xs text-brand-primary/60 font-bold uppercase tracking-wide leading-relaxed">
-                                        {step.meaning}
-                                     </p>
-                                  </div>
+                               <div className="pt-4 border-t border-white/10 space-y-2">
+                                  <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest">Key Supplication</p>
+                                  <p className="text-sm md:text-lg text-white font-serif leading-relaxed italic">"{step.supplication}"</p>
+                                  <p className="text-xs text-slate-400 font-medium leading-relaxed">
+                                    {step.meaning}
+                                  </p>
                                </div>
                             </motion.div>
                           )}
                        </AnimatePresence>
-
-                       <div className="flex justify-center pt-2">
-                          <div className={`p-2 rounded-full transition-all ${expandedStep === idx ? 'bg-brand-primary/10 text-brand-primary rotate-180' : 'text-slate-600'}`}>
-                             <ChevronRight size={16} />
-                          </div>
-                       </div>
                     </div>
                   ))}
                 </div>
@@ -248,40 +233,40 @@ export default function IslamicGuides({
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="max-w-5xl mx-auto space-y-12"
+            className="max-w-5xl mx-auto space-y-10"
           >
-            <div className="text-center space-y-2 md:space-y-4 px-4">
+            <div className="text-center space-y-2 md:space-y-3 px-4">
                <h3 className="text-2xl md:text-4xl font-black text-white">Beautiful Islamic Names</h3>
-               <p className="text-sm md:text-base text-slate-500 font-medium">Choosing a name with a righteous meaning for your newborn.</p>
+               <p className="text-sm md:text-base text-slate-400 font-medium">Choosing a name with a righteous meaning for your newborn.</p>
             </div>
 
-            <div className="flex gap-3 md:gap-4 justify-center px-4">
+            <div className="flex gap-8 justify-center border-b border-white/10 px-4">
                <button 
                  onClick={() => setNameGender('boys')}
-                 className={`flex items-center justify-center gap-2 md:gap-3 px-6 md:px-10 py-3 md:py-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all flex-1 md:flex-none ${nameGender === 'boys' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'bg-white/5 text-slate-500'}`}
+                 className={`flex items-center justify-center gap-2 pb-3 text-xs md:text-sm font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer ${nameGender === 'boys' ? 'border-sky-400 text-sky-300' : 'border-transparent text-slate-400 hover:text-white'}`}
                >
-                  <Baby className="w-4.5 h-4.5 md:w-5 md:h-5" /> Boys
+                  <Baby className="w-4 h-4" /> Boys
                </button>
                <button 
                  onClick={() => setNameGender('girls')}
-                 className={`flex items-center justify-center gap-2 md:gap-3 px-6 md:px-10 py-3 md:py-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all flex-1 md:flex-none ${nameGender === 'girls' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-white/5 text-slate-500'}`}
+                 className={`flex items-center justify-center gap-2 pb-3 text-xs md:text-sm font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer ${nameGender === 'girls' ? 'border-rose-400 text-rose-300' : 'border-transparent text-slate-400 hover:text-white'}`}
                >
-                  <Heart className="w-4.5 h-4.5 md:w-5 md:h-5" /> Girls
+                  <Heart className="w-4 h-4" /> Girls
                </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 px-4 md:px-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2 px-4 md:px-0">
                {filteredBabyNames.map((n, idx) => (
-                 <div key={idx} className="glass-panel p-5 md:p-6 rounded-xl md:rounded-2xl border-white/5 group hover:border-brand-primary/20 transition-all">
+                 <div key={idx} className="py-4 border-b border-white/10 group transition-all">
                     <div className="flex items-center justify-between mb-1">
                        <h5 className="text-base md:text-lg font-black text-white group-hover:text-brand-primary transition-colors">{n.name}</h5>
-                       <span className="text-[9px] md:text-[10px] items-center px-2 py-0.5 rounded-full bg-white/5 text-slate-500 group-hover:bg-brand-primary/10 group-hover:text-brand-primary transition-all">Arabic</span>
+                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Arabic</span>
                     </div>
-                    <p className="text-[10px] md:text-xs text-slate-500 font-bold uppercase tracking-widest">{n.meaning}</p>
+                    <p className="text-xs text-slate-400 font-medium">{n.meaning}</p>
                  </div>
                ))}
-               <div className="lg:col-span-3 text-center py-10 opacity-40">
-                  <p className="text-xs font-bold text-slate-500 uppercase tracking-[0.5em]">200+ More Names being verified</p>
+               <div className="lg:col-span-3 text-center py-8 opacity-50">
+                  <p className="text-xs font-bold text-slate-500 uppercase tracking-[0.4em]">200+ More Names being verified</p>
                </div>
             </div>
           </motion.div>
