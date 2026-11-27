@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { auth, db } from '../lib/firebase';
 import { doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore';
@@ -93,12 +94,25 @@ export default function PremiumView() {
   const [activeSoundId, setActiveSoundId] = useState<string | null>(null);
   const [isPlayingSound, setIsPlayingSound] = useState<boolean>(false);
   const [soundVolume, setSoundVolume] = useState<number>(0.75);
-  const [activeTab, setActiveTab] = useState<'overview' | 'streams' | 'soundscapes' | 'ai_tools' | 'plans'>('overview');
+  const location = useLocation();
+  const requestedTab = (location.state as any)?.tab;
+  const [activeTab, setActiveTab] = useState<'overview' | 'streams' | 'soundscapes' | 'ai_tools' | 'plans'>(
+    requestedTab === 'streams' || requestedTab === 'soundscapes' || requestedTab === 'plans' || requestedTab === 'overview'
+      ? requestedTab
+      : 'overview'
+  );
   const [showCelebration, setShowCelebration] = useState<boolean>(false);
   const [showCancelModal, setShowCancelModal] = useState<boolean>(false);
   const [showCardModal, setShowCardModal] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const nextTab = (location.state as any)?.tab;
+    if (nextTab === 'streams' || nextTab === 'soundscapes' || nextTab === 'plans' || nextTab === 'overview') {
+      setActiveTab(nextTab);
+    }
+  }, [location.state]);
 
   // Sync Current User Status
   useEffect(() => {
@@ -377,30 +391,30 @@ export default function PremiumView() {
   return (
     <div className="space-y-10 pb-28 max-w-6xl mx-auto px-4 sm:px-6">
       
-      {/* Celebration Modal / Banner */}
+      {/* Celebration Banner */}
       <AnimatePresence>
         {showCelebration && (
           <motion.div 
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            className="p-8 rounded-[3rem] bg-gradient-to-r from-amber-500 via-emerald-600 to-amber-600 text-brand-depth text-center shadow-2xl relative overflow-hidden space-y-4"
+            exit={{ opacity: 0, scale: 0.96 }}
+            className="py-8 border-b border-amber-500/30 text-center space-y-4"
           >
-            <div className="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center mx-auto text-white shadow-xl">
-              <Crown size={36} className="animate-bounce" />
+            <div className="w-14 h-14 rounded-full bg-amber-500/20 flex items-center justify-center mx-auto text-amber-400">
+              <Crown size={30} />
             </div>
             <div className="space-y-1 text-white">
-              <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-90">Sacred Ascension</span>
+              <span className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-400">Sacred Ascension</span>
               <h2 className="text-3xl sm:text-4xl font-black italic tracking-tight">
                 Welcome to Sanctuary Elite VIP
               </h2>
-              <p className="text-sm max-w-lg mx-auto opacity-90 font-medium">
+              <p className="text-sm max-w-lg mx-auto text-slate-300 font-medium">
                 Your account now has lifetime access to 4K Haramain live streams, Sacred Soundscapes, 2X Hasanat booster, and scholarly Tafseer tools!
               </p>
             </div>
             <button
               onClick={() => setShowCelebration(false)}
-              className="px-8 py-3 rounded-2xl bg-brand-depth text-amber-400 font-black text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all shadow-xl cursor-pointer"
+              className="px-8 py-3 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all cursor-pointer"
             >
               Enter Sacred Experience
             </button>
@@ -409,9 +423,9 @@ export default function PremiumView() {
       </AnimatePresence>
 
       {/* Hero Header */}
-      <header className="text-center space-y-4 relative">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] font-black uppercase tracking-[0.25em] shadow-lg shadow-amber-500/10">
-          <Crown size={14} className="animate-pulse" />
+      <header className="text-center space-y-4 relative pb-6 border-b border-white/10">
+        <div className="inline-flex items-center gap-2 text-amber-400 text-[11px] font-black uppercase tracking-[0.25em]">
+          <Crown size={14} />
           <span>Sanctuary Elite VIP Club</span>
         </div>
         
@@ -424,7 +438,7 @@ export default function PremiumView() {
         </p>
 
         {/* Tab Switcher */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
+        <div className="flex flex-wrap items-center justify-center gap-6 pt-4">
           {[
             { id: 'overview', label: 'VIP Perks', icon: Sparkles },
             { id: 'streams', label: 'Haramain 4K Live', icon: Video },
@@ -434,10 +448,10 @@ export default function PremiumView() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
+              className={`pb-2.5 text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer border-b-2 ${
                 activeTab === tab.id
-                  ? 'bg-amber-500 text-brand-depth shadow-xl shadow-amber-500/25 scale-105'
-                  : 'bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10'
+                  ? 'border-amber-400 text-amber-300'
+                  : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
               <tab.icon size={14} />
@@ -450,20 +464,20 @@ export default function PremiumView() {
       {/* TAB 1: VIP PERKS OVERVIEW */}
       {activeTab === 'overview' && (
         <div className="space-y-10">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2 divide-y md:divide-y-0 divide-white/10">
             {VIP_PERKS.map((perk, i) => (
               <motion.div
                 key={i}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
-                className="glass-panel-purple border-white/10 hover:border-amber-500/40 p-6 sm:p-8 rounded-[2.5rem] relative overflow-hidden group transition-all space-y-4"
+                className="py-6 border-b border-white/10 group transition-all space-y-3"
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
-                    <perk.icon size={22} />
+                  <div className="w-10 h-10 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
+                    <perk.icon size={20} />
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[9px] font-black text-amber-300 uppercase tracking-widest font-mono">
+                  <span className="text-[10px] font-black text-amber-300/80 uppercase tracking-widest font-mono">
                     {perk.badge}
                   </span>
                 </div>
@@ -480,9 +494,9 @@ export default function PremiumView() {
             ))}
           </div>
 
-          {/* Quick Call to Action Banner */}
+          {/* Quick Call to Action Strip */}
           {!isSubscribed && (
-            <div className="glass-panel p-8 sm:p-10 rounded-[3rem] border-amber-500/30 bg-gradient-to-r from-amber-500/20 via-brand-depth to-orange-500/10 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="py-8 border-y border-amber-500/25 flex flex-col md:flex-row items-center justify-between gap-6">
               <div className="space-y-2 text-center md:text-left">
                 <div className="flex items-center justify-center md:justify-start gap-2 text-amber-400 text-xs font-black uppercase tracking-widest">
                   <Flame size={16} />
@@ -498,7 +512,7 @@ export default function PremiumView() {
 
               <button
                 onClick={() => setActiveTab('plans')}
-                className="px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 hover:scale-105 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                className="px-8 py-4 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
               >
                 View VIP Plans ($3.00/mo)
               </button>
@@ -512,7 +526,7 @@ export default function PremiumView() {
         <div className="space-y-8">
           <div className="text-center space-y-2">
             <span className="text-[10px] font-black uppercase tracking-[0.3em] text-red-400 flex items-center justify-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" /> 24/7 Global Sanctuary Feeds
+              <Radio size={12} /> 24/7 Global Sanctuary Feeds
             </span>
             <h2 className="text-2xl sm:text-4xl font-black text-white italic">
               Live from the Sacred Harams
@@ -526,7 +540,7 @@ export default function PremiumView() {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-5 sm:p-6 rounded-[2rem] bg-gradient-to-r from-amber-500/15 via-black/60 to-purple-500/15 border border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 max-w-4xl mx-auto shadow-xl"
+              className="py-5 border-y border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 max-w-4xl mx-auto"
             >
               <div className="flex items-center gap-3.5 text-center sm:text-left">
                 <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
@@ -548,18 +562,18 @@ export default function PremiumView() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Makkah Live Frame */}
-            <div className="glass-panel p-6 rounded-[2.5rem] border-white/10 bg-black/40 space-y-4 overflow-hidden relative group">
+            <div className="space-y-3 overflow-hidden relative group pb-6 border-b border-white/10">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
                   <h3 className="text-sm font-black text-white uppercase tracking-wider">Makkah Al-Mukarramah</h3>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-500/30 text-red-400 text-[10px] font-black uppercase font-mono flex items-center gap-1">
+                <span className="text-red-400 text-[10px] font-black uppercase font-mono flex items-center gap-1">
                   {!isSubscribed && <Lock size={10} />} LIVE 4K
                 </span>
               </div>
 
-              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black relative border border-white/10 shadow-2xl">
+              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black relative border border-white/10">
                 {isSubscribed ? (
                   <iframe
                     className="w-full h-full"
@@ -576,14 +590,14 @@ export default function PremiumView() {
                       className="w-full h-full object-cover blur-sm scale-105 opacity-40"
                     />
                     <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-3">
-                      <div className="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center shadow-lg">
-                        <Crown size={28} />
+                      <div className="w-12 h-12 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                        <Crown size={24} />
                       </div>
                       <h4 className="text-base font-black text-white italic">Makkah 4K Kaaba Live Feed</h4>
                       <p className="text-xs text-slate-300 max-w-xs">Reserved for Sanctuary Elite members. Experience direct 4K feeds from the Holy Kaaba courtyard.</p>
                       <button
                         onClick={() => setActiveTab('plans')}
-                        className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer shadow-lg"
+                        className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer"
                       >
                         Unlock Feed ($3.00/mo)
                       </button>
@@ -598,18 +612,18 @@ export default function PremiumView() {
             </div>
 
             {/* Madinah Live Frame */}
-            <div className="glass-panel p-6 rounded-[2.5rem] border-white/10 bg-black/40 space-y-4 overflow-hidden relative group">
+            <div className="space-y-3 overflow-hidden relative group pb-6 border-b border-white/10">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
                   <h3 className="text-sm font-black text-white uppercase tracking-wider">Madinah Al-Munawwarah</h3>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-500/30 text-red-400 text-[10px] font-black uppercase font-mono flex items-center gap-1">
+                <span className="text-red-400 text-[10px] font-black uppercase font-mono flex items-center gap-1">
                   {!isSubscribed && <Lock size={10} />} LIVE 4K
                 </span>
               </div>
 
-              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black relative border border-white/10 shadow-2xl">
+              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black relative border border-white/10">
                 {isSubscribed ? (
                   <iframe
                     className="w-full h-full"
@@ -626,14 +640,14 @@ export default function PremiumView() {
                       className="w-full h-full object-cover blur-sm scale-105 opacity-40"
                     />
                     <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-3">
-                      <div className="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center shadow-lg">
-                        <Crown size={28} />
+                      <div className="w-12 h-12 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                        <Crown size={24} />
                       </div>
                       <h4 className="text-base font-black text-white italic">Prophet's Mosque 4K Feed</h4>
                       <p className="text-xs text-slate-300 max-w-xs">Direct high-definition broadcast of Al-Masjid An-Nabawi in Madinah Al-Munawwarah.</p>
                       <button
                         onClick={() => setActiveTab('plans')}
-                        className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer shadow-lg"
+                        className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer"
                       >
                         Unlock Feed ($3.00/mo)
                       </button>
@@ -669,11 +683,11 @@ export default function PremiumView() {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-5 sm:p-6 rounded-[2rem] bg-gradient-to-r from-purple-500/15 via-black/60 to-amber-500/15 border border-purple-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 max-w-4xl mx-auto shadow-xl"
+              className="py-5 border-y border-purple-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 max-w-4xl mx-auto"
             >
               <div className="flex items-center gap-3.5 text-center sm:text-left">
-                <div className="w-12 h-12 rounded-2xl bg-purple-500/20 text-purple-400 flex items-center justify-center shrink-0 border border-purple-500/30">
-                  <Lock size={22} />
+                <div className="w-11 h-11 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center shrink-0">
+                  <Lock size={20} />
                 </div>
                 <div>
                   <h4 className="text-sm font-black text-white">Sacred Soundscapes Vault (VIP Feature)</h4>
@@ -682,7 +696,7 @@ export default function PremiumView() {
               </div>
               <button
                 onClick={() => setActiveTab('plans')}
-                className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg shrink-0 cursor-pointer"
+                className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all shrink-0 cursor-pointer"
               >
                 Unlock Soundscapes
               </button>
@@ -690,12 +704,12 @@ export default function PremiumView() {
           )}
 
           {/* Volume Control Bar */}
-          <div className="glass-panel p-4 rounded-2xl border-white/10 max-w-md mx-auto flex items-center gap-4">
+          <div className="py-3 border-b border-white/10 max-w-md mx-auto flex items-center gap-4">
             <Volume2 size={18} className="text-amber-400 shrink-0" />
             <div className="flex-1 space-y-1">
               <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                 <span>Soundscape Volume</span>
-                <span className="font-mono">{Math.round(soundVolume * 100)}%</span>
+                <span className="font-mono tabular-nums">{Math.round(soundVolume * 100)}%</span>
               </div>
               <input
                 type="range"
@@ -709,16 +723,16 @@ export default function PremiumView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {SACRED_SOUNDSCAPES.map((sound) => {
               const isPlaying = activeSoundId === sound.id && isPlayingSound;
               return (
                 <div
                   key={sound.id}
-                  className={`glass-panel p-6 rounded-[2.5rem] border transition-all space-y-5 relative overflow-hidden ${
+                  className={`pb-6 border-b transition-all space-y-4 relative overflow-hidden ${
                     isPlaying 
-                      ? 'border-amber-400 shadow-2xl shadow-amber-500/20 bg-amber-500/[0.04]' 
-                      : 'border-white/10 hover:border-white/20'
+                      ? 'border-amber-400' 
+                      : 'border-white/10 hover:border-white/25'
                   }`}
                 >
                   <div className="relative h-44 rounded-2xl overflow-hidden border border-white/10 group">
@@ -777,29 +791,29 @@ export default function PremiumView() {
             </p>
           </div>
 
-          {/* 🌟 Active Subscription Management Banner */}
+          {/* 🌟 Active Subscription Management Strip */}
           {isSubscribed && (
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-6 sm:p-8 rounded-[2.5rem] bg-gradient-to-r from-amber-950/40 via-slate-900/90 to-purple-950/40 border border-amber-500/30 shadow-2xl max-w-4xl mx-auto space-y-6"
+              className="py-6 border-y border-amber-500/30 max-w-4xl mx-auto space-y-6"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center font-black shadow-lg">
-                    <Crown size={24} />
+                  <div className="w-11 h-11 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center font-black">
+                    <Crown size={22} />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-brand-depth font-black text-[10px] uppercase tracking-wider">
+                      <span className="text-amber-300 font-black text-[10px] uppercase tracking-wider">
                         {currentTier.toUpperCase()} VIP
                       </span>
                       <span className="text-xs text-emerald-400 font-bold flex items-center gap-1">
-                        <CheckCircle2 size={13} /> Active
+                        • <CheckCircle2 size={13} /> Active
                       </span>
                     </div>
                     <p className="text-sm font-black text-white mt-1">Sanctuary Elite Membership</p>
-                    <p className="text-xs text-amber-300/90 font-medium flex items-center gap-1.5 mt-0.5">
+                    <p className="text-xs text-amber-300/90 font-medium flex items-center gap-1.5 mt-0.5 tabular-nums">
                       <Clock size={12} />
                       <span>{getExpirationDisplay()}</span>
                     </p>
@@ -809,7 +823,7 @@ export default function PremiumView() {
                 <button
                   onClick={() => setShowCancelModal(true)}
                   disabled={loading}
-                  className="px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-black transition-all cursor-pointer hover:border-rose-500/50"
+                  className="px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-black transition-all cursor-pointer"
                 >
                   Cancel & Revert to Free Plan
                 </button>
@@ -832,25 +846,25 @@ export default function PremiumView() {
             </motion.div>
           )}
 
-          {/* Complete 3-Tier Pricing Grid: Free Plan + Standard Monthly + VIP All-Access */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 max-w-6xl mx-auto items-stretch">
-            {/* 1. FREE PLAN CARD */}
+          {/* Complete 3-Tier Open Editorial Pricing Comparison */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-0 lg:divide-x divide-white/10 max-w-6xl mx-auto items-stretch border-y border-white/10 py-6">
+            {/* 1. FREE PLAN */}
             <div 
-              className={`glass-panel p-6 sm:p-8 rounded-[2.5rem] border transition-all relative space-y-6 flex flex-col justify-between ${
+              className={`p-6 sm:px-8 transition-all relative space-y-6 flex flex-col justify-between ${
                 !isSubscribed
-                  ? 'border-emerald-500/50 bg-emerald-500/[0.04] shadow-xl'
-                  : 'border-white/10 opacity-75 hover:opacity-100'
+                  ? 'opacity-100'
+                  : 'opacity-80 hover:opacity-100'
               }`}
             >
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <span className="text-xs font-black uppercase tracking-wider text-slate-300">Free Seeker</span>
                   {!isSubscribed ? (
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase font-mono">
+                    <span className="text-emerald-300 text-[10px] font-black uppercase font-mono">
                       Current Plan
                     </span>
                   ) : (
-                    <span className="px-2.5 py-1 rounded-full bg-white/10 text-slate-400 text-[9px] font-bold uppercase">
+                    <span className="text-slate-400 text-[10px] font-bold uppercase">
                       Default Tier
                     </span>
                   )}
@@ -858,7 +872,7 @@ export default function PremiumView() {
 
                 <div className="space-y-1">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-black text-white font-mono">$0.00</span>
+                    <span className="text-4xl font-black text-white font-mono tabular-nums">$0.00</span>
                     <span className="text-xs text-slate-400 font-bold">/forever</span>
                   </div>
                   <p className="text-xs text-slate-400">Essential instruments for your foundational daily devotion.</p>
@@ -885,14 +899,14 @@ export default function PremiumView() {
               </div>
 
               {!isSubscribed ? (
-                <div className="w-full py-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-black text-center text-xs uppercase tracking-wider">
+                <div className="w-full py-3 border-t border-emerald-500/30 text-emerald-300 font-black text-center text-xs uppercase tracking-wider">
                   Active Free Plan
                 </div>
               ) : (
                 <button
                   onClick={() => setShowCancelModal(true)}
                   disabled={loading}
-                  className="w-full py-4 rounded-2xl bg-white/5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-300 border border-white/10 hover:border-rose-500/30 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                  className="w-full py-3.5 rounded-xl bg-white/5 hover:bg-rose-500/10 text-slate-400 hover:text-rose-300 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
                 >
                   Downgrade to Free
                 </button>
@@ -902,10 +916,10 @@ export default function PremiumView() {
             {/* 2. STANDARD ANNUAL TIER */}
             <div 
               onClick={() => setSelectedPlan('monthly')}
-              className={`glass-panel p-6 sm:p-8 rounded-[2.5rem] border transition-all cursor-pointer relative space-y-6 flex flex-col justify-between ${
+              className={`p-6 sm:px-8 transition-all cursor-pointer relative space-y-6 flex flex-col justify-between ${
                 selectedPlan === 'monthly'
-                  ? 'border-amber-400 bg-amber-500/[0.05] shadow-xl ring-2 ring-amber-400/30'
-                  : 'border-white/10 hover:border-white/20'
+                  ? 'border-l-2 lg:border-l border-amber-400/60 bg-amber-500/[0.03]'
+                  : 'opacity-90 hover:opacity-100'
               }`}
             >
               <div className="space-y-4">
@@ -918,7 +932,7 @@ export default function PremiumView() {
 
                 <div className="space-y-1">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-black text-white font-mono">$3.00</span>
+                    <span className="text-4xl font-black text-white font-mono tabular-nums">$3.00</span>
                     <span className="text-xs text-amber-400 font-bold">/ 365 days</span>
                   </div>
                   <p className="text-xs text-slate-400">Full annual spiritual access. 365-day cycle across all devices.</p>
@@ -939,7 +953,7 @@ export default function PremiumView() {
                   onClick={() => {
                     redirectToPayTrust('standard');
                   }}
-                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-amber-400/20 active:scale-95"
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                 >
                   <ExternalLink size={14} />
                   <span>Pay $3.00 via PayTrust</span>
@@ -952,7 +966,7 @@ export default function PremiumView() {
                     setShowCardModal(true);
                   }}
                   disabled={loading}
-                  className="w-full py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white font-medium text-xs uppercase tracking-wider transition-all cursor-pointer border border-white/10 flex items-center justify-center gap-1.5"
+                  className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white font-medium text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Sparkles size={13} className="text-amber-400" />
                   <span>{isSubscribed && currentTier === 'annual' ? 'Current Plan (365 Days)' : 'Already Paid? Activate Access'}</span>
@@ -963,19 +977,15 @@ export default function PremiumView() {
             {/* 3. VIP ALL-ACCESS 365-DAY TIER */}
             <div 
               onClick={() => setSelectedPlan('vip_monthly')}
-              className={`glass-panel p-6 sm:p-8 rounded-[2.5rem] border-2 transition-all cursor-pointer relative space-y-6 flex flex-col justify-between ${
+              className={`p-6 sm:px-8 transition-all cursor-pointer relative space-y-6 flex flex-col justify-between ${
                 selectedPlan === 'vip_monthly' || selectedPlan === 'annual'
-                  ? 'border-amber-400 bg-amber-500/[0.08] shadow-2xl shadow-amber-500/20 scale-[1.02] z-10'
-                  : 'border-amber-500/40 hover:border-amber-400'
+                  ? 'bg-amber-500/[0.04]'
+                  : 'opacity-95 hover:opacity-100'
               }`}
             >
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth text-[10px] font-black uppercase tracking-widest shadow-lg whitespace-nowrap">
-                ULTIMATE SANCTUARY VIP
-              </div>
-
-              <div className="space-y-4 pt-1">
+              <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs font-black uppercase tracking-wider text-amber-400">VIP All-Access Pass</span>
+                  <span className="text-xs font-black uppercase tracking-wider text-amber-400">VIP All-Access Pass • Recommended</span>
                   <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${selectedPlan === 'vip_monthly' || selectedPlan === 'annual' ? 'border-amber-400 bg-amber-400 text-brand-depth' : 'border-white/20'}`}>
                     {(selectedPlan === 'vip_monthly' || selectedPlan === 'annual') && <Check size={12} />}
                   </div>
@@ -983,7 +993,7 @@ export default function PremiumView() {
 
                 <div className="space-y-1">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-black text-amber-400 font-mono">$21.00</span>
+                    <span className="text-4xl font-black text-amber-400 font-mono tabular-nums">$21.00</span>
                     <span className="text-xs text-amber-300 font-black font-mono">/ 365 days</span>
                   </div>
                   <p className="text-xs text-amber-300 font-bold">Comprehensive spiritual power suite • Priority VIP badge (365 Days Access)</p>
@@ -1005,7 +1015,7 @@ export default function PremiumView() {
                   onClick={() => {
                     redirectToPayTrust('vip');
                   }}
-                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <ExternalLink size={15} />
                   <span>Pay $21.00 via PayTrust</span>
@@ -1018,7 +1028,7 @@ export default function PremiumView() {
                     setShowCardModal(true);
                   }}
                   disabled={loading}
-                  className="w-full py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-medium text-xs uppercase tracking-wider transition-all cursor-pointer border border-white/15 flex items-center justify-center gap-1.5"
+                  className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Sparkles size={14} className="text-amber-400" />
                   <span>{loading ? 'Activating...' : isSubscribed && (currentTier === 'vip_yearly' || currentTier === 'vip_monthly' || currentTier === 'annual') ? 'Current Active VIP Plan' : 'Already Paid? Activate Access'}</span>
@@ -1028,22 +1038,22 @@ export default function PremiumView() {
           </div>
 
           {/* Secure Payment Guarantee & Official Links */}
-          <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border-white/10 max-w-xl mx-auto space-y-4 text-center">
+          <div className="py-6 border-b border-white/10 max-w-xl mx-auto space-y-4 text-center">
             <div className="flex items-center justify-center gap-2 text-amber-400 text-xs font-black uppercase tracking-wider">
               <ShieldCheck size={16} className="text-emerald-400" />
-              <span>Official PayTrust Gateway</span>
+              <span>Official PayTrust Gateway (256-Bit SSL)</span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
               All Sanctuary memberships are backed by 256-bit SSL encryption. Processed securely through official PayTrust checkout with immediate access.
             </p>
 
             {/* Direct PayTrust Links Quick Access */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left pt-2">
               <a
                 href={PAYMENT_LINKS.vip.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-3 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-xl flex items-center justify-between text-xs transition-all group"
+                className="py-2 border-b border-amber-500/30 flex items-center justify-between text-xs transition-all group"
               >
                 <div>
                   <span className="font-bold text-amber-300 block text-[11px]">VIP Pass ($21.00 USD)</span>
@@ -1056,7 +1066,7 @@ export default function PremiumView() {
                 href={PAYMENT_LINKS.standard.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl flex items-center justify-between text-xs transition-all group"
+                className="py-2 border-b border-white/15 flex items-center justify-between text-xs transition-all group"
               >
                 <div>
                   <span className="font-bold text-white block text-[11px]">Standard Pass ($3.00 USD)</span>
@@ -1064,13 +1074,6 @@ export default function PremiumView() {
                 </div>
                 <ExternalLink size={13} className="text-slate-300 group-hover:translate-x-0.5 transition-transform" />
               </a>
-            </div>
-
-            <div className="p-3 bg-black/40 rounded-2xl border border-amber-500/20 flex items-center justify-center gap-3 text-xs text-slate-300">
-              <span className="font-semibold text-white">Official Gateway:</span>
-              <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold border border-amber-500/40 flex items-center gap-1.5">
-                <ShieldCheck size={12} className="text-emerald-400" /> PayTrust Secured (256-Bit SSL)
-              </span>
             </div>
           </div>
         </div>

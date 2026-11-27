@@ -2167,15 +2167,15 @@ export default function FeedView({
 
       {/* Left Sidebar - Topics & Circles */}
       <div className="hidden lg:block lg:col-span-3 space-y-6 sticky top-24 h-fit">
-        <div className="glass-panel border-white/10 rounded-[2rem] p-6 space-y-6">
-          <div className="flex items-center justify-between mb-2 px-2">
+        <div className="pb-6 border-b border-white/10 space-y-5">
+          <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2.5">
-              <Compass className="text-noor-gold" size={20} />
+              <Compass className="text-noor-gold" size={18} />
               <h3 className="font-black text-xs uppercase tracking-[0.2em] text-white/70">NoorTalk Hub</h3>
             </div>
             <button
               onClick={() => setIsCreateModalOpen(true)}
-              className="p-1.5 rounded-xl bg-noor-emerald/20 text-noor-emerald hover:bg-noor-emerald hover:text-slate-950 transition-all"
+              className="p-2 rounded-lg text-noor-emerald hover:bg-white/5 transition-all cursor-pointer"
               title="Create Post"
             >
               <Plus size={16} />
@@ -2185,10 +2185,10 @@ export default function FeedView({
           <div className="space-y-1">
             <button 
               onClick={() => { setActiveCategory('All'); setPrivacyFilter('all'); setSelectedHashtag(null); }}
-              className={`w-full text-left px-4 py-3 rounded-2xl text-xs font-bold transition-all group flex items-center justify-between cursor-pointer ${
+              className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition-all group flex items-center justify-between cursor-pointer ${
                 activeCategory === 'All' && privacyFilter === 'all'
-                  ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/30 shadow-md' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'text-noor-emerald border-l-2 border-noor-emerald bg-noor-emerald/5' 
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -2199,39 +2199,39 @@ export default function FeedView({
 
             <button 
               onClick={() => { setActiveCategory('Following'); setPrivacyFilter('all'); setSelectedHashtag(null); }}
-              className={`w-full text-left px-4 py-3 rounded-2xl text-xs font-bold transition-all group flex items-center justify-between cursor-pointer ${
+              className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition-all group flex items-center justify-between cursor-pointer ${
                 activeCategory === 'Following' && privacyFilter === 'all'
-                  ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30 shadow-md' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'text-purple-300 border-l-2 border-purple-400 bg-purple-500/5' 
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               <span className="flex items-center gap-2">
                 <Rss size={15} className="text-purple-400" /> Following ({followedUserIds.size})
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 text-[9px] font-black">
+              <span className="text-purple-300 text-[10px] font-bold">
                 Alerts On
               </span>
             </button>
 
             <button 
               onClick={() => setPrivacyFilter('friends')}
-              className={`w-full text-left px-4 py-3 rounded-2xl text-xs font-bold transition-all group flex items-center justify-between cursor-pointer ${
+              className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition-all group flex items-center justify-between cursor-pointer ${
                 privacyFilter === 'friends'
-                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-md' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'text-amber-300 border-l-2 border-amber-400 bg-amber-500/5' 
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               <span className="flex items-center gap-2">
                 <Users size={15} className="text-amber-400" /> Ummah Circle (Friends)
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[9px] font-black">
+              <span className="text-amber-400 text-[10px] font-bold">
                 Private
               </span>
             </button>
           </div>
 
-          <div className="pt-5 border-t border-white/5 space-y-5">
-             <div className="flex items-center justify-between px-2">
+          <div className="pt-5 border-t border-white/10 space-y-5">
+             <div className="flex items-center justify-between">
                 <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Scholar Mode</h4>
                 <button 
                   onClick={() => setIsScholarMode(!isScholarMode)}
@@ -2245,21 +2245,21 @@ export default function FeedView({
              </div>
 
              <div className="space-y-3">
-                <h4 className="px-2 text-[10px] font-black text-slate-500 uppercase tracking-widest">Islamic Topics</h4>
+                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Islamic Topics</h4>
                 <div className="space-y-1">
                     {SIDEBAR_TOPICS.map((topic) => (
                       <button 
                         key={topic.name}
                         onClick={() => setActiveCategory(topic.name.split(' ')[0])}
-                        className={`w-full text-left px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-3 cursor-pointer ${
+                        className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-3 cursor-pointer ${
                           activeCategory === topic.name.split(' ')[0]
-                            ? 'bg-white/10 text-white border border-white/10'
-                            : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                            ? 'text-white bg-white/5 border-l-2 border-noor-gold'
+                            : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        <topic.icon size={16} className="text-noor-gold/70" />
+                        <topic.icon size={15} className="text-noor-gold/70" />
                         <span className="flex-1 truncate">{topic.name}</span>
-                        <span className="text-[10px] opacity-40 font-mono">{topic.count}</span>
+                        <span className="text-[10px] opacity-40 font-mono tabular-nums">{topic.count}</span>
                       </button>
                     ))}
                 </div>
@@ -2267,9 +2267,9 @@ export default function FeedView({
           </div>
         </div>
 
-        <div className="glass-panel border-white/10 rounded-[2rem] p-5 bg-noor-emerald/5 border-noor-emerald/15 space-y-2">
+        <div className="space-y-2 pb-4 border-b border-white/10">
            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="text-noor-emerald" size={18} />
+              <ShieldCheck className="text-noor-emerald" size={16} />
               <h3 className="text-xs font-black text-white uppercase tracking-wider">Sanctuary Ethics</h3>
            </div>
            <p className="text-[11px] text-slate-400 leading-relaxed">
@@ -2282,14 +2282,14 @@ export default function FeedView({
       <div className="lg:col-span-6 space-y-5">
         
         {/* Top Control Bar: View Mode Switcher + Create Post Trigger */}
-        <div className="flex items-center justify-between gap-3 bg-white/[0.03] border border-white/10 p-2.5 rounded-[1.8rem] backdrop-blur-xl">
-          <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="flex items-center gap-4">
             <button
               onClick={() => setFeedViewMode('stream')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`pb-2 text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border-b-2 -mb-[13px] ${
                 feedViewMode === 'stream'
-                  ? 'bg-noor-emerald text-slate-950 shadow-md shadow-noor-emerald/20'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  ? 'border-noor-emerald text-noor-emerald'
+                  : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
               <SlidersHorizontal size={13} />
@@ -2297,10 +2297,10 @@ export default function FeedView({
             </button>
             <button
               onClick={() => setFeedViewMode('reels')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`pb-2 text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border-b-2 -mb-[13px] ${
                 feedViewMode === 'reels'
-                  ? 'bg-gradient-to-r from-purple-500 to-indigo-500 text-white shadow-md shadow-purple-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  ? 'border-purple-400 text-purple-300'
+                  : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
               <Smartphone size={13} />
@@ -2310,9 +2310,9 @@ export default function FeedView({
 
           <button
             onClick={() => setIsCreateModalOpen(true)}
-            className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-black text-xs flex items-center gap-2 border border-white/10 transition-all cursor-pointer hover:border-emerald-400/40"
+            className="px-4 py-2 rounded-xl bg-noor-emerald/15 hover:bg-noor-emerald hover:text-slate-950 text-noor-emerald font-black text-xs flex items-center gap-2 transition-all cursor-pointer"
           >
-            <Plus size={14} className="text-emerald-400" />
+            <Plus size={14} />
             <span>Create Post</span>
           </button>
         </div>
@@ -2322,21 +2322,21 @@ export default function FeedView({
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="glass-panel rounded-[2.5rem] border border-emerald-500/40 bg-gradient-to-b from-emerald-950/40 via-slate-900/80 to-black/90 p-5 sm:p-6 shadow-2xl space-y-5 overflow-hidden relative"
+            className="border-b border-emerald-500/25 pb-5 space-y-5 overflow-hidden relative"
           >
             {/* Header / Studio Toggle */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-slate-950 flex items-center justify-center font-black shadow-lg shadow-emerald-500/20">
-                  <GraduationCap size={22} />
+                <div className="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center font-black">
+                  <GraduationCap size={20} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase tracking-wider">
-                      👑 Admin Studio
+                    <span className="text-emerald-300 text-[10px] font-black uppercase tracking-wider">
+                      Admin Studio
                     </span>
-                    <span className="text-[10px] font-mono text-slate-400">
-                      {adminTeachings.length} Active Teachings
+                    <span className="text-[10px] font-mono text-slate-400 tabular-nums">
+                      • {adminTeachings.length} Active Teachings
                     </span>
                   </div>
                   <h3 className="text-base font-black text-white">
@@ -2697,31 +2697,30 @@ export default function FeedView({
           onLikeStory={handleLikeStory}
         />
 
-        {/* Quick Compose Card */}
-        <motion.div 
-          whileHover={{ borderColor: 'rgba(16, 185, 129, 0.3)' }}
-          className="glass-panel rounded-[2.2rem] border-white/10 overflow-hidden bg-noor-charcoal/40 backdrop-blur-3xl shadow-xl p-5 cursor-pointer"
+        {/* Quick Compose Row */}
+        <div
+          className="border-b border-white/10 pb-5 cursor-pointer group"
           onClick={() => setIsCreateModalOpen(true)}
         >
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-noor-emerald to-teal-500 shrink-0 flex items-center justify-center text-slate-950 font-black shadow-lg shadow-noor-emerald/20">
+            <div className="w-10 h-10 rounded-full bg-noor-emerald text-slate-950 shrink-0 flex items-center justify-center font-black">
               {currentUser.displayName ? currentUser.displayName[0].toUpperCase() : 'U'}
             </div>
-            <div className="flex-1 bg-white/5 hover:bg-white/10 border border-white/5 rounded-2xl px-4 py-3 text-slate-400 text-xs font-medium transition-all flex items-center justify-between">
+            <div className="flex-1 border-b border-white/15 group-hover:border-noor-emerald/50 py-2.5 text-slate-400 text-xs font-medium transition-all flex items-center justify-between">
               <span>What spiritual reflection or feeling is on your heart today?</span>
               <Sparkles size={14} className="text-amber-400 shrink-0 ml-2" />
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-3.5 mt-3 border-t border-white/5 text-slate-400 text-xs font-bold">
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1.5 text-emerald-400/80 hover:text-emerald-400">
+          <div className="flex items-center justify-between pt-3 text-slate-400 text-xs font-bold pl-13">
+            <div className="flex items-center gap-4">
+              <span className="flex items-center gap-1.5 text-emerald-400/80 group-hover:text-emerald-400">
                 <ImageIcon size={14} /> Photo
               </span>
-              <span className="flex items-center gap-1.5 text-amber-400/80 hover:text-amber-400">
+              <span className="flex items-center gap-1.5 text-amber-400/80 group-hover:text-amber-400">
                 <Smile size={14} /> Feelings
               </span>
-              <span className="flex items-center gap-1.5 text-purple-400/80 hover:text-purple-400">
+              <span className="flex items-center gap-1.5 text-purple-400/80 group-hover:text-purple-400">
                 <Trophy size={14} /> Poll
               </span>
             </div>
@@ -2729,7 +2728,7 @@ export default function FeedView({
               +50 Hasanat
             </span>
           </div>
-        </motion.div>
+        </div>
 
         {/* Category & Privacy Filter Pills */}
         <div className="space-y-2">
@@ -2802,19 +2801,16 @@ export default function FeedView({
         </div>
 
         {/* 🌟 Trending Islamic Hashtags Section */}
-        <div className="glass-panel rounded-[2rem] border-white/10 p-4 bg-gradient-to-r from-emerald-950/30 via-slate-900/60 to-purple-950/30 shadow-lg space-y-3">
+        <div className="border-b border-white/10 pb-4 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <h3 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
-                <Flame size={14} className="text-amber-400 fill-amber-400" />
-                <span>Trending Islamic Hashtags</span>
-              </h3>
-            </div>
+            <h3 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+              <Flame size={14} className="text-amber-400 fill-amber-400" />
+              <span>Trending Islamic Hashtags</span>
+            </h3>
             {selectedHashtag && (
               <button
                 onClick={() => setSelectedHashtag(null)}
-                className="text-[10px] font-black text-rose-400 hover:text-rose-300 flex items-center gap-1 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20 cursor-pointer transition-colors"
+                className="text-[10px] font-black text-rose-400 hover:text-rose-300 flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <X size={11} />
                 <span>Clear Filter</span>
@@ -2822,7 +2818,7 @@ export default function FeedView({
             )}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <div className="flex items-center gap-4 overflow-x-auto pb-1 no-scrollbar">
             {TRENDING_HASHTAGS.map((item) => {
               const isSelected = selectedHashtag?.toLowerCase() === item.tag.toLowerCase();
               return (
@@ -2835,15 +2831,15 @@ export default function FeedView({
                       setSelectedHashtag(item.tag);
                     }
                   }}
-                  className={`px-3 py-1.5 rounded-2xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border ${
+                  className={`py-1 text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border-b-2 ${
                     isSelected
-                      ? 'bg-gradient-to-r from-noor-emerald to-teal-500 text-slate-950 border-emerald-400 font-black shadow-lg shadow-noor-emerald/25 scale-105'
-                      : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/5 hover:border-emerald-500/30'
+                      ? 'border-noor-emerald text-noor-emerald font-black'
+                      : 'border-transparent text-slate-300 hover:text-white'
                   }`}
                 >
                   <span className="text-sm">{item.icon}</span>
                   <span>{item.tag}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${isSelected ? 'bg-slate-950/20 text-slate-950' : 'bg-white/10 text-slate-400'}`}>
+                  <span className="text-[10px] opacity-55 font-mono tabular-nums">
                     {item.count}
                   </span>
                 </button>
@@ -2855,10 +2851,10 @@ export default function FeedView({
             <motion.div
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
-              className="px-3 py-1.5 rounded-xl bg-noor-emerald/10 border border-noor-emerald/30 text-[11px] font-bold text-noor-emerald flex items-center justify-between"
+              className="py-1 text-[11px] font-bold text-noor-emerald flex items-center justify-between"
             >
               <span>Filtering Ummah reflections matching <strong className="text-white underline">{selectedHashtag}</strong></span>
-              <span className="text-[10px] opacity-75 font-mono">{filteredPosts.length} reflections</span>
+              <span className="text-[10px] opacity-75 font-mono tabular-nums">{filteredPosts.length} reflections</span>
             </motion.div>
           )}
         </div>
@@ -2880,7 +2876,7 @@ export default function FeedView({
 
         {/* 🌟 1. NOOR REELS / FULLSCREEN CARD SWIPER MODE */}
         {feedViewMode === 'reels' && (
-          <div className="post-card-container relative rounded-[2.5rem] bg-slate-950 border border-purple-500/30 overflow-hidden shadow-2xl min-h-[520px] flex flex-col justify-between p-6">
+          <div className="post-card-container relative rounded-2xl bg-slate-950 border border-white/10 overflow-hidden min-h-[520px] flex flex-col justify-between p-5 sm:p-6">
             {filteredPosts.length > 0 ? (
               <AnimatePresence mode="wait">
                 {(() => {
@@ -2906,7 +2902,7 @@ export default function FeedView({
                               isScholar: post.isScholar,
                               isVerified: post.isVerified
                             })}
-                            className="w-10 h-10 rounded-2xl bg-noor-emerald/20 text-noor-emerald flex items-center justify-center font-black text-base border border-noor-emerald/30 cursor-pointer hover:scale-105 transition-transform"
+                            className="w-10 h-10 rounded-full bg-noor-emerald/20 text-noor-emerald flex items-center justify-center font-black text-base cursor-pointer hover:scale-105 transition-transform"
                           >
                             {post.user[0]}
                           </button>
@@ -2931,36 +2927,30 @@ export default function FeedView({
                                     e.stopPropagation();
                                     handleToggleFollow(post.userId || post.user, post.user, post.isScholar);
                                   }}
-                                  className={`px-2 py-0.5 rounded-full text-[9px] font-black transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
+                                  className={`text-[10px] font-black transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
                                     followedUserIds.has(post.userId || '') || followedUserIds.has(post.user)
-                                      ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/40 hover:bg-rose-500/20 hover:text-rose-300'
-                                      : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-white border border-white/15'
+                                      ? 'text-noor-emerald hover:text-rose-300'
+                                      : 'text-slate-300 hover:text-noor-emerald'
                                   }`}
                                   title={followedUserIds.has(post.userId || '') || followedUserIds.has(post.user) ? 'Click to unfollow' : 'Follow to receive new post notifications'}
                                 >
                                   {followedUserIds.has(post.userId || '') || followedUserIds.has(post.user) ? (
                                     <>
-                                      <UserCheck size={9} className="text-noor-emerald" />
+                                      <UserCheck size={10} className="text-noor-emerald" />
                                       <span>Following</span>
                                     </>
                                   ) : (
                                     <>
-                                      <UserPlus size={9} />
-                                      <span>Follow</span>
+                                      <UserPlus size={10} />
+                                      <span>• Follow</span>
                                     </>
                                   )}
                                 </button>
                               )}
 
-                              {post.privacy === 'friends' ? (
-                                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-black">
-                                  👥 Friends
-                                </span>
-                              ) : (
-                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black">
-                                  🌐 Public
-                                </span>
-                              )}
+                              <span className="text-[10px] text-slate-400 font-bold">
+                                {post.privacy === 'friends' ? '• Friends' : '• Public'}
+                              </span>
                             </div>
                             <p className="text-[10px] text-slate-400 font-medium flex items-center gap-1.5 mt-0.5">
                               <Clock size={10} className="text-slate-500" />
@@ -2972,7 +2962,7 @@ export default function FeedView({
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono text-slate-400">
+                          <span className="text-xs font-mono text-slate-400 tabular-nums">
                             {(reelsActiveIndex % filteredPosts.length) + 1} / {filteredPosts.length}
                           </span>
                           <button
@@ -2988,10 +2978,10 @@ export default function FeedView({
                       {/* Reels Media / Content Canvas */}
                       <div 
                         onDoubleClick={() => handleDoubleTapLike(post.id)}
-                        className={`p-8 rounded-[2rem] border relative overflow-hidden flex flex-col items-center justify-center min-h-[260px] text-center cursor-pointer ${
+                        className={`p-6 rounded-2xl relative overflow-hidden flex flex-col items-center justify-center min-h-[260px] text-center cursor-pointer ${
                           post.bgStyle && post.bgStyle !== 'default' 
                             ? post.bgStyle 
-                            : 'bg-white/5 border-white/10'
+                            : 'bg-white/[0.03]'
                         }`}
                       >
                         {post.image ? (
@@ -3135,19 +3125,19 @@ export default function FeedView({
 
         {/* 🌟 2. STANDARD FEED STREAM WITH ANIMATED TRANSITIONS & SWIPE PHYSICS */}
         {feedViewMode === 'stream' && (
-          <div className="space-y-6">
+          <div className="divide-y divide-white/10">
             <AnimatePresence mode="popLayout">
               {filteredPosts.length === 0 && !loading ? (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="glass-panel border-white/10 rounded-[2.5rem] p-8 md:p-12 text-center space-y-6"
+                  className="py-12 text-center space-y-6"
                 >
                   {activeCategory === 'Following' ? (
                     <>
-                      <div className="w-16 h-16 rounded-3xl bg-purple-500/10 text-purple-400 mx-auto flex items-center justify-center border border-purple-500/20">
-                        <Rss size={32} />
+                      <div className="w-14 h-14 rounded-full bg-purple-500/10 text-purple-400 mx-auto flex items-center justify-center">
+                        <Rss size={28} />
                       </div>
                       <div className="space-y-2 max-w-md mx-auto">
                         <h4 className="text-lg font-black text-white">No reflections from your following feed yet</h4>
@@ -3259,10 +3249,8 @@ export default function FeedView({
                           setTimeout(() => setDragActionNotice(null), 1500);
                         }
                       }}
-                      className={`post-card-container relative group overflow-hidden rounded-[2.5rem] border transition-all duration-300 ${
-                        post.isFlagged
-                          ? 'glass-panel border-red-500/20 bg-red-500/5'
-                          : 'glass-panel border-white/10 hover:border-noor-emerald/30 shadow-xl'
+                      className={`post-card-container relative group transition-all duration-300 ${
+                        post.isFlagged ? 'bg-red-500/[0.03]' : ''
                       }`}
                     >
                       {/* Swipe Visual Feedback Indicator */}
@@ -3289,7 +3277,7 @@ export default function FeedView({
                         )}
                       </AnimatePresence>
 
-                      <div className="p-6 md:p-8 space-y-5">
+                      <div className="py-6 space-y-4">
                         {/* Header: User, Privacy Badge, Timestamp & Top-Right Report Flag */}
                         <div className="flex items-center justify-between relative">
                           <div className="flex items-center gap-3.5">
@@ -3481,7 +3469,7 @@ export default function FeedView({
 
                           {post.bgStyle && post.bgStyle !== 'default' && !post.image ? (
                             <div 
-                              className={`p-8 sm:p-10 rounded-[2rem] border border-white/10 ${post.bgStyle} flex flex-col items-center justify-center min-h-[200px] text-center relative group shadow-xl overflow-hidden`}
+                              className={`p-7 sm:p-8 rounded-2xl ${post.bgStyle} flex flex-col items-center justify-center min-h-[180px] text-center relative group overflow-hidden`}
                             >
                               <div className="absolute inset-0 bg-white/[0.02] bg-[radial-gradient(#ffffff15_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none" />
                               <ExpandableParagraph
@@ -3497,7 +3485,7 @@ export default function FeedView({
                               text={post.content}
                               maxWords={15}
                               className="text-base sm:text-lg text-slate-200 leading-relaxed font-medium"
-                              readMoreColor="text-noor-emerald hover:text-emerald-300 bg-noor-emerald/10 hover:bg-noor-emerald/20 px-2 py-0.5 rounded-lg border border-noor-emerald/20"
+                              readMoreColor="text-noor-emerald hover:text-emerald-300"
                             />
                           )}
 
@@ -3505,7 +3493,7 @@ export default function FeedView({
                           {post.image && (
                             <div 
                               onClick={() => openPostMediaLightbox(post)}
-                              className="rounded-[2rem] overflow-hidden border border-white/10 shadow-2xl relative group bg-black cursor-pointer"
+                              className="rounded-2xl overflow-hidden border border-white/10 relative group bg-black cursor-pointer"
                               title="Click to view & expand photo"
                             >
                               <img
@@ -3543,9 +3531,9 @@ export default function FeedView({
                             </div>
                           )}
 
-                          {/* Poll Card */}
+                          {/* Poll Options */}
                           {post.poll && (
-                            <div className="space-y-2.5 bg-white/5 p-5 rounded-[2rem] border border-white/5">
+                            <div className="space-y-2 py-2 border-y border-white/5">
                               {post.poll.options.map((opt) => {
                                 const percentage = post.poll!.totalVotes > 0 
                                   ? Math.round((opt.votes / post.poll!.totalVotes) * 100) 
@@ -3571,14 +3559,14 @@ export default function FeedView({
                                         {opt.text}
                                       </span>
                                       {myPollSelection && (
-                                        <span className="text-[10px] font-black text-slate-400">{percentage}%</span>
+                                        <span className="text-[10px] font-black text-slate-400 tabular-nums">{percentage}%</span>
                                       )}
                                     </div>
                                   </button>
                                 );
                               })}
                               {myPollSelection && (
-                                <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest px-2">
+                                <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest tabular-nums">
                                   {post.poll.totalVotes} total responses
                                 </p>
                               )}
@@ -3587,8 +3575,8 @@ export default function FeedView({
                         </div>
 
                         {/* Interactive Actions Footer */}
-                        <div className="pt-5 border-t border-white/5 flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/5">
+                        <div className="pt-3 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
                             <motion.button
                               whileTap={{ scale: 0.85 }}
                               animate={{ scale: myVote === 'support' || heartPops[post.id] ? [1, 1.3, 1] : 1 }}
@@ -3666,11 +3654,11 @@ export default function FeedView({
                               exit={{ opacity: 0, height: 0 }}
                               className="pt-4 border-t border-white/5 space-y-4"
                             >
-                              {/* Thread Notification Subscription Pill */}
+                              {/* Thread Notification Subscription Status */}
                               {((post.comments || []).some(c => c.userId === currentUser?.uid || (c.replies || []).some(r => r.userId === currentUser?.uid)) || post.userId === currentUser?.uid) && (
-                                <div className="flex items-center justify-between px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase tracking-wider backdrop-blur-sm">
+                                <div className="flex items-center justify-between py-1.5 border-b border-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase tracking-wider">
                                   <div className="flex items-center gap-2">
-                                    <Bell size={12} className="text-emerald-400 animate-pulse" />
+                                    <Bell size={12} className="text-emerald-400" />
                                     <span>Spiritual Thread Active &bull; Reply Alerts Enabled</span>
                                   </div>
                                   <span className="text-[9px] font-bold text-emerald-400/80 lowercase italic font-sans">
@@ -3681,7 +3669,7 @@ export default function FeedView({
 
                               {/* Comment List */}
                               {(post.comments && post.comments.length > 0) ? (
-                                <div className="space-y-3.5">
+                                <div className="divide-y divide-white/[0.06]">
                                   {post.comments.map((comment) => {
                                     const isAuthorOrScholar = currentUser?.uid === post.userId || isAdmin || isScholarMode;
                                     const userHasAmeen = comment.userReactions?.[currentUser?.uid] === 'ameen';
@@ -3693,12 +3681,10 @@ export default function FeedView({
                                     const isContributor = comment.userRole === 'contributor';
 
                                     return (
-                                      <div key={comment.id} className="space-y-2">
+                                      <div key={comment.id} className="py-3 space-y-2">
                                         {/* Top-Level Root Comment */}
-                                        <div className={`flex items-start gap-3 group/comment relative p-3.5 rounded-2xl border transition-all ${
-                                          comment.isPinned 
-                                            ? 'bg-amber-500/[0.06] border-amber-500/30 shadow-md shadow-amber-500/5' 
-                                            : 'bg-white/[0.025] hover:bg-white/[0.045] border-white/5'
+                                        <div className={`flex items-start gap-3 group/comment relative transition-all ${
+                                          comment.isPinned ? 'border-l-2 border-amber-400 pl-3' : ''
                                         }`}>
                                           {/* Avatar with Role Aura */}
                                           <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black shrink-0 border relative ${
@@ -3907,14 +3893,14 @@ export default function FeedView({
 
                                         {/* Threaded Nested Replies */}
                                         {comment.replies && comment.replies.length > 0 && (
-                                          <div className="ml-5 sm:ml-8 pl-3 border-l-2 border-emerald-500/30 space-y-2 mt-2">
+                                          <div className="ml-5 sm:ml-8 pl-3 border-l border-emerald-500/25 divide-y divide-white/[0.05] mt-2">
                                             {comment.replies.map((reply) => {
                                               const userHasReplyAmeen = reply.userReactions?.[currentUser?.uid] === 'ameen';
                                               const userHasReplyHeart = reply.userReactions?.[currentUser?.uid] === 'heart' || reply.userReactions?.[currentUser?.uid] === 'like';
                                               const isScholarReply = reply.userRole === 'scholar' || reply.user.toLowerCase().includes('dr.') || reply.user.toLowerCase().includes('sheikh') || reply.user.toLowerCase().includes('ustad');
 
                                               return (
-                                                <div key={reply.id} className="flex items-start gap-2.5 group/reply bg-white/[0.02] hover:bg-white/[0.035] p-3 rounded-xl border border-white/5 transition-all">
+                                                <div key={reply.id} className="flex items-start gap-2.5 group/reply py-2.5 transition-all">
                                                   <div className="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-300 flex items-center justify-center text-[10px] font-black shrink-0 border border-teal-500/30">
                                                     {reply.user ? reply.user[0].toUpperCase() : 'U'}
                                                   </div>
@@ -4202,7 +4188,7 @@ export default function FeedView({
                                   })}
                                 </div>
                               ) : (
-                                <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 text-center space-y-1">
+                                <div className="py-4 text-center space-y-1">
                                   <p className="text-xs font-bold text-slate-300">No reflections yet on this post</p>
                                   <p className="text-[10px] text-slate-500">Be the first to share your spiritual insight, advice, or say Ameen 🤲</p>
                                 </div>
@@ -4476,7 +4462,7 @@ export default function FeedView({
 
       {/* Right Sidebar - Trending Duas & Scholars */}
       <div className="hidden lg:block lg:col-span-3 space-y-6 sticky top-24 h-fit">
-         <div className="glass-panel border-white/10 rounded-[2rem] p-6 space-y-6 bg-noor-gold/5 border-noor-gold/10">
+         <div className="pb-6 border-b border-white/10 space-y-6">
             <div className="flex items-center gap-2.5">
                <TrendingUp className="text-noor-gold" size={18} />
                <h3 className="text-xs font-black text-white uppercase tracking-wider">Trending Noor</h3>
@@ -4485,14 +4471,14 @@ export default function FeedView({
             <div className="space-y-5">
                <div>
                   <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2.5">Daily Duas</h4>
-                  <div className="space-y-2.5">
+                  <div className="divide-y divide-white/[0.06]">
                      {TRENDING_DUAS.map((dua) => (
                        <div 
                          key={dua.title} 
                          onClick={() => {
                            setIsCreateModalOpen(true);
                          }}
-                         className="p-3.5 rounded-2xl bg-white/5 border border-white/5 hover:border-noor-gold/30 transition-all cursor-pointer group"
+                         className="py-2.5 hover:pl-1 transition-all cursor-pointer group"
                        >
                           <p className="text-xs font-black text-white group-hover:text-noor-gold mb-0.5">{dua.title}</p>
                           <p className="text-[10px] text-slate-400 italic font-arabic">{dua.text}</p>
@@ -4503,7 +4489,7 @@ export default function FeedView({
 
                <div>
                   <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2.5">Active Scholars & Teachers</h4>
-                  <div className="space-y-2">
+                  <div className="divide-y divide-white/[0.06]">
                      {ACTIVE_SCHOLARS.map((scholar) => (
                        <div 
                          key={scholar.name} 
@@ -4513,10 +4499,10 @@ export default function FeedView({
                            isScholar: true,
                            isVerified: true
                          })}
-                         className="flex items-center justify-between p-2.5 hover:bg-white/5 rounded-2xl transition-all cursor-pointer group"
+                         className="flex items-center justify-between py-2.5 transition-all cursor-pointer group"
                        >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-8 h-8 rounded-xl bg-noor-gold/15 border border-noor-gold/30 flex items-center justify-center text-noor-gold font-black text-xs shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-noor-gold/15 flex items-center justify-center text-noor-gold font-black text-xs shrink-0">
                                {scholar.name[0]}
                             </div>
                             <div className="min-w-0">
@@ -4531,8 +4517,8 @@ export default function FeedView({
                             }}
                             className={`px-2 py-1 rounded-lg text-[9px] font-black transition-all cursor-pointer shrink-0 ${
                               followedUserIds.has(scholar.name)
-                                ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/30'
-                                : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-slate-950'
+                                ? 'text-noor-emerald'
+                                : 'text-slate-300 hover:text-noor-emerald'
                             }`}
                             title={followedUserIds.has(scholar.name) ? 'Following • Click to unfollow' : 'Follow scholar for post alerts'}
                           >
@@ -4546,7 +4532,7 @@ export default function FeedView({
          </div>
 
          {/* Ummah Scholarship */}
-         <div className="glass-panel border-white/10 rounded-[2rem] p-5 relative overflow-hidden group space-y-3">
+         <div className="space-y-3 pb-4 border-b border-white/10">
             <div className="flex items-center gap-2">
               <BookOpen size={16} className="text-noor-emerald" />
               <h4 className="text-xs font-black text-white">Join Scholar Circle</h4>

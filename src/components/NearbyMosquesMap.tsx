@@ -160,7 +160,29 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 function MapController({ center, zoom }: { center: [number, number]; zoom: number }) {
   const map = useMap();
   useEffect(() => {
-    map.flyTo(center, zoom, { duration: 1.2 });
+    const invalidate = () => map.invalidateSize({ animate: false });
+    invalidate();
+    const t1 = setTimeout(invalidate, 150);
+    const t2 = setTimeout(invalidate, 450);
+
+    const container = map.getContainer();
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      resizeObserver = new ResizeObserver(() => invalidate());
+      resizeObserver.observe(container);
+    }
+    window.addEventListener('resize', invalidate);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      if (resizeObserver) resizeObserver.disconnect();
+      window.removeEventListener('resize', invalidate);
+    };
+  }, [map]);
+
+  useEffect(() => {
+    map.flyTo(center, zoom, { duration: 1.0 });
   }, [center, zoom, map]);
   return null;
 }

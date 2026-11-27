@@ -215,19 +215,19 @@ export default function OnboardingView({ user, onComplete }: OnboardingViewProps
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-brand-depth overflow-y-auto overflow-x-hidden pt-20 pb-20 relative">
+    <div className="min-h-screen w-full z-10 flex flex-col items-center justify-center p-4 bg-brand-depth overflow-x-clip py-12 relative">
       {/* Visible Theme Ambient Background */}
       <div 
         className="fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat opacity-25 scale-100 transform-gpu z-0"
         style={{ backgroundImage: `url(${kaabaDuaThemeBg})` }}
       />
       <div className="fixed inset-0 pointer-events-none bg-gradient-to-t from-brand-depth via-brand-depth/75 to-brand-depth/65 z-0" />
-      <div className="absolute inset-0 bg-brand-primary/5 blur-[150px] rounded-full pointer-events-none z-0" />
+      <div className="fixed inset-0 bg-brand-primary/5 blur-[150px] rounded-full pointer-events-none z-0" />
       
       <motion.div 
         initial={{ opacity: 0, y: 20, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-2xl glass-panel-purple border-brand-primary/30 rounded-[3rem] p-8 md:p-12 shadow-2xl relative z-10"
+        className="w-full max-w-2xl my-auto glass-panel-purple border-brand-primary/30 rounded-[3rem] p-6 sm:p-8 md:p-12 shadow-2xl relative z-10"
       >
         {/* Progress Bar */}
         <div className="flex gap-2 mb-12">

@@ -561,15 +561,11 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
   });
 
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: -20 }}
+    <motion.div
+      initial={{ opacity: 0, y: -16 }}
       animate={{ opacity: 1, y: 0 }}
-      className="p-1 rounded-[3rem] border border-amber-500/30 bg-gradient-to-b from-[#121e17]/95 via-[#0b140f]/95 to-[#060c09]/95 overflow-hidden relative shadow-3xl text-slate-100"
+      className="relative text-slate-100 space-y-8 pb-10"
     >
-      {/* Background celestial glow decoration */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-[120px] pointer-events-none -mt-32 -mr-32" />
-      <div className="absolute bottom-0 left-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-[120px] pointer-events-none -mb-32 -ml-32" />
-
       {/* Dynamic Toast for Reminders */}
       <AnimatePresence>
         {reminderToast && (
@@ -577,1198 +573,1080 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
             initial={{ opacity: 0, y: -30 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3.5 rounded-full bg-amber-500 text-black font-black text-xs shadow-2xl flex items-center gap-3 border border-amber-300"
+            className="fixed top-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-amber-500 text-black font-bold text-xs shadow-2xl flex items-center gap-2.5"
           >
-            <BellRing size={16} className="animate-bounce" />
+            <BellRing size={15} />
             <span>{reminderToast}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="p-6 md:p-10 space-y-8 relative z-10">
-        
-        {/* ROW 1: Header / Navigation & Stage */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-4 border-b border-amber-500/20">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500/20 to-emerald-500/10 border border-amber-400/30 flex items-center justify-center text-amber-300 shadow-xl shadow-amber-950/40">
-              <Moon size={32} className="fill-amber-300/20 animate-pulse" />
+      {/* ROW 1: Open Header & Stage Controls */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-white/10">
+        <div className="flex items-start gap-4">
+          <div className="w-11 h-11 rounded-full bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-300 shrink-0 mt-0.5">
+            <Moon size={20} className="fill-amber-300/20" />
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-amber-400">
+              Holy Ramadan Sanctuary · {currentAshraLabel}
+            </p>
+            <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight">
+              Blessed Ramadan Hub
+            </h2>
+          </div>
+        </div>
+
+        {/* Ramadan Day Switcher & Actions */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1 border border-white/10 rounded-xl px-1 py-1">
+            <button
+              onClick={() => changeDay('prev')}
+              disabled={ramadanDay <= 1}
+              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 disabled:opacity-20 disabled:pointer-events-none transition-colors cursor-pointer"
+              title="Previous Ramadan Day"
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <div className="px-3 text-center min-w-[112px]">
+              <p className="text-[11px] font-semibold text-amber-400">Spiritual Stage</p>
+              <p className="text-sm font-bold text-white tabular-nums">Day {ramadanDay} of 30</p>
             </div>
+            <button
+              onClick={() => changeDay('next')}
+              disabled={ramadanDay >= 30}
+              className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 disabled:opacity-20 disabled:pointer-events-none transition-colors cursor-pointer"
+              title="Next Ramadan Day"
+            >
+              <ChevronRight size={17} />
+            </button>
+          </div>
+
+          <button
+            onClick={toggleContinuousReminders}
+            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              enableContinuousReminders
+                ? 'bg-amber-500 text-black'
+                : 'text-slate-300 hover:text-white border border-white/10'
+            }`}
+            title="Toggle continuous prayer & dhikr reminders"
+          >
+            <Bell size={15} />
+            <span>{enableContinuousReminders ? 'Reminders On' : 'Reminders'}</span>
+          </button>
+
+          <button
+            onClick={handleExitRamadan}
+            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-slate-300 hover:text-red-300 border border-white/10 hover:border-red-500/30 font-semibold text-xs transition-colors cursor-pointer"
+            title="Exit Ramadan Mode"
+          >
+            <LogOut size={15} className="text-red-400" />
+            <span className="hidden sm:inline">Exit Mode</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ROW 2: Open Fasting Countdown & Night Metrics */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-8 border-b border-white/10">
+        {/* Main Fasting Clock */}
+        <div className="lg:col-span-8 flex flex-col justify-between space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black text-amber-400 uppercase tracking-[0.3em]">Holy Ramadan Sanctuary</span>
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span className="text-[10px] text-slate-300 font-bold hidden sm:inline">({currentAshraLabel})</span>
-              </div>
-              <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight flex items-center gap-3">
-                Blessed Ramadan Hub
-                <span className="text-xs bg-amber-500/20 text-amber-300 border border-amber-400/40 px-3 py-1 rounded-full font-black uppercase tracking-wider">
-                  Live Sanctuary
-                </span>
-              </h2>
-            </div>
-          </div>
-
-          {/* Ramadan Day Switcher & Actions */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10 shadow-inner">
-              <button 
-                onClick={() => changeDay('prev')}
-                disabled={ramadanDay <= 1}
-                className="p-2.5 bg-white/5 border border-white/10 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 disabled:opacity-20 disabled:pointer-events-none transition-all cursor-pointer"
-                title="Previous Ramadan Day"
-              >
-                <ChevronLeft size={18} />
-              </button>
-              <div className="px-4 py-1.5 text-center min-w-[120px]">
-                <p className="text-[8px] font-black text-amber-400 uppercase tracking-[0.2em]">Spiritual Stage</p>
-                <p className="text-sm font-black text-white">Day {ramadanDay} of 30</p>
-              </div>
-              <button 
-                onClick={() => changeDay('next')}
-                disabled={ramadanDay >= 30}
-                className="p-2.5 bg-white/5 border border-white/10 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 disabled:opacity-20 disabled:pointer-events-none transition-all cursor-pointer"
-                title="Next Ramadan Day"
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
-
-            <button
-              onClick={toggleContinuousReminders}
-              className={`flex items-center gap-2 px-4 py-3 rounded-2xl border font-bold text-xs transition-all cursor-pointer shadow-lg ${
-                enableContinuousReminders 
-                  ? 'bg-amber-500/20 border-amber-400/40 text-amber-300' 
-                  : 'bg-white/5 border-white/10 text-slate-300 hover:text-white'
-              }`}
-              title="Toggle continuous prayer & dhikr reminders"
-            >
-              <Bell size={15} className={enableContinuousReminders ? 'text-amber-400 animate-pulse' : 'text-slate-400'} />
-              <span className="hidden sm:inline">{enableContinuousReminders ? 'Reminders ON' : 'Reminders'}</span>
-            </button>
-
-            <button
-              onClick={handleExitRamadan}
-              className="flex items-center gap-1.5 px-3.5 py-3 rounded-2xl bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-slate-300 hover:text-red-300 font-bold text-xs transition-all cursor-pointer group"
-              title="Exit Ramadan Mode"
-            >
-              <LogOut size={15} className="group-hover:-translate-x-0.5 transition-transform text-red-400" />
-              <span className="hidden sm:inline">Exit Mode</span>
-            </button>
-          </div>
-        </div>
-
-        {/* ROW 2: FASTING HERO PROGRESS BAR & LIVE CELESTIAL TIMERS */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          
-          {/* Main Fasting Countdown & Visual Progress Card */}
-          <div className="lg:col-span-8 bg-gradient-to-br from-black/60 to-black/30 border border-amber-500/30 rounded-[2.5rem] p-6 md:p-8 flex flex-col justify-between relative overflow-hidden shadow-2xl">
-            
-            {/* Top Row: Fasting Status badge + Golden Iftar indicator */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-10">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest block">
-                    Realtime Fasting Clock
-                  </span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                </div>
-                <h3 className="text-xl md:text-2xl font-black text-white flex items-center gap-2.5">
-                  {fastingProgress.statusBadge}
-                </h3>
-              </div>
-
-              {fastingProgress.isWithin15MinIftar ? (
-                <div className="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-black font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-amber-500/30 animate-pulse">
-                  <Sparkles size={12} /> Golden Dua Window Active (Pray Now!)
-                </div>
-              ) : (
-                <div className="px-3.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-300 font-black text-[10px] uppercase tracking-wider">
-                  {fastingProgress.isFasting ? 'Fasting (Sawm) Active' : 'Eating Permitted'}
-                </div>
-              )}
-            </div>
-
-            {/* Huge Dynamic Countdown to Iftar / Suhoor */}
-            <div className="my-6 relative z-10 space-y-3">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                <Clock size={13} className="text-amber-400" /> 
-                {fastingProgress.isFasting ? 'Time Remaining Until Iftar (Maghrib)' : 'Time Remaining Until Fajr (Imsak)'}
+              <p className="text-xs font-semibold text-amber-400">
+                Realtime Fasting Clock · {fastingProgress.isFasting ? 'Sawm Active' : 'Eating Permitted'}
               </p>
-              
-              <div className="flex items-center gap-3 md:gap-5 font-mono select-none">
-                <div className="bg-black/50 border border-amber-500/20 rounded-2xl px-4 py-3 text-center min-w-[75px] shadow-lg">
-                  <div className="text-3xl md:text-5xl font-black text-white">
-                    {String(fastingProgress.hoursLeft).padStart(2, '0')}
-                  </div>
-                  <div className="text-[8px] font-black text-amber-400/80 uppercase tracking-widest mt-0.5">Hours</div>
-                </div>
-                <span className="text-2xl md:text-4xl text-amber-400 font-bold animate-pulse">:</span>
-                <div className="bg-black/50 border border-amber-500/20 rounded-2xl px-4 py-3 text-center min-w-[75px] shadow-lg">
-                  <div className="text-3xl md:text-5xl font-black text-white">
-                    {String(fastingProgress.minutesLeft).padStart(2, '0')}
-                  </div>
-                  <div className="text-[8px] font-black text-amber-400/80 uppercase tracking-widest mt-0.5">Minutes</div>
-                </div>
-                <span className="text-2xl md:text-4xl text-amber-400 font-bold animate-pulse">:</span>
-                <div className="bg-black/50 border border-amber-500/20 rounded-2xl px-4 py-3 text-center min-w-[75px] shadow-lg">
-                  <div className="text-3xl md:text-5xl font-black text-amber-300">
-                    {String(fastingProgress.secondsLeft).padStart(2, '0')}
-                  </div>
-                  <div className="text-[8px] font-black text-amber-400/80 uppercase tracking-widest mt-0.5">Seconds</div>
-                </div>
-              </div>
+              <h3 className="text-xl md:text-2xl font-black text-white mt-0.5">
+                {fastingProgress.statusBadge}
+              </h3>
             </div>
-
-            {/* VISUAL FASTING PROGRESS BAR BENEATH THE TEXT */}
-            <div className="space-y-2 pt-2 relative z-10">
-              <div className="flex justify-between items-center text-xs font-mono">
-                <span className="text-amber-300 font-bold flex items-center gap-1.5">
-                  <Sun size={13} className="text-amber-400" />
-                  Fajr (Dawn) {fastingProgress.fajrStr}
-                </span>
-                <span className="text-amber-200 font-black px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30">
-                  {Math.round(fastingProgress.progressPercent)}% Fast Completed
-                </span>
-                <span className="text-emerald-300 font-bold flex items-center gap-1.5">
-                  <Moon size={13} className="text-emerald-400" />
-                  Maghrib (Iftar) {fastingProgress.maghribStr}
-                </span>
-              </div>
-
-              {/* High-fidelity glowing progress bar */}
-              <div className="w-full h-3 bg-black/60 rounded-full overflow-hidden border border-amber-500/30 p-[1.5px] relative shadow-inner">
-                <motion.div 
-                  className="h-full bg-gradient-to-r from-amber-500 via-emerald-400 to-amber-300 rounded-full relative"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${Math.max(3, fastingProgress.progressPercent)}%` }}
-                  transition={{ duration: 0.8, ease: "easeOut" }}
-                >
-                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full blur-[1px] shadow-[0_0_10px_#fbbf24]" />
-                </motion.div>
-              </div>
-
-              <div className="flex justify-between items-center text-[10px] text-slate-400 pt-1">
-                <span>{fastingProgress.elapsedFastingDurationMinutes} mins fasted</span>
-                <span className="text-amber-300 font-bold">{fastingProgress.hoursText}</span>
-                <span>{fastingProgress.totalFastingDurationMinutes} mins total duration</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Stats & Tahajjud Card */}
-          <div className="lg:col-span-4 flex flex-col gap-4">
-            
-            {/* Odd Night of Power Alert if active */}
-            {isTonightOddNight && (
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-amber-500/20 border border-amber-400/50 shadow-xl flex items-center gap-3">
-                <Sparkles className="text-amber-300 animate-spin shrink-0" size={24} />
-                <div>
-                  <h4 className="text-xs font-black text-amber-200 uppercase tracking-wide">Blessed Odd Night Alert</h4>
-                  <p className="text-[11px] text-slate-200">Tonight is one of the Odd Nights! Strive for Laylatul Qadr.</p>
-                </div>
-              </div>
+            {fastingProgress.isWithin15MinIftar && (
+              <span className="text-xs font-black text-amber-300 flex items-center gap-1.5">
+                <Sparkles size={14} /> Golden Dua Window Active
+              </span>
             )}
-
-            {/* Tahajjud / Last Third Widget */}
-            <div className="p-5 rounded-2xl bg-black/40 border border-white/10 flex flex-col justify-between flex-1">
-              <div className="space-y-1">
-                <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest block">
-                  Last Third of the Night
-                </span>
-                <h4 className="text-sm font-bold text-white flex items-center justify-between">
-                  <span>Tahajjud Optimum Window</span>
-                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${tahajjudInfo.isLastThirdNow ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-400'}`}>
-                    {tahajjudInfo.isLastThirdNow ? 'Active Now' : 'Upcoming'}
-                  </span>
-                </h4>
-              </div>
-
-              <div className="my-3 py-2 px-3 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between">
-                <span className="text-xs text-slate-300 font-medium">Begins at:</span>
-                <span className="text-sm font-mono font-black text-amber-300">{tahajjudInfo.startTimeStr}</span>
-              </div>
-
-              <p className="text-[10px] text-slate-400 italic">
-                "Our Lord descends to the lowest heaven during the last third of the night, answering every caller." (Bukhari)
-              </p>
-            </div>
-
-            {/* 30-Day Khatam Quick Snippet */}
-            <div className="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/20 flex items-center justify-between">
-              <div className="space-y-0.5">
-                <p className="text-[9px] font-black text-emerald-400 uppercase tracking-wider">Quran Khatam Progress</p>
-                <p className="text-sm font-black text-white">{completedJuzCount} of 30 Juz Completed</p>
-              </div>
-              <button
-                onClick={() => setActiveTab('quran_khatam')}
-                className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-xs border border-emerald-400/30 cursor-pointer"
-              >
-                View Tracker
-              </button>
-            </div>
-
           </div>
-        </div>
 
-        {/* ROW 3: NAVIGATION TABS */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-4 overflow-x-auto scrollbar-hide">
-          {[
-            { id: 'tracker' as const, label: 'Daily Deeds & Fasting', icon: Star },
-            { id: 'quran_khatam' as const, label: '30-Day Quran Khatam', icon: BookOpen },
-            { id: 'laylatul_qadr' as const, label: 'Laylatul Qadr Seeker', icon: Sparkles },
-            { id: 'multiplier_calc' as const, label: '1,000-Month Multiplier', icon: Zap },
-            { id: 'sunnah_foods' as const, label: 'Sunnah Superfoods', icon: Heart },
-            { id: 'iftar_sunnah' as const, label: 'Sunnah Iftar Ritual', icon: Utensils },
-            { id: 'hydration' as const, label: '8-Glass Hydration Wave', icon: Droplet },
-            { id: 'taraweeh' as const, label: 'Taraweeh & Qiyam', icon: Flame },
-            { id: 'duas' as const, label: 'Ramadan Duas Vault', icon: BookOpen },
-            { id: 'zakat' as const, label: 'Zakat al-Fitr Planner', icon: Calculator },
-            { id: 'reminders' as const, label: 'Continuous Reminders', icon: Bell }
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer shrink-0 ${
-                  isActive 
-                    ? 'bg-amber-500 text-black font-black shadow-lg shadow-amber-500/20 scale-[1.02]' 
-                    : 'bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 border border-white/5'
-                }`}
-              >
-                <Icon size={14} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+          <div className="space-y-3">
+            <p className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+              <Clock size={14} className="text-amber-400" />
+              {fastingProgress.isFasting ? 'Time Remaining Until Iftar (Maghrib)' : 'Time Remaining Until Fajr (Imsak)'}
+            </p>
 
-        {/* TAB 1: DAILY DEEDS & REFLECTION */}
-        {activeTab === 'tracker' && (
-          <div className="space-y-6">
-            {/* Daily Reflection */}
-            <div className="p-6 md:p-8 rounded-[2rem] bg-gradient-to-r from-amber-500/10 via-emerald-500/5 to-black/30 border border-amber-500/20">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest">Day {ramadanDay} Reflection</span>
-                    <span className="text-[10px] text-slate-300 font-bold">• {currentReflection.title}</span>
-                  </div>
-                  <p className="arabic-text text-xl md:text-2xl text-amber-200 leading-relaxed text-right md:text-left">
-                    "{currentReflection.ayah}"
-                  </p>
-                  <p className="text-xs text-slate-300 italic">
-                    {currentReflection.translation}
-                  </p>
-                  <p className="text-xs text-amber-300 font-semibold pt-1">
-                    💡 Spiritual Pearl: {currentReflection.wisdom}
-                  </p>
+            <div className="grid grid-cols-3 divide-x divide-white/10 border-y border-white/10 py-4 font-mono tabular-nums max-w-md">
+              <div className="pr-4">
+                <div className="text-3xl md:text-5xl font-black text-white">
+                  {String(fastingProgress.hoursLeft).padStart(2, '0')}
                 </div>
-                <button
-                  onClick={() => handleSpeak(currentReflection.ayah, 'ar')}
-                  className="p-3 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-xl text-amber-300 flex items-center gap-2 font-bold text-xs shrink-0 self-start md:self-auto cursor-pointer"
-                >
-                  <Volume2 size={16} /> Listen Recitation
-                </button>
+                <div className="text-[11px] font-semibold text-amber-400/80 mt-1">Hours</div>
               </div>
-            </div>
-
-            {/* Daily 8 Sunnah Spiritual Deeds */}
-            <div className="space-y-3">
-              <h4 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
-                <Star size={16} className="text-amber-400" />
-                Day {ramadanDay} Sunnah Deeds & Worship Log
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {[
-                  { key: 'suhoor' as const, label: 'Blessed Suhoor Meal', desc: 'Ate pre-dawn meal with barakah' },
-                  { key: 'fasting' as const, label: 'Observed Daily Fast (Sawm)', desc: 'Guarded tongue, eyes & heart' },
-                  { key: 'fivesalah' as const, label: '5 Daily Prayers on Time', desc: 'In congregation or on earliest time' },
-                  { key: 'taraweeh' as const, label: 'Taraweeh / Night Qiyam', desc: 'Stood in night prayer' },
-                  { key: 'quran' as const, label: 'Daily Quran Recitation', desc: 'Read at least 1 Juz or target verses' },
-                  { key: 'sadaqah' as const, label: 'Ramadan Charity / Sadaqah', desc: 'Gave secret charity or fed someone' },
-                  { key: 'tahajjud' as const, label: 'Tahajjud Prayer in Last 3rd', desc: 'Duas made before dawn' },
-                  { key: 'dhikr' as const, label: 'Morning & Evening Adhkar', desc: 'Istighfar & Salawat 100x' }
-                ].map((item) => {
-                  const isChecked = logs[item.key];
-                  return (
-                    <div 
-                      key={item.key}
-                      onClick={() => toggleLog(item.key)}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 select-none ${
-                        isChecked 
-                          ? 'bg-amber-500/15 border-amber-400/40 text-white shadow-lg' 
-                          : 'bg-black/40 border-white/5 text-slate-400 hover:border-white/20'
-                      }`}
-                    >
-                      <div className={`w-5 h-5 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border ${
-                        isChecked ? 'bg-amber-400 border-amber-300 text-black' : 'border-slate-600 bg-black/40'
-                      }`}>
-                        {isChecked && <Check size={14} strokeWidth={3} />}
-                      </div>
-                      <div>
-                        <p className={`text-xs font-bold ${isChecked ? 'text-amber-200 font-black' : 'text-slate-200'}`}>
-                          {item.label}
-                        </p>
-                        <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{item.desc}</p>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="px-4">
+                <div className="text-3xl md:text-5xl font-black text-white">
+                  {String(fastingProgress.minutesLeft).padStart(2, '0')}
+                </div>
+                <div className="text-[11px] font-semibold text-amber-400/80 mt-1">Minutes</div>
+              </div>
+              <div className="pl-4">
+                <div className="text-3xl md:text-5xl font-black text-amber-300">
+                  {String(fastingProgress.secondsLeft).padStart(2, '0')}
+                </div>
+                <div className="text-[11px] font-semibold text-amber-400/80 mt-1">Seconds</div>
               </div>
             </div>
           </div>
-        )}
 
-        {/* TAB 2: 30-DAY QURAN KHATAM PLANNER */}
-        {activeTab === 'quran_khatam' && (
-          <div className="space-y-6">
-            <div className="p-6 rounded-[2rem] bg-gradient-to-r from-emerald-950/40 to-black/40 border border-emerald-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <BookOpen size={18} className="text-emerald-400" />
-                  <h3 className="text-lg font-black text-white">30-Day Ramadan Quran Khatam Planner</h3>
-                </div>
-                <p className="text-xs text-slate-300">
-                  Plan your recitation to complete the Holy Quran by the end of Ramadan.
-                </p>
-              </div>
-
-              {/* Khatam Speed Selector */}
-              <div className="flex items-center gap-2 bg-black/50 p-1.5 rounded-xl border border-white/10">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-2">Target:</span>
-                {[
-                  { speed: 1 as const, label: '1 Khatam (1 Juz/day)' },
-                  { speed: 2 as const, label: '2 Khatams (2 Juz/day)' },
-                  { speed: 3 as const, label: '3 Khatams (3 Juz/day)' }
-                ].map((s) => (
-                  <button
-                    key={s.speed}
-                    onClick={() => {
-                      setKhatamSpeed(s.speed);
-                      localStorage.setItem('ramadan_khatam_speed', String(s.speed));
-                    }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      khatamSpeed === s.speed ? 'bg-emerald-500 text-black font-black shadow-md' : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
+          {/* Visual Fasting Progress Bar */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap justify-between items-center gap-2 text-xs font-mono tabular-nums">
+              <span className="text-amber-300 font-bold flex items-center gap-1.5">
+                <Sun size={13} className="text-amber-400" />
+                Fajr {fastingProgress.fajrStr}
+              </span>
+              <span className="text-amber-200 font-bold">
+                {Math.round(fastingProgress.progressPercent)}% Fast Completed
+              </span>
+              <span className="text-emerald-300 font-bold flex items-center gap-1.5">
+                <Moon size={13} className="text-emerald-400" />
+                Maghrib {fastingProgress.maghribStr}
+              </span>
             </div>
 
-            {/* Recitation Strategy Tip */}
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-4 text-xs text-slate-300">
-              <p>
-                📖 <strong>Recitation Formula:</strong> For 1 Khatam, read <strong>4 pages</strong> after each of the 5 daily prayers (Fajr, Dhuhr, Asr, Maghrib, Isha) = 20 pages (1 full Juz) every single day!
+            <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+              <motion.div
+                className="h-full bg-gradient-to-r from-amber-500 via-emerald-400 to-amber-300 rounded-full"
+                initial={{ width: 0 }}
+                animate={{ width: `${Math.max(3, fastingProgress.progressPercent)}%` }}
+                transition={{ duration: 0.8, ease: "easeOut" }}
+              />
+            </div>
+
+            <div className="flex justify-between items-center text-xs text-slate-400 tabular-nums">
+              <span>{fastingProgress.elapsedFastingDurationMinutes} mins fasted</span>
+              <span className="text-amber-300 font-semibold">{fastingProgress.hoursText}</span>
+              <span>{fastingProgress.totalFastingDurationMinutes} mins total</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Side Open Summary Column */}
+        <div className="lg:col-span-4 lg:border-l lg:border-white/10 lg:pl-8 flex flex-col justify-between divide-y divide-white/10">
+          {isTonightOddNight && (
+            <div className="pb-4 flex items-start gap-3">
+              <Sparkles className="text-amber-300 shrink-0 mt-0.5" size={18} />
+              <div>
+                <h4 className="text-xs font-black text-amber-300">Blessed Odd Night Alert</h4>
+                <p className="text-xs text-slate-300 mt-0.5">Tonight is one of the Odd Nights. Strive for Laylatul Qadr.</p>
+              </div>
+            </div>
+          )}
+
+          <div className={`space-y-2 ${isTonightOddNight ? 'py-4' : 'pb-4'}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-amber-400">Tahajjud Window</span>
+              <span className={`text-xs font-bold ${tahajjudInfo.isLastThirdNow ? 'text-emerald-300' : 'text-slate-400'}`}>
+                {tahajjudInfo.isLastThirdNow ? 'Active Now' : 'Upcoming'}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <span className="text-xs text-slate-400">Last Third Begins</span>
+              <span className="text-lg font-mono font-black text-amber-300 tabular-nums">{tahajjudInfo.startTimeStr}</span>
+            </div>
+            <p className="text-xs text-slate-400 italic leading-relaxed">
+              "Our Lord descends to the lowest heaven during the last third of the night, answering every caller." (Bukhari)
+            </p>
+          </div>
+
+          <div className="pt-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-emerald-400">Quran Khatam Progress</p>
+              <p className="text-base font-black text-white tabular-nums">{completedJuzCount} of 30 Juz Completed</p>
+            </div>
+            <button
+              onClick={() => setActiveTab('quran_khatam')}
+              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-xs cursor-pointer transition-colors"
+            >
+              View Tracker
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 3: Underline Navigation Tabs */}
+      <div className="flex items-center gap-5 border-b border-white/10 overflow-x-auto no-scrollbar">
+        {[
+          { id: 'tracker' as const, label: 'Daily Deeds', icon: Star },
+          { id: 'quran_khatam' as const, label: '30-Day Khatam', icon: BookOpen },
+          { id: 'laylatul_qadr' as const, label: 'Laylatul Qadr', icon: Sparkles },
+          { id: 'multiplier_calc' as const, label: '1,000-Month Multiplier', icon: Zap },
+          { id: 'sunnah_foods' as const, label: 'Sunnah Superfoods', icon: Heart },
+          { id: 'iftar_sunnah' as const, label: 'Sunnah Iftar', icon: Utensils },
+          { id: 'hydration' as const, label: 'Hydration Wave', icon: Droplet },
+          { id: 'taraweeh' as const, label: 'Taraweeh & Qiyam', icon: Flame },
+          { id: 'duas' as const, label: 'Ramadan Duas', icon: BookOpen },
+          { id: 'zakat' as const, label: 'Zakat al-Fitr', icon: Calculator },
+          { id: 'reminders' as const, label: 'Reminders', icon: Bell }
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 pb-3.5 border-b-2 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                isActive
+                  ? 'border-amber-400 text-amber-300'
+                  : 'border-transparent text-slate-400 hover:text-white'
+              }`}
+            >
+              <Icon size={14} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: DAILY DEEDS & REFLECTION */}
+      {activeTab === 'tracker' && (
+        <div className="space-y-8">
+          <div className="pb-6 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2 max-w-3xl">
+              <p className="text-xs font-semibold text-amber-400">
+                Day {ramadanDay} Reflection · {currentReflection.title}
               </p>
-              <button
-                onClick={() => navigate('/resources')}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-black rounded-xl shrink-0 cursor-pointer text-xs"
-              >
-                Open Quran Reader
-              </button>
+              <p className="arabic-text text-xl md:text-2xl text-amber-200 leading-relaxed text-right md:text-left">
+                "{currentReflection.ayah}"
+              </p>
+              <p className="text-sm text-slate-300 italic">{currentReflection.translation}</p>
+              <p className="text-xs text-amber-300 font-semibold pt-1">
+                Spiritual Pearl: {currentReflection.wisdom}
+              </p>
             </div>
+            <button
+              onClick={() => handleSpeak(currentReflection.ayah, 'ar')}
+              className="px-4 py-2.5 border border-amber-500/30 hover:bg-amber-500/15 rounded-xl text-amber-300 flex items-center gap-2 font-bold text-xs shrink-0 self-start md:self-auto cursor-pointer transition-colors"
+            >
+              <Volume2 size={16} /> Listen Recitation
+            </button>
+          </div>
 
-            {/* 30 Juz Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-              {RAMADAN_30_JUZ.map((item) => {
-                const isCompleted = !!completedJuzMap[item.juz];
-                const isTodayTarget = item.juz === ramadanDay;
+          <div className="space-y-4">
+            <h4 className="text-sm font-black text-white flex items-center gap-2">
+              <Star size={16} className="text-amber-400" />
+              Day {ramadanDay} Sunnah Deeds & Worship Log
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 border-y border-white/10">
+              {[
+                { key: 'suhoor' as const, label: 'Blessed Suhoor Meal', desc: 'Ate pre-dawn meal with barakah' },
+                { key: 'fasting' as const, label: 'Observed Daily Fast (Sawm)', desc: 'Guarded tongue, eyes & heart' },
+                { key: 'fivesalah' as const, label: '5 Daily Prayers on Time', desc: 'In congregation or on earliest time' },
+                { key: 'taraweeh' as const, label: 'Taraweeh / Night Qiyam', desc: 'Stood in night prayer' },
+                { key: 'quran' as const, label: 'Daily Quran Recitation', desc: 'Read at least 1 Juz or target verses' },
+                { key: 'sadaqah' as const, label: 'Ramadan Charity / Sadaqah', desc: 'Gave secret charity or fed someone' },
+                { key: 'tahajjud' as const, label: 'Tahajjud Prayer in Last 3rd', desc: 'Duas made before dawn' },
+                { key: 'dhikr' as const, label: 'Morning & Evening Adhkar', desc: 'Istighfar & Salawat 100x' }
+              ].map((item) => {
+                const isChecked = logs[item.key];
                 return (
                   <div
-                    key={item.juz}
-                    onClick={() => toggleJuzComplete(item.juz)}
-                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative select-none flex flex-col justify-between min-h-[110px] ${
-                      isCompleted 
-                        ? 'bg-emerald-500/20 border-emerald-400/40 text-white shadow-lg' 
-                        : isTodayTarget
-                        ? 'bg-amber-500/10 border-amber-400/50 text-white shadow-md'
-                        : 'bg-black/40 border-white/5 text-slate-300 hover:border-white/20'
+                    key={item.key}
+                    onClick={() => toggleLog(item.key)}
+                    className={`py-4 md:px-4 border-b border-white/10 transition-colors cursor-pointer flex items-start gap-3 select-none hover:bg-white/[0.02] ${
+                      isChecked ? 'text-white' : 'text-slate-400'
                     }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black text-amber-300 uppercase tracking-wider">
-                          Juz {item.juz}
-                        </span>
-                        <div className={`w-4 h-4 rounded-full flex items-center justify-center text-xs ${
-                          isCompleted ? 'bg-emerald-400 text-black font-bold' : 'border border-slate-600'
-                        }`}>
-                          {isCompleted && <Check size={11} strokeWidth={3} />}
-                        </div>
-                      </div>
-                      <p className="text-xs font-bold text-white mt-1 truncate">{item.name}</p>
-                      <p className="text-[10px] text-slate-400 truncate mt-0.5">{item.surahs}</p>
+                    <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 border ${
+                      isChecked ? 'bg-amber-400 border-amber-300 text-black' : 'border-slate-600'
+                    }`}>
+                      {isChecked && <Check size={14} strokeWidth={3} />}
                     </div>
-
-                    <div className="flex items-center justify-between text-[9px] font-mono text-slate-400 pt-2 border-t border-white/5">
-                      <span>{item.pages} pages</span>
-                      <span className={isCompleted ? 'text-emerald-300 font-bold' : isTodayTarget ? 'text-amber-300 font-bold' : ''}>
-                        {isCompleted ? 'Completed' : isTodayTarget ? "Today's Target" : 'Pending'}
-                      </span>
+                    <div>
+                      <p className={`text-sm font-bold ${isChecked ? 'text-amber-200' : 'text-slate-200'}`}>
+                        {item.label}
+                      </p>
+                      <p className="text-xs text-slate-400 mt-0.5 leading-snug">{item.desc}</p>
                     </div>
                   </div>
                 );
               })}
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* TAB 3: LAYLATUL QADR SEEKER & ODD NIGHTS */}
-        {activeTab === 'laylatul_qadr' && (
-          <div className="space-y-6">
-            <div className="p-6 md:p-8 rounded-[2rem] bg-gradient-to-r from-amber-500/20 via-purple-950/40 to-black/50 border border-amber-400/40 shadow-2xl space-y-4">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="text-amber-300" size={20} />
-                    <h3 className="text-xl font-black text-white">Laylatul Qadr (Night of Decree) Vigil Seeker</h3>
-                  </div>
-                  <p className="text-xs text-slate-200">
-                    "The Night of Decree is better than a thousand months (83.3 Years of continuous worship)." (97:3)
-                  </p>
-                </div>
-
-                <div className="px-4 py-2 rounded-2xl bg-amber-500/20 border border-amber-400/30 text-amber-200 font-mono text-xs font-bold">
-                  Multiplier: 1 Night = 30,000+ Days of Worship
-                </div>
-              </div>
-
-              {/* Odd Nights Indicator Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">
-                {[21, 23, 25, 27, 29].map((oddNight) => {
-                  const isCurrent = ramadanDay === oddNight;
-                  return (
-                    <div 
-                      key={oddNight}
-                      className={`p-3 rounded-2xl border text-center ${
-                        isCurrent 
-                          ? 'bg-amber-500 text-black border-amber-300 font-black shadow-lg shadow-amber-500/30' 
-                          : 'bg-black/50 border-white/10 text-slate-300'
-                      }`}
-                    >
-                      <p className="text-[9px] uppercase tracking-wider opacity-80">Night of</p>
-                      <p className="text-base font-black font-mono">{oddNight}st Ramadan</p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Supreme Dua of Aisha (RA) */}
-            <div className="p-6 rounded-2xl bg-black/40 border border-amber-500/30 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-black text-amber-300 uppercase tracking-wider">
-                  The Supreme Supplication of Laylatul Qadr
-                </h4>
-                <button
-                  onClick={() => handleSpeak("اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي", 'ar')}
-                  className="px-3 py-1.5 bg-amber-500/20 text-amber-300 border border-amber-400/30 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:bg-amber-500/30"
-                >
-                  <Volume2 size={14} /> Listen Audio
-                </button>
-              </div>
-              <p className="arabic-text text-2xl text-amber-200 text-right md:text-left leading-relaxed">
-                اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي
-              </p>
-              <p className="text-xs text-slate-300 italic font-mono">
-                "Allāhumma innaka 'Afuwwun tuhibbul-'afwa fa'fu 'annī."
-              </p>
-              <p className="text-xs text-amber-300 font-medium">
-                "O Allah, You are Most Forgiving, and You love to forgive; so forgive me." (Tirmidhi)
-              </p>
-            </div>
-
-            {/* Night Vigil Checklist */}
-            <div className="space-y-3">
-              <h4 className="text-sm font-black text-white uppercase tracking-wider">
-                Laylatul Qadr Vigil Checklist (Tonight's Goal)
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  { key: 'tahajjud_8', label: '8+ Rakats of Tahajjud Prayer with long Sujud' },
-                  { key: 'istighfar_100', label: '100x Astaghfirullah (Seeking Sincere Repentance)' },
-                  { key: 'salawat_100', label: '100x Salawat upon the Prophet Muhammad (ﷺ)' },
-                  { key: 'laylatul_dua_100', label: '100x "Allahumma innaka Afuwwun..."' },
-                  { key: 'surah_qadr', label: 'Recite & Contemplate Surah Al-Qadr (Chapter 97)' },
-                  { key: 'secret_sadaqah', label: 'Give Secret Sadaqah (Equal to 83+ years of daily charity)' }
-                ].map((c) => {
-                  const checked = !!laylatulChecks[c.key];
-                  return (
-                    <div
-                      key={c.key}
-                      onClick={() => toggleLaylatulCheck(c.key)}
-                      className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 select-none ${
-                        checked ? 'bg-amber-500/20 border-amber-400/50 text-white' : 'bg-black/40 border-white/5 text-slate-300 hover:border-white/20'
-                      }`}
-                    >
-                      <div className={`w-5 h-5 rounded-lg flex items-center justify-center text-xs ${
-                        checked ? 'bg-amber-400 text-black font-bold' : 'border border-slate-600'
-                      }`}>
-                        {checked && <Check size={14} strokeWidth={3} />}
-                      </div>
-                      <span className="text-xs font-bold">{c.label}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: SUNNAH IFTAR RITUAL */}
-        {activeTab === 'iftar_sunnah' && (
-          <div className="space-y-6">
-            <div className="p-6 md:p-8 rounded-[2rem] bg-gradient-to-r from-amber-500/15 via-black/40 to-emerald-950/30 border border-amber-400/30 space-y-4">
-              <div className="flex items-center gap-2">
-                <Utensils className="text-amber-400" size={20} />
-                <h3 className="text-lg font-black text-white">Prophetic Sunnah Iftar Breaking Protocol</h3>
-              </div>
+      {/* TAB 2: 30-DAY QURAN KHATAM PLANNER */}
+      {activeTab === 'quran_khatam' && (
+        <div className="space-y-6">
+          <div className="pb-5 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-lg font-black text-white flex items-center gap-2">
+                <BookOpen size={18} className="text-emerald-400" />
+                30-Day Ramadan Quran Khatam Planner
+              </h3>
               <p className="text-xs text-slate-300">
-                Follow the precise step-by-step Sunnah of the Prophet Muhammad (ﷺ) upon sunset.
+                Read 4 pages after each of the 5 daily prayers (20 pages / 1 Juz daily) to finish smoothly.
               </p>
-
-              {/* 5 Steps */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div className="p-4 rounded-2xl bg-black/50 border border-white/10 space-y-1.5">
-                  <span className="text-[9px] font-black text-amber-400 uppercase">Step 1</span>
-                  <h4 className="text-xs font-black text-white">Make Sincere Du'a Before Bite</h4>
-                  <p className="text-[11px] text-slate-400">The supplication of a fasting person at Iftar is never rejected.</p>
-                </div>
-                <div className="p-4 rounded-2xl bg-black/50 border border-white/10 space-y-1.5">
-                  <span className="text-[9px] font-black text-amber-400 uppercase">Step 2</span>
-                  <h4 className="text-xs font-black text-white">Break with Odd Dates & Water</h4>
-                  <p className="text-[11px] text-slate-400">Sunnah is 1, 3, or 5 fresh rutab or dry dates before eating a meal.</p>
-                </div>
-                <div className="p-4 rounded-2xl bg-black/50 border border-white/10 space-y-1.5">
-                  <span className="text-[9px] font-black text-amber-400 uppercase">Step 3</span>
-                  <h4 className="text-xs font-black text-white">Recite the Hadith Dua</h4>
-                  <p className="text-[11px] text-slate-400">"Dhahaba adh-dhama'u wabtallatil-'urooq..."</p>
-                </div>
-              </div>
             </div>
 
-            {/* Interactive Date Counter */}
-            <div className="p-5 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between">
-              <div>
-                <h4 className="text-xs font-black text-white">Dates Eaten at Iftar (Odd Number Sunnah)</h4>
-                <p className="text-[11px] text-slate-400">Recommended: 1, 3, or 5 dates</p>
-              </div>
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { speed: 1 as const, label: '1 Khatam (1 Juz/day)' },
+                { speed: 2 as const, label: '2 Khatams' },
+                { speed: 3 as const, label: '3 Khatams' }
+              ].map((s) => (
                 <button
+                  key={s.speed}
                   onClick={() => {
-                    const next = Math.max(1, datesCount - 2);
-                    setDatesCount(next);
-                    localStorage.setItem(`ramadan_dates_day_${ramadanDay}`, String(next));
+                    setKhatamSpeed(s.speed);
+                    localStorage.setItem('ramadan_khatam_speed', String(s.speed));
                   }}
-                  className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-white hover:bg-white/20 cursor-pointer"
+                  className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    khatamSpeed === s.speed ? 'bg-emerald-500 text-black' : 'text-slate-300 hover:text-white border border-white/10'
+                  }`}
                 >
-                  <Minus size={14} />
+                  {s.label}
                 </button>
-                <span className="text-lg font-black font-mono text-amber-300">{datesCount} Dates</span>
-                <button
-                  onClick={() => {
-                    const next = Math.min(9, datesCount + 2);
-                    setDatesCount(next);
-                    localStorage.setItem(`ramadan_dates_day_${ramadanDay}`, String(next));
-                    playLocalChime('deed');
-                  }}
-                  className="w-8 h-8 rounded-xl bg-amber-500 text-black flex items-center justify-center hover:bg-amber-400 cursor-pointer font-bold"
-                >
-                  <Plus size={14} />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: 8-GLASS HYDRATION WAVE */}
-        {activeTab === 'hydration' && (
-          <div className="space-y-6">
-            <div className="p-6 md:p-8 rounded-[2rem] bg-gradient-to-r from-blue-950/40 via-black/50 to-emerald-950/30 border border-blue-500/30 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Droplet className="text-blue-400" size={20} />
-                    <h3 className="text-lg font-black text-white">Ramadan 8-Glass Sunset-to-Dawn Hydration Wave</h3>
-                  </div>
-                  <p className="text-xs text-slate-300">
-                    Stay fully hydrated between Iftar and Suhoor to maintain energy, sharp focus, and zero headaches during fasting hours.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-lg font-mono font-black text-blue-300">{hydrationGlasses} / 8 Glasses</span>
-                  <button
-                    onClick={resetHydration}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
-                    title="Reset Hydration"
-                  >
-                    <RotateCcw size={14} />
-                  </button>
-                </div>
-              </div>
-
-              {/* 8 Glasses Interactive Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-3 pt-2">
-                {[
-                  { num: 1, timing: 'At Iftar' },
-                  { num: 2, timing: 'After Maghrib' },
-                  { num: 3, timing: 'With Dinner' },
-                  { num: 4, timing: 'Pre-Taraweeh' },
-                  { num: 5, timing: 'Post-Taraweeh' },
-                  { num: 6, timing: 'Night Snack' },
-                  { num: 7, timing: 'Suhoor Meal' },
-                  { num: 8, timing: 'Final Imsak Sip' }
-                ].map((g) => {
-                  const isDrunk = g.num <= hydrationGlasses;
-                  return (
-                    <div
-                      key={g.num}
-                      onClick={addHydrationGlass}
-                      className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[95px] select-none ${
-                        isDrunk ? 'bg-blue-500/20 border-blue-400/50 shadow-lg' : 'bg-black/50 border-white/10 text-slate-400 hover:border-white/20'
-                      }`}
-                    >
-                      <Droplet size={20} className={isDrunk ? 'text-blue-400 fill-blue-400 animate-bounce' : 'text-slate-600'} />
-                      <div>
-                        <p className="text-[10px] font-bold text-white">Glass #{g.num}</p>
-                        <p className="text-[8px] text-slate-400">{g.timing}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
+              ))}
               <button
-                onClick={addHydrationGlass}
-                disabled={hydrationGlasses >= 8}
-                className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-black rounded-2xl text-xs transition-all cursor-pointer shadow-lg flex items-center justify-center gap-2"
+                onClick={() => navigate('/resources')}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-lg cursor-pointer text-xs"
               >
-                <Droplet size={15} /> Log 1 Glass Drank (+5 Hasanat)
+                Open Quran Reader
               </button>
             </div>
           </div>
-        )}
 
-        {/* TAB 6: TARAWEEH & QIYAAM */}
-        {activeTab === 'taraweeh' && (
-          <div className="space-y-6">
-            <div className="p-6 md:p-8 rounded-[2rem] bg-gradient-to-r from-amber-500/10 via-black/40 to-emerald-500/10 border border-amber-400/30 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Flame className="text-amber-400" size={20} />
-                    <h3 className="text-lg font-black text-white">Taraweeh & Qiyam al-Layl Tracker</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 gap-x-6 border-b border-white/10">
+            {RAMADAN_30_JUZ.map((item) => {
+              const isCompleted = !!completedJuzMap[item.juz];
+              const isTodayTarget = item.juz === ramadanDay;
+              return (
+                <div
+                  key={item.juz}
+                  onClick={() => toggleJuzComplete(item.juz)}
+                  className="py-3.5 border-b border-white/10 transition-colors cursor-pointer select-none flex flex-col justify-between gap-2 hover:bg-white/[0.02]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className={`text-xs font-bold tabular-nums ${isTodayTarget ? 'text-amber-300' : 'text-emerald-400'}`}>
+                        Juz {item.juz} {isTodayTarget && '· Today'}
+                      </span>
+                      <div className={`w-4 h-4 rounded-full flex items-center justify-center ${
+                        isCompleted ? 'bg-emerald-400 text-black' : 'border border-slate-600'
+                      }`}>
+                        {isCompleted && <Check size={11} strokeWidth={3} />}
+                      </div>
+                    </div>
+                    <p className="text-sm font-bold text-white mt-1 truncate">{item.name}</p>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">{item.surahs}</p>
                   </div>
-                  <p className="text-xs text-slate-300">
-                    "Whoever stands in prayer during Ramadan with faith and seeking reward will have all past sins forgiven." (Bukhari)
-                  </p>
+                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
+                    <span>{item.pages} pages</span>
+                    <span className={isCompleted ? 'text-emerald-300 font-bold' : isTodayTarget ? 'text-amber-300' : ''}>
+                      {isCompleted ? 'Completed' : 'Mark Read'}
+                    </span>
+                  </div>
                 </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
-                <div className="flex items-center gap-2 bg-black/50 p-1.5 rounded-xl border border-white/10">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold pl-2">Target:</span>
-                  {[8, 20].map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => {
-                        setTaraweehMaxRakats(t);
-                        localStorage.setItem('ramadan_taraweeh_target', String(t));
-                      }}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        taraweehMaxRakats === t ? 'bg-amber-500 text-black font-black' : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      {t} Rakats
-                    </button>
-                  ))}
-                </div>
+      {/* TAB 3: LAYLATUL QADR SEEKER & ODD NIGHTS */}
+      {activeTab === 'laylatul_qadr' && (
+        <div className="space-y-8">
+          <div className="pb-6 border-b border-white/10 space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h3 className="text-xl font-black text-white flex items-center gap-2">
+                  <Sparkles className="text-amber-300" size={20} />
+                  Laylatul Qadr (Night of Decree) Vigil Seeker
+                </h3>
+                <p className="text-xs text-slate-300">
+                  "The Night of Decree is better than a thousand months (83.3 Years of continuous worship)." (97:3)
+                </p>
               </div>
+              <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
+                Multiplier: 1 Night = 30,000+ Days
+              </span>
+            </div>
 
-              {/* Rakat Counter Controls */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-6 p-6 rounded-2xl bg-black/60 border border-white/10">
-                <div className="space-y-1 text-center sm:text-left">
-                  <p className="text-[10px] font-black text-amber-400 uppercase tracking-widest">Day {ramadanDay} Progress</p>
-                  <p className="text-4xl font-black font-mono text-white">{currentTaraweehRakats} / {taraweehMaxRakats} <span className="text-sm text-slate-400 font-sans font-normal">Rakats</span></p>
-                </div>
+            <div className="grid grid-cols-5 divide-x divide-white/10 border-y border-white/10 py-3 text-center">
+              {[21, 23, 25, 27, 29].map((oddNight) => {
+                const isCurrent = ramadanDay === oddNight;
+                return (
+                  <div key={oddNight} className="px-2 py-1">
+                    <p className="text-[11px] text-slate-400">Night</p>
+                    <p className={`text-sm sm:text-base font-black font-mono tabular-nums ${isCurrent ? 'text-amber-300 underline underline-offset-4' : 'text-white'}`}>
+                      {oddNight}th
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => incrementTaraweeh(-2)}
-                    disabled={currentTaraweehRakats <= 0}
-                    className="p-3 bg-white/5 hover:bg-white/10 disabled:opacity-20 rounded-xl border border-white/10 text-white cursor-pointer"
-                  >
-                    <Minus size={18} />
-                  </button>
-                  <button
-                    onClick={() => incrementTaraweeh(2)}
-                    disabled={currentTaraweehRakats >= taraweehMaxRakats}
-                    className="px-6 py-3 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-black font-black rounded-xl text-sm transition-all cursor-pointer shadow-lg shadow-amber-500/20 flex items-center gap-2"
-                  >
-                    <Plus size={18} /> Prayed 2 Rakats
-                  </button>
-                </div>
-              </div>
-
-              {/* Witr Prayer Toggle */}
-              <div 
-                onClick={toggleWitr}
-                className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between select-none ${
-                  witrPrayed ? 'bg-emerald-500/20 border-emerald-400/40 text-white' : 'bg-black/40 border-white/10 text-slate-300'
-                }`}
+          <div className="pb-6 border-b border-white/10 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h4 className="text-sm font-black text-amber-300">
+                The Supreme Supplication of Laylatul Qadr
+              </h4>
+              <button
+                onClick={() => handleSpeak("اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي", 'ar')}
+                className="px-3.5 py-2 border border-amber-400/30 text-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:bg-amber-500/15"
               >
-                <div>
-                  <h4 className="text-xs font-black text-white">Witr Prayer Concluded</h4>
-                  <p className="text-[10px] text-slate-400">Pray 1 or 3 rakats of Witr with Qunoot supplication.</p>
-                </div>
-                <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${witrPrayed ? 'bg-emerald-400 text-black font-bold' : 'border border-slate-600'}`}>
-                  {witrPrayed && <Check size={16} strokeWidth={3} />}
-                </div>
+                <Volume2 size={14} /> Listen Audio
+              </button>
+            </div>
+            <p className="arabic-text text-2xl text-amber-200 text-right md:text-left leading-relaxed">
+              اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي
+            </p>
+            <p className="text-xs text-slate-300 italic font-mono">
+              "Allāhumma innaka 'Afuwwun tuhibbul-'afwa fa'fu 'annī."
+            </p>
+            <p className="text-xs text-amber-300 font-medium">
+              "O Allah, You are Most Forgiving, and You love to forgive; so forgive me." (Tirmidhi)
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="text-sm font-black text-white">Laylatul Qadr Vigil Checklist</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 border-y border-white/10">
+              {[
+                { key: 'tahajjud_8', label: '8+ Rakats of Tahajjud Prayer with long Sujud' },
+                { key: 'istighfar_100', label: '100x Astaghfirullah (Seeking Sincere Repentance)' },
+                { key: 'salawat_100', label: '100x Salawat upon the Prophet Muhammad (ﷺ)' },
+                { key: 'laylatul_dua_100', label: '100x "Allahumma innaka Afuwwun..."' },
+                { key: 'surah_qadr', label: 'Recite & Contemplate Surah Al-Qadr (Chapter 97)' },
+                { key: 'secret_sadaqah', label: 'Give Secret Sadaqah (Equal to 83+ years of daily charity)' }
+              ].map((c) => {
+                const checked = !!laylatulChecks[c.key];
+                return (
+                  <div
+                    key={c.key}
+                    onClick={() => toggleLaylatulCheck(c.key)}
+                    className={`py-3.5 md:px-4 border-b border-white/10 transition-colors cursor-pointer flex items-center gap-3 select-none hover:bg-white/[0.02] ${
+                      checked ? 'text-white' : 'text-slate-300'
+                    }`}
+                  >
+                    <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
+                      checked ? 'bg-amber-400 text-black' : 'border border-slate-600'
+                    }`}>
+                      {checked && <Check size={14} strokeWidth={3} />}
+                    </div>
+                    <span className="text-xs sm:text-sm font-semibold">{c.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: SUNNAH IFTAR RITUAL */}
+      {activeTab === 'iftar_sunnah' && (
+        <div className="space-y-8">
+          <div className="pb-6 border-b border-white/10 space-y-5">
+            <div>
+              <h3 className="text-lg font-black text-white flex items-center gap-2">
+                <Utensils className="text-amber-400" size={19} />
+                Prophetic Sunnah Iftar Breaking Protocol
+              </h3>
+              <p className="text-xs text-slate-300 mt-1">
+                Follow the step-by-step Sunnah of the Prophet Muhammad (ﷺ) upon sunset.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10 border-y border-white/10">
+              <div className="py-4 md:pr-5 space-y-1">
+                <span className="text-xs font-bold text-amber-400">01. Before First Bite</span>
+                <h4 className="text-sm font-black text-white">Make Sincere Du'a</h4>
+                <p className="text-xs text-slate-400">The supplication of a fasting person at Iftar is never rejected.</p>
+              </div>
+              <div className="py-4 md:px-5 space-y-1">
+                <span className="text-xs font-bold text-amber-400">02. Odd Count</span>
+                <h4 className="text-sm font-black text-white">Break with Odd Dates & Water</h4>
+                <p className="text-xs text-slate-400">Sunnah is 1, 3, or 5 fresh rutab or dry dates before eating a meal.</p>
+              </div>
+              <div className="py-4 md:pl-5 space-y-1">
+                <span className="text-xs font-bold text-amber-400">03. Remembrance</span>
+                <h4 className="text-sm font-black text-white">Recite the Hadith Dua</h4>
+                <p className="text-xs text-slate-400">"Dhahaba adh-dhama'u wabtallatil-'urooq..."</p>
               </div>
             </div>
           </div>
-        )}
 
-        {/* TAB 7: RAMADAN DUAS VAULT */}
-        {activeTab === 'duas' && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                { id: 'all', label: 'All Duas' },
-                { id: 'suhoor', label: 'Suhoor & Intention' },
-                { id: 'iftar', label: 'Iftar Breaking' },
-                { id: 'ashra', label: '3 Ashra Stages' },
-                { id: 'laylatul_qadr', label: 'Laylatul Qadr' },
-                { id: 'taraweeh', label: 'Taraweeh & Witr' },
-                { id: 'general', label: 'General Fasting' }
-              ].map((c) => (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/10">
+            <div>
+              <h4 className="text-sm font-black text-white">Dates Eaten at Iftar (Odd Number Sunnah)</h4>
+              <p className="text-xs text-slate-400">Recommended: 1, 3, or 5 dates</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => {
+                  const next = Math.max(1, datesCount - 2);
+                  setDatesCount(next);
+                  localStorage.setItem(`ramadan_dates_day_${ramadanDay}`, String(next));
+                }}
+                className="w-9 h-9 rounded-lg border border-white/15 flex items-center justify-center text-white hover:bg-white/10 cursor-pointer"
+              >
+                <Minus size={14} />
+              </button>
+              <span className="text-lg font-black font-mono text-amber-300 tabular-nums min-w-[84px] text-center">{datesCount} Dates</span>
+              <button
+                onClick={() => {
+                  const next = Math.min(9, datesCount + 2);
+                  setDatesCount(next);
+                  localStorage.setItem(`ramadan_dates_day_${ramadanDay}`, String(next));
+                  playLocalChime('deed');
+                }}
+                className="w-9 h-9 rounded-lg bg-amber-500 text-black flex items-center justify-center hover:bg-amber-400 cursor-pointer font-bold"
+              >
+                <Plus size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: 8-GLASS HYDRATION WAVE */}
+      {activeTab === 'hydration' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
+            <div className="space-y-1">
+              <h3 className="text-lg font-black text-white flex items-center gap-2">
+                <Droplet className="text-blue-400" size={20} />
+                Ramadan 8-Glass Sunset-to-Dawn Hydration Wave
+              </h3>
+              <p className="text-xs text-slate-300">
+                Stay hydrated between Iftar and Suhoor to maintain focus during fasting hours.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-lg font-mono font-black text-blue-300 tabular-nums">{hydrationGlasses} / 8 Glasses</span>
+              <button
+                onClick={resetHydration}
+                className="p-2 rounded-lg border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
+                title="Reset Hydration"
+              >
+                <RotateCcw size={14} />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 divide-y sm:divide-y-0 sm:divide-x divide-white/10 border-y border-white/10">
+            {[
+              { num: 1, timing: 'At Iftar' },
+              { num: 2, timing: 'After Maghrib' },
+              { num: 3, timing: 'With Dinner' },
+              { num: 4, timing: 'Pre-Taraweeh' },
+              { num: 5, timing: 'Post-Taraweeh' },
+              { num: 6, timing: 'Night Snack' },
+              { num: 7, timing: 'Suhoor Meal' },
+              { num: 8, timing: 'Final Imsak Sip' }
+            ].map((g) => {
+              const isDrunk = g.num <= hydrationGlasses;
+              return (
                 <button
-                  key={c.id}
-                  onClick={() => setSelectedDuaCat(c.id)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    selectedDuaCat === c.id ? 'bg-amber-500 text-black font-black' : 'bg-white/5 text-slate-300 hover:text-white'
+                  key={g.num}
+                  type="button"
+                  onClick={addHydrationGlass}
+                  className={`py-4 px-2 text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-2 select-none hover:bg-white/[0.03] ${
+                    isDrunk ? 'text-blue-300' : 'text-slate-400'
                   }`}
                 >
-                  {c.label}
+                  <Droplet size={20} className={isDrunk ? 'text-blue-400 fill-blue-400' : 'text-slate-600'} />
+                  <div>
+                    <p className="text-xs font-bold text-white tabular-nums">Glass #{g.num}</p>
+                    <p className="text-[11px] text-slate-400">{g.timing}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={addHydrationGlass}
+            disabled={hydrationGlasses >= 8}
+            className="w-full sm:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-black rounded-xl text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+          >
+            <Droplet size={15} /> Log 1 Glass Drank (+5 Hasanat)
+          </button>
+        </div>
+      )}
+
+      {/* TAB 6: TARAWEEH & QIYAAM */}
+      {activeTab === 'taraweeh' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
+            <div className="space-y-1">
+              <h3 className="text-lg font-black text-white flex items-center gap-2">
+                <Flame className="text-amber-400" size={20} />
+                Taraweeh & Qiyam al-Layl Tracker
+              </h3>
+              <p className="text-xs text-slate-300">
+                "Whoever stands in prayer during Ramadan with faith and seeking reward will have all past sins forgiven." (Bukhari)
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-400 font-semibold">Target:</span>
+              {[8, 20].map((t) => (
+                <button
+                  key={t}
+                  onClick={() => {
+                    setTaraweehMaxRakats(t);
+                    localStorage.setItem('ramadan_taraweeh_target', String(t));
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    taraweehMaxRakats === t ? 'bg-amber-500 text-black' : 'text-slate-300 hover:text-white border border-white/10'
+                  }`}
+                >
+                  {t} Rakats
                 </button>
               ))}
             </div>
+          </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredDuas.map((dua) => (
-                <div key={dua.id} className="p-5 rounded-2xl bg-black/40 border border-white/10 space-y-3 flex flex-col justify-between">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[9px] font-black text-amber-400 uppercase tracking-wider">{dua.categoryLabel}</span>
-                      <span className="text-[9px] text-slate-400 font-mono">{dua.source}</span>
-                    </div>
-                    <h4 className="text-xs font-black text-white">{dua.title}</h4>
-                    <p className="arabic-text text-xl text-amber-200 text-right leading-relaxed pt-1">
-                      {dua.arabic}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 py-5 border-b border-white/10">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-amber-400">Day {ramadanDay} Progress</p>
+              <p className="text-4xl font-black font-mono text-white tabular-nums">
+                {currentTaraweehRakats} / {taraweehMaxRakats} <span className="text-sm text-slate-400 font-sans font-normal">Rakats</span>
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => incrementTaraweeh(-2)}
+                disabled={currentTaraweehRakats <= 0}
+                className="p-3 hover:bg-white/10 disabled:opacity-20 rounded-xl border border-white/10 text-white cursor-pointer"
+              >
+                <Minus size={18} />
+              </button>
+              <button
+                onClick={() => incrementTaraweeh(2)}
+                disabled={currentTaraweehRakats >= taraweehMaxRakats}
+                className="px-6 py-3 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-black font-black rounded-xl text-sm transition-colors cursor-pointer flex items-center gap-2"
+              >
+                <Plus size={18} /> Prayed 2 Rakats
+              </button>
+            </div>
+          </div>
+
+          <div
+            onClick={toggleWitr}
+            className="py-4 border-b border-white/10 transition-colors cursor-pointer flex items-center justify-between select-none hover:bg-white/[0.02]"
+          >
+            <div>
+              <h4 className="text-sm font-black text-white">Witr Prayer Concluded</h4>
+              <p className="text-xs text-slate-400">Pray 1 or 3 rakats of Witr with Qunoot supplication.</p>
+            </div>
+            <div className={`w-6 h-6 rounded-md flex items-center justify-center ${witrPrayed ? 'bg-emerald-400 text-black font-bold' : 'border border-slate-600'}`}>
+              {witrPrayed && <Check size={16} strokeWidth={3} />}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: RAMADAN DUAS VAULT */}
+      {activeTab === 'duas' && (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center gap-2 pb-4 border-b border-white/10">
+            {[
+              { id: 'all', label: 'All Duas' },
+              { id: 'suhoor', label: 'Suhoor & Intention' },
+              { id: 'iftar', label: 'Iftar Breaking' },
+              { id: 'ashra', label: '3 Ashra Stages' },
+              { id: 'laylatul_qadr', label: 'Laylatul Qadr' },
+              { id: 'taraweeh', label: 'Taraweeh & Witr' },
+              { id: 'general', label: 'General Fasting' }
+            ].map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setSelectedDuaCat(c.id)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  selectedDuaCat === c.id ? 'bg-amber-500 text-black' : 'text-slate-300 hover:text-white border border-white/10'
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="divide-y divide-white/10 border-b border-white/10">
+            {filteredDuas.map((dua) => (
+              <div key={dua.id} className="py-6 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-amber-400">
+                      {dua.categoryLabel} · <span className="text-slate-400 font-mono">{dua.source}</span>
                     </p>
-                    <p className="text-[11px] text-slate-300 italic font-mono">{dua.transliteration}</p>
-                    <p className="text-xs text-slate-200">"{dua.english}"</p>
+                    <h4 className="text-base font-black text-white mt-0.5">{dua.title}</h4>
                   </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/5">
+                  <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleSpeak(dua.arabic, 'ar')}
-                      className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-amber-300 cursor-pointer"
+                      className="p-2 rounded-lg border border-white/10 hover:bg-white/10 text-amber-300 cursor-pointer"
                       title="Listen Audio"
                     >
                       <Volume2 size={15} />
                     </button>
                     <button
                       onClick={() => handleCopyDua(dua)}
-                      className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
+                      className="p-2 rounded-lg border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
                       title="Copy Dua"
                     >
                       {copiedDuaId === dua.id ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
                     </button>
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB: 1,000-MONTH LAYLATUL QADR MULTIPLIER CALCULATOR */}
-        {activeTab === 'multiplier_calc' && (
-          <div className="p-6 md:p-8 rounded-[2.5rem] bg-gradient-to-br from-amber-500/10 via-black/60 to-purple-950/30 border border-amber-400/30 space-y-8">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/20">
-                    Surah Al-Qadr [97:3] &bull; 83.33+ Years of Continuous Worship
-                  </span>
-                </div>
-                <h3 className="text-xl md:text-2xl font-black text-white flex items-center gap-2">
-                  Laylatul Qadr 1,000-Month Multiplier Calculator
-                </h3>
-                <p className="text-xs text-slate-300">
-                  "The Night of Decree is better than a thousand months" (30,000 nights). See what your simple worship on this night equals!
+                <p className="arabic-text text-xl md:text-2xl text-amber-200 text-right leading-relaxed pt-1">
+                  {dua.arabic}
                 </p>
+                <p className="text-xs text-slate-300 italic font-mono">{dua.transliteration}</p>
+                <p className="text-sm text-slate-200">"{dua.english}"</p>
               </div>
-
-              <div className="p-4 rounded-2xl bg-amber-400/15 border border-amber-400/30 text-center shrink-0">
-                <p className="text-[9px] font-black text-amber-300 uppercase tracking-wider">Divine Multiplier</p>
-                <p className="text-2xl md:text-3xl font-black text-white font-mono">30,000x</p>
-                <p className="text-[9px] text-amber-300/80">(= 1,000 Lunar Months)</p>
-              </div>
-            </div>
-
-            {/* Interactive Sliders & Deed Multipliers */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              
-              {/* Rakats of Salah */}
-              <div className="p-5 rounded-2xl bg-black/50 border border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-amber-300 flex items-center gap-1.5">
-                    <Flame size={14} className="text-amber-400" /> Voluntary Rakats Prayed Tonight
-                  </span>
-                  <span className="text-lg font-black font-mono text-white">{calcDeeds.rakats} Rakats</span>
-                </div>
-                <input 
-                  type="range" 
-                  min="2" 
-                  max="20" 
-                  step="2"
-                  value={calcDeeds.rakats} 
-                  onChange={(e) => setCalcDeeds(prev => ({ ...prev, rakats: Number(e.target.value) }))}
-                  className="w-full accent-amber-400 cursor-pointer"
-                />
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-300">Equates to Lifetime Salah:</span>
-                  <span className="text-sm font-black font-mono text-emerald-400">
-                    {(calcDeeds.rakats * 30000).toLocaleString()} Rakats (~83 yrs of non-stop prayer!)
-                  </span>
-                </div>
-              </div>
-
-              {/* Sadaqah Given ($) */}
-              <div className="p-5 rounded-2xl bg-black/50 border border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-emerald-300 flex items-center gap-1.5">
-                    <Heart size={14} className="text-emerald-400" /> Sadaqah (Charity) Given Tonight
-                  </span>
-                  <span className="text-lg font-black font-mono text-white">${calcDeeds.sadaqah}</span>
-                </div>
-                <input 
-                  type="range" 
-                  min="5" 
-                  max="250" 
-                  step="5"
-                  value={calcDeeds.sadaqah} 
-                  onChange={(e) => setCalcDeeds(prev => ({ ...prev, sadaqah: Number(e.target.value) }))}
-                  className="w-full accent-emerald-400 cursor-pointer"
-                />
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-300">Equates to Lifetime Charity:</span>
-                  <span className="text-sm font-black font-mono text-emerald-400">
-                    ${(calcDeeds.sadaqah * 30000).toLocaleString()} Given in Charity
-                  </span>
-                </div>
-              </div>
-
-              {/* Quran Pages Recited */}
-              <div className="p-5 rounded-2xl bg-black/50 border border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-sky-300 flex items-center gap-1.5">
-                    <BookOpen size={14} className="text-sky-400" /> Quran Pages Recited Tonight
-                  </span>
-                  <span className="text-lg font-black font-mono text-white">{calcDeeds.quranPages} Pages</span>
-                </div>
-                <input 
-                  type="range" 
-                  min="1" 
-                  max="20" 
-                  step="1"
-                  value={calcDeeds.quranPages} 
-                  onChange={(e) => setCalcDeeds(prev => ({ ...prev, quranPages: Number(e.target.value) }))}
-                  className="w-full accent-sky-400 cursor-pointer"
-                />
-                <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-300">Equates to Complete Khatams:</span>
-                  <span className="text-sm font-black font-mono text-sky-300">
-                    {Math.floor((calcDeeds.quranPages * 30000) / 604)} Complete Quran Khatams!
-                  </span>
-                </div>
-              </div>
-
-              {/* Dhikr & Astaghfirullah Count */}
-              <div className="p-5 rounded-2xl bg-black/50 border border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-purple-300 flex items-center gap-1.5">
-                    <Sparkles size={14} className="text-purple-400" /> Astaghfirullah & SubhanAllah Dhikr
-                  </span>
-                  <span className="text-lg font-black font-mono text-white">{calcDeeds.dhikrCount}x</span>
-                </div>
-                <input 
-                  type="range" 
-                  min="33" 
-                  max="1000" 
-                  step="33"
-                  value={calcDeeds.dhikrCount} 
-                  onChange={(e) => setCalcDeeds(prev => ({ ...prev, dhikrCount: Number(e.target.value) }))}
-                  className="w-full accent-purple-400 cursor-pointer"
-                />
-                <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-300">Equates to Glorifications:</span>
-                  <span className="text-sm font-black font-mono text-purple-300">
-                    {(calcDeeds.dhikrCount * 30000).toLocaleString()} Remembrances of Allah
-                  </span>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Special Laylatul Qadr Dua Banner */}
-            <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-purple-500/20 to-black/60 border border-amber-400/40 flex flex-col md:flex-row items-center justify-between gap-4">
-              <div className="space-y-1 text-center md:text-left">
-                <span className="text-[9px] font-black text-amber-300 uppercase tracking-widest">
-                  Prophetic Master Supplication (Aisha RA)
-                </span>
-                <p className="arabic-text text-xl font-bold text-amber-200">
-                  اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي
-                </p>
-                <p className="text-xs text-slate-200">
-                  "O Allah, You are Most Forgiving, and You love forgiveness, so forgive me." (Tirmidhi 3513)
-                </p>
-              </div>
-
-              <button
-                onClick={() => {
-                  handleSpeak("اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي", 'ar');
-                  if (addHasanat) addHasanat(10);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-lg shadow-amber-400/20 shrink-0"
-              >
-                <Volume2 size={14} /> Recite Dua (+10 Hasanat)
-              </button>
-            </div>
+            ))}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* TAB: PROPHETIC SUNNAH SUPERFOODS & NUTRITION */}
-        {activeTab === 'sunnah_foods' && (
-          <div className="space-y-6">
-            <div className="p-6 md:p-8 rounded-[2.5rem] bg-gradient-to-br from-emerald-950/40 via-black/60 to-amber-950/30 border border-emerald-500/30 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">🌴</span>
-                <h3 className="text-xl font-black text-white">
-                  Prophetic Sunnah Superfoods & Ramadan Nutrition Hub
-                </h3>
-              </div>
-              <p className="text-xs text-slate-300">
-                The Prophet Muhammad ﷺ emphasized specific nourishing foods for physical vitality, hydration, and cellular longevity during fasting.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[
-                {
-                  emoji: "🌴",
-                  name: "Ajwa & Medjool Dates",
-                  timing: "Sunnah for Iftar & Suhoor",
-                  hadith: "Whoever begins their day with seven Ajwa dates will not be harmed by poison or magic. (Bukhari)",
-                  benefits: "Rich in fast-acting natural fructose, potassium to prevent cramps, and high prebiotic fiber to restart digestion smoothly.",
-                  tag: "High Energy & Fast Glucose"
-                },
-                {
-                  emoji: "🥣",
-                  name: "Warm Talbina (Barley & Honey)",
-                  timing: "Recommended for Suhoor",
-                  hadith: "Talbina gives rest to the heart of the patient and makes it active, relieving some of its sorrow. (Bukhari)",
-                  benefits: "Whole-grain sprouted barley cooked in milk with pure honey. Slow-burning complex carbs that sustain stamina for 14+ hours.",
-                  tag: "Sustained Suhoor Stamina"
-                },
-                {
-                  emoji: "🍉",
-                  name: "Fresh Watermelon with Dates",
-                  timing: "Ideal for Iftar Refreshment",
-                  hadith: "The Prophet ﷺ used to eat watermelon with fresh dates, saying: 'The heat of the one is broken by the coolness of the other.' (Abu Dawud)",
-                  benefits: "92% natural alkaline electrolyte water combined with mineral-dense dates for deep cellular rehydration after sunset.",
-                  tag: "Deep Cellular Hydration"
-                },
-                {
-                  emoji: "🍯",
-                  name: "Raw Mountain Honey",
-                  timing: "Suhoor Water Tonic",
-                  hadith: "There is healing in honey for every illness. (Quran 16:69)",
-                  benefits: "Potent antimicrobial enzymes, balances blood sugar, supports gut microbiome, and coats the throat against dry daytime cough.",
-                  tag: "Immunity & Healing"
-                },
-                {
-                  emoji: "🫒",
-                  name: "Cold-Pressed Olive Oil (Zayt)",
-                  timing: "Suhoor / Dinner Drizzle",
-                  hadith: "Eat of the olive tree and apply its oil, for it is from a blessed tree. (Tirmidhi)",
-                  benefits: "Monounsaturated heart-healthy polyphenols that slow gastric emptying, keeping your stomach comfortable during the fast.",
-                  tag: "Blessed Satiety"
-                },
-                {
-                  emoji: "🌿",
-                  name: "Black Seed (Habbatus Sauda)",
-                  timing: "Daily Suhoor Sprinkle (1/4 tsp)",
-                  hadith: "In the black seed is healing for every disease except death. (Bukhari)",
-                  benefits: "Contains Thymoquinone, powerful antioxidant that fortifies white blood cells and reduces fasting fatigue.",
-                  tag: "Vitality Fortress"
-                }
-              ].map((food, fIdx) => (
-                <div key={fIdx} className="p-5 rounded-2xl bg-black/50 border border-white/10 hover:border-amber-400/40 transition-all space-y-3 flex flex-col justify-between">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-3xl">{food.emoji}</span>
-                      <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                        {food.tag}
-                      </span>
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-black text-white">{food.name}</h4>
-                      <p className="text-[10px] text-amber-400 font-bold">{food.timing}</p>
-                    </div>
-                    <p className="text-xs text-slate-300 italic bg-white/5 p-2.5 rounded-xl border border-white/5">
-                      "{food.hadith}"
-                    </p>
-                    <p className="text-[11px] text-slate-300/90 leading-relaxed">
-                      {food.benefits}
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      if (addHasanat) addHasanat(5);
-                      playLocalChime('deed');
-                    }}
-                    className="w-full py-2 rounded-xl bg-white/5 hover:bg-emerald-500/20 text-slate-300 hover:text-emerald-300 font-bold text-xs border border-white/10 transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <CheckCircle2 size={13} />
-                    <span>Logged in Sunnah Meals (+5 Hasanat)</span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 8: ZAKAT AL-FITR PLANNER */}
-        {activeTab === 'zakat' && (
-          <div className="p-6 md:p-8 rounded-[2rem] bg-gradient-to-r from-amber-500/10 via-black/40 to-emerald-950/30 border border-amber-400/30 space-y-6">
+      {/* TAB: 1,000-MONTH LAYLATUL QADR MULTIPLIER CALCULATOR */}
+      {activeTab === 'multiplier_calc' && (
+        <div className="space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-white/10">
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Calculator className="text-amber-400" size={20} />
-                <h3 className="text-lg font-black text-white">Zakat al-Fitr & Firdaws Charity Food Support</h3>
-              </div>
+              <p className="text-xs font-semibold text-amber-400">
+                Surah Al-Qadr [97:3] · 83.33+ Years of Continuous Worship
+              </p>
+              <h3 className="text-xl md:text-2xl font-black text-white">
+                Laylatul Qadr 1,000-Month Multiplier Calculator
+              </h3>
               <p className="text-xs text-slate-300">
-                Zakat al-Fitr is an obligatory charity paid before the Eid al-Fitr prayer to purify fasts and feed the needy.
+                "The Night of Decree is better than a thousand months" (30,000 nights).
               </p>
             </div>
+            <div className="md:text-right shrink-0">
+              <p className="text-xs font-semibold text-amber-300">Divine Multiplier</p>
+              <p className="text-3xl font-black text-white font-mono tabular-nums">30,000x</p>
+            </div>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 p-6 rounded-2xl bg-black/60 border border-white/10">
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-300">Family Members to Cover (Dependents):</label>
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => {
-                      const next = Math.max(1, familyMembersCount - 1);
-                      setFamilyMembersCount(next);
-                      localStorage.setItem('ramadan_family_members', String(next));
-                    }}
-                    className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-white cursor-pointer"
-                  >
-                    <Minus size={15} />
-                  </button>
-                  <span className="text-xl font-black font-mono text-white">{familyMembersCount} People</span>
-                  <button
-                    onClick={() => {
-                      const next = familyMembersCount + 1;
-                      setFamilyMembersCount(next);
-                      localStorage.setItem('ramadan_family_members', String(next));
-                    }}
-                    className="w-9 h-9 rounded-xl bg-amber-500 text-black flex items-center justify-center cursor-pointer font-bold"
-                  >
-                    <Plus size={15} />
-                  </button>
-                </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 gap-x-10 border-b border-white/10">
+            <div className="py-5 border-b border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                  <Flame size={14} className="text-amber-400" /> Voluntary Rakats Prayed Tonight
+                </span>
+                <span className="text-lg font-black font-mono text-white tabular-nums">{calcDeeds.rakats} Rakats</span>
               </div>
-
-              <div className="space-y-1 sm:text-right">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Zakat al-Fitr Due</p>
-                <p className="text-3xl font-black font-mono text-amber-300">${familyMembersCount * costPerPerson}</p>
-                <p className="text-[10px] text-slate-400 font-mono">(${costPerPerson} standard food staple rate per person)</p>
+              <input
+                type="range"
+                min="2"
+                max="20"
+                step="2"
+                value={calcDeeds.rakats}
+                onChange={(e) => setCalcDeeds(prev => ({ ...prev, rakats: Number(e.target.value) }))}
+                className="w-full accent-amber-400 cursor-pointer"
+              />
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-400">Equates to Lifetime Salah</span>
+                <span className="font-bold font-mono text-emerald-400 tabular-nums">
+                  {(calcDeeds.rakats * 30000).toLocaleString()} Rakats
+                </span>
               </div>
             </div>
 
-            <div 
-              onClick={toggleZakatPaid}
-              className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between select-none ${
-                zakatFitrPaid ? 'bg-emerald-500/20 border-emerald-400/40 text-white' : 'bg-black/40 border-white/10 text-slate-300'
+            <div className="py-5 border-b border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                  <Heart size={14} className="text-emerald-400" /> Sadaqah Given Tonight
+                </span>
+                <span className="text-lg font-black font-mono text-white tabular-nums">${calcDeeds.sadaqah}</span>
+              </div>
+              <input
+                type="range"
+                min="5"
+                max="250"
+                step="5"
+                value={calcDeeds.sadaqah}
+                onChange={(e) => setCalcDeeds(prev => ({ ...prev, sadaqah: Number(e.target.value) }))}
+                className="w-full accent-emerald-400 cursor-pointer"
+              />
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-400">Equates to Lifetime Charity</span>
+                <span className="font-bold font-mono text-emerald-400 tabular-nums">
+                  ${(calcDeeds.sadaqah * 30000).toLocaleString()}
+                </span>
+              </div>
+            </div>
+
+            <div className="py-5 border-b border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                  <BookOpen size={14} className="text-sky-400" /> Quran Pages Recited Tonight
+                </span>
+                <span className="text-lg font-black font-mono text-white tabular-nums">{calcDeeds.quranPages} Pages</span>
+              </div>
+              <input
+                type="range"
+                min="1"
+                max="20"
+                step="1"
+                value={calcDeeds.quranPages}
+                onChange={(e) => setCalcDeeds(prev => ({ ...prev, quranPages: Number(e.target.value) }))}
+                className="w-full accent-sky-400 cursor-pointer"
+              />
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-400">Equates to Complete Khatams</span>
+                <span className="font-bold font-mono text-sky-300 tabular-nums">
+                  {Math.floor((calcDeeds.quranPages * 30000) / 604)} Khatams
+                </span>
+              </div>
+            </div>
+
+            <div className="py-5 border-b border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+                  <Sparkles size={14} className="text-purple-400" /> Astaghfirullah & SubhanAllah Dhikr
+                </span>
+                <span className="text-lg font-black font-mono text-white tabular-nums">{calcDeeds.dhikrCount}x</span>
+              </div>
+              <input
+                type="range"
+                min="33"
+                max="1000"
+                step="33"
+                value={calcDeeds.dhikrCount}
+                onChange={(e) => setCalcDeeds(prev => ({ ...prev, dhikrCount: Number(e.target.value) }))}
+                className="w-full accent-purple-400 cursor-pointer"
+              />
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-400">Equates to Glorifications</span>
+                <span className="font-bold font-mono text-purple-300 tabular-nums">
+                  {(calcDeeds.dhikrCount * 30000).toLocaleString()} Remembrances
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-amber-300">Prophetic Master Supplication (Aisha RA)</p>
+              <p className="arabic-text text-xl font-bold text-amber-200">
+                اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي
+              </p>
+              <p className="text-xs text-slate-300">
+                "O Allah, You are Most Forgiving, and You love forgiveness, so forgive me." (Tirmidhi 3513)
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                handleSpeak("اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي", 'ar');
+                if (addHasanat) addHasanat(10);
+              }}
+              className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs flex items-center gap-2 cursor-pointer shrink-0 self-start md:self-auto"
+            >
+              <Volume2 size={14} /> Recite Dua (+10 Hasanat)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: PROPHETIC SUNNAH SUPERFOODS & NUTRITION */}
+      {activeTab === 'sunnah_foods' && (
+        <div className="space-y-6">
+          <div className="pb-5 border-b border-white/10 space-y-1">
+            <h3 className="text-xl font-black text-white">
+              Prophetic Sunnah Superfoods & Ramadan Nutrition
+            </h3>
+            <p className="text-xs text-slate-300">
+              Nourishing foods emphasized by the Prophet Muhammad (ﷺ) for vitality, hydration, and stamina during fasting.
+            </p>
+          </div>
+
+          <div className="divide-y divide-white/10 border-b border-white/10">
+            {[
+              {
+                name: "Ajwa & Medjool Dates",
+                timing: "Iftar & Suhoor",
+                hadith: "Whoever begins their day with seven Ajwa dates will not be harmed by poison or magic. (Bukhari)",
+                benefits: "Fast-acting natural fructose, potassium to prevent cramps, and prebiotic fiber.",
+                tag: "High Energy"
+              },
+              {
+                name: "Warm Talbina (Barley & Honey)",
+                timing: "Suhoor",
+                hadith: "Talbina gives rest to the heart of the patient and makes it active, relieving some of its sorrow. (Bukhari)",
+                benefits: "Slow-burning complex carbs that sustain stamina for 14+ hours.",
+                tag: "Sustained Stamina"
+              },
+              {
+                name: "Fresh Watermelon with Dates",
+                timing: "Iftar Refreshment",
+                hadith: "The Prophet ﷺ used to eat watermelon with fresh dates, saying: 'The heat of the one is broken by the coolness of the other.' (Abu Dawud)",
+                benefits: "Alkaline electrolyte water paired with mineral-dense dates for deep rehydration.",
+                tag: "Cellular Hydration"
+              },
+              {
+                name: "Raw Mountain Honey",
+                timing: "Suhoor Tonic",
+                hadith: "There is healing in honey for every illness. (Quran 16:69)",
+                benefits: "Antimicrobial enzymes supporting gut health and throat comfort.",
+                tag: "Immunity & Healing"
+              },
+              {
+                name: "Cold-Pressed Olive Oil (Zayt)",
+                timing: "Suhoor & Dinner",
+                hadith: "Eat of the olive tree and apply its oil, for it is from a blessed tree. (Tirmidhi)",
+                benefits: "Monounsaturated polyphenols that slow gastric emptying for steady satiety.",
+                tag: "Blessed Satiety"
+              },
+              {
+                name: "Black Seed (Habbatus Sauda)",
+                timing: "Suhoor Sprinkle (1/4 tsp)",
+                hadith: "In the black seed is healing for every disease except death. (Bukhari)",
+                benefits: "Rich in thymoquinone to support immunity and reduce fasting fatigue.",
+                tag: "Vitality Fortress"
+              }
+            ].map((food, fIdx) => (
+              <div key={fIdx} className="py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1.5 max-w-3xl">
+                  <p className="text-xs font-semibold text-amber-400">
+                    {food.timing} · <span className="text-emerald-300">{food.tag}</span>
+                  </p>
+                  <h4 className="text-base font-black text-white">{food.name}</h4>
+                  <p className="text-xs text-slate-300 italic">"{food.hadith}"</p>
+                  <p className="text-xs text-slate-400 leading-relaxed">{food.benefits}</p>
+                </div>
+                <button
+                  onClick={() => {
+                    if (addHasanat) addHasanat(5);
+                    playLocalChime('deed');
+                  }}
+                  className="px-4 py-2 rounded-xl border border-white/10 hover:border-emerald-400/40 text-slate-200 hover:text-emerald-300 font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 self-start md:self-auto"
+                >
+                  <CheckCircle2 size={14} />
+                  <span>Log Meal (+5 Hasanat)</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: ZAKAT AL-FITR PLANNER */}
+      {activeTab === 'zakat' && (
+        <div className="space-y-6">
+          <div className="pb-5 border-b border-white/10 space-y-1">
+            <h3 className="text-lg font-black text-white flex items-center gap-2">
+              <Calculator className="text-amber-400" size={20} />
+              Zakat al-Fitr & Firdaws Charity Food Support
+            </h3>
+            <p className="text-xs text-slate-300">
+              Obligatory charity paid before the Eid al-Fitr prayer to purify fasts and feed the needy.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/10 border-y border-white/10 py-6 gap-6">
+            <div className="space-y-3">
+              <label className="text-xs font-bold text-slate-300 block">Family Members to Cover (Dependents)</label>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => {
+                    const next = Math.max(1, familyMembersCount - 1);
+                    setFamilyMembersCount(next);
+                    localStorage.setItem('ramadan_family_members', String(next));
+                  }}
+                  className="w-9 h-9 rounded-lg border border-white/15 flex items-center justify-center text-white cursor-pointer"
+                >
+                  <Minus size={15} />
+                </button>
+                <span className="text-xl font-black font-mono text-white tabular-nums">{familyMembersCount} People</span>
+                <button
+                  onClick={() => {
+                    const next = familyMembersCount + 1;
+                    setFamilyMembersCount(next);
+                    localStorage.setItem('ramadan_family_members', String(next));
+                  }}
+                  className="w-9 h-9 rounded-lg bg-amber-500 text-black flex items-center justify-center cursor-pointer font-bold"
+                >
+                  <Plus size={15} />
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-4 sm:pt-0 sm:pl-6 space-y-1">
+              <p className="text-xs font-semibold text-slate-400">Total Zakat al-Fitr Due</p>
+              <p className="text-3xl font-black font-mono text-amber-300 tabular-nums">${familyMembersCount * costPerPerson}</p>
+              <p className="text-xs text-slate-400 font-mono tabular-nums">${costPerPerson} standard food staple rate per person</p>
+            </div>
+          </div>
+
+          <div
+            onClick={toggleZakatPaid}
+            className="py-4 border-b border-white/10 transition-colors cursor-pointer flex items-center justify-between select-none hover:bg-white/[0.02]"
+          >
+            <div>
+              <h4 className="text-sm font-black text-white">Zakat al-Fitr Disbursed to Charity</h4>
+              <p className="text-xs text-slate-400">Mark as distributed to local recipients or through Firdaws Charity.</p>
+            </div>
+            <div className={`w-6 h-6 rounded-md flex items-center justify-center ${zakatFitrPaid ? 'bg-emerald-400 text-black font-bold' : 'border border-slate-600'}`}>
+              {zakatFitrPaid && <Check size={16} strokeWidth={3} />}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 9: CONTINUOUS REMINDERS */}
+      {activeTab === 'reminders' && (
+        <div className="space-y-6">
+          <div className="pb-5 border-b border-white/10 space-y-1">
+            <h3 className="text-lg font-black text-white flex items-center gap-2">
+              <Bell className="text-amber-400" size={20} />
+              Continuous Spiritual Dhikr & Prayer Reminders
+            </h3>
+            <p className="text-xs text-slate-300">
+              Receive soothing chimes and mindfulness notifications while fasting throughout the day.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
+            <div>
+              <h4 className="text-sm font-black text-white">Continuous Reminder Loop</h4>
+              <p className="text-xs text-slate-400">Periodic audio chime & barakah toast</p>
+            </div>
+            <button
+              onClick={toggleContinuousReminders}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black transition-colors cursor-pointer ${
+                enableContinuousReminders ? 'bg-amber-500 text-black' : 'border border-white/10 text-slate-300 hover:text-white'
               }`}
             >
-              <div>
-                <h4 className="text-xs font-black text-white">Zakat al-Fitr Disbursed to Charity</h4>
-                <p className="text-[10px] text-slate-400">Mark as distributed to local recipients or through Firdaws Charity.</p>
-              </div>
-              <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${zakatFitrPaid ? 'bg-emerald-400 text-black font-bold' : 'border border-slate-600'}`}>
-                {zakatFitrPaid && <Check size={16} strokeWidth={3} />}
-              </div>
+              {enableContinuousReminders ? 'Reminders Active (ON)' : 'Disabled (OFF)'}
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            <label className="text-xs font-bold text-slate-300 block">Reminder Frequency Interval</label>
+            <div className="flex flex-wrap gap-2">
+              {[15, 30, 45, 60].map((mins) => (
+                <button
+                  key={mins}
+                  onClick={() => {
+                    setReminderIntervalMinutes(mins);
+                    localStorage.setItem('ramadan_reminder_interval', String(mins));
+                  }}
+                  className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer tabular-nums ${
+                    reminderIntervalMinutes === mins ? 'bg-amber-500 text-black' : 'border border-white/10 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Every {mins} Minutes
+                </button>
+              ))}
             </div>
           </div>
-        )}
-
-        {/* TAB 9: CONTINUOUS REMINDERS */}
-        {activeTab === 'reminders' && (
-          <div className="p-6 md:p-8 rounded-[2rem] bg-black/40 border border-white/10 space-y-6">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Bell className="text-amber-400" size={20} />
-                <h3 className="text-lg font-black text-white">Continuous Spiritual Dhikr & Prayer Reminders</h3>
-              </div>
-              <p className="text-xs text-slate-300">
-                Receive soothing chimes and mindfulness notifications while fasting throughout the day.
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-white/5 border border-white/10">
-              <div>
-                <h4 className="text-xs font-black text-white">Continuous Reminder Loop</h4>
-                <p className="text-[10px] text-slate-400">Periodic audio chime & barakah toast</p>
-              </div>
-              <button
-                onClick={toggleContinuousReminders}
-                className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  enableContinuousReminders ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-300 hover:text-white'
-                }`}
-              >
-                {enableContinuousReminders ? 'Reminders Active (ON)' : 'Disabled (OFF)'}
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-300">Reminder Frequency Interval:</label>
-              <div className="flex flex-wrap gap-2">
-                {[15, 30, 45, 60].map((mins) => (
-                  <button
-                    key={mins}
-                    onClick={() => {
-                      setReminderIntervalMinutes(mins);
-                      localStorage.setItem('ramadan_reminder_interval', String(mins));
-                    }}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      reminderIntervalMinutes === mins ? 'bg-amber-500 text-black font-black' : 'bg-white/5 text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    Every {mins} Minutes
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-      </div>
+        </div>
+      )}
     </motion.div>
   );
 }

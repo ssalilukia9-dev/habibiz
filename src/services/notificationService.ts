@@ -888,12 +888,76 @@ class NotificationService {
 
   private loadFromStorage() {
     const saved = localStorage.getItem('app_notifications');
-    if (saved) {
-      this.notifications = JSON.parse(saved).map((n: any) => ({
-        ...n,
-        timestamp: new Date(n.timestamp)
-      }));
+    if (saved !== null) {
+      try {
+        this.notifications = JSON.parse(saved).map((n: any) => ({
+          ...n,
+          timestamp: new Date(n.timestamp)
+        }));
+        return;
+      } catch (e) {
+        console.warn('Failed to parse saved notifications, resetting.', e);
+      }
     }
+
+    const now = Date.now();
+    this.notifications = [
+      {
+        id: 'seed_sys_premium_1',
+        title: 'Sanctuary Pass Reminder',
+        body: 'Stay unlocked for uninterrupted Quran recitations, Aliyah AI, and Khatam lessons. View 30-Day ($3) or 365-Day VIP ($21) plans.',
+        type: 'system',
+        timestamp: new Date(now - 12 * 60 * 1000),
+        read: false,
+        actionUrl: '/premium'
+      },
+      {
+        id: 'seed_comm_1',
+        title: 'New Reflection on NoorTalk',
+        body: 'Amina K. shared a reflection on Surah Al-Kahf and Friday Sunnah reminders. Tap to join the discussion.',
+        type: 'community',
+        timestamp: new Date(now - 48 * 60 * 1000),
+        read: false,
+        actionUrl: '/?tab=ummah&view=feed'
+      },
+      {
+        id: 'seed_prayer_1',
+        title: 'Daily Prayer Schedule Active',
+        body: 'Your local prayer windows and Adhan alerts are calibrated for today.',
+        type: 'prayer',
+        timestamp: new Date(now - 3 * 60 * 60 * 1000),
+        read: false,
+        actionUrl: '/?tab=prayers'
+      },
+      {
+        id: 'seed_comm_2',
+        title: 'Ummah Circle · Khatam Study Group',
+        body: 'Weekly Juz completion check-in starts tonight after Maghrib. Share your progress with the community.',
+        type: 'community',
+        timestamp: new Date(now - 19 * 60 * 60 * 1000),
+        read: true,
+        actionUrl: '/?tab=resources&resId=khatam'
+      },
+      {
+        id: 'seed_sys_2',
+        title: 'Hajj & Umrah Pilgrim Navigator Updated',
+        body: 'Explore nearby restaurants, hotels, parks, pharmacies, and sacred landmarks directly on the interactive map.',
+        type: 'system',
+        timestamp: new Date(now - 28 * 60 * 60 * 1000),
+        read: true,
+        actionUrl: '/?tab=resources&resId=hajj'
+      },
+      {
+        id: 'seed_hadith_1',
+        title: 'Daily Hadith Reflection',
+        body: '"Whoever relieves a believer\'s distress of the distressful aspects of this world, Allah will rescue him from a difficulty of the difficulties of the Hereafter."',
+        type: 'hadith',
+        timestamp: new Date(now - 46 * 60 * 60 * 1000),
+        read: true,
+        actionUrl: '/?tab=resources&resId=hadith'
+      }
+    ];
+    this.saveToStorage();
   }
 
   private saveToStorage() {
@@ -1233,8 +1297,49 @@ class NotificationService {
 
   markAsRead(id: string) {
     const n = this.notifications.find(notif => notif.id === id);
-    if (n) {
+    if (n && !n.read) {
       n.read = true;
+      this.saveToStorage();
+      window.dispatchEvent(new CustomEvent('notification_updated'));
+    }
+  }
+
+  markAsUnread(id: string) {
+    const n = this.notifications.find(notif => notif.id === id);
+    if (n && n.read) {
+      n.read = false;
+      this.saveToStorage();
+      window.dispatchEvent(new CustomEvent('notification_updated'));
+    }
+  }
+
+  toggleRead(id: string) {
+    const n = this.notifications.find(notif => notif.id === id);
+    if (n) {
+      n.read = !n.read;
+      this.saveToStorage();
+      window.dispatchEvent(new CustomEvent('notification_updated'));
+    }
+  }
+
+  markAllAsRead() {
+    let changed = false;
+    this.notifications.forEach(n => {
+      if (!n.read) {
+        n.read = true;
+        changed = true;
+      }
+    });
+    if (changed) {
+      this.saveToStorage();
+      window.dispatchEvent(new CustomEvent('notification_updated'));
+    }
+  }
+
+  deleteNotification(id: string) {
+    const before = this.notifications.length;
+    this.notifications = this.notifications.filter(n => n.id !== id);
+    if (this.notifications.length !== before) {
       this.saveToStorage();
       window.dispatchEvent(new CustomEvent('notification_updated'));
     }

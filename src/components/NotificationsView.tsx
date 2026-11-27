@@ -1,39 +1,56 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Bell, 
-  Trash2, 
-  Clock, 
-  BookOpen, 
-  Sparkles, 
-  Users, 
+import {
+  Bell,
+  Trash2,
+  Clock,
+  BookOpen,
+  Sparkles,
+  Users,
   Search,
-  MoreVertical,
+  Check,
   CheckCheck,
   ChevronRight,
-  Filter,
-  ShieldCheck,
-  AlertTriangle,
-  Zap,
+  Crown,
   Compass,
   ShoppingBag,
-  Play
+  Play,
+  X,
+  CircleDot
 } from 'lucide-react';
 import { notificationService, AppNotification } from '../services/notificationService';
+
+type NotificationFilter = 'all' | 'unread' | 'system' | 'community' | 'prayers' | 'market_khatam';
+
+function formatRelativeTime(input: Date | string): string {
+  const date = new Date(input);
+  const diffMs = Date.now() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
 
 export default function NotificationsView() {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [filter, setFilter] = useState<'all' | 'unread' | 'feed' | 'market' | 'khatam' | 'prayers' | 'chat'>('all');
+  const [filter, setFilter] = useState<NotificationFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [permissionStatus, setPermissionStatus] = useState<NotificationPermission>(
-    typeof Notification !== 'undefined' ? Notification.permission : 'default'
+    typeof Notification !== 'undefined' ? Notification.permission : 'granted'
   );
 
   const refreshNotifications = () => {
     const list = notificationService.getNotifications();
-    setNotifications([...list]);
+    const sorted = [...list].sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    );
+    setNotifications(sorted);
   };
 
   const handleRequestPermission = async () => {
@@ -52,280 +69,365 @@ export default function NotificationsView() {
     };
   }, []);
 
-  const getTypeIcon = (type: AppNotification['type']) => {
-    switch (type) {
-      case 'feed': return <Compass size={18} className="text-purple-400" />;
-      case 'market': return <ShoppingBag size={18} className="text-emerald-400" />;
+  const isPremiumNotification = (n: AppNotification) =>
+    n.actionUrl === '/premium' ||
+    (n.type === 'system' &&
+      /premium|subscription|trial|soon getting done|half|pass/i.test(`${n.title} ${n.body}`));
+
+  const getCategoryGroup = (n: AppNotification): 'system' | 'community' | 'prayers' | 'market_khatam' => {
+    if (n.type === 'community' || n.type === 'feed') return 'community';
+    if (n.type === 'prayer' || n.type === 'prayers' || n.type === 'tahajjud' || n.type === 'whitedays') return 'prayers';
+    if (n.type === 'market' || n.type === 'khatam' || n.type === 'video') return 'market_khatam';
+    return 'system';
+  };
+
+  const getCategoryLabel = (n: AppNotification) => {
+    if (isPremiumNotification(n)) return 'System · Premium';
+    switch (n.type) {
+      case 'community':
+        return 'Community';
+      case 'feed':
+        return 'Community · NoorTalk';
+      case 'market':
+        return 'Community · Market';
       case 'khatam':
-      case 'video': return <Play size={18} className="text-red-400" />;
+      case 'video':
+        return 'System · Khatam';
       case 'prayer':
-      case 'prayers': return <Clock size={18} className="text-amber-400" />;
-      case 'hadith': return <BookOpen size={18} className="text-amber-500" />;
-      case 'system': return <Sparkles size={18} className="text-emerald-500" />;
-      case 'community': return <Users size={18} className="text-blue-500" />;
-      default: return <Bell size={18} className="text-brand-primary" />;
+      case 'prayers':
+      case 'tahajjud':
+      case 'whitedays':
+        return 'System · Ibadah';
+      case 'hadith':
+        return 'System · Hadith';
+      default:
+        return 'System';
     }
   };
 
-  const filteredNotifications = notifications.filter(n => {
-    const matchesSearch = n.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         n.body.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter = 
-      filter === 'all' || 
-      (filter === 'unread' && !n.read) || 
-      (filter === 'feed' && n.type === 'feed') ||
-      (filter === 'market' && n.type === 'market') ||
-      (filter === 'khatam' && (n.type === 'khatam' || n.type === 'video')) ||
-      (filter === 'prayers' && (n.type === 'prayer' || n.type === 'prayers')) ||
-      (filter === 'chat' && n.type === 'community');
-    return matchesSearch && matchesFilter;
-  });
+  const getTypeIcon = (n: AppNotification) => {
+    if (isPremiumNotification(n)) return <Crown size={18} />;
+    switch (n.type) {
+      case 'feed':
+        return <Compass size={18} />;
+      case 'market':
+        return <ShoppingBag size={18} />;
+      case 'khatam':
+      case 'video':
+        return <Play size={18} />;
+      case 'prayer':
+      case 'prayers':
+      case 'tahajjud':
+      case 'whitedays':
+        return <Clock size={18} />;
+      case 'hadith':
+        return <BookOpen size={18} />;
+      case 'community':
+        return <Users size={18} />;
+      case 'system':
+        return <Sparkles size={18} />;
+      default:
+        return <Bell size={18} />;
+    }
+  };
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  const systemCount = useMemo(
+    () => notifications.filter((n) => getCategoryGroup(n) === 'system' || getCategoryGroup(n) === 'prayers').length,
+    [notifications]
+  );
+
+  const communityCount = useMemo(
+    () => notifications.filter((n) => getCategoryGroup(n) === 'community').length,
+    [notifications]
+  );
+
+  const filteredNotifications = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return notifications.filter((n) => {
+      const matchesSearch =
+        !q ||
+        n.title.toLowerCase().includes(q) ||
+        n.body.toLowerCase().includes(q) ||
+        getCategoryLabel(n).toLowerCase().includes(q);
+
+      const group = getCategoryGroup(n);
+      const matchesFilter =
+        filter === 'all' ||
+        (filter === 'unread' && !n.read) ||
+        (filter === 'system' && (group === 'system' || group === 'prayers' || n.type === 'khatam' || n.type === 'video')) ||
+        (filter === 'community' && (group === 'community' || n.type === 'market')) ||
+        (filter === 'prayers' && group === 'prayers') ||
+        (filter === 'market_khatam' && group === 'market_khatam');
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [notifications, searchQuery, filter]);
 
   const handleNotificationClick = (n: AppNotification) => {
-    notificationService.markAsRead(n.id);
+    if (!n.read) {
+      notificationService.markAsRead(n.id);
+    }
     if (n.actionUrl) {
-      const url = n.actionUrl.startsWith('#') ? `/${n.actionUrl.substring(1)}` : n.actionUrl;
+      const url = n.actionUrl.startsWith('#') ? `/?tab=${n.actionUrl.substring(1)}` : n.actionUrl;
       navigate(url);
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      {/* Native Setup Banner */}
-      {permissionStatus !== 'granted' && (
-        <div className="mx-4 bg-amber-500/10 border border-amber-500/20 p-8 rounded-[2.5rem] flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl shadow-amber-500/5">
-          <div className="flex items-center gap-5">
-            <div className="w-14 h-14 bg-amber-500/20 rounded-2xl flex items-center justify-center text-amber-500">
-               <AlertTriangle size={32} />
-            </div>
-            <div className="space-y-1">
-               <h3 className="text-lg font-black text-white uppercase tracking-tight italic">System Signals Disabled</h3>
-               <p className="text-sm text-amber-500/80 font-medium">Native push and lock-screen alerts require your permission to wake the device.</p>
-            </div>
-          </div>
-          <button 
-            onClick={handleRequestPermission}
-            className="w-full md:w-auto px-8 py-4 bg-amber-500 text-brand-depth font-black text-xs uppercase tracking-widest rounded-xl hover:scale-105 active:scale-95 transition-all shadow-lg shadow-amber-500/20"
-          >
-            Enable Native Alerts
-          </button>
-        </div>
-      )}
-
-      {permissionStatus === 'granted' && (
-        <div className="mx-4 bg-emerald-500/10 border border-emerald-500/20 p-8 rounded-[3rem] flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden group">
-          <div className="absolute -right-4 -top-4 opacity-5 text-emerald-500 rotate-12 transition-transform group-hover:scale-110">
-            <ShieldCheck size={120} />
-          </div>
-          <div className="flex items-center gap-5 z-10">
-            <div className="w-14 h-14 bg-emerald-500/20 rounded-2xl flex items-center justify-center text-emerald-500">
-               <ShieldCheck size={32} />
-            </div>
-            <div className="space-y-1">
-               <h3 className="text-lg font-black text-white uppercase tracking-tight italic">High Priority Protected</h3>
-               <p className="text-sm text-emerald-500/80 font-medium">Sacred signals are authorized for lock-screen and background delivery.</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* OneSignal Status Banner */}
-      <div className="mx-4 bg-purple-500/10 border border-purple-500/20 p-8 rounded-[3rem] flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden group shadow-xl shadow-purple-500/5">
-        <div className="flex items-center gap-5">
-          <div className="w-14 h-14 bg-purple-500/20 rounded-2xl flex items-center justify-center text-purple-400">
-            <Zap size={32} />
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-lg font-black text-white uppercase tracking-tight italic flex items-center gap-3">
-              OneSignal Web Push
-              {import.meta.env.VITE_ONESIGNAL_APP_ID ? (
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-black tracking-widest uppercase animate-pulse">
-                  Active
-                </span>
-              ) : (
-                <span className="text-[10px] bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2.5 py-0.5 rounded-full font-black tracking-widest uppercase">
-                  Simulated
-                </span>
-              )}
-            </h3>
-            <p className="text-sm text-purple-300/80 font-medium">
-              {import.meta.env.VITE_ONESIGNAL_APP_ID 
-                ? "Your browser is successfully integrated with our cloud-to-device push gateway."
-                : "Add VITE_ONESIGNAL_APP_ID in your env config to enable deep browser background alerts."}
-            </p>
-          </div>
-        </div>
-        {import.meta.env.VITE_ONESIGNAL_APP_ID ? (
-          <button 
-            onClick={handleRequestPermission}
-            className="w-full md:w-auto px-6 py-3 bg-purple-500 hover:bg-purple-600 text-brand-depth font-black text-[10px] uppercase tracking-widest rounded-xl hover:scale-105 active:scale-95 transition-all shadow-lg shadow-purple-500/20 cursor-pointer"
-          >
-            Link / Subscribe
-          </button>
-        ) : (
-          <div className="px-4 py-2 bg-white/5 border border-white/10 text-slate-400 text-[10px] font-black uppercase tracking-widest rounded-xl">
-            Local Push Active
-          </div>
-        )}
-      </div>
-
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-4">
-        <div>
-          <h2 className="text-4xl font-black text-white tracking-tight flex items-center gap-4">
-            Sanctuary Notifications
+    <div className="max-w-4xl mx-auto space-y-5 pb-24 px-2 sm:px-4">
+      {/* Compact Header & Bulk Actions */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+        <div className="space-y-1">
+          <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            Notifications
           </h2>
-          <p className="text-slate-500 mt-2 font-medium">Your spiritual timeline and community updates</p>
+          <p className="text-xs sm:text-sm text-slate-400 font-medium tabular-nums">
+            <span>{unreadCount} unread</span>
+            <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
+            <span>{notifications.length} total alerts</span>
+          </p>
         </div>
-        
-        <div className="flex items-center gap-3">
-          <button 
-            onClick={() => {
-              notificationService.notify(
-                'Sacred Signal Test', 
-                'This is how you will receive divine reminders and community updates. Peace be upon you.', 
-                'system'
-              );
-            }}
-            className="px-6 py-3 bg-brand-primary text-brand-depth rounded-2xl text-[10px] font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg shadow-brand-primary/30"
-          >
-            Test Signals
-          </button>
-          <button 
-            onClick={() => {
-              if (confirm('Permanently clear all notification history?')) notificationService.clearAll();
-            }}
-            className="p-3 bg-red-500/10 text-red-500 rounded-2xl border border-red-500/20 hover:bg-red-500/20 transition-all"
-            title="Clear All History"
-          >
-            <Trash2 size={20} />
-          </button>
-          <div className="relative group flex-1 md:flex-none">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-brand-primary transition-colors" size={18} />
-            <input 
-              type="text" 
-              placeholder="Search notifications..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full md:w-64 bg-white/5 border border-white/10 rounded-2xl py-3 pl-12 pr-4 text-sm text-white focus:outline-none focus:border-brand-primary/50 focus:ring-4 focus:ring-brand-primary/10 transition-all"
-            />
-          </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => notificationService.markAllAsRead()}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-brand-primary text-brand-depth font-semibold text-xs sm:text-sm hover:brightness-110 active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <CheckCheck size={16} />
+              <span>Mark All Read</span>
+            </button>
+          )}
+          {notifications.length > 0 && (
+            <button
+              type="button"
+              onClick={() => notificationService.clearAll()}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-rose-400 hover:border-rose-500/30 font-medium text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Trash2 size={15} />
+              <span>Clear History</span>
+            </button>
+          )}
         </div>
       </header>
 
-      {/* Filter Tabs - Category Navigation */}
-      <div className="flex gap-2 px-4 overflow-x-auto pb-2 scrollbar-hide">
-        {([
-          { id: 'all', label: 'All Signals' },
-          { id: 'unread', label: 'Unread' },
-          { id: 'feed', label: 'NoorTalk Feed' },
-          { id: 'market', label: 'Market Products' },
-          { id: 'khatam', label: 'Khatam Videos' },
-          { id: 'prayers', label: 'Prayers' },
-          { id: 'chat', label: 'Community Chat' }
-        ] as const).map((tab) => (
+      {/* Permission Request Strip (Only when browser notifications are not yet granted) */}
+      {typeof Notification !== 'undefined' && permissionStatus !== 'granted' && (
+        <div className="bg-amber-500/10 border border-amber-500/25 px-4 py-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs sm:text-sm text-amber-200 font-medium">
+            Enable browser notifications for instant prayer, subscription, and community alerts.
+          </p>
           <button
-            key={tab.id}
-            onClick={() => setFilter(tab.id as any)}
-            className={`px-5 py-2.5 rounded-full text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
-              filter === tab.id 
-              ? 'bg-brand-primary text-brand-depth shadow-lg shadow-brand-primary/20 scale-105' 
-              : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
-            }`}
+            type="button"
+            onClick={handleRequestPermission}
+            className="min-h-[44px] px-4 py-2 bg-amber-400 text-slate-950 font-semibold text-xs rounded-xl hover:brightness-105 transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
-            {tab.label}
+            Allow Alerts
           </button>
-        ))}
+        </div>
+      )}
+
+      {/* Search & Category Tabs */}
+      <div className="space-y-3">
+        <div className="relative">
+          <Search
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+            size={16}
+          />
+          <input
+            type="text"
+            placeholder="Search system or community notifications..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full min-h-[44px] bg-white/5 border border-white/10 rounded-xl py-2.5 pl-10 pr-10 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-brand-primary/60 transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+          {(
+            [
+              { id: 'all', label: `All (${notifications.length})` },
+              { id: 'unread', label: `Unread (${unreadCount})` },
+              { id: 'system', label: `System (${systemCount})` },
+              { id: 'community', label: `Community (${communityCount})` },
+              { id: 'prayers', label: 'Prayers' },
+              { id: 'market_khatam', label: 'Market & Khatam' }
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                filter === tab.id
+                  ? 'bg-brand-primary text-brand-depth shadow-sm'
+                  : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="bg-white/[0.02] rounded-[3rem] border border-white/5 overflow-hidden shadow-2xl">
-        <AnimatePresence mode="popLayout">
-          {filteredNotifications.length === 0 ? (
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="py-32 px-12 text-center"
-            >
-              <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mx-auto text-slate-700 mb-6">
-                <Bell size={40} />
-              </div>
-              <h3 className="text-xl font-bold text-slate-400 uppercase tracking-widest">Peace and Quiet</h3>
-              <p className="text-sm text-slate-600 mt-2">No notifications found matching your current view.</p>
-            </motion.div>
-          ) : (
-            <div className="divide-y divide-white/5">
-              {filteredNotifications.map((n) => (
-                <motion.div
+      {/* Scrollable Clean Notification List */}
+      <section
+        aria-label="Notifications history"
+        className="bg-brand-sidebar/80 border border-brand-border rounded-2xl overflow-hidden shadow-xl"
+      >
+        {filteredNotifications.length === 0 ? (
+          <div className="py-16 px-6 text-center space-y-3">
+            <div className="w-14 h-14 bg-white/5 rounded-2xl flex items-center justify-center mx-auto text-slate-400">
+              <Bell size={26} />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-semibold text-white">No notifications to show</h3>
+              <p className="text-xs sm:text-sm text-slate-400 max-w-sm mx-auto">
+                {filter === 'unread'
+                  ? 'You have read all past system and community notifications.'
+                  : 'New prayer alerts, subscription notices, and community replies will appear here.'}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="max-h-[64vh] overflow-y-auto overscroll-contain divide-y divide-white/10">
+            {filteredNotifications.map((n) => {
+              const isUnread = !n.read;
+              return (
+                <div
                   key={n.id}
-                  layout
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 20 }}
                   onClick={() => handleNotificationClick(n)}
-                  className={`relative p-6 md:p-8 flex gap-6 hover:bg-white/[0.05] transition-all cursor-pointer group ${!n.read ? 'bg-brand-primary/[0.01]' : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleNotificationClick(n);
+                    }
+                  }}
+                  className={`w-full text-left px-4 sm:px-5 py-4 flex items-start gap-3.5 transition-colors cursor-pointer group ${
+                    isUnread
+                      ? 'bg-brand-primary/[0.08] hover:bg-brand-primary/[0.12]'
+                      : 'bg-transparent opacity-80 hover:opacity-100 hover:bg-white/[0.03]'
+                  }`}
                 >
-                  <div className={`flex-shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center border transition-all ${
-                    !n.read ? 'bg-brand-primary/10 border-brand-primary/30 text-brand-primary shadow-lg shadow-brand-primary/10' : 'bg-white/5 border-white/5 text-slate-500'
-                  }`}>
-                    {getTypeIcon(n.type)}
+                  {/* Unread Dot + Icon Container */}
+                  <div className="relative shrink-0 mt-0.5">
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
+                        isUnread
+                          ? 'bg-brand-primary/20 border-brand-primary/40 text-brand-primary'
+                          : 'bg-white/5 border-white/10 text-slate-400'
+                      }`}
+                    >
+                      {getTypeIcon(n)}
+                    </div>
+                    {isUnread && (
+                      <span
+                        aria-label="Unread notification"
+                        className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-brand-primary ring-2 ring-brand-sidebar"
+                      />
+                    )}
                   </div>
 
-                  <div className="flex-1 space-y-2 relative pr-12">
-                    <div className="flex items-center justify-between">
-                      <h4 className={`font-black tracking-tight flex items-center gap-2 ${!n.read ? 'text-white' : 'text-slate-400'}`}>
+                  {/* Content + Metadata */}
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4
+                        className={`text-sm sm:text-base leading-snug ${
+                          isUnread ? 'font-bold text-white' : 'font-medium text-slate-300'
+                        }`}
+                      >
                         {n.title}
-                        {!n.read && <span className="w-1.5 h-1.5 bg-brand-primary rounded-full shadow-[0_0_10px_rgba(168,85,247,0.5)]" />}
                       </h4>
-                      <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">
-                        {new Date(n.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      <span className="text-[11px] font-mono tabular-nums text-slate-400 whitespace-nowrap shrink-0 pt-0.5">
+                        {formatRelativeTime(n.timestamp)}
                       </span>
                     </div>
-                    <p className={`text-sm leading-relaxed line-clamp-2 ${!n.read ? 'text-slate-300' : 'text-slate-500'}`}>
+
+                    <p
+                      className={`text-xs sm:text-sm leading-relaxed ${
+                        isUnread ? 'text-slate-200' : 'text-slate-400'
+                      }`}
+                    >
                       {n.body}
                     </p>
-                    
-                    <div className="flex items-center gap-4 pt-1">
-                      <span className="text-[9px] font-black text-slate-600 uppercase tracking-tighter">
-                        Arrived {new Date(n.timestamp).toLocaleDateString()}
-                      </span>
-                      {n.read && (
-                        <div className="flex items-center gap-1 text-brand-primary">
-                          <CheckCheck size={12} />
-                          <span className="text-[9px] font-black uppercase tracking-tighter">Read</span>
-                        </div>
+
+                    {/* Clean Unboxed Metadata Row with Explicit Read/Unread Status */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs">
+                      <span className="text-slate-400 font-medium">{getCategoryLabel(n)}</span>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      {isUnread ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-brand-primary">
+                          <CircleDot size={12} />
+                          Unread
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 font-medium text-emerald-400/90">
+                          <CheckCheck size={13} />
+                          Read
+                        </span>
+                      )}
+                      {n.actionUrl && (
+                        <>
+                          <span aria-hidden="true" className="text-slate-600">·</span>
+                          <span className="text-slate-400 group-hover:text-brand-primary transition-colors inline-flex items-center gap-0.5">
+                            Open <ChevronRight size={12} />
+                          </span>
+                        </>
                       )}
                     </div>
                   </div>
 
-                  <div className="absolute right-8 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-all transform translate-x-4 group-hover:translate-x-0">
-                    <ChevronRight size={20} className="text-brand-primary" />
+                  {/* Individual Read Toggle & Delete Actions */}
+                  <div className="flex items-center gap-1 shrink-0 self-center">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        notificationService.toggleRead(n.id);
+                      }}
+                      title={isUnread ? 'Mark as read' : 'Mark as unread'}
+                      aria-label={isUnread ? 'Mark as read' : 'Mark as unread'}
+                      className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-400 hover:text-brand-primary hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      {isUnread ? <Check size={17} /> : <CircleDot size={16} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        notificationService.deleteNotification(n.id);
+                      }}
+                      title="Delete notification"
+                      aria-label="Delete notification"
+                      className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={16} />
+                    </button>
                   </div>
-                </motion.div>
-              ))}
-            </div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      <div className="px-8 py-10 glass-panel rounded-[2.5rem] border-brand-primary/10 flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-brand-primary/10 rounded-2xl flex items-center justify-center text-brand-primary shadow-inner">
-            <Filter size={20} />
+                </div>
+              );
+            })}
           </div>
-          <div>
-            <h5 className="font-bold text-white">Smart Grouping</h5>
-            <p className="text-xs text-slate-500 italic">Conversations from community are highlighted separately.</p>
-          </div>
-        </div>
-        <button 
-          onClick={() => {
-            notifications.forEach(n => !n.read && notificationService.markAsRead(n.id));
-          }}
-          className="px-8 py-3 bg-white/5 border border-white/10 rounded-2xl text-[10px] font-black text-brand-primary uppercase tracking-widest hover:bg-white/10 transition-all"
-        >
-          Mark Everything as Read
-        </button>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

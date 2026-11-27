@@ -99,7 +99,7 @@ export default function TrialExpiredPaywallModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/90 backdrop-blur-2xl overflow-y-auto">
+    <div className="fixed inset-0 z-[99999] flex flex-col items-center justify-start sm:justify-center p-4 bg-black/90 backdrop-blur-2xl overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}

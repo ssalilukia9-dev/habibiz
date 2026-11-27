@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Star,
@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Calendar,
   ChevronRight,
+  ChevronDown,
   Search,
   Share2,
   Flame,
@@ -33,11 +34,9 @@ import {
   Globe,
   List,
   LayoutGrid,
-  Tag,
   ThumbsUp,
   Edit3,
-  X,
-  Type
+  X
 } from 'lucide-react';
 import { 
   YoutubeBroadcastService, 
@@ -47,8 +46,6 @@ import {
 import { FULL_JUZ_LIST } from '../data/juzData.ts';
 import { AdminConfigService } from '../services/adminConfigService.ts';
 import { shareService } from '../services/shareService.ts';
-import { ThemeService, FONT_SIZE_OPTIONS } from '../services/themeService.ts';
-import ConstructionBanner from './ConstructionBanner.tsx';
 import EditKhatamVideoModal from './EditKhatamVideoModal.tsx';
 
 interface KhatamJourneyViewProps {
@@ -65,7 +62,7 @@ export default function KhatamJourneyView({
   onOpenAdmin
 }: KhatamJourneyViewProps) {
   const [videos, setVideos] = useState<YoutubeBroadcastVideoItem[]>(DEFAULT_YOUTUBE_BROADCASTS);
-  const [activeVideo, setActiveVideo] = useState<YoutubeBroadcastVideoItem | null>(DEFAULT_YOUTUBE_BROADCASTS[0]);
+  const [activeVideo, setActiveVideo] = useState<YoutubeBroadcastVideoItem | null>(null);
   const [activeTab, setActiveTab] = useState<'videos' | 'tracker' | 'dua'>('videos');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -152,65 +149,109 @@ export default function KhatamJourneyView({
     }
   });
 
-  // Daily Khatam Goal & Progress State
-  const [dailyGoalType, setDailyGoalType] = useState<'pages' | 'verses'>(() => {
-    return (localStorage.getItem('sanctuary_khatam_daily_goal_type') as 'pages' | 'verses') || 'pages';
-  });
-
-  const [dailyGoalTarget, setDailyGoalTarget] = useState<number>(() => {
-    const saved = localStorage.getItem('sanctuary_khatam_daily_goal_target');
-    return saved ? Number(saved) : 20; // default 20 pages (1 full Juz / day)
-  });
-
-  const [dailyCompletedUnits, setDailyCompletedUnits] = useState<number>(() => {
-    try {
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const savedDate = localStorage.getItem('sanctuary_khatam_daily_progress_date');
-      const savedUnits = localStorage.getItem('sanctuary_khatam_daily_progress_units');
-      if (savedDate === todayStr && savedUnits) {
-        return Number(savedUnits);
-      }
-      return 0;
-    } catch {
-      return 0;
-    }
-  });
-
-  const [dailyGoalStreak, setDailyGoalStreak] = useState<number>(() => {
-    const saved = localStorage.getItem('sanctuary_khatam_daily_goal_streak');
-    return saved ? Number(saved) : 1;
-  });
-
-  const [showGoalConfigModal, setShowGoalConfigModal] = useState<boolean>(false);
   const [theaterMode, setTheaterMode] = useState<boolean>(false);
+  const [isFullscreenMode, setIsFullscreenMode] = useState<boolean>(false);
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState<boolean>(false);
+  const playerStageRef = useRef<HTMLDivElement | null>(null);
+  const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
+  const watchSheetRef = useRef<HTMLDivElement | null>(null);
   const [claimToast, setClaimToast] = useState<string | null>(null);
   const [announcements, setAnnouncements] = useState<any[]>([]);
-  const [fontSize, setFontSize] = useState<'compact' | 'standard' | 'comfort' | 'grand'>(() => {
-    return ThemeService.getActiveFontSize();
-  });
 
+  // Track browser fullscreen exit (Escape / phone back)
   useEffect(() => {
-    const onFontChange = (e: any) => {
-      if (e.detail?.fontSize) setFontSize(e.detail.fontSize);
+    const onFsChange = () => {
+      const fsEl =
+        document.fullscreenElement ||
+        (document as any).webkitFullscreenElement ||
+        (document as any).mozFullScreenElement;
+      if (!fsEl) {
+        setIsFullscreenMode(false);
+      }
     };
-    window.addEventListener('font_size_changed', onFontChange);
-    return () => window.removeEventListener('font_size_changed', onFontChange);
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
   }, []);
 
-  const handleSelectFontSize = (sizeId: 'compact' | 'standard' | 'comfort' | 'grand') => {
-    ThemeService.applyFontSize(sizeId);
-    setFontSize(sizeId);
-    const labelMap = { compact: 'Compact (94%)', standard: 'Standard (100%)', comfort: 'Large (112%)', grand: 'XL (125%)' };
-    showToast(`Display & reading size set to ${labelMap[sizeId]}`);
+  // Reset description expansion & scroll sheet to top when switching active video
+  useEffect(() => {
+    setIsDescriptionExpanded(false);
+    if (watchSheetRef.current) {
+      watchSheetRef.current.scrollTop = 0;
+    }
+  }, [activeVideo?.id]);
+
+  const handleToggleFullscreen = async () => {
+    // Direct HTML5 <video> fullscreen on iOS/mobile if playing direct stream
+    if (htmlVideoRef.current && !activeVideo?.embedUrl) {
+      const vid = htmlVideoRef.current as any;
+      if (!isFullscreenMode && typeof vid.webkitEnterFullscreen === 'function') {
+        try {
+          vid.webkitEnterFullscreen();
+          return;
+        } catch {}
+      }
+    }
+
+    if (isFullscreenMode) {
+      setIsFullscreenMode(false);
+      const fsEl = document.fullscreenElement || (document as any).webkitFullscreenElement;
+      if (fsEl) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if ((document as any).webkitExitFullscreen) (document as any).webkitExitFullscreen();
+        } catch {}
+      }
+      return;
+    }
+
+    setIsFullscreenMode(true);
+    const el = playerStageRef.current as any;
+    if (el) {
+      try {
+        if (el.requestFullscreen) {
+          await el.requestFullscreen();
+        } else if (el.webkitRequestFullscreen) {
+          await el.webkitRequestFullscreen();
+        }
+        const orientation = (screen as any)?.orientation;
+        if (orientation && typeof orientation.lock === 'function') {
+          orientation.lock('landscape').catch(() => {});
+        }
+      } catch {
+        // Sandboxed / iOS fallback keeps CSS full-bleed fullscreen mode active
+      }
+    }
+  };
+
+  const getPlayableEmbedUrl = (video: YoutubeBroadcastVideoItem): string => {
+    const ytId = video.youtubeId || YoutubeBroadcastService.extractYouTubeId(video.url || video.embedUrl || '');
+    if (ytId) {
+      return `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1&fs=1&enablejsapi=1`;
+    }
+    return video.embedUrl || '';
+  };
+
+  const handleCloseViewer = async () => {
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {}
+    }
+    setIsFullscreenMode(false);
+    setTheaterMode(false);
+    setActiveVideo(null);
   };
 
   // Subscribe to real-time broadcast videos and announcements from Firestore
+  // Never auto-select or auto-play a video until the user explicitly presses one.
   useEffect(() => {
     const unsubVideos = YoutubeBroadcastService.subscribeToVideos((list) => {
       setVideos(list);
-      if (!activeVideo && list.length > 0) {
-        setActiveVideo(list[0]);
-      }
     });
     const unsubAnnouncements = YoutubeBroadcastService.subscribeToAnnouncements((list) => {
       setAnnouncements(list);
@@ -224,44 +265,6 @@ export default function KhatamJourneyView({
   const showToast = (msg: string) => {
     setClaimToast(msg);
     setTimeout(() => setClaimToast(null), 3500);
-  };
-
-  // Daily Goal Handlers
-  const updateDailyProgress = (delta: number) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const next = Math.max(0, dailyCompletedUnits + delta);
-    setDailyCompletedUnits(next);
-    localStorage.setItem('sanctuary_khatam_daily_progress_date', today);
-    localStorage.setItem('sanctuary_khatam_daily_progress_units', String(next));
-    
-    if (next >= dailyGoalTarget && dailyCompletedUnits < dailyGoalTarget) {
-      if (addHasanat) addHasanat(30);
-      const nextStreak = dailyGoalStreak + 1;
-      setDailyGoalStreak(nextStreak);
-      localStorage.setItem('sanctuary_khatam_daily_goal_streak', String(nextStreak));
-      showToast(`🎉 Masha'Allah! Daily Khatam Goal completed! +30 Hasanat & ${nextStreak}-day Streak 🔥`);
-    } else if (delta > 0) {
-      if (addHasanat) addHasanat(5 * delta);
-      showToast(`+${delta} ${dailyGoalType} logged! +${5 * delta} Hasanat ✨`);
-    }
-  };
-
-  const handleSetDailyGoal = (target: number, type: 'pages' | 'verses' = dailyGoalType) => {
-    if (target < 1) return;
-    setDailyGoalTarget(target);
-    setDailyGoalType(type);
-    localStorage.setItem('sanctuary_khatam_daily_goal_target', String(target));
-    localStorage.setItem('sanctuary_khatam_daily_goal_type', type);
-    setShowGoalConfigModal(false);
-    showToast(`Daily Khatam Target updated to ${target} ${type} per day 🎯`);
-  };
-
-  const resetDailyProgress = () => {
-    const today = new Date().toISOString().slice(0, 10);
-    setDailyCompletedUnits(0);
-    localStorage.setItem('sanctuary_khatam_daily_progress_date', today);
-    localStorage.setItem('sanctuary_khatam_daily_progress_units', '0');
-    showToast('Today\'s Khatam reading log has been reset.');
   };
 
   // Save completed Juz
@@ -428,8 +431,7 @@ export default function KhatamJourneyView({
       setNewVideoDuration('');
       setNewVideoJuz('');
       setNewVideoFeatured(false);
-      setActiveVideo(res.video);
-      showToast(`Broadcasted & created announcement for "${titleToUse}" in Firestore! 🌟`);
+      showToast(`Broadcasted & created announcement for "${titleToUse}" in Firestore! Tap to watch anytime.`);
     } else {
       showToast(res.error || "Failed to broadcast video.");
     }
@@ -460,8 +462,7 @@ export default function KhatamJourneyView({
       if (success) {
         showToast(`🗑️ Video "${video.title}" removed from broadcast.`);
         if (activeVideo?.id === video.id) {
-          const remaining = videos.filter(v => v.id !== video.id);
-          if (remaining.length > 0) setActiveVideo(remaining[0]);
+          setActiveVideo(null);
         }
       }
     } catch (err) {
@@ -542,243 +543,29 @@ export default function KhatamJourneyView({
         )}
       </AnimatePresence>
 
-      <div className="max-w-7xl mx-auto px-0 sm:px-4 lg:px-6 pt-1 sm:pt-4 space-y-5 sm:space-y-6">
-        
-        {/* Top Under Construction Banner */}
-        <ConstructionBanner 
-          moduleName="Khatam Journey & Video Broadcasts" 
-          customMessage="This module is still under construction. Ongoing updates, new recordings, and sync improvements are actively rolling out."
-          allowDismiss={true}
-        />
+      <div className="max-w-7xl mx-auto px-0 sm:px-4 lg:px-6 pt-1 sm:pt-3 space-y-4 sm:space-y-5">
 
-        {/* Quick Phone & Reading Content Size Control */}
-        <div className="glass-panel p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border-white/10 bg-white/[0.03] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 shrink-0">
-              <Type size={18} />
-            </div>
-            <div>
-              <p className="text-xs sm:text-sm font-black text-white">Khatam & App Content Size</p>
-              <p className="text-[11px] sm:text-xs text-slate-400">Adjust scale & readability for your phone screen</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2 w-full sm:w-auto">
-            {FONT_SIZE_OPTIONS.map((opt) => {
-              const displayLabel = opt.id === 'comfort' ? 'Large' : opt.id === 'grand' ? 'XL' : opt.label;
-              const isSelected = fontSize === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => handleSelectFontSize(opt.id)}
-                  className={`min-h-[44px] px-2 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center leading-tight border ${
-                    isSelected
-                      ? 'bg-amber-400 text-black border-amber-300 shadow-md shadow-amber-400/20 font-black'
-                      : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
-                  }`}
-                >
-                  <span>{displayLabel}</span>
-                  <span className={`text-[10px] font-mono ${isSelected ? 'text-black/80' : 'text-slate-400'}`}>{opt.scale}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        
-        {/* Header Hero Section */}
-        <div className="glass-panel p-4 sm:p-7 md:p-8 rounded-3xl sm:rounded-[2.5rem] border-white/10 bg-gradient-to-br from-amber-500/10 via-brand-depth to-black/80 relative overflow-hidden shadow-2xl">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
-          
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative z-10">
-            <div className="space-y-2.5 max-w-2xl">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                  <Star size={12} className="text-amber-400 fill-amber-400" /> Sacred Quran Journey
-                </span>
-                <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-black uppercase tracking-wider">
-                  {completedJuz.length}/30 Juz Completed
-                </span>
-                <span className="px-3 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 text-[11px] font-black uppercase tracking-wider flex items-center gap-1">
-                  <Video size={11} /> YouTube Broadcast Hub
-                </span>
-              </div>
-              
-              <h1 className="text-3xl sm:text-5xl font-black text-white italic tracking-tight flex items-center gap-2.5 flex-wrap">
-                <span>Khatam</span>
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-400">Journey</span>
-              </h1>
-              
-              <p className="text-sm sm:text-base text-slate-200 font-medium leading-relaxed">
-                Step-by-step Quran completion roadmap with YouTube video broadcasts, scholar masterclasses, cross-platform video sharing in the hub, and sacred Duas.
-              </p>
-            </div>
-
-            {/* Quick Khatam Progress Gauge & Admin Shortcut */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-              <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex items-center gap-4 w-full sm:w-auto">
-                <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
-                  <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
-                    <circle cx="32" cy="32" r="26" className="stroke-white/10" strokeWidth="5" fill="transparent" />
-                    <circle
-                      cx="32"
-                      cy="32"
-                      r="26"
-                      className="stroke-amber-400 transition-all duration-700"
-                      strokeWidth="5"
-                      strokeDasharray={163.36}
-                      strokeDashoffset={163.36 - (163.36 * progressPercent) / 100}
-                      strokeLinecap="round"
-                      fill="transparent"
-                    />
-                  </svg>
-                  <span className="absolute text-xs font-black text-amber-300">{progressPercent}%</span>
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Progress</p>
-                  <p className="text-base font-black text-white">{completedJuz.length} of 30 Juz</p>
-                  <p className="text-xs text-emerald-400 font-medium">{30 - completedJuz.length} Juz remaining</p>
-                </div>
-              </div>
-
-              {onOpenAdmin && (
-                <button
-                  onClick={onOpenAdmin}
-                  className="min-h-[46px] px-4 py-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-2xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer w-full sm:w-auto justify-center"
-                >
-                  <Shield size={16} />
-                  <span>Admin Console</span>
-                </button>
-              )}
-            </div>
+        {/* Compact Top Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+          <div className="flex items-baseline gap-2.5 min-w-0">
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+              Khatam Journey
+            </h1>
+            <span className="text-xs sm:text-sm font-semibold text-emerald-400 tabular-nums">
+              · {completedJuz.length}/30 Juz
+            </span>
           </div>
 
-          {/* Daily Khatam Goal & Visual Progress Bar */}
-          <div className="mt-6 sm:mt-8 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-            <div className="lg:col-span-7 glass-panel p-4 sm:p-7 rounded-2xl sm:rounded-[2.5rem] border-amber-500/25 bg-gradient-to-br from-brand-sidebar via-brand-depth to-black/90 space-y-5 shadow-2xl relative overflow-hidden">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-                    <Flame size={24} className="animate-pulse" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-black text-amber-400 uppercase tracking-wider">Today's Sacred Rhythm</span>
-                      <span className="text-[11px] bg-amber-500/20 text-amber-300 px-2.5 py-0.5 rounded-full font-bold">
-                        {dailyGoalStreak} Day Streak 🔥
-                      </span>
-                    </div>
-                    <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                      Daily Khatam Goal
-                    </h2>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setShowGoalConfigModal(true)}
-                  className="min-h-[44px] px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white border border-white/10 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-between sm:justify-start gap-2 cursor-pointer w-full sm:w-auto"
-                >
-                  <span>Target: {dailyGoalTarget} {dailyGoalType}/day</span>
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-
-              {/* Progress Bar & Numerical Metrics */}
-              <div className="space-y-3 bg-white/[0.03] p-4 sm:p-5 rounded-2xl border border-white/5">
-                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                  <span className="font-bold text-slate-200">
-                    Completed Today: <strong className="text-amber-300 font-mono text-base sm:text-lg">{dailyCompletedUnits}</strong> / {dailyGoalTarget} {dailyGoalType}
-                  </span>
-                  <span className={`font-mono font-black text-sm sm:text-base shrink-0 ${dailyCompletedUnits >= dailyGoalTarget ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {Math.min(100, Math.round((dailyCompletedUnits / Math.max(1, dailyGoalTarget)) * 100))}%
-                  </span>
-                </div>
-
-                <div className="relative h-4 w-full bg-white/5 rounded-full overflow-hidden p-0.5 border border-white/10">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${Math.min(100, (dailyCompletedUnits / Math.max(1, dailyGoalTarget)) * 100)}%` }}
-                    transition={{ duration: 0.5, ease: 'easeOut' }}
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      dailyCompletedUnits >= dailyGoalTarget
-                        ? 'bg-gradient-to-r from-emerald-500 to-teal-400 shadow-lg shadow-emerald-500/50'
-                        : 'bg-gradient-to-r from-amber-500 to-orange-400 shadow-lg shadow-amber-500/50'
-                    }`}
-                  />
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-300 pt-1">
-                  <span>
-                    {dailyCompletedUnits >= dailyGoalTarget ? (
-                      <span className="text-emerald-400 font-bold flex items-center gap-1">
-                        <CheckCircle2 size={14} /> Daily Goal Completed! BarakAllahu Feek.
-                      </span>
-                    ) : (
-                      <span>~{Math.max(0, dailyGoalTarget - dailyCompletedUnits)} {dailyGoalType} remaining today</span>
-                    )}
-                  </span>
-                  <span className="text-xs text-slate-400 font-mono">
-                    {dailyGoalType === 'pages' && `~${Math.ceil(dailyGoalTarget / 5)} pages / prayer`}
-                  </span>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 pt-1">
-                <button
-                  onClick={() => updateDailyProgress(1)}
-                  className="min-h-[46px] px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs sm:text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
-                >
-                  <Plus size={16} />
-                  <span>+1 {dailyGoalType === 'pages' ? 'Page' : 'Verse'}</span>
-                </button>
-                <button
-                  onClick={() => updateDailyProgress(4)}
-                  className="min-h-[46px] px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm rounded-xl transition-all border border-white/10 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
-                >
-                  <span>+4 (1 Prayer)</span>
-                </button>
-                <button
-                  onClick={() => updateDailyProgress(20)}
-                  className="min-h-[46px] px-4 py-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 font-bold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
-                >
-                  <span>+20 (1 Full Juz)</span>
-                </button>
-                <button
-                  onClick={resetDailyProgress}
-                  className="min-h-[46px] px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 font-bold text-xs sm:text-sm rounded-xl transition-colors cursor-pointer sm:ml-auto"
-                  title="Reset today's counter"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
-
-            {/* Right Card: Pace Target info */}
-            <div className="lg:col-span-5 glass-panel p-4 sm:p-7 rounded-2xl sm:rounded-[2.5rem] border-white/10 bg-gradient-to-br from-brand-sidebar to-brand-depth space-y-4 shadow-xl flex flex-col justify-between">
-              <div>
-                <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-slate-200 text-xs font-mono uppercase tracking-wider">
-                  Target: {khatamTargetDays}-Day Khatam Roadmap
-                </span>
-                <h3 className="text-xl sm:text-2xl font-black text-white mt-3">
-                  Quran Completion Strategy
-                </h3>
-                <p className="text-sm text-slate-300 mt-1.5 leading-relaxed">
-                  Recite 4 pages after Fajr, Dhuhr, Asr, Maghrib, and Isha to finish all 30 Juz within {khatamTargetDays} days effortlessly.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5">
-                  <p className="text-xs font-bold text-slate-400 uppercase">Daily Milestone</p>
-                  <p className="text-lg sm:text-xl font-black text-amber-300 mt-0.5">~{pagesPerDay} Pages</p>
-                </div>
-                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5">
-                  <p className="text-xs font-bold text-slate-400 uppercase">Per Prayer</p>
-                  <p className="text-lg sm:text-xl font-black text-emerald-300 mt-0.5">~{pagesPerPrayer} Pages</p>
-                </div>
-              </div>
-            </div>
-          </div>
+          {onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="min-h-[40px] px-3.5 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Shield size={14} />
+              <span>Admin Console</span>
+            </button>
+          )}
         </div>
 
         {/* Tab Navigation Controls */}
@@ -838,23 +625,16 @@ export default function KhatamJourneyView({
           <div className="space-y-8">
             {/* ADMIN STUDIO: Direct YouTube Broadcast Posting Panel */}
             {isAdmin && (
-              <div className="glass-panel p-6 rounded-[2.5rem] border-red-500/30 bg-gradient-to-r from-red-500/10 via-brand-sidebar to-brand-depth space-y-6 shadow-2xl relative overflow-hidden">
+              <div className="py-5 border-y border-red-500/25 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-red-500/20 text-red-400 border border-red-500/30 flex items-center justify-center font-bold">
-                      <Video size={20} />
-                    </div>
+                    <Video size={20} className="text-red-400 shrink-0" />
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 text-[9px] font-black uppercase tracking-wider border border-red-500/30">
-                          Admin Youtube Broadcast Service
-                        </span>
-                        <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
-                          <Radio size={10} className="animate-pulse" /> Live Hub Broadcaster
-                        </span>
-                      </div>
+                      <p className="text-xs font-bold text-red-300">
+                        Admin YouTube Broadcast Service · Live Broadcaster
+                      </p>
                       <h2 className="text-lg font-black text-white">
-                        Post YouTube Video URLs to Khatam Journey (Broadcast to All Users)
+                        Post YouTube Video URLs to Khatam Journey
                       </h2>
                     </div>
                   </div>
@@ -1038,29 +818,20 @@ export default function KhatamJourneyView({
 
             {/* LIVE ANNOUNCEMENTS FROM FIRESTORE */}
             {announcements && announcements.length > 0 && (
-              <div className="glass-panel p-5 rounded-[2rem] border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-brand-sidebar to-black/60 shadow-xl space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-amber-400/20 text-amber-300 border border-amber-400/30 flex items-center justify-center font-bold">
-                      <Radio size={16} className="animate-pulse" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-white uppercase tracking-wider">
-                          Official Khatam Announcements & Broadcasts
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-bold">
-                          Live Firestore Feed ({announcements.length})
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-300">
-                        Official video broadcasts published by administration for the Ummah
-                      </p>
-                    </div>
+              <div className="py-5 border-y border-amber-500/20 space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <Radio size={16} className="text-amber-300 shrink-0" />
+                  <div>
+                    <span className="text-xs font-black text-white">
+                      Official Khatam Announcements · {announcements.length} active
+                    </span>
+                    <p className="text-xs text-slate-400">
+                      Official video broadcasts published for the community
+                    </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10 border-t border-white/10 pt-3">
                   {announcements.slice(0, 3).map((ann: any) => {
                     const hasMedia = ann.mediaUrl || ann.youtubeUrl || ann.thumbnailUrl;
                     return (
@@ -1086,42 +857,38 @@ export default function KhatamJourneyView({
                           }
                           showToast(`Loaded broadcast: ${ann.title}`);
                         }}
-                        className="p-3.5 rounded-2xl bg-black/40 border border-white/10 hover:border-amber-400/40 hover:bg-black/60 transition-all cursor-pointer group flex flex-col justify-between gap-2.5"
+                        className="py-3 md:px-4 hover:bg-white/[0.02] transition-colors cursor-pointer group flex items-start gap-3"
                       >
-                        <div className="flex items-start gap-3">
-                          {hasMedia && (
-                            <div className="w-16 h-11 rounded-lg bg-black overflow-hidden shrink-0 border border-white/10 relative group-hover:scale-105 transition-transform">
-                              <img
-                                src={ann.thumbnailUrl || (ann.mediaUrl || ann.youtubeUrl ? YoutubeBroadcastService.parseVideoUrl(ann.mediaUrl || ann.youtubeUrl || '').thumbnailUrl : undefined) || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
-                                alt="Thumb"
-                                className="w-full h-full object-cover"
-                                onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                              />
+                        {hasMedia && (() => {
+                          const thumbSrc = ann.thumbnailUrl || (ann.mediaUrl || ann.youtubeUrl ? YoutubeBroadcastService.parseVideoUrl(ann.mediaUrl || ann.youtubeUrl || '').thumbnailUrl : undefined);
+                          return (
+                            <div className="w-16 h-11 rounded-lg bg-slate-900 overflow-hidden shrink-0 relative">
+                              {thumbSrc && (
+                                <img
+                                  src={thumbSrc}
+                                  alt="Thumb"
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                />
+                              )}
                               <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
                                 <Play size={12} className="text-white fill-white" />
                               </div>
                             </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <span className="text-[9px] font-bold text-amber-400 uppercase tracking-wider block">
-                              {ann.sender || 'Admin Broadcast'}
-                            </span>
-                            <h4 className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-1">
-                              {ann.title}
-                            </h4>
-                            {(ann.message || ann.description) && (
-                              <p className="text-[10px] text-slate-300 line-clamp-2 mt-0.5">
-                                {ann.message || ann.description}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between text-[9px] text-slate-400 pt-1.5 border-t border-white/5">
-                          <span className="flex items-center gap-1 text-emerald-400 font-medium">
-                            <CheckCircle2 size={10} /> Tap to Watch in Studio
+                          );
+                        })()}
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[11px] font-bold text-amber-400 block">
+                            {ann.sender || 'Admin Broadcast'}
                           </span>
-                          <ChevronRight size={12} className="text-slate-400 group-hover:translate-x-1 transition-transform" />
+                          <h4 className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-1">
+                            {ann.title}
+                          </h4>
+                          {(ann.message || ann.description) && (
+                            <p className="text-[11px] text-slate-400 line-clamp-1 mt-0.5">
+                              {ann.message || ann.description}
+                            </p>
+                          )}
                         </div>
                       </div>
                     );
@@ -1130,201 +897,7 @@ export default function KhatamJourneyView({
               </div>
             )}
 
-            {/* Active Video Player Hero */}
-            {activeVideo && (
-              <div className={`glass-panel rounded-3xl sm:rounded-[2.5rem] border-white/10 overflow-hidden bg-black/70 shadow-2xl transition-all ${theaterMode ? 'max-w-6xl mx-auto' : ''}`}>
-                <div className="relative aspect-video w-full bg-black">
-                  {activeVideo.embedUrl ? (
-                    <iframe
-                      src={activeVideo.embedUrl}
-                      title={activeVideo.title}
-                      className="w-full h-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                    />
-                  ) : activeVideo.url ? (
-                    <video
-                      src={activeVideo.url}
-                      controls
-                      autoPlay
-                      className="w-full h-full object-contain"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-500">
-                      No video source available
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-4 sm:p-6 md:p-8 space-y-4 bg-gradient-to-b from-brand-sidebar to-black/90">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-2 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 text-[11px] font-black uppercase tracking-wider flex items-center gap-1">
-                          <Video size={11} /> {activeVideo.categoryLabel || activeVideo.category}
-                        </span>
-                        {activeVideo.duration && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-200 text-[11px] font-mono flex items-center gap-1">
-                            <Clock size={11} /> {activeVideo.duration}
-                          </span>
-                        )}
-                        {activeVideo.speaker && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[11px] font-bold flex items-center gap-1">
-                            <User size={11} /> {activeVideo.speaker}
-                          </span>
-                        )}
-                        {activeVideo.featured && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-black text-[11px] font-black uppercase tracking-wider flex items-center gap-1">
-                            <Star size={10} className="fill-black" /> Featured Hero
-                          </span>
-                        )}
-                      </div>
-                      <h2 className="text-xl sm:text-2xl font-black text-white leading-snug">
-                        {activeVideo.title}
-                      </h2>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                      {/* Rich Reaction Group (Heart, Like, Sparkle, Dua) */}
-                      <div className="flex items-center gap-1 bg-black/40 p-1 rounded-2xl border border-white/10 backdrop-blur-md">
-                        {/* Heart / Love */}
-                        <button
-                          onClick={(e) => handleVideoReaction(activeVideo, 'heart', e)}
-                          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                            videoReactions[activeVideo.id] === 'heart'
-                              ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/30'
-                              : 'hover:bg-white/10 text-slate-300'
-                          }`}
-                          title="Heart Reflection (Hubb)"
-                        >
-                          <Heart size={14} className={videoReactions[activeVideo.id] === 'heart' ? 'fill-white text-white' : 'text-rose-400'} />
-                          <span>{(activeVideo.hearts || activeVideo.likes || 0) + (videoReactions[activeVideo.id] === 'heart' ? 1 : 0)}</span>
-                        </button>
-
-                        {/* Thumbs Up / Like */}
-                        <button
-                          onClick={(e) => handleVideoReaction(activeVideo, 'like', e)}
-                          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                            videoReactions[activeVideo.id] === 'like'
-                              ? 'bg-blue-500 text-white shadow-lg shadow-blue-500/30'
-                              : 'hover:bg-white/10 text-slate-300'
-                          }`}
-                          title="Beneficial Reflection (Like)"
-                        >
-                          <ThumbsUp size={14} className={videoReactions[activeVideo.id] === 'like' ? 'fill-white text-white' : 'text-blue-400'} />
-                          <span className="hidden sm:inline">Like</span>
-                        </button>
-
-                        {/* Barakah / Sparkles */}
-                        <button
-                          onClick={(e) => handleVideoReaction(activeVideo, 'sparkle', e)}
-                          className={`min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                            videoReactions[activeVideo.id] === 'sparkle'
-                              ? 'bg-amber-400 text-black shadow-lg shadow-amber-400/30'
-                              : 'hover:bg-white/10 text-slate-300'
-                          }`}
-                          title="Barakah & Noor (Sparkle)"
-                        >
-                          <Sparkles size={14} className={videoReactions[activeVideo.id] === 'sparkle' ? 'fill-black' : 'text-amber-400'} />
-                        </button>
-
-                        {/* Dua / Ameen */}
-                        <button
-                          onClick={(e) => handleVideoReaction(activeVideo, 'dua', e)}
-                          className={`min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                            videoReactions[activeVideo.id] === 'dua'
-                              ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
-                              : 'hover:bg-white/10 text-slate-300'
-                          }`}
-                          title="Ameen / Dua (Supplication)"
-                        >
-                          <span className="text-sm">🤲</span>
-                        </button>
-                      </div>
-
-                      {/* Cross-Platform Share Button */}
-                      <button
-                        onClick={() => handleOpenShare(activeVideo)}
-                        className="min-h-[42px] px-3.5 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-                        title="Share video cross-platform and to Ummah Hub"
-                      >
-                        <Share2 size={15} />
-                        <span>Share</span>
-                      </button>
-
-                      {/* Claim Hasanat Reward */}
-                      <button
-                        onClick={() => handleClaimVideoReward(activeVideo)}
-                        className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-lg ${
-                          watchedVideoIds.includes(activeVideo.id)
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                            : 'bg-gradient-to-r from-amber-500 to-orange-500 text-black font-black hover:brightness-110 shadow-amber-500/20'
-                        }`}
-                      >
-                        {watchedVideoIds.includes(activeVideo.id) ? (
-                          <>
-                            <CheckCircle2 size={15} />
-                            <span>Claimed (+25 ✨)</span>
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles size={15} />
-                            <span>Claim +25 Hasanat</span>
-                          </>
-                        )}
-                      </button>
-
-                      {/* Admin & Member Video Controls */}
-                      {canEditVideo && (
-                        <>
-                          <button
-                            id="edit-active-khatam-video-btn"
-                            onClick={() => setEditingVideo(activeVideo)}
-                            className="min-h-[42px] px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
-                            title="Edit this video details and broadcast update"
-                          >
-                            <Edit3 size={14} />
-                            <span>Edit Video</span>
-                          </button>
-                          <button
-                            onClick={() => handleAdminToggleFeatured(activeVideo)}
-                            className={`min-h-[42px] min-w-[42px] p-2 rounded-xl text-xs font-bold transition-all border cursor-pointer flex items-center justify-center ${
-                              activeVideo.featured 
-                                ? 'bg-amber-400 text-black border-amber-400' 
-                                : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
-                            }`}
-                            title={activeVideo.featured ? 'Remove from Featured' : 'Pin to Featured'}
-                          >
-                            <Star size={15} className={activeVideo.featured ? 'fill-black' : ''} />
-                          </button>
-                          <button
-                            onClick={() => handleAdminDeleteVideo(activeVideo)}
-                            className="min-h-[42px] min-w-[42px] p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center"
-                            title="Delete this video"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </>
-                      )}
-
-                      <button
-                        onClick={() => setTheaterMode(!theaterMode)}
-                        className="min-h-[42px] min-w-[42px] p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all cursor-pointer flex items-center justify-center"
-                        title={theaterMode ? 'Normal View' : 'Theater Mode'}
-                      >
-                        {theaterMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {activeVideo.description && (
-                    <p className="text-sm text-slate-300 leading-relaxed max-w-4xl border-t border-white/5 pt-3">
-                      {activeVideo.description}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
+            {/* Active Video Viewer Opens Only in Dedicated Cinema Modal When Pressed */}
 
             {/* Video Filters & Search */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
@@ -1367,7 +940,7 @@ export default function KhatamJourneyView({
 
             {/* LIST VIEW (Primary) */}
             {viewMode === 'list' ? (
-              <div className="space-y-4">
+              <div className="divide-y divide-white/10 border-y border-white/10">
                 {filteredVideos.map((video) => {
                   const isSelected = activeVideo?.id === video.id;
                   const isWatched = watchedVideoIds.includes(video.id);
@@ -1376,24 +949,24 @@ export default function KhatamJourneyView({
                     <motion.div
                       key={video.id}
                       layout
-                      onClick={() => {
-                        setActiveVideo(video);
-                        window.scrollTo({ top: 180, behavior: 'smooth' });
-                      }}
-                      className={`glass-panel p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border transition-all cursor-pointer group flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 ${
-                        isSelected
-                          ? 'border-amber-400 ring-2 ring-amber-400/30 bg-amber-500/10 shadow-xl'
-                          : 'border-white/10 hover:border-white/20 bg-white/[0.02]'
+                      onClick={() => setActiveVideo(video)}
+                      className={`py-5 transition-colors cursor-pointer group flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 ${
+                        isSelected ? 'bg-amber-500/[0.06]' : 'hover:bg-white/[0.02]'
                       }`}
                     >
                       {/* Left: Thumbnail & Badges */}
                       <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4 w-full lg:w-auto flex-1 min-w-0">
-                        <div className="relative w-full sm:w-40 md:w-44 aspect-video rounded-2xl overflow-hidden bg-black shrink-0 border border-white/10">
-                          <img
-                            src={video.thumbnailUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
-                            alt={video.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
+                        <div className="relative w-full sm:w-40 md:w-44 aspect-video rounded-2xl overflow-hidden bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950/60 shrink-0 border border-white/10 flex items-center justify-center">
+                          {video.thumbnailUrl ? (
+                            <img
+                              src={video.thumbnailUrl}
+                              alt={video.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                            />
+                          ) : (
+                            <Film size={28} className="text-amber-400/40" />
+                          )}
                           <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 flex items-center justify-center transition-colors">
                             <div className={`w-10 h-10 rounded-full flex items-center justify-center shadow-lg ${
                               isSelected ? 'bg-amber-400 text-black' : 'bg-black/70 text-white'
@@ -1591,10 +1164,7 @@ export default function KhatamJourneyView({
                         </div>
 
                         <button
-                          onClick={() => {
-                            setActiveVideo(video);
-                            window.scrollTo({ top: 180, behavior: 'smooth' });
-                          }}
+                          onClick={() => setActiveVideo(video)}
                           className="min-h-[44px] px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer shadow-md"
                         >
                           <span>Play</span>
@@ -1607,7 +1177,7 @@ export default function KhatamJourneyView({
               </div>
             ) : (
               /* GRID VIEW */
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8">
                 {filteredVideos.map((video) => {
                   const isSelected = activeVideo?.id === video.id;
                   const isWatched = watchedVideoIds.includes(video.id);
@@ -1615,23 +1185,25 @@ export default function KhatamJourneyView({
                   return (
                     <motion.div
                       key={video.id}
-                      whileHover={{ y: -4 }}
-                      onClick={() => {
-                        setActiveVideo(video);
-                        window.scrollTo({ top: 180, behavior: 'smooth' });
-                      }}
-                      className={`glass-panel rounded-3xl border overflow-hidden transition-all cursor-pointer group flex flex-col justify-between relative ${
+                      whileHover={{ y: -2 }}
+                      onClick={() => setActiveVideo(video)}
+                      className={`pb-5 border-b transition-colors cursor-pointer group flex flex-col justify-between relative ${
                         isSelected
-                          ? 'border-amber-400 ring-2 ring-amber-400/30 bg-amber-500/5'
-                          : 'border-white/10 hover:border-white/20 bg-white/[0.02]'
+                          ? 'border-amber-400'
+                          : 'border-white/10 hover:border-white/25'
                       }`}
                     >
-                      <div className="relative aspect-video w-full bg-black/60 overflow-hidden">
-                        <img
-                          src={video.thumbnailUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
-                          alt={video.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
+                      <div className="relative aspect-video w-full bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950/60 overflow-hidden flex items-center justify-center">
+                        {video.thumbnailUrl ? (
+                          <img
+                            src={video.thumbnailUrl}
+                            alt={video.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                          />
+                        ) : (
+                          <Film size={32} className="text-amber-400/40" />
+                        )}
                         <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors flex items-center justify-center">
                           <div className={`w-12 h-12 rounded-full flex items-center justify-center shadow-xl transition-transform group-hover:scale-110 ${
                             isSelected ? 'bg-amber-400 text-black' : 'bg-black/70 text-white border border-white/20'
@@ -1681,28 +1253,25 @@ export default function KhatamJourneyView({
                         )}
                       </div>
 
-                      <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[10px] text-slate-400">
-                            <span className="font-semibold text-amber-400 uppercase tracking-wider">
+                      <div className="pt-3.5 space-y-3 flex-1 flex flex-col justify-between">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-xs text-slate-400">
+                            <span className="font-semibold text-amber-400">
                               {video.categoryLabel || video.category}
                             </span>
-                            {video.speaker && <span>{video.speaker}</span>}
+                            {video.speaker && <span className="truncate max-w-[140px]">{video.speaker}</span>}
                           </div>
-                          <h3 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-2 leading-snug">
+                          <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-2 leading-snug">
                             {video.title}
                           </h3>
                         </div>
 
-                        {/* Dedicated Community Hearts & Beneficial Endorsement Metric */}
-                        <div className="flex items-center justify-between px-3 py-2 rounded-2xl bg-black/40 border border-white/5 text-[11px]">
-                          <div className="flex items-center gap-1.5 text-rose-300 font-bold">
+                        <div className="flex items-center justify-between text-xs text-slate-400 tabular-nums">
+                          <span className="flex items-center gap-1.5 text-rose-300 font-semibold">
                             <Heart size={13} className="fill-rose-400 text-rose-400" />
-                            <span>{((video.hearts || video.likes || 0) + (videoReactions[video.id] ? 1 : 0)).toLocaleString()} Community Hearts</span>
-                          </div>
-                          <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
-                            <Sparkles size={11} /> Beneficial
+                            {((video.hearts || video.likes || 0) + (videoReactions[video.id] ? 1 : 0)).toLocaleString()}
                           </span>
+                          <span className="text-emerald-400 font-semibold">Beneficial</span>
                         </div>
 
                         <div className="flex items-center justify-between pt-2 border-t border-white/5 text-[11px] text-slate-400">
@@ -1750,12 +1319,12 @@ export default function KhatamJourneyView({
 
         {/* TAB 2: 30-DAY KHATAM TRACKER & JUZ CHECKLIST */}
         {activeTab === 'tracker' && (
-          <div className="space-y-6 sm:space-y-8">
-            <div className="glass-panel p-4 sm:p-7 md:p-8 rounded-3xl sm:rounded-[2.5rem] border-white/10 bg-gradient-to-r from-brand-sidebar to-brand-depth space-y-5">
+          <div className="space-y-8">
+            <div className="pb-6 border-b border-white/10 space-y-6">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                    <Calendar className="text-amber-400 shrink-0" size={24} />
+                    <Calendar className="text-amber-400 shrink-0" size={22} />
                     <span>Your Khatam Target & Daily Rhythm</span>
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-300 mt-1">
@@ -1765,17 +1334,17 @@ export default function KhatamJourneyView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full lg:w-auto">
                   {[
-                    { days: 30, label: '30 Days (1 Juz / Day)' },
-                    { days: 60, label: '60 Days (Half Juz / Day)' },
+                    { days: 30, label: '30 Days (1 Juz/Day)' },
+                    { days: 60, label: '60 Days (Half Juz)' },
                     { days: 90, label: '90 Days (Gentle)' }
                   ].map(target => (
                     <button
                       key={target.days}
                       onClick={() => handleSetTargetDays(target.days)}
-                      className={`min-h-[46px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer text-center ${
+                      className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer text-center ${
                         khatamTargetDays === target.days
-                          ? 'bg-amber-400 text-black shadow-lg shadow-amber-400/20 font-black'
-                          : 'bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10'
+                          ? 'bg-amber-400 text-black font-black'
+                          : 'border border-white/10 hover:bg-white/5 text-slate-200'
                       }`}
                     >
                       {target.label}
@@ -1784,26 +1353,26 @@ export default function KhatamJourneyView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pt-4 border-t border-white/10">
-                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Pages</p>
-                  <p className="text-lg sm:text-xl font-black text-white">604 Pages</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/10 border-t border-white/10 pt-4">
+                <div className="py-2 sm:pr-4 space-y-0.5">
+                  <p className="text-xs font-semibold text-slate-400">Total Pages</p>
+                  <p className="text-xl font-black text-white tabular-nums">604</p>
                   <p className="text-xs text-amber-400">Complete Holy Quran</p>
                 </div>
-                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Daily Target</p>
-                  <p className="text-lg sm:text-xl font-black text-amber-300">~{pagesPerDay} Pages</p>
-                  <p className="text-xs text-slate-300">{khatamTargetDays}-day Khatam</p>
+                <div className="py-2 sm:px-4 space-y-0.5">
+                  <p className="text-xs font-semibold text-slate-400">Daily Target</p>
+                  <p className="text-xl font-black text-amber-300 tabular-nums">~{pagesPerDay} Pages</p>
+                  <p className="text-xs text-slate-400">{khatamTargetDays}-day Khatam</p>
                 </div>
-                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">After Prayer</p>
-                  <p className="text-lg sm:text-xl font-black text-emerald-400">~{pagesPerPrayer} Pages</p>
-                  <p className="text-xs text-slate-300">5 daily prayers</p>
+                <div className="py-2 sm:px-4 space-y-0.5">
+                  <p className="text-xs font-semibold text-slate-400">After Prayer</p>
+                  <p className="text-xl font-black text-emerald-400 tabular-nums">~{pagesPerPrayer} Pages</p>
+                  <p className="text-xs text-slate-400">5 daily prayers</p>
                 </div>
-                <div className="p-3.5 sm:p-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Completion</p>
-                  <p className="text-lg sm:text-xl font-black text-cyan-400">+1,500 ✨</p>
-                  <p className="text-xs text-slate-300">Khatam Certificate</p>
+                <div className="py-2 sm:pl-4 space-y-0.5">
+                  <p className="text-xs font-semibold text-slate-400">Completion</p>
+                  <p className="text-xl font-black text-cyan-400 tabular-nums">+1,500</p>
+                  <p className="text-xs text-slate-400">Khatam Certificate</p>
                 </div>
               </div>
             </div>
@@ -1871,81 +1440,72 @@ export default function KhatamJourneyView({
 
         {/* TAB 3: DUA AL-KHATAM */}
         {activeTab === 'dua' && (
-          <div className="space-y-6 sm:space-y-8 max-w-4xl mx-auto">
-            <div className="glass-panel p-5 sm:p-8 md:p-10 rounded-3xl sm:rounded-[3rem] border-white/10 bg-gradient-to-br from-amber-500/10 via-brand-depth to-black/90 space-y-6 sm:space-y-8 text-center">
-              <div className="w-16 h-16 rounded-full bg-amber-500/20 text-amber-400 mx-auto flex items-center justify-center shadow-xl shadow-amber-500/20">
-                <Sparkles size={32} />
-              </div>
+          <div className="space-y-8 max-w-4xl mx-auto text-center py-4">
+            <div className="space-y-3 pb-6 border-b border-white/10">
+              <p className="text-xs font-bold text-amber-400">Sacred Completion Supplication</p>
+              <h2 className="text-2xl sm:text-4xl font-black text-white">
+                Dua Khatm Al-Quran Al-Kareem
+              </h2>
+              <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto leading-relaxed">
+                Prophetic and righteous supplication recited upon concluding the recitation of the entire Holy Quran.
+              </p>
+            </div>
 
-              <div className="space-y-2.5">
-                <span className="inline-block px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-black uppercase tracking-widest">
-                  Sacred Completion Supplication
-                </span>
-                <h2 className="text-2xl sm:text-4xl font-black text-white italic">
-                  Dua Khatm Al-Quran Al-Kareem
-                </h2>
-                <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto leading-relaxed">
-                  Prophetic and righteous supplication recited upon concluding the recitation of the entire Holy Quran.
-                </p>
-              </div>
+            <div className="space-y-6 text-right pb-6 border-b border-white/10">
+              <p className="text-2xl sm:text-3xl md:text-4xl font-arabic text-amber-200 leading-[2.2]" dir="rtl">
+                اللَّهُمَّ ارْحَمْنِي بِالقُرْآنِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً
+              </p>
+              <p className="text-sm sm:text-base text-slate-200 font-sans text-left leading-relaxed">
+                "O Allah, have mercy upon me through the Quran, and make it for me a guide, a light, a guidance, and a mercy."
+              </p>
 
-              <div className="bg-white/5 border border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-8 space-y-6 text-right">
-                <p className="text-2xl sm:text-3xl md:text-4xl font-arabic text-amber-200 leading-[2.2]" dir="rtl">
-                  اللَّهُمَّ ارْحَمْنِي بِالقُرْآنِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً
-                </p>
-                <p className="text-sm sm:text-base text-slate-200 font-sans text-left leading-relaxed">
-                  "O Allah, have mercy upon me through the Quran, and make it for me a guide, a light, a guidance, and a mercy."
-                </p>
+              <p className="text-2xl sm:text-3xl md:text-4xl font-arabic text-amber-200 leading-[2.2] border-t border-white/10 pt-6" dir="rtl">
+                اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ
+              </p>
+              <p className="text-sm sm:text-base text-slate-200 font-sans text-left leading-relaxed">
+                "O Allah, remind me of what I have forgotten of it, teach me what I am ignorant of it, and grant me its recitation in the hours of the night and the edges of the day."
+              </p>
+            </div>
 
-                <p className="text-2xl sm:text-3xl md:text-4xl font-arabic text-amber-200 leading-[2.2] border-t border-white/10 pt-6" dir="rtl">
-                  اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ
-                </p>
-                <p className="text-sm sm:text-base text-slate-200 font-sans text-left leading-relaxed">
-                  "O Allah, remind me of what I have forgotten of it, teach me what I am ignorant of it, and grant me its recitation in the hours of the night and the edges of the day."
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const text = `اللَّهُمَّ ارْحَمْنِي بِالقُرْآنِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً\n\nاللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ`;
-                    navigator.clipboard.writeText(text);
-                    showToast('Dua Al-Khatam copied to clipboard!');
-                  }}
-                  className="min-h-[46px] px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white border border-white/10 text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Copy size={16} />
-                  <span>Copy Dua</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (addHasanat) addHasanat(15);
-                    showToast('Ameen Ya Rabb! +15 Hasanat earned ✨');
-                  }}
-                  className="min-h-[46px] px-4 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-black text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-amber-400/20"
-                >
-                  <span>🤲</span>
-                  <span>Say Ameen (+15 ✨)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const msg = `Dua Khatm Al-Quran:\n"O Allah, have mercy upon me through the Quran, and make it for me a guide, a light, a guidance, and a mercy."`;
-                    if (navigator.share) {
-                      navigator.share({ title: 'Dua Khatm Al-Quran', text: msg }).catch(() => {});
-                    } else {
-                      navigator.clipboard.writeText(msg);
-                      showToast('Dua translation copied to share!');
-                    }
-                  }}
-                  className="min-h-[46px] px-4 py-3 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Share2 size={16} />
-                  <span>Share Dua</span>
-                </button>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl mx-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  const text = `اللَّهُمَّ ارْحَمْنِي بِالقُرْآنِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً\n\nاللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ`;
+                  navigator.clipboard.writeText(text);
+                  showToast('Dua Al-Khatam copied to clipboard!');
+                }}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-white/15 hover:bg-white/10 text-white text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Copy size={16} />
+                <span>Copy Dua</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (addHasanat) addHasanat(15);
+                  showToast('Ameen Ya Rabb! +15 Hasanat earned ✨');
+                }}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs sm:text-sm font-black transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Say Ameen (+15)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const msg = `Dua Khatm Al-Quran:\n"O Allah, have mercy upon me through the Quran, and make it for me a guide, a light, a guidance, and a mercy."`;
+                  if (navigator.share) {
+                    navigator.share({ title: 'Dua Khatm Al-Quran', text: msg }).catch(() => {});
+                  } else {
+                    navigator.clipboard.writeText(msg);
+                    showToast('Dua translation copied to share!');
+                  }
+                }}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-cyan-500/30 hover:bg-cyan-500/15 text-cyan-300 text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Share2 size={16} />
+                <span>Share Dua</span>
+              </button>
             </div>
           </div>
         )}
@@ -1981,11 +1541,18 @@ export default function KhatamJourneyView({
 
               {/* Video Preview Snapshot */}
               <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-white/10">
-                <img
-                  src={sharingVideo.thumbnailUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
-                  alt={sharingVideo.title}
-                  className="w-20 h-12 object-cover rounded-xl shrink-0"
-                />
+                <div className="w-20 h-12 rounded-xl shrink-0 bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950/60 overflow-hidden flex items-center justify-center border border-white/10">
+                  {sharingVideo.thumbnailUrl ? (
+                    <img
+                      src={sharingVideo.thumbnailUrl}
+                      alt={sharingVideo.title}
+                      className="w-full h-full object-cover"
+                      onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                    />
+                  ) : (
+                    <Play size={16} className="text-amber-400/70" />
+                  )}
+                </div>
                 <div className="overflow-hidden">
                   <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">
                     {sharingVideo.categoryLabel || sharingVideo.category}
@@ -2148,56 +1715,366 @@ export default function KhatamJourneyView({
         )}
       </AnimatePresence>
 
-      {/* GOAL CONFIGURATION MODAL */}
+      {/* YOUTUBE-STYLE MOBILE & FULLSCREEN VIDEO VIEWER (Opens only when a posted video is pressed) */}
       <AnimatePresence>
-        {showGoalConfigModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
+        {activeVideo && (
+          <div
+            className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center p-0 sm:p-5 bg-[#090d16] sm:bg-black/90 sm:backdrop-blur-xl"
+            onClick={handleCloseViewer}
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-brand-sidebar border border-white/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 space-y-5 shadow-3xl"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 24 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full h-full sm:h-auto sm:max-h-[94dvh] ${
+                theaterMode ? 'sm:max-w-6xl' : 'sm:max-w-4xl'
+              } bg-[#0b0f17] sm:border sm:border-white/15 rounded-none sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden`}
             >
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-                    <Flame size={20} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-black text-white">Daily Khatam Target</h3>
-                    <p className="text-xs text-slate-400">Set your daily reading cadence</p>
+              {/* Sticky Top Mobile/Desktop Bar (Hidden inside fullscreen stage) */}
+              {!isFullscreenMode && (
+                <div className="flex items-center justify-between gap-2 px-3 sm:px-5 py-2.5 border-b border-white/10 bg-[#0b0f17] shrink-0 z-20">
+                  <button
+                    type="button"
+                    onClick={handleCloseViewer}
+                    className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 flex items-center gap-1.5 text-xs font-bold cursor-pointer shrink-0"
+                    title="Minimize / Back to videos"
+                  >
+                    <ChevronDown size={18} />
+                    <span className="sm:hidden">Videos</span>
+                  </button>
+
+                  <h2 className="text-xs sm:text-sm font-black text-white truncate flex-1 text-center sm:text-left px-1">
+                    {activeVideo.title}
+                  </h2>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleToggleFullscreen}
+                      className="min-h-[40px] px-2.5 sm:px-3 py-1.5 bg-brand-primary/20 hover:bg-brand-primary/30 text-brand-accent border border-brand-primary/30 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                      title="Full screen"
+                    >
+                      <Maximize2 size={15} />
+                      <span className="hidden xs:inline sm:inline">Fullscreen</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCloseViewer}
+                      className="min-h-[40px] min-w-[40px] p-2 bg-white/10 hover:bg-rose-500/20 text-slate-200 hover:text-rose-200 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center"
+                      title="Close Player"
+                    >
+                      <X size={16} />
+                    </button>
                   </div>
                 </div>
-                <button
-                  onClick={() => setShowGoalConfigModal(false)}
-                  className="min-w-[44px] min-h-[44px] p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 cursor-pointer flex items-center justify-center"
-                >
-                  <X size={20} />
-                </button>
+              )}
+
+              {/* Sticky 16:9 YouTube Player Stage (Expands to full-bleed viewport in Fullscreen Mode) */}
+              <div
+                ref={playerStageRef}
+                className={
+                  isFullscreenMode
+                    ? 'fixed inset-0 z-[100] bg-black flex items-center justify-center w-screen h-[100dvh]'
+                    : 'relative aspect-video w-full bg-black shrink-0'
+                }
+              >
+                {(() => {
+                  const playableEmbed = getPlayableEmbedUrl(activeVideo);
+                  if (playableEmbed) {
+                    return (
+                      <iframe
+                        key={`${activeVideo.id}-${playableEmbed}`}
+                        src={playableEmbed}
+                        title={activeVideo.title}
+                        className="w-full h-full border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen; web-share"
+                        allowFullScreen
+                      />
+                    );
+                  }
+                  if (activeVideo.url) {
+                    return (
+                      <video
+                        ref={htmlVideoRef}
+                        key={activeVideo.id}
+                        src={activeVideo.url}
+                        controls
+                        autoPlay
+                        playsInline
+                        className="w-full h-full object-contain"
+                      />
+                    );
+                  }
+                  return (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-2">
+                      <Film size={32} className="text-brand-primary/50" />
+                      <span className="text-xs">No video source available</span>
+                    </div>
+                  );
+                })()}
+
+                {/* Floating Exit Fullscreen Control */}
+                {isFullscreenMode && (
+                  <button
+                    type="button"
+                    onClick={handleToggleFullscreen}
+                    className="fixed top-4 right-4 z-[110] min-h-[44px] px-3.5 py-2 rounded-full bg-black/75 hover:bg-black text-white border border-white/25 backdrop-blur-md text-xs font-bold flex items-center gap-1.5 shadow-2xl cursor-pointer"
+                  >
+                    <Minimize2 size={16} />
+                    <span>Exit Fullscreen</span>
+                  </button>
+                )}
               </div>
 
-              <div className="space-y-3">
-                {[
-                  { target: 20, type: 'pages' as const, label: '1 Full Juz / Day (20 Pages - 30-Day Khatam)' },
-                  { target: 10, type: 'pages' as const, label: 'Half Juz / Day (10 Pages - 60-Day Khatam)' },
-                  { target: 4, type: 'pages' as const, label: '4 Pages / Day (Gentle pace)' },
-                  { target: 50, type: 'verses' as const, label: '50 Verses / Day (Ayah based)' }
-                ].map(opt => (
+              {/* Scrollable YouTube Mobile Watch Sheet Under Sticky Video */}
+              <div
+                ref={watchSheetRef}
+                className="flex-1 overflow-y-auto overscroll-contain bg-gradient-to-b from-[#0f172a] to-[#080c14] divide-y divide-white/10"
+              >
+                {/* Video Title, Metadata & Tap-to-Expand Description */}
+                <div className="p-3.5 sm:p-5 space-y-3">
                   <button
-                    key={`${opt.target}-${opt.type}`}
-                    onClick={() => handleSetDailyGoal(opt.target, opt.type)}
-                    className={`w-full min-h-[52px] p-4 rounded-2xl border text-left text-xs sm:text-sm font-bold transition-all flex items-center justify-between gap-3 cursor-pointer ${
-                      dailyGoalTarget === opt.target && dailyGoalType === opt.type
-                        ? 'bg-amber-400 text-black border-amber-400 shadow-lg shadow-amber-400/20 font-black'
-                        : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
-                    }`}
+                    type="button"
+                    onClick={() => setIsDescriptionExpanded(prev => !prev)}
+                    className="w-full text-left space-y-1.5 cursor-pointer group"
                   >
-                    <span>{opt.label}</span>
-                    {dailyGoalTarget === opt.target && dailyGoalType === opt.type && (
-                      <Check size={18} strokeWidth={3} className="shrink-0" />
-                    )}
+                    <h3 className="text-base sm:text-xl font-black text-white leading-snug">
+                      {activeVideo.title}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-400">
+                      <span className="font-bold text-brand-primary">
+                        {activeVideo.categoryLabel || activeVideo.category}
+                      </span>
+                      {activeVideo.views !== undefined && (
+                        <span>· {activeVideo.views.toLocaleString()} views</span>
+                      )}
+                      {activeVideo.duration && (
+                        <span className="font-mono">· {activeVideo.duration}</span>
+                      )}
+                      <span className="text-slate-300 font-semibold ml-1 group-hover:text-white">
+                        {isDescriptionExpanded ? 'Show less' : '...more'}
+                      </span>
+                    </div>
                   </button>
-                ))}
+
+                  {isDescriptionExpanded && (
+                    <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 text-xs sm:text-sm text-slate-200 leading-relaxed space-y-2">
+                      <p>
+                        {activeVideo.description || 'Sacred Quranic reflection and guidance for the Khatam Journey.'}
+                      </p>
+                      {activeVideo.tags && activeVideo.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] text-brand-accent font-mono">
+                          {activeVideo.tags.map((tag) => (
+                            <span key={tag}>#{tag}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* YouTube-style Channel / Scholar Row */}
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-10 h-10 rounded-full bg-brand-primary/20 border border-brand-primary/35 text-brand-primary flex items-center justify-center font-black text-sm shrink-0">
+                        {(activeVideo.speaker || 'S').charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-white truncate">
+                          {activeVideo.speaker || 'Sanctuary Scholar'}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          Khatam Journey Broadcast
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleClaimVideoReward(activeVideo)}
+                      className={`min-h-[40px] px-3.5 py-2 rounded-full text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                        watchedVideoIds.includes(activeVideo.id)
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                          : 'bg-brand-primary text-brand-depth hover:brightness-110 shadow-md shadow-brand-primary/20'
+                      }`}
+                    >
+                      {watchedVideoIds.includes(activeVideo.id) ? (
+                        <>
+                          <CheckCircle2 size={14} />
+                          <span>Claimed +25</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles size={14} />
+                          <span>Claim +25 ✨</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Horizontal Scrollable YouTube Action Pills */}
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                    <button
+                      type="button"
+                      onClick={(e) => handleVideoReaction(activeVideo, 'heart', e)}
+                      className={`min-h-[40px] px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer border ${
+                        videoReactions[activeVideo.id] === 'heart'
+                          ? 'bg-rose-500 text-white border-rose-400'
+                          : 'bg-white/10 hover:bg-white/15 text-white border-white/10'
+                      }`}
+                    >
+                      <Heart size={14} className={videoReactions[activeVideo.id] === 'heart' ? 'fill-white' : 'text-rose-400'} />
+                      <span>{((activeVideo.hearts || activeVideo.likes || 0) + (videoReactions[activeVideo.id] === 'heart' ? 1 : 0)).toLocaleString()}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => handleVideoReaction(activeVideo, 'like', e)}
+                      className={`min-h-[40px] px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer border ${
+                        videoReactions[activeVideo.id] === 'like'
+                          ? 'bg-blue-500 text-white border-blue-400'
+                          : 'bg-white/10 hover:bg-white/15 text-white border-white/10'
+                      }`}
+                    >
+                      <ThumbsUp size={14} className={videoReactions[activeVideo.id] === 'like' ? 'fill-white' : 'text-blue-400'} />
+                      <span>Like</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => handleVideoReaction(activeVideo, 'dua', e)}
+                      className={`min-h-[40px] px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer border ${
+                        videoReactions[activeVideo.id] === 'dua'
+                          ? 'bg-emerald-500 text-black border-emerald-400'
+                          : 'bg-white/10 hover:bg-white/15 text-white border-white/10'
+                      }`}
+                    >
+                      <span>🤲</span>
+                      <span>Dua</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleToggleFullscreen}
+                      className="min-h-[40px] px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-white border border-white/10 text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      <Maximize2 size={14} className="text-brand-primary" />
+                      <span>Full Screen</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleOpenShare(activeVideo)}
+                      className="min-h-[40px] px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-white border border-white/10 text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      <Share2 size={14} className="text-cyan-300" />
+                      <span>Share</span>
+                    </button>
+
+                    {activeVideo.url && (
+                      <a
+                        href={activeVideo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[40px] px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-white border border-white/10 text-xs font-bold transition-all flex items-center gap-1.5 shrink-0"
+                      >
+                        <ExternalLink size={14} className="text-red-400" />
+                        <span>YouTube</span>
+                      </a>
+                    )}
+
+                    {canEditVideo && (
+                      <>
+                        <button
+                          id="edit-active-khatam-video-btn"
+                          type="button"
+                          onClick={() => setEditingVideo(activeVideo)}
+                          className="min-h-[40px] px-3.5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+                        >
+                          <Edit3 size={13} />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAdminDeleteVideo(activeVideo)}
+                          className="min-h-[40px] px-3.5 py-2 bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/25 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+                        >
+                          <Trash2 size={13} />
+                          <span>Delete</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* YouTube-Style "Up Next" Video Queue */}
+                {videos.filter(v => v.id !== activeVideo.id).length > 0 && (
+                  <div className="p-3.5 sm:p-5 space-y-3 bg-black/25">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-300">
+                        Up Next in Khatam Journey
+                      </h4>
+                      <span className="text-[11px] text-slate-400">
+                        {videos.filter(v => v.id !== activeVideo.id).length} videos
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {videos
+                        .filter(v => v.id !== activeVideo.id)
+                        .slice(0, 8)
+                        .map((nextVid) => {
+                          const isNextWatched = watchedVideoIds.includes(nextVid.id);
+                          return (
+                            <button
+                              key={nextVid.id}
+                              type="button"
+                              onClick={() => setActiveVideo(nextVid)}
+                              className="w-full flex items-start gap-3 p-2 rounded-2xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 hover:border-brand-primary/35 transition-all text-left cursor-pointer group"
+                            >
+                              <div className="relative w-32 sm:w-36 aspect-video rounded-xl overflow-hidden bg-slate-900 shrink-0 border border-white/10">
+                                {nextVid.thumbnailUrl ? (
+                                  <img
+                                    src={nextVid.thumbnailUrl}
+                                    alt={nextVid.title}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                    onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center">
+                                    <Film size={18} className="text-brand-primary/50" />
+                                  </div>
+                                )}
+                                {nextVid.duration && (
+                                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/85 text-[10px] font-mono text-white">
+                                    {nextVid.duration}
+                                  </span>
+                                )}
+                                {isNextWatched && (
+                                  <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-emerald-500 text-black text-[9px] font-black">
+                                    ✓
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex-1 min-w-0 py-0.5 space-y-1">
+                                <p className="text-xs sm:text-sm font-bold text-white group-hover:text-brand-accent line-clamp-2 leading-snug">
+                                  {nextVid.title}
+                                </p>
+                                <p className="text-[11px] text-slate-400 truncate">
+                                  {nextVid.speaker || 'Sanctuary Scholar'}
+                                </p>
+                                <p className="text-[10px] font-semibold text-brand-primary uppercase tracking-wider truncate">
+                                  {nextVid.categoryLabel || nextVid.category}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
               </div>
             </motion.div>
           </div>

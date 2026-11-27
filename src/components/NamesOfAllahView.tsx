@@ -224,96 +224,89 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
   return (
     <div className="space-y-8 animate-in fade-in duration-300 pb-28">
       
-      {/* Header Banner with Sacred Calligraphy & Recitation Details */}
-      <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-r from-brand-sidebar via-brand-primary/10 to-[#061828] border border-brand-primary/30 p-6 md:p-8 shadow-2xl">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
+      {/* Open Editorial Header & Memorization Progress */}
+      <div className="border-b border-white/10 pb-8">
+        <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="flex items-center gap-2 text-brand-primary text-xs font-black uppercase tracking-[0.25em]">
-              <Sparkles size={14} className="animate-spin" style={{ animationDuration: '8s' }} />
-              <span>Divine Attributes • Asmā' Allāh al-Ḥusnā (أسماء الله الحسنى)</span>
+              <Sparkles size={14} />
+              <span>Divine Attributes · Asmā' Allāh al-Ḥusnā (أسماء الله الحسنى)</span>
             </div>
             <h2 className="text-3xl md:text-5xl font-black text-white italic tracking-tight">
               The 99 Names of Allah
             </h2>
             <p className="text-xs md:text-sm text-slate-300 font-light leading-relaxed">
-              "To Allah belong the Most Beautiful Names, so call on Him by them." (Surah Al-A'raf 7:180). Press any single card to hear its individual pronunciation, or tap <strong>Play 99 Names Audio</strong> for continuous synchronized recitation across all cards.
+              "To Allah belong the Most Beautiful Names, so call on Him by them." (Surah Al-A'raf 7:180). Press any name to hear its individual pronunciation, or tap <strong>Play 99 Names Audio</strong> for continuous synchronized recitation.
             </p>
 
-            <div className="pt-2 flex flex-wrap items-center gap-3">
+            <div className="pt-2 flex flex-wrap items-center gap-4 text-[11px]">
               <a 
                 href={`https://www.youtube.com/watch?v=${YOUTUBE_NAMES_VIDEO_ID}`}
                 target="_blank" 
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 text-[10px] font-black uppercase tracking-wider transition-all"
+                className="inline-flex items-center gap-1.5 text-red-400 hover:text-red-300 font-black uppercase tracking-wider transition-all"
               >
                 <Music2 size={12} />
                 <span>Original Recitation Audio</span>
                 <ExternalLink size={10} />
               </a>
-
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-400/10 text-amber-300 border border-amber-400/20 text-[10px] font-bold">
+              <span className="text-white/20">·</span>
+              <span className="inline-flex items-center gap-1.5 text-amber-300 font-bold tabular-nums">
                 <Radio size={12} />
-                <span>Speed Sync Active: Cards adapt to {speed}x</span>
+                <span>Speed Sync Active: {speed}x</span>
               </span>
             </div>
           </div>
 
-          {/* Memorization Progress Tracker */}
-          <div className="bg-black/60 border border-white/10 p-5 rounded-2xl min-w-[240px] space-y-2.5 shadow-xl">
-            <div className="flex items-center justify-between text-xs">
+          {/* Open Progress Strip */}
+          <div className="min-w-[240px] space-y-2 border-l border-white/10 md:pl-6">
+            <div className="flex items-center justify-between text-xs tabular-nums">
               <span className="font-bold text-slate-400">Names Learned</span>
               <span className="font-mono font-black text-brand-primary text-sm">{learnedCount} / 99</span>
             </div>
-            <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+            <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
               <motion.div 
                 className="h-full bg-gradient-to-r from-brand-primary to-emerald-400 rounded-full"
                 animate={{ width: `${progressPercent}%` }}
                 transition={{ duration: 0.4 }}
               />
             </div>
-            <p className="text-[10px] text-slate-400 font-mono text-right">
+            <p className="text-[10px] text-slate-400 font-mono text-right tabular-nums">
               {progressPercent}% Memorized
             </p>
           </div>
         </div>
       </div>
 
-      {/* CONTINUOUS 99 NAMES AUDIO DOCK & REAL-TIME CARDS SYNCHRONIZER */}
-      <div className="glass-panel p-5 md:p-6 rounded-[2.2rem] border border-amber-400/30 bg-gradient-to-b from-[#061828]/95 via-[#03101C]/95 to-black shadow-2xl relative overflow-hidden space-y-5">
-        
-        {/* Ambient Glow */}
-        <div className="absolute top-0 right-1/4 w-80 h-80 bg-brand-primary/10 rounded-full blur-[100px] pointer-events-none" />
-
-        {/* Top Info Row */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10">
+      {/* CONTINUOUS 99 NAMES AUDIO STRIP & REAL-TIME SYNCHRONIZER */}
+      <div className="border-b border-white/10 pb-6 space-y-5">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border transition-all ${
+            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
               ytState.isPlaying
-                ? 'bg-amber-400/20 border-amber-400 text-amber-300 shadow-lg shadow-amber-400/20 animate-pulse'
-                : 'bg-white/5 border-white/10 text-slate-400'
+                ? 'bg-amber-400/20 text-amber-300'
+                : 'bg-white/5 text-slate-400'
             }`}>
               <Volume2 size={22} />
             </div>
 
             <div className="space-y-0.5">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="text-xs font-black text-white uppercase tracking-wider">
                   Continuous 99 Names Recitation Track
                 </span>
                 {ytState.isPlaying && (
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 animate-pulse flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                    Live Syncing ({speed}x)
+                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 tabular-nums">
+                    · Live Syncing ({speed}x)
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-300">
-                Current Position: <strong className="text-amber-300 font-bold font-mono">#{currentActiveName.id} {currentActiveName.transliteration}</strong> ({currentActiveName.arabic}) &bull; <span className="text-slate-400">{currentActiveName.english}</span>
+              <p className="text-xs text-slate-300 tabular-nums">
+                Current Position: <strong className="text-amber-300 font-bold font-mono">#{currentActiveName.id} {currentActiveName.transliteration}</strong> ({currentActiveName.arabic}) · <span className="text-slate-400">{currentActiveName.english}</span>
               </p>
             </div>
           </div>
 
-          {/* Quick Jump Dropdown */}
           <div className="flex items-center gap-2 self-stretch sm:self-auto justify-end">
             <select
               value={ytState.activeNameId}
@@ -325,7 +318,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                 }
               }}
               aria-label="Select a Name of Allah to jump to"
-              className="bg-black/60 border border-white/15 text-slate-200 text-xs rounded-xl px-3 py-2 font-bold focus:outline-none focus:border-brand-primary"
+              className="bg-transparent border-b border-white/20 text-slate-200 text-xs px-2 py-2 font-bold focus:outline-none focus:border-brand-primary"
             >
               {ALL_NAMES_OF_ALLAH.map((n) => (
                 <option key={n.id} value={n.id} className="bg-slate-900 text-white">
@@ -337,9 +330,9 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
         </div>
 
         {/* Real-time Timeline Progress Bar */}
-        <div className="space-y-1.5 relative z-10">
+        <div className="space-y-1.5">
           <div 
-            className="relative w-full h-3 bg-white/10 rounded-full overflow-hidden cursor-pointer group"
+            className="relative w-full h-2.5 bg-white/10 rounded-full overflow-hidden cursor-pointer group"
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const clickPct = (e.clientX - rect.left) / rect.width;
@@ -353,21 +346,21 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
             />
           </div>
 
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 tabular-nums">
             <span>{formatSecs(ytState.currentTime)}</span>
             <span className="text-amber-300 font-bold uppercase tracking-wider">
-              Card {ytState.activeNameId} of 99 Active
+              Name {ytState.activeNameId} of 99 Active
             </span>
             <span>{formatSecs(ytState.duration || 240)}</span>
           </div>
         </div>
 
-        {/* Master Player Controls: Prev, Play/Pause, Next, -10s, +10s, Speed Pills */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-white/10 relative z-10">
+        {/* Master Player Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => YoutubeNamesService.skipSeconds(-10)}
-              className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-bold transition-all active:scale-95 cursor-pointer"
+              className="min-h-[40px] px-3 py-2 text-slate-300 hover:text-white text-xs font-bold transition-all active:scale-95 cursor-pointer"
               title="Rewind 10 Seconds"
             >
               -10s
@@ -379,19 +372,18 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                 const prev = Math.max(1, ytState.activeNameId - 1);
                 cardRefs.current[prev]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
               }}
-              className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition-all active:scale-95 cursor-pointer"
+              className="min-h-[40px] p-2.5 text-slate-300 hover:text-white transition-all active:scale-95 cursor-pointer"
               title="Previous Name"
             >
               <Rewind size={16} />
             </button>
 
-            {/* Play 99 Names Audio Master Button */}
             <button
               onClick={handleToggleGlobalPlay}
-              className={`px-6 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all shadow-xl active:scale-95 cursor-pointer ${
+              className={`min-h-[44px] px-6 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95 cursor-pointer ${
                 ytState.isPlaying
-                  ? 'bg-amber-400 hover:bg-amber-500 text-black shadow-amber-400/25'
-                  : 'bg-brand-primary hover:bg-brand-primary/90 text-brand-depth shadow-brand-primary/30'
+                  ? 'bg-amber-400 hover:bg-amber-500 text-black'
+                  : 'bg-brand-primary hover:brightness-110 text-brand-depth'
               }`}
             >
               {ytState.isPlaying ? (
@@ -413,7 +405,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                 const next = Math.min(99, ytState.activeNameId + 1);
                 cardRefs.current[next]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
               }}
-              className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition-all active:scale-95 cursor-pointer"
+              className="min-h-[40px] p-2.5 text-slate-300 hover:text-white transition-all active:scale-95 cursor-pointer"
               title="Next Name"
             >
               <FastForward size={16} />
@@ -421,7 +413,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
 
             <button
               onClick={() => YoutubeNamesService.skipSeconds(10)}
-              className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-bold transition-all active:scale-95 cursor-pointer"
+              className="min-h-[40px] px-3 py-2 text-slate-300 hover:text-white text-xs font-bold transition-all active:scale-95 cursor-pointer"
               title="Forward 10 Seconds"
             >
               +10s
@@ -430,30 +422,29 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
             {ytState.isPlaying && (
               <button
                 onClick={() => YoutubeNamesService.stop()}
-                className="px-3 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/20 text-xs font-bold transition-all cursor-pointer"
+                className="min-h-[40px] px-3 py-2 text-red-400 hover:text-red-300 text-xs font-bold transition-all cursor-pointer"
               >
                 Stop
               </button>
             )}
           </div>
 
-          {/* Speed Selection Pills (Dynamic Card Sync Speed) */}
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
               <Sliders size={12} className="text-amber-400" />
-              Recitation Speed:
+              Speed:
             </span>
-            <div className="flex items-center gap-1 bg-black/50 border border-white/10 p-1 rounded-xl">
+            <div className="flex items-center gap-1">
               {[0.75, 1.0, 1.25, 1.5, 2.0].map((s) => (
                 <button
                   key={s}
                   onClick={() => handleSpeedChange(s)}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold transition-all cursor-pointer ${
+                  className={`px-2 py-1 text-[11px] font-mono font-bold border-b-2 transition-all cursor-pointer tabular-nums ${
                     speed === s
-                      ? 'bg-amber-400 text-black shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'border-amber-400 text-amber-300'
+                      : 'border-transparent text-slate-400 hover:text-white'
                   }`}
-                  title={`Change playback & card sync speed to ${s}x`}
+                  title={`Change playback & sync speed to ${s}x`}
                 >
                   {s}x
                 </button>
@@ -463,12 +454,11 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
         </div>
       </div>
 
-      {/* SEARCH BAR & QUICK FILTERS FOR 99 NAMES */}
+      {/* BORDERLESS SEARCH BAR & UNDERLINE FILTERS */}
       <div className="space-y-4">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          {/* Search Input Box */}
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 border-b border-white/10 pb-3">
           <div className="relative flex-1">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+            <div className="absolute inset-y-0 left-0 pl-1 flex items-center pointer-events-none text-slate-400">
               <Search size={18} className="text-amber-400" />
             </div>
             <input
@@ -476,12 +466,12 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by Name (e.g. Ar-Rahman, The Merciful), Arabic (الرحمن), or #ID (e.g. 1)..."
-              className="w-full bg-slate-900/90 border border-white/10 hover:border-amber-400/40 focus:border-amber-400 rounded-2xl py-3.5 pl-11 pr-10 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-all shadow-inner"
+              className="w-full bg-transparent py-2.5 pl-8 pr-10 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none"
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
-                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-white transition-colors cursor-pointer"
+                className="absolute inset-y-0 right-0 pr-2 flex items-center text-slate-400 hover:text-white transition-colors cursor-pointer"
                 title="Clear search"
               >
                 <X size={16} />
@@ -489,16 +479,15 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
             )}
           </div>
 
-          {/* Results Counter Badge */}
-          <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
-            <span className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-300 font-bold">
+          <div className="flex items-center gap-2 self-end md:self-auto shrink-0 tabular-nums">
+            <span className="text-xs text-slate-400 font-bold">
               Showing <strong className="text-amber-300 font-mono">{filteredNames.length}</strong> of 99 Names
             </span>
           </div>
         </div>
 
-        {/* Category Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
+        {/* Underline Filter Tabs */}
+        <div className="flex items-center gap-5 overflow-x-auto border-b border-white/10 no-scrollbar text-xs">
           {[
             { id: 'all', label: 'All 99 Names' },
             { id: 'learned', label: `Memorized (${learnedCount})` },
@@ -510,10 +499,10 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
             <button
               key={tab.id}
               onClick={() => setActiveFilter(tab.id as any)}
-              className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer border ${
+              className={`py-2.5 font-bold whitespace-nowrap transition-all cursor-pointer border-b-2 min-h-[40px] ${
                 activeFilter === tab.id
-                  ? 'bg-amber-400 text-black border-amber-400 shadow-md shadow-amber-400/20 font-black'
-                  : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10 hover:border-white/20'
+                  ? 'border-amber-400 text-amber-300 font-black'
+                  : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
               {tab.label}
@@ -522,12 +511,10 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
         </div>
       </div>
 
-      {/* 99 NAMES GRID WITH DUAL AUDIO BEHAVIOR & REAL-TIME SPEED SYNC */}
+      {/* 99 NAMES OPEN HAIRLINE GRID */}
       {filteredNames.length === 0 ? (
-        <div className="p-12 text-center rounded-[2.5rem] bg-slate-900/60 border border-white/10 space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400">
-            <Search size={24} />
-          </div>
+        <div className="py-16 text-center space-y-4 border-t border-white/10">
+          <Search size={28} className="mx-auto text-amber-400 opacity-80" />
           <div>
             <h3 className="text-base font-black text-white">No Divine Names match "{searchTerm}"</h3>
             <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
@@ -539,72 +526,58 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
               setSearchTerm('');
               setActiveFilter('all');
             }}
-            className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-lg"
+            className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs uppercase tracking-wider transition-all cursor-pointer"
           >
             Reset Search & Filters
           </button>
         </div>
       ) : (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
         {filteredNames.map((n) => {
           const isLearned = !!learnedMap[n.id];
           const isCurrentActiveInGlobal = ytState.activeNameId === n.id;
           const isGlobalPlayingThis = isCurrentActiveInGlobal && ytState.isPlaying;
           const isSinglePlayingThis = playingSingleId === n.id;
-          const isHighlighted = isGlobalPlayingThis || isSinglePlayingThis || isCurrentActiveInGlobal;
 
           return (
-            <motion.div
+            <div
               key={n.id}
               ref={(el) => { cardRefs.current[n.id] = el; }}
-              layout
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2 }}
               onClick={(e) => handlePlaySingleName(n, e)}
-              className={`p-6 rounded-[2rem] border transition-all duration-300 relative overflow-hidden flex flex-col justify-between group cursor-pointer ${
+              className={`py-7 border-b transition-colors duration-300 flex flex-col justify-between group cursor-pointer ${
                 isGlobalPlayingThis
-                  ? 'bg-gradient-to-b from-amber-500/25 via-[#061828]/95 to-black border-amber-400 ring-2 ring-amber-400/60 shadow-2xl shadow-amber-400/25 scale-[1.03]'
+                  ? 'border-amber-400 bg-amber-400/[0.05] px-3'
                   : isSinglePlayingThis
-                  ? 'bg-gradient-to-b from-emerald-500/25 via-[#061828]/95 to-black border-emerald-400 ring-2 ring-emerald-400/60 shadow-2xl shadow-emerald-400/25 scale-[1.02]'
+                  ? 'border-emerald-400 bg-emerald-400/[0.05] px-3'
                   : isCurrentActiveInGlobal
-                  ? 'bg-[#061828]/90 border-amber-400/50 ring-1 ring-amber-400/30'
+                  ? 'border-amber-400/50'
                   : isLearned
-                  ? 'bg-[#061828]/70 border-emerald-500/30 hover:border-emerald-500/60'
-                  : 'bg-[#061828]/60 border-white/10 hover:border-brand-primary/40 hover:bg-[#072238]'
+                  ? 'border-emerald-500/30'
+                  : 'border-white/10 hover:border-brand-primary/40'
               }`}
             >
-              {/* Active Soundwave Animation Background */}
-              {(isGlobalPlayingThis || isSinglePlayingThis) && (
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.18)_0%,transparent_70%)] pointer-events-none" />
-              )}
-
-              {/* Card Top Row: Number, Active Wave Badge, Learn Check, Share */}
-              <div className="flex items-center justify-between gap-2 relative z-10">
-                <div className="flex items-center gap-2">
-                  <span className={`w-8 h-8 rounded-xl flex items-center justify-center font-mono font-bold text-xs ${
+              {/* Top Row: Number, Active Indicator, Actions */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 tabular-nums">
+                  <span className={`font-mono font-black text-sm ${
                     isGlobalPlayingThis
-                      ? 'bg-amber-400 text-black font-black'
+                      ? 'text-amber-300'
                       : isSinglePlayingThis
-                      ? 'bg-emerald-400 text-black font-black'
-                      : isCurrentActiveInGlobal
-                      ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
-                      : 'bg-white/5 border border-white/10 text-slate-400'
+                      ? 'text-emerald-300'
+                      : 'text-slate-400'
                   }`}>
-                    {n.id}
+                    #{n.id}
                   </span>
 
                   {isGlobalPlayingThis && (
-                    <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[9px] font-black uppercase tracking-wider animate-pulse">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
-                      <span>99 Recitation ({speed}x)</span>
+                    <span className="text-amber-300 text-[10px] font-black uppercase tracking-wider">
+                      · Reciting ({speed}x)
                     </span>
                   )}
 
                   {isSinglePlayingThis && (
-                    <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px] font-black uppercase tracking-wider animate-pulse">
-                      <Volume2 size={10} />
-                      <span>Speaking Name Voice</span>
+                    <span className="text-emerald-300 text-[10px] font-black uppercase tracking-wider">
+                      · Speaking Voice
                     </span>
                   )}
                 </div>
@@ -612,33 +585,33 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                 <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                   <button
                     onClick={(e) => handleCopyName(n, e)}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors cursor-pointer"
+                    className="p-2 text-slate-400 hover:text-white transition-colors cursor-pointer"
                     title="Copy Name"
                   >
-                    {copiedId === n.id ? <Check size={13} className="text-emerald-400" /> : <Share2 size={13} />}
+                    {copiedId === n.id ? <Check size={14} className="text-emerald-400" /> : <Share2 size={14} />}
                   </button>
 
                   <button
                     onClick={() => toggleLearned(n.id)}
-                    className={`p-2 rounded-xl border transition-all cursor-pointer ${
+                    className={`p-2 transition-colors cursor-pointer ${
                       isLearned
-                        ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                        : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+                        ? 'text-emerald-400'
+                        : 'text-slate-400 hover:text-white'
                     }`}
                     title={isLearned ? 'Mark as Not Learned' : 'Mark as Learned'}
                   >
-                    <CheckCircle2 size={14} className={isLearned ? 'fill-emerald-500/30' : ''} />
+                    <CheckCircle2 size={15} />
                   </button>
                 </div>
               </div>
 
-              {/* Card Center: Arabic Calligraphy */}
-              <div className="py-5 text-center relative z-10 space-y-2">
-                <p className={`arabic-text text-4xl sm:text-5xl font-arabic font-bold transition-all drop-shadow-md ${
+              {/* Center: Arabic Calligraphy */}
+              <div className="py-5 text-center space-y-2">
+                <p className={`arabic-text text-4xl sm:text-5xl font-arabic font-bold transition-all ${
                   isGlobalPlayingThis
-                    ? 'text-amber-300 scale-105'
+                    ? 'text-amber-300'
                     : isSinglePlayingThis
-                    ? 'text-emerald-300 scale-105'
+                    ? 'text-emerald-300'
                     : 'text-white group-hover:text-amber-200'
                 }`}>
                   {n.arabic}
@@ -654,8 +627,8 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                 </div>
               </div>
 
-              {/* Card Bottom: Meaning & Individual Voice Play Button */}
-              <div className="space-y-3 pt-3 border-t border-white/5 relative z-10">
+              {/* Bottom: Meaning & Play Button */}
+              <div className="space-y-3 pt-2">
                 <p className="text-xs text-slate-300 font-normal leading-relaxed line-clamp-2">
                   {n.meaning}
                 </p>
@@ -665,17 +638,16 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                     {isLearned ? 'Learned ✓' : 'Tap to hear voice'}
                   </span>
 
-                  {/* Individual Name Audio Play Button */}
                   <button
                     onClick={(e) => handlePlaySingleName(n, e)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
+                    className={`py-1.5 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer ${
                       isSinglePlayingThis
-                        ? 'bg-emerald-400 text-black shadow-md shadow-emerald-400/30 animate-pulse'
+                        ? 'text-emerald-300'
                         : isGlobalPlayingThis
-                        ? 'bg-amber-400 text-black shadow-md'
-                        : 'bg-white/5 hover:bg-amber-400 hover:text-black text-slate-300 border border-white/10 group-hover:border-amber-400/40'
+                        ? 'text-amber-300'
+                        : 'text-slate-300 group-hover:text-amber-300'
                     }`}
-                    title={`Listen to previous individual voice for ${n.transliteration}`}
+                    title={`Listen to voice for ${n.transliteration}`}
                   >
                     {isSinglePlayingThis ? (
                       <>
@@ -696,7 +668,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                   </button>
                 </div>
               </div>
-            </motion.div>
+            </div>
           );
         })}
       </div>

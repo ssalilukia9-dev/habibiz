@@ -371,18 +371,18 @@ export default function JuzDetail({
   }
 
   return (
-    <div className="space-y-12 pb-32">
+    <div className="space-y-10 pb-32">
       {/* Juz Header */}
-      <div className="bg-brand-sidebar/95 backdrop-blur-xl p-4 md:p-8 rounded-[1.5rem] md:rounded-[2.5rem] border border-brand-border flex items-center justify-between sticky top-2 md:top-4 z-40 shadow-2xl shadow-black/40">
-        <div className="flex items-center gap-3 md:gap-6">
-          <button onClick={onBack} className="w-10 h-10 md:w-12 md:h-12 bg-white/5 border border-white/5 rounded-xl md:rounded-2xl flex items-center justify-center text-brand-primary hover:bg-brand-primary/20 transition-all shadow-inner">
+      <div className="bg-brand-depth/90 backdrop-blur-xl py-4 border-b border-white/10 flex items-center justify-between sticky top-0 z-40">
+        <div className="flex items-center gap-3 md:gap-5">
+          <button onClick={onBack} className="w-10 h-10 md:w-11 md:h-11 rounded-xl flex items-center justify-center text-brand-primary hover:bg-white/5 transition-all cursor-pointer">
             <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" />
           </button>
           <div>
             <h2 className="text-lg md:text-2xl font-bold text-white tracking-tight">Juz {juzIndex}</h2>
             <div className="flex items-center flex-wrap gap-2">
                <span className="text-[11px] sm:text-xs text-brand-primary font-bold uppercase tracking-wider">{ayahs.length} Ayahs</span>
-               <div className="w-1 h-1 bg-slate-700 rounded-full" />
+               <span className="text-white/20">·</span>
                <button 
                  onClick={downloadJuzAudio}
                  disabled={isDownloadingAll}
@@ -394,7 +394,7 @@ export default function JuzDetail({
                    <><Download size={12} /> Download Juz</>
                  )}
                </button>
-               <div className="w-1 h-1 bg-slate-700 rounded-full" />
+               <span className="text-white/20">·</span>
                <button onClick={() => setShowReciters(!showReciters)} className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-300 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1">
                  <Volume2 size={12} /> {RECITERS.find(r => r.id === selectedReciter)?.name.split(' ').pop()}
                </button>
@@ -405,7 +405,7 @@ export default function JuzDetail({
 
       <AnimatePresence>
         {showReciters && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="glass-panel p-4 rounded-3xl mt-4">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="border-b border-white/10 pb-4 mt-2">
             <div className="flex items-center justify-between pb-3 border-b border-white/5">
               <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Select Reciter</p>
               <button onClick={() => setShowReciters(false)}><X size={14} className="text-slate-500 hover:text-white" /></button>
@@ -453,19 +453,19 @@ export default function JuzDetail({
       </AnimatePresence>
 
       {/* Verses */}
-      <div className="space-y-8">
+      <div className="divide-y divide-white/10">
         {ayahs.map((ayah, idx) => {
           const isNewSurah = idx === 0 || ayahs[idx-1].surah.number !== ayah.surah.number;
           return (
             <div key={ayah.number}>
               {isNewSurah && (
-                <div className="py-8 border-b border-white/5 mb-8">
+                <div className="py-6 border-b border-white/10 mb-4">
                   <h3 className="text-brand-primary font-black uppercase tracking-[0.3em] text-[10px]">Surah {ayah.surahName}</h3>
                 </div>
               )}
               <motion.div 
                 onClick={() => handleRead(ayah.number)}
-                className={`p-4 sm:p-6 rounded-2xl sm:rounded-[2rem] border transition-all cursor-pointer ${playingAyah === ayah.number ? 'bg-brand-primary/10 border-brand-primary/30' : 'border-transparent hover:bg-white/5'}`}
+                className={`py-6 px-2 sm:px-4 transition-colors cursor-pointer ${playingAyah === ayah.number ? 'bg-brand-primary/[0.07] border-y border-brand-primary/40' : 'hover:bg-white/[0.02]'}`}
               >
                 <div className="flex items-center justify-between mb-6">
                   <div className="w-8 h-8 rounded-full border border-brand-primary/30 flex items-center justify-center text-[10px] font-bold text-brand-primary">

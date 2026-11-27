@@ -399,25 +399,26 @@ export default function QuranView({
 
       {/* VIEW 1: SURAH LIST */}
       {viewMode === 'surah' && (
-        <div className="space-y-5">
-          {/* Dedicated Surah Search & Quick Filter Hub */}
-          <div className="glass-panel p-4 md:p-5 rounded-[2rem] border border-white/10 bg-slate-950/70 backdrop-blur-xl space-y-4">
+        <div className="space-y-6">
+          {/* Open Surah Search & Quick Filter Strip */}
+          <div className="py-3 border-b border-white/10 space-y-3">
             <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
               {/* Surah Search Input with Voice Search */}
               <div className="relative flex-1">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
-                  <Search size={18} className="text-amber-400" />
+                <div className="absolute inset-y-0 left-0 pl-1 flex items-center pointer-events-none text-slate-400">
+                  <Search size={17} className="text-amber-400" />
                 </div>
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search Surah, Arabic (الكهف), # number (18), or speak 'Ibn Bashiir'..."
-                  className="w-full bg-black/50 border border-white/10 hover:border-amber-400/40 focus:border-amber-400 rounded-2xl py-3 pl-11 pr-28 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-all shadow-inner"
+                  className="w-full bg-transparent border-b border-white/10 focus:border-amber-400 py-2.5 pl-8 pr-28 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
                 />
-                <div className="absolute inset-y-0 right-0 pr-2 flex items-center gap-1.5">
+                <div className="absolute inset-y-0 right-0 flex items-center gap-1.5">
                   {searchTerm && (
                     <button
+                      type="button"
                       onClick={() => setSearchTerm('')}
                       className="p-1.5 text-slate-400 hover:text-white transition-colors cursor-pointer"
                       title="Clear search"
@@ -425,69 +426,60 @@ export default function QuranView({
                       <X size={15} />
                     </button>
                   )}
-                  {/* Voice Search Button */}
                   <button
                     onClick={toggleVoiceSearch}
                     type="button"
-                    title={isListening ? "Listening... click to stop" : "Voice Search: Speak Surah name or reciter (e.g. 'Ibn Bashiir', 'Al-Kahf')"}
-                    className={`px-2.5 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
+                    title={isListening ? 'Listening... click to stop' : "Voice Search: Speak Surah name or reciter (e.g. 'Ibn Bashiir', 'Al-Kahf')"}
+                    className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold ${
                       isListening
-                        ? 'bg-red-500 text-white animate-pulse shadow-lg shadow-red-500/40'
-                        : 'bg-white/10 hover:bg-amber-400/20 text-slate-300 hover:text-amber-300 border border-white/10'
+                        ? 'bg-red-500 text-white'
+                        : 'bg-white/[0.04] hover:bg-amber-400/15 text-slate-300 hover:text-amber-300'
                     }`}
                   >
-                    {isListening ? <MicOff size={14} /> : <Mic size={14} className="text-amber-400" />}
-                    <span className="text-[10px] uppercase tracking-wider">{isListening ? 'Listening' : 'Voice'}</span>
+                    {isListening ? <MicOff size={13} /> : <Mic size={13} className="text-amber-400" />}
+                    <span className="text-[11px]">{isListening ? 'Listening' : 'Voice'}</span>
                   </button>
                 </div>
               </div>
 
-              {/* Surah Counter Badge */}
-              <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
-                <span className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-300 font-bold">
-                  Found <strong className="text-amber-300 font-mono">{filteredSurahs.length}</strong> of 114 Surahs
-                </span>
-              </div>
+              <span className="text-xs text-slate-400 font-medium shrink-0 self-end md:self-auto tabular-nums">
+                Showing <strong className="text-amber-300 font-mono">{filteredSurahs.length}</strong> / 114
+              </span>
             </div>
 
-            {/* Voice Feedback Notification */}
             {voiceFeedback && (
-              <motion.div 
-                initial={{ opacity: 0, y: -5 }} 
-                animate={{ opacity: 1, y: 0 }} 
-                className="flex items-center gap-2 text-xs bg-amber-400/15 border border-amber-400/30 text-amber-300 px-3.5 py-2 rounded-xl"
-              >
+              <div className="flex items-center gap-2 text-xs text-amber-300 py-1">
                 <Sparkles size={13} className="text-amber-400 shrink-0" />
                 <span className="font-medium">{voiceFeedback}</span>
-              </motion.div>
+              </div>
             )}
 
-            {/* Quick Surah Filter Chips */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 shrink-0 mr-1 flex items-center gap-1">
-                <Filter size={11} className="text-amber-400" /> Filter:
+            {/* Quick Surah Filter Bar */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 shrink-0 mr-1 flex items-center gap-1">
+                <Filter size={11} className="text-amber-400" /> Filter
               </span>
 
               {[
-                { id: 'all', label: 'All 114 Surahs' },
+                { id: 'all', label: 'All 114' },
                 { id: 'Meccan', label: 'Makki (86)' },
                 { id: 'Medinan', label: 'Madani (28)' },
               ].map((pill) => (
                 <button
+                  type="button"
                   key={pill.id}
                   onClick={() => setRevelationFilter(pill.id as any)}
-                  className={`px-3 py-1 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer border ${
+                  className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     revelationFilter === pill.id
-                      ? 'bg-amber-400 text-black border-amber-400 font-black shadow-sm'
-                      : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+                      ? 'bg-amber-400 text-slate-950 font-bold'
+                      : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
                   }`}
                 >
                   {pill.label}
                 </button>
               ))}
 
-              <span className="text-slate-600 px-1">|</span>
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 shrink-0">Popular:</span>
+              <span className="text-slate-700 px-1">|</span>
 
               {[
                 { label: 'Al-Fatiha (1)', query: '1' },
@@ -495,17 +487,18 @@ export default function QuranView({
                 { label: 'Al-Kahf (18)', query: '18' },
                 { label: 'Yasin (36)', query: '36' },
                 { label: 'Ar-Rahman (55)', query: '55' },
-                { label: 'Al-Waqi\'ah (56)', query: '56' },
+                { label: "Al-Waqi'ah (56)", query: '56' },
                 { label: 'Al-Mulk (67)', query: '67' },
                 { label: 'Al-Ikhlas (112)', query: '112' },
               ].map((chip) => (
                 <button
+                  type="button"
                   key={chip.label}
                   onClick={() => {
                     setSearchTerm(chip.query);
                     setRevelationFilter('all');
                   }}
-                  className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-amber-400/20 text-slate-300 hover:text-amber-300 border border-white/10 text-[11px] whitespace-nowrap transition-all cursor-pointer font-medium"
+                  className="px-2.5 py-1 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-white/[0.04] text-[11px] whitespace-nowrap transition-colors cursor-pointer font-medium"
                 >
                   {chip.label}
                 </button>
@@ -514,59 +507,56 @@ export default function QuranView({
           </div>
 
           {filteredSurahs.length === 0 ? (
-            <div className="p-12 text-center rounded-[2.5rem] bg-slate-900/60 border border-white/10 space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400">
-                <Search size={24} />
-              </div>
+            <div className="py-12 text-center space-y-3">
+              <Search size={24} className="mx-auto text-amber-400" />
               <div>
-                <h3 className="text-base font-black text-white">No Surahs found for "{searchTerm}"</h3>
+                <h3 className="text-base font-bold text-white">No Surahs found for "{searchTerm}"</h3>
                 <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
                   Try searching by Surah name (e.g. Al-Kahf), translation (e.g. The Cave), Arabic (الكهف), or number (18).
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setSearchTerm('');
                   setRevelationFilter('all');
                 }}
-                className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-lg"
+                className="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition-colors cursor-pointer"
               >
-                Reset Search & Show All Surahs
+                Show All 114 Surahs
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
-              {filteredSurahs.map((surah, idx) => (
-                <motion.button
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 divide-y divide-white/[0.06] sm:divide-y-0">
+              {filteredSurahs.map((surah) => (
+                <button
+                  type="button"
                   key={surah.number}
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: Math.min(idx * 0.02, 0.3) }}
-                  whileHover={{ y: -4, scale: 1.01 }}
-                  whileTap={{ scale: 0.98 }}
                   onClick={() => onSelectSurah(surah)}
-                  className="group bg-white/5 p-4 md:p-5 rounded-[1.8rem] border border-white/5 hover:border-brand-primary/30 hover:bg-brand-primary/10 transition-all text-left flex items-center justify-between cursor-pointer"
+                  className="group py-3.5 px-2 border-b border-white/[0.06] hover:bg-white/[0.03] transition-colors text-left flex items-center justify-between cursor-pointer min-h-[60px]"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-11 h-11 bg-white/5 rounded-xl flex items-center justify-center text-brand-primary font-bold group-hover:bg-brand-primary transition-all group-hover:text-brand-depth shadow-lg text-sm">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-white/[0.05] group-hover:bg-brand-primary flex items-center justify-center text-brand-primary group-hover:text-brand-depth font-bold text-xs tabular-nums shrink-0 transition-colors">
                       {surah.number}
                     </div>
-                    <div>
-                      <h3 className="font-bold text-slate-200 text-sm md:text-base group-hover:text-brand-primary transition-colors">{surah.englishName}</h3>
-                      <div className="flex items-center gap-2">
-                        <p className="text-[9px] text-slate-400 uppercase font-bold tracking-widest">{surah.revelationType} • {surah.numberOfAyahs} Ayahs</p>
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-slate-100 text-sm sm:text-base group-hover:text-brand-primary transition-colors truncate">
+                        {surah.englishName}
+                      </h3>
+                      <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                        <span>{surah.revelationType} · {surah.numberOfAyahs} Ayahs</span>
                         {downloadedSurahs.has(surah.number) && (
-                          <div className="flex items-center gap-1 text-[7px] text-emerald-400 font-black uppercase tracking-widest bg-emerald-500/10 px-1.5 py-0.5 rounded-full">
-                            <WifiOff size={8} /> Offline
-                          </div>
+                          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-medium">
+                            <WifiOff size={10} /> Offline
+                          </span>
                         )}
                       </div>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right pl-2 shrink-0">
                     <p className="arabic-text text-xl md:text-2xl font-bold text-brand-primary">{surah.name}</p>
                   </div>
-                </motion.button>
+                </button>
               ))}
             </div>
           )}
@@ -576,88 +566,87 @@ export default function QuranView({
       {/* VIEW 2: FULL COMPILED JUZ BROWSER */}
       {viewMode === 'juz' && (
         <div className="space-y-6">
-          <div className="p-6 rounded-[2rem] bg-gradient-to-r from-brand-primary/10 via-transparent to-brand-primary/5 border border-brand-primary/20 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="py-3 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em]">Complete Compilation</span>
-              <h3 className="text-xl font-black text-white">All 30 Juz of the Holy Quran</h3>
-              <p className="text-xs text-slate-400 mt-1">Every Juz compiled with all contained Surahs, starting & ending verses, and Mushaf page bounds.</p>
+              <span className="text-[10px] font-bold text-brand-primary uppercase tracking-[0.2em]">Complete Compilation</span>
+              <h3 className="text-xl font-bold text-white">All 30 Juz of the Holy Quran</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Every Juz compiled with contained Surahs, verse ranges, and Mushaf page bounds.
+              </p>
             </div>
-            <span className="px-4 py-2 bg-brand-primary/20 rounded-full text-xs font-black text-brand-primary border border-brand-primary/30">
+            <span className="text-xs font-bold text-brand-primary tabular-nums shrink-0">
               30 / 30 Juz Ready
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {filteredJuzList.map((juz, idx) => (
-              <motion.div
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
+            {filteredJuzList.map((juz) => (
+              <div
                 key={juz.index}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: Math.min(idx * 0.02, 0.3) }}
-                className="glass-panel p-6 rounded-[2.2rem] border-white/10 hover:border-brand-primary/40 bg-white/[0.02] transition-all flex flex-col justify-between gap-5 group"
+                className="py-4 border-b border-white/[0.08] flex flex-col justify-between gap-4 group"
               >
-                <div>
-                  {/* Top Header of Juz Card */}
-                  <div className="flex items-start justify-between gap-4 border-b border-white/5 pb-4">
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center text-brand-primary font-black text-base shadow-inner group-hover:bg-brand-primary group-hover:text-brand-depth transition-all">
+                      <div className="w-10 h-10 rounded-full bg-brand-primary/15 flex items-center justify-center text-brand-primary font-bold text-xs tabular-nums shrink-0 group-hover:bg-brand-primary group-hover:text-brand-depth transition-colors">
                         #{juz.index}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[9px] font-black text-brand-primary uppercase tracking-widest">Juz {juz.index}</span>
-                          <span className="text-[9px] text-slate-500 font-bold">• Pages {juz.startPage}–{juz.endPage}</span>
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <span className="font-bold text-brand-primary uppercase tracking-wider">Juz {juz.index}</span>
+                          <span className="text-slate-500 tabular-nums">· Pages {juz.startPage}–{juz.endPage}</span>
                         </div>
-                        <h4 className="text-base font-black text-white">{juz.nameTransliteration}</h4>
-                        <p className="text-[10px] text-slate-400 italic">{juz.nameTranslation}</p>
+                        <h4 className="text-base font-bold text-white">{juz.nameTransliteration}</h4>
+                        <p className="text-xs text-slate-400">{juz.nameTranslation}</p>
                       </div>
                     </div>
 
-                    <div className="text-right">
-                      <p className="arabic-text text-2xl font-bold text-brand-primary">{juz.nameArabic}</p>
-                      <span className="text-[9px] font-bold text-slate-500 uppercase">{juz.totalAyahs} Ayahs</span>
+                    <div className="text-right shrink-0">
+                      <p className="arabic-text text-xl sm:text-2xl font-bold text-brand-primary">{juz.nameArabic}</p>
+                      <span className="text-[10px] text-slate-500 tabular-nums">{juz.totalAyahs} Ayahs</span>
                     </div>
                   </div>
 
-                  {/* Contained Surahs in this Juz */}
-                  <div className="mt-4 space-y-2">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                      Contains {juz.surahs.length} {juz.surahs.length === 1 ? 'Surah' : 'Surahs'}:
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                      {juz.surahs.length} {juz.surahs.length === 1 ? 'Surah' : 'Surahs'}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {juz.surahs.map((s) => (
                         <button
+                          type="button"
                           key={s.surahNumber}
                           onClick={() => {
                             const found = SURAH_LIST.find(sl => sl.number === s.surahNumber);
                             if (found) onSelectSurah(found);
                           }}
-                          className="px-2.5 py-1 bg-white/5 hover:bg-brand-primary/20 hover:border-brand-primary/40 border border-white/10 rounded-xl text-[10px] font-bold text-slate-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer"
+                          className="px-2 py-1 bg-white/[0.04] hover:bg-brand-primary/15 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white transition-colors flex items-center gap-1 cursor-pointer"
                           title={`Read Surah ${s.surahEnglishName} (Ayahs ${s.startAyah} - ${s.endAyah})`}
                         >
-                          <span className="w-4 h-4 rounded-md bg-white/10 text-brand-primary flex items-center justify-center text-[8px] font-black">{s.surahNumber}</span>
+                          <span className="text-brand-primary font-bold tabular-nums">{s.surahNumber}.</span>
                           <span>{s.surahEnglishName}</span>
-                          <span className="text-[8px] text-slate-400">({s.startAyah}:{s.endAyah})</span>
+                          <span className="text-[10px] text-slate-500 tabular-nums">({s.startAyah}:{s.endAyah})</span>
                         </button>
                       ))}
                     </div>
                   </div>
                 </div>
 
-                {/* Card Action Buttons */}
-                <div className="flex items-center justify-between pt-2 border-t border-white/5">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] text-slate-400 flex items-center gap-1.5 tabular-nums">
                     <FileText size={12} className="text-brand-primary" /> Pages {juz.startPage}–{juz.endPage}
                   </span>
 
-                  <button 
+                  <button
+                    type="button"
                     onClick={() => setSelectedJuz(juz.index)}
-                    className="px-5 py-2.5 bg-brand-primary text-brand-depth font-black text-[10px] uppercase tracking-widest rounded-xl hover:opacity-95 active:scale-95 transition-all flex items-center gap-2 cursor-pointer shadow-lg shadow-brand-primary/20"
+                    className="min-h-[36px] px-4 py-1.5 bg-brand-primary text-brand-depth font-bold text-xs rounded-lg hover:opacity-95 transition-opacity flex items-center gap-1.5 cursor-pointer"
                   >
-                    Read Entire Juz <ArrowRight size={12} />
+                    <span>Read Entire Juz</span>
+                    <ArrowRight size={12} />
                   </button>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>

@@ -461,7 +461,7 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+    <div className="relative min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 overflow-x-clip">
       {/* Spiritual Kaaba Dua Ambient Background */}
       <div 
         className="fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat opacity-30 scale-105 transform-gpu z-0"
@@ -474,7 +474,7 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
         initial={{ opacity: 0, scale: 0.96, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-md bg-brand-sidebar/90 backdrop-blur-2xl border border-white/10 rounded-[3rem] p-6 sm:p-10 shadow-3xl flex flex-col gap-6"
+        className="relative z-10 w-full max-w-md my-auto bg-brand-sidebar/90 backdrop-blur-2xl border border-white/10 rounded-[3rem] p-6 sm:p-10 shadow-3xl flex flex-col gap-6"
       >
         {/* Header Branding with Secret Admin Unlock on 3 Taps */}
         <div className="flex flex-col items-center text-center gap-3">

@@ -1114,7 +1114,7 @@ export default function MarketView({
           <div className="lg:col-span-6 space-y-6">
             <div 
               onClick={() => openProductGalleryLightbox(activeProduct, actionImageIndex)}
-              className="relative aspect-[4/3] rounded-[2.5rem] overflow-hidden border border-white/10 shadow-2xl bg-brand-depth/40 group cursor-pointer"
+              className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 bg-black/30 group cursor-pointer"
               title="Click to expand full high-res photo gallery"
             >
               {currentMainPhoto ? (
@@ -1132,41 +1132,41 @@ export default function MarketView({
                 <span>Tap to Expand & Zoom Photos</span>
               </div>
 
-              {/* Pricing Mode Badge */}
-              <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
+              {/* Pricing Mode Indicator */}
+              <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
                 {activeProduct.isDigital && (
-                  <span className="px-3 py-1 rounded-xl bg-cyan-500/90 text-black text-[10px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+                  <span className="px-2.5 py-1 rounded-lg bg-cyan-500/90 text-black text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                     <Download size={12} /> Instant Download
                   </span>
                 )}
 
                 {isFree ? (
-                  <span className="px-3 py-1 rounded-xl bg-emerald-500/90 text-black text-[10px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
-                    🎁 Free Resource
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/90 text-black text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                    Free Resource
                   </span>
                 ) : activeProduct.pricingMode === 'coins' ? (
-                  <span className="px-3 py-1 rounded-xl bg-amber-500/90 text-black text-[10px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-500/90 text-black text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                     <Coins size={12} /> Noor Coins Only
                   </span>
                 ) : activeProduct.pricingMode === 'cash' ? (
-                  <span className="px-3 py-1 rounded-xl bg-emerald-500/90 text-black text-[10px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/90 text-black text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                     <DollarSign size={12} /> Real Cash Only
                   </span>
                 ) : (
-                  <span className="px-3 py-1 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 text-black text-[10px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
-                    🪙 Coins + 💵 Cash
+                  <span className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-500 to-emerald-500 text-black text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                    Coins & Cash
                   </span>
                 )}
 
                 {activeProduct.isNegotiable && (
-                  <span className="px-2.5 py-1 rounded-xl bg-black/70 backdrop-blur-md text-amber-300 text-[9px] font-black uppercase tracking-wider border border-amber-500/30">
-                    🤝 Negotiable
+                  <span className="px-2.5 py-1 rounded-lg bg-black/75 text-amber-300 text-[9px] font-black uppercase tracking-wider">
+                    Negotiable
                   </span>
                 )}
               </div>
 
-              {/* Image Counter Badge */}
-              <div className="absolute bottom-4 left-4 bg-black/80 backdrop-blur-xl px-3.5 py-1.5 rounded-xl border border-white/10 text-[9px] font-black uppercase tracking-widest text-slate-300">
+              {/* Image Counter */}
+              <div className="absolute bottom-3 left-3 bg-black/75 px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-300 tabular-nums">
                  Photo {actionImageIndex + 1} of {allProductPhotos.length}
               </div>
             </div>
@@ -1196,29 +1196,39 @@ export default function MarketView({
           {/* Details & Shopping Sidebar (Right Panel) - lg:col-span-6 */}
           <div className="lg:col-span-6 space-y-6">
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 text-[9px] font-black uppercase tracking-widest border border-amber-500/20">{activeProduct.category}</span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-black uppercase tracking-widest">
+                <span className="text-amber-400">{activeProduct.category}</span>
                 {activeProduct.isDigital && (
-                  <span className="px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 text-[9px] font-black uppercase tracking-widest border border-cyan-500/20 flex items-center gap-1">
-                    <Download size={10} /> Format: {activeProduct.downloadFormat || 'PDF'}
-                  </span>
+                  <>
+                    <span className="text-white/20">·</span>
+                    <span className="text-cyan-400 inline-flex items-center gap-1">
+                      <Download size={10} /> {activeProduct.downloadFormat || 'PDF'}
+                    </span>
+                  </>
                 )}
                 {activeProduct.brand && (
-                  <span className="px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-[9px] font-black uppercase tracking-widest border border-white/5">Brand: {activeProduct.brand}</span>
+                  <>
+                    <span className="text-white/20">·</span>
+                    <span className="text-slate-300">{activeProduct.brand}</span>
+                  </>
                 )}
                 {activeProduct.cityLocation && (
-                  <span className="px-3 py-1 rounded-full bg-white/5 text-slate-300 text-[9px] font-bold tracking-wider border border-white/10 flex items-center gap-1">
-                    <MapPin size={10} className="text-amber-400" /> {activeProduct.cityLocation}
-                  </span>
+                  <>
+                    <span className="text-white/20">·</span>
+                    <span className="text-slate-300 inline-flex items-center gap-1">
+                      <MapPin size={10} className="text-amber-400" /> {activeProduct.cityLocation}
+                    </span>
+                  </>
                 )}
-                <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[9px] font-black uppercase tracking-widest border border-emerald-500/20">Verified Halal</span>
+                <span className="text-white/20">·</span>
+                <span className="text-emerald-400">Verified Halal</span>
               </div>
               
               <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">{activeProduct.title}</h1>
               
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 tabular-nums">
                 <StarRating rating={activeProduct.rating || 5.0} />
-                <span className="text-xs text-slate-500 font-bold">| {productReviews.length} Community Reviews</span>
+                <span className="text-xs text-slate-400 font-bold">| {productReviews.length} Community Reviews</span>
                 {activeProduct.downloadCount !== undefined && activeProduct.downloadCount > 0 && (
                   <span className="text-xs text-cyan-400 font-bold flex items-center gap-1">
                     <Download size={12} /> {activeProduct.downloadCount} Downloads
@@ -1227,8 +1237,8 @@ export default function MarketView({
               </div>
             </div>
 
-            {/* Price Box Panel */}
-            <div className="p-6 rounded-3xl bg-slate-900/90 border border-white/10 space-y-5">
+            {/* Open Price & Action Strip */}
+            <div className="border-y border-white/10 py-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-3 border-b border-white/10 pb-4">
                 <div>
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
@@ -1373,7 +1383,7 @@ export default function MarketView({
                     {/* Admin Moderation Action for non-owner Admins (Delete only flagged items) */}
                     {isAdmin && (
                       activeProduct.isFlagged ? (
-                        <div className="p-3 rounded-2xl bg-rose-950/40 border border-rose-500/50 flex items-center justify-between gap-3 shadow-lg shadow-rose-950/30">
+                        <div className="py-3 border-t border-rose-500/30 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2 text-rose-300 text-xs">
                             <AlertTriangle size={15} className="shrink-0 text-rose-400" />
                             <div>
@@ -1383,14 +1393,14 @@ export default function MarketView({
                           </div>
                           <button
                             onClick={(e) => handleDeleteListing(activeProduct.id, e)}
-                            className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shadow-lg shadow-rose-600/30 shrink-0"
+                            className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
                           >
                             <Trash2 size={13} />
                             <span>Delete Flagged</span>
                           </button>
                         </div>
                       ) : (
-                        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-3">
+                        <div className="py-3 border-t border-white/10 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2 text-amber-300 text-xs">
                             <Shield size={15} className="shrink-0 text-amber-400" />
                             <div>
@@ -1400,7 +1410,7 @@ export default function MarketView({
                           </div>
                           <button
                             onClick={(e) => handleOpenFlagModal(activeProduct, e)}
-                            className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                            className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 shrink-0"
                             title="Flag this item to enable admin deletion"
                           >
                             <Flag size={12} />
@@ -1411,10 +1421,10 @@ export default function MarketView({
                     )}
                   </>
                 ) : (
-                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center space-y-2">
+                  <div className="py-4 border-t border-amber-500/20 text-center space-y-2">
                     <p className="text-xs font-black text-amber-300 uppercase tracking-widest">Your Active Listing</p>
                     <p className="text-[11px] text-slate-400">Buyers can download your digital resources, contact via WhatsApp, or pay using Noor coins.</p>
-                    <div className="flex items-center justify-center gap-2 pt-1">
+                    <div className="flex items-center justify-center gap-3 pt-1">
                       <button
                         onClick={(e) => handleShareListing(activeProduct, e)}
                         className="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer inline-flex items-center gap-1.5"
@@ -1475,42 +1485,42 @@ export default function MarketView({
                 )}
 
                 {activeDetailTab === 'specs' && (
-                  <div className="border border-white/10 rounded-2xl overflow-hidden bg-black/40">
+                  <div className="border-y border-white/10">
                     <table className="w-full text-left text-xs text-slate-400">
-                      <tbody>
-                        <tr className="border-b border-white/5">
-                          <td className="px-5 py-3 font-black text-slate-400 uppercase tracking-wider w-1/3 border-r border-white/5 bg-white/5">Type</td>
-                          <td className="px-5 py-3 text-white font-bold">
+                      <tbody className="divide-y divide-white/10">
+                        <tr>
+                          <td className="py-3 pr-4 font-black text-slate-400 uppercase tracking-wider w-1/3">Type</td>
+                          <td className="py-3 text-white font-bold">
                             {activeProduct.isDigital ? `Digital Downloadable Resource (${activeProduct.downloadFormat || 'PDF'})` : 'Physical Product'}
                           </td>
                         </tr>
-                        <tr className="border-b border-white/5">
-                          <td className="px-5 py-3 font-black text-slate-400 uppercase tracking-wider border-r border-white/5 bg-white/5">Brand / Publisher</td>
-                          <td className="px-5 py-3 text-white font-bold">{activeProduct.brand || 'Generic/Unbranded'}</td>
+                        <tr>
+                          <td className="py-3 pr-4 font-black text-slate-400 uppercase tracking-wider">Brand / Publisher</td>
+                          <td className="py-3 text-white font-bold">{activeProduct.brand || 'Generic/Unbranded'}</td>
                         </tr>
-                        <tr className="border-b border-white/5">
-                          <td className="px-5 py-3 font-black text-slate-400 uppercase tracking-wider border-r border-white/5 bg-white/5">Condition</td>
-                          <td className="px-5 py-3 text-white font-bold">{activeProduct.condition || 'New'}</td>
+                        <tr>
+                          <td className="py-3 pr-4 font-black text-slate-400 uppercase tracking-wider">Condition</td>
+                          <td className="py-3 text-white font-bold">{activeProduct.condition || 'New'}</td>
                         </tr>
-                        <tr className="border-b border-white/5">
-                          <td className="px-5 py-3 font-black text-slate-400 uppercase tracking-wider border-r border-white/5 bg-white/5">Accepted Payment</td>
-                          <td className="px-5 py-3 text-amber-400 font-bold uppercase">
+                        <tr>
+                          <td className="py-3 pr-4 font-black text-slate-400 uppercase tracking-wider">Accepted Payment</td>
+                          <td className="py-3 text-amber-400 font-bold uppercase">
                             {isFree ? '100% Free Resource' : activeProduct.pricingMode === 'coins' ? 'Noor Coins Only' : activeProduct.pricingMode === 'cash' ? 'USD Cash Only' : 'Both Coins & Cash'}
                           </td>
                         </tr>
                         {activeProduct.whatsappNumber && (
-                          <tr className="border-b border-white/5">
-                            <td className="px-5 py-3 font-black text-slate-400 uppercase tracking-wider border-r border-white/5 bg-white/5">WhatsApp</td>
-                            <td className="px-5 py-3 text-emerald-400 font-mono font-bold">{activeProduct.whatsappNumber}</td>
+                          <tr>
+                            <td className="py-3 pr-4 font-black text-slate-400 uppercase tracking-wider">WhatsApp</td>
+                            <td className="py-3 text-emerald-400 font-mono font-bold tabular-nums">{activeProduct.whatsappNumber}</td>
                           </tr>
                         )}
-                        <tr className="border-b border-white/5">
-                          <td className="px-5 py-3 font-black text-slate-400 uppercase tracking-wider border-r border-white/5 bg-white/5">Delivery Timeline</td>
-                          <td className="px-5 py-3 text-white font-bold">{activeProduct.shippingEstimate || 'Instant Digital Download'}</td>
+                        <tr>
+                          <td className="py-3 pr-4 font-black text-slate-400 uppercase tracking-wider">Delivery Timeline</td>
+                          <td className="py-3 text-white font-bold">{activeProduct.shippingEstimate || 'Instant Digital Download'}</td>
                         </tr>
                         <tr>
-                          <td className="px-5 py-3 font-black text-slate-400 uppercase tracking-wider border-r border-white/5 bg-white/5">Specifications</td>
-                          <td className="px-5 py-3 text-white font-medium">{activeProduct.specifications || 'Standard spiritual essentials'}</td>
+                          <td className="py-3 pr-4 font-black text-slate-400 uppercase tracking-wider">Specifications</td>
+                          <td className="py-3 text-white font-medium">{activeProduct.specifications || 'Standard spiritual essentials'}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -1520,7 +1530,7 @@ export default function MarketView({
                 {activeDetailTab === 'reviews' && (
                   <div className="space-y-5">
                     {/* Review Form */}
-                    <form onSubmit={handlePostReview} className="p-4 bg-white/5 rounded-2xl border border-white/10 space-y-3">
+                    <form onSubmit={handlePostReview} className="pb-4 border-b border-white/10 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-black text-white uppercase tracking-wider flex items-center gap-1.5">
                           <CheckCircle2 size={13} className="text-amber-400" />
@@ -1532,7 +1542,7 @@ export default function MarketView({
                               key={s}
                               type="button"
                               onClick={() => setReviewRating(s)}
-                              className="text-amber-400 hover:scale-110 transition-transform cursor-pointer"
+                              className="text-amber-400 hover:scale-110 transition-transform cursor-pointer p-1"
                             >
                               <Star
                                 size={16}
@@ -1549,7 +1559,7 @@ export default function MarketView({
                         value={reviewComment}
                         onChange={(e) => setReviewComment(e.target.value)}
                         placeholder="Write a community review (e.g. 'MashaAllah, excellent quality and fast delivery!')..."
-                        className="w-full bg-black/50 border border-white/10 rounded-xl p-3 text-xs text-white focus:border-amber-400/40 outline-none placeholder-slate-600"
+                        className="w-full bg-transparent border-b border-white/15 py-2.5 text-xs text-white focus:border-amber-400 outline-none placeholder-slate-500"
                       />
 
                       <button
@@ -1562,10 +1572,10 @@ export default function MarketView({
                     </form>
 
                     {/* Customer Review List */}
-                    <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 no-scrollbar">
+                    <div className="divide-y divide-white/10 max-h-[300px] overflow-y-auto pr-2 no-scrollbar">
                       {productReviews.length > 0 ? (
                         productReviews.map((rev) => (
-                          <div key={rev.id} className="p-4 bg-white/5 rounded-2xl border border-white/5 space-y-2">
+                          <div key={rev.id} className="py-3.5 space-y-1.5">
                             <div className="flex items-center justify-between">
                               <p className="text-xs font-black text-white">{rev.reviewerName}</p>
                               <div className="flex gap-0.5">
@@ -1599,31 +1609,31 @@ export default function MarketView({
 
   // Main Marketplace Feed View
   return (
-    <div className="space-y-8 pb-20">
+    <div className="space-y-4 sm:space-y-6 pb-20">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-4 md:px-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-2 sm:px-0">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight italic">Suq Al-Mubaraki</h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-black uppercase tracking-wider border border-amber-400/30">
-              Halal Trade Hub
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl md:text-2xl font-black text-white tracking-tight italic">Suq Al-Mubaraki</h2>
+            <span className="text-[10px] font-black text-amber-400 uppercase tracking-wider">
+              · Halal Trade Hub
             </span>
           </div>
-          <p className="text-slate-400 font-medium text-xs md:text-sm mt-1">
-            Community marketplace for prayer essentials, downloadable digital Islamic resources, books, and Halal trade.
+          <p className="text-slate-400 font-medium text-xs mt-0.5 line-clamp-1">
+            Prayer essentials, digital Islamic resources, books, and community trade.
           </p>
         </div>
         
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Quick Hasanat Exchange / Noor Coin Shop Button */}
           <button
             onClick={() => setIsCoinShopOpen(true)}
-            className="h-12 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-xl shadow-amber-500/20 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            className="min-h-[42px] px-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-amber-500/20 hover:brightness-105 active:scale-95 transition-all cursor-pointer"
             title="Open Noor Coin Shop & Hasanat Exchange"
           >
-            <Coins size={16} />
-            <span>Noor Coin Shop</span>
-            <span className="px-2 py-0.5 rounded-lg bg-black/25 text-black font-mono text-[11px] font-black">
+            <Coins size={15} />
+            <span>Coin Shop</span>
+            <span className="px-1.5 py-0.5 rounded bg-black/20 text-black font-mono text-[11px] font-black">
               {userCoins.toLocaleString()}
             </span>
           </button>
@@ -1631,123 +1641,108 @@ export default function MarketView({
           {/* Create Listing Button */}
           <button 
             onClick={() => setShowCreateModal(true)}
-            className="bg-amber-400 hover:bg-amber-300 text-black h-12 px-5 rounded-2xl flex items-center gap-2 font-black text-xs uppercase tracking-wider hover:scale-105 active:scale-95 transition-all shadow-xl shadow-amber-400/20 cursor-pointer"
+            className="bg-amber-400 hover:bg-amber-300 text-black min-h-[42px] px-4 rounded-xl flex items-center gap-1.5 font-black text-xs uppercase tracking-wider hover:brightness-105 active:scale-95 transition-all shadow-lg shadow-amber-400/20 cursor-pointer"
           >
-            <Plus size={18} />
+            <Plus size={16} />
             <span>Post Listing</span>
           </button>
         </div>
       </div>
 
-      {/* Quick Hasanat -> Coins Conversion Ribbon */}
-      <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-950/60 via-slate-900 to-amber-950/60 border border-emerald-500/20 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5 text-slate-300">
-          <Flame size={16} className="text-emerald-400 shrink-0" />
+      {/* Quick Hasanat -> Coins Conversion Strip */}
+      <div className="border-y border-white/10 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2 text-slate-300">
+          <Flame size={15} className="text-emerald-400 shrink-0" />
           <span>
-            Have Hasanat from reading Quran? You have <strong className="text-emerald-400 font-mono">{currentHasanat.toLocaleString()} Hasanat</strong> ready to exchange!
+            <strong className="text-emerald-400 font-mono tabular-nums">{currentHasanat.toLocaleString()} Hasanat</strong> available to exchange
           </span>
         </div>
         <button
           onClick={() => setIsCoinShopOpen(true)}
-          className="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
+          className="px-3 py-1.5 text-emerald-300 hover:text-emerald-200 text-[11px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap underline underline-offset-4"
         >
-          <Sparkles size={13} />
-          <span>Convert Hasanat to Coins</span>
+          <Sparkles size={12} />
+          <span>Convert to Coins</span>
         </button>
       </div>
 
-      {/* Prominent Search Bar & Category Filter */}
-      <div className="p-4 md:p-6 rounded-[2rem] bg-brand-sidebar/40 border border-white/10 backdrop-blur-xl space-y-4 shadow-xl">
-        <div className="flex flex-col sm:flex-row items-center gap-3">
+      {/* Open Underline Search Bar & Category Filter */}
+      <div className="border-b border-white/10 pb-4 space-y-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1 w-full">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <Search className="absolute left-1 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input 
               type="text" 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search items, downloadable PDFs, Tajweed mushaf, fragrance, city, brand..."
-              className="w-full bg-black/40 border border-white/10 rounded-2xl py-3.5 pl-12 pr-20 text-sm text-white focus:border-amber-400/60 outline-none backdrop-blur-md transition-all placeholder:text-slate-500"
+              placeholder="Search items, PDFs, mushaf, fragrance..."
+              className="w-full min-h-[42px] bg-transparent border-b border-white/15 py-2 pl-8 pr-16 text-xs sm:text-sm text-white focus:border-amber-400 outline-none transition-all placeholder:text-slate-500"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-10 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 cursor-pointer"
+                className="absolute right-9 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 cursor-pointer"
                 title="Clear Search"
               >
-                <X size={15} />
+                <X size={14} />
               </button>
             )}
             <button 
               onClick={toggleListening}
-              className={`absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all cursor-pointer ${isListening ? 'text-amber-400 bg-amber-400/20 animate-pulse' : 'text-slate-400 hover:text-white'}`}
+              className={`absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-all cursor-pointer ${isListening ? 'text-amber-400' : 'text-slate-400 hover:text-white'}`}
               title="Voice Search"
             >
-              <Mic size={16} />
+              <Mic size={15} />
             </button>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="flex gap-2 p-1 bg-black/40 rounded-2xl border border-white/10 w-full sm:w-auto justify-center">
-              <button 
-                onClick={() => setActiveTab('all')}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'all' ? 'bg-amber-400 text-black shadow-md' : 'text-slate-400 hover:text-white'}`}
-              >
-                All Items
-              </button>
-              <button 
-                onClick={() => setActiveTab('digital')}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === 'digital' ? 'bg-cyan-400 text-black shadow-md' : 'text-slate-400 hover:text-cyan-300'}`}
-              >
-                <Download size={13} />
-                <span>Downloadable</span>
-              </button>
-              <button 
-                onClick={() => setActiveTab('my')}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'my' ? 'bg-amber-400 text-black shadow-md' : 'text-slate-400 hover:text-white'}`}
-              >
-                My Listings
-              </button>
-            </div>
+          <div className="flex gap-4 border-b border-white/10 sm:border-b-0 w-full sm:w-auto justify-start sm:justify-end shrink-0">
+            <button 
+              onClick={() => setActiveTab('all')}
+              className={`py-2 text-[11px] font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer ${activeTab === 'all' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'}`}
+            >
+              All
+            </button>
+            <button 
+              onClick={() => setActiveTab('digital')}
+              className={`py-2 text-[11px] font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-1 ${activeTab === 'digital' ? 'border-cyan-400 text-cyan-400' : 'border-transparent text-slate-400 hover:text-cyan-300'}`}
+            >
+              <Download size={12} />
+              <span>Digital</span>
+            </button>
+            <button 
+              onClick={() => setActiveTab('my')}
+              className={`py-2 text-[11px] font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer ${activeTab === 'my' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'}`}
+            >
+              Mine
+            </button>
           </div>
         </div>
 
         {/* Categories Bar */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-1">
-          <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 shrink-0 mr-1 flex items-center gap-1">
-            <Filter size={12} /> Filter:
+        <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
+          <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 shrink-0 flex items-center gap-1">
+            <Filter size={11} />
           </span>
           {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all border cursor-pointer ${
+              className={`py-1.5 text-[11px] whitespace-nowrap transition-all border-b-2 cursor-pointer ${
                 selectedCategory === cat 
-                ? 'bg-amber-400 text-black border-amber-400 shadow-lg shadow-amber-400/20 scale-105 font-black' 
-                : 'bg-white/5 text-slate-400 border-white/5 hover:border-white/15 hover:text-white'
+                ? 'border-amber-400 text-amber-400 font-black' 
+                : 'border-transparent text-slate-400 font-bold hover:text-white'
               }`}
             >
               {cat}
             </button>
           ))}
         </div>
-
-        {/* Search Results Summary */}
-        <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
-          <span>Displaying <strong className="text-white font-mono">{filteredProducts.length}</strong> items in Suq Al-Mubaraki</span>
-          {searchQuery && (
-            <button 
-              onClick={() => setSearchQuery('')}
-              className="text-amber-400 hover:underline text-[11px] font-bold cursor-pointer"
-            >
-              Clear filter "{searchQuery}"
-            </button>
-          )}
-        </div>
       </div>
 
-      {/* Product Grid */}
+      {/* Compact Small Market Cards Grid */}
       {filteredProducts.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
           {filteredProducts.map((p) => {
             const isOwner = p.sellerId === activeUser?.uid;
             const isFree = (p.price === 0 && (p.coinPrice === 0 || !p.coinPrice));
@@ -1759,200 +1754,179 @@ export default function MarketView({
               p.coinPrice,
               p.pricingMode
             );
+            const coinCost = p.coinPrice || (p.price > 0 ? Math.round(p.price * 100) : 100);
 
             return (
               <motion.div
                 key={p.id}
                 layout
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                whileHover={{ y: -6 }}
-                className="group glass-panel rounded-[2rem] border-white/10 overflow-hidden flex flex-col h-full bg-slate-900/60 cursor-pointer shadow-xl relative"
+                whileHover={{ y: -3 }}
+                className="group glass-panel rounded-2xl border border-white/10 hover:border-amber-400/35 overflow-hidden flex flex-col h-full bg-slate-900/75 cursor-pointer shadow-lg relative transition-colors"
                 onClick={() => navigate(`/market/${p.id}`)}
               >
-                {/* Image Cover */}
-                <div className="relative aspect-[4/3] overflow-hidden bg-black/50">
+                {/* Compact Image Cover */}
+                <div className="relative h-28 sm:h-32 overflow-hidden bg-black/50 shrink-0">
                   {p.imageUrl ? (
-                    <img src={p.imageUrl} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <img
+                      src={p.imageUrl}
+                      alt={p.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                    />
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-700">
-                      <Package size={40} className="mb-2 opacity-20" />
+                    <div className="w-full h-full flex items-center justify-center text-slate-600">
+                      <Package size={24} className="opacity-30" />
                     </div>
                   )}
 
-                  {/* Quick Expand Button on hover */}
-                  {p.imageUrl && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openProductGalleryLightbox(p, 0);
-                      }}
-                      className="absolute top-3.5 right-3.5 p-2 rounded-xl bg-black/70 hover:bg-black text-white opacity-0 group-hover:opacity-100 transition-all border border-white/20 hover:scale-110 shadow-lg cursor-pointer"
-                      title="Quick Expand Photo"
-                    >
-                      <ZoomIn size={14} className="text-amber-300" />
-                    </button>
-                  )}
-
-                  {/* Digital Item Badge Top Left */}
-                  {p.isDigital && (
-                    <div className="absolute top-3.5 left-3.5 bg-cyan-500/90 text-black px-2.5 py-1 rounded-xl font-black text-[9px] uppercase tracking-wider flex items-center gap-1 shadow-lg">
-                      <Download size={11} /> {p.downloadFormat || 'PDF'}
-                    </div>
-                  )}
-
-                  {/* Pricing Badge Top Left (offset if digital) */}
-                  <div className={`absolute ${p.isDigital ? 'bottom-3.5 left-3.5' : 'top-3.5 left-3.5'} bg-black/85 backdrop-blur-xl px-3 py-1.5 rounded-2xl border border-white/10 flex items-center gap-2 shadow-lg`}>
+                  {/* Compact Price Tag Bottom-Left */}
+                  <div className="absolute bottom-1.5 left-1.5 bg-black/85 backdrop-blur-md px-2 py-0.5 rounded-lg border border-white/10 flex items-center gap-1 shadow">
                     {isFree ? (
-                      <span className="text-xs font-black text-emerald-400 font-mono">
-                        Free Resource
-                      </span>
+                      <span className="text-[10px] font-black text-emerald-400 font-mono">Free</span>
                     ) : p.pricingMode === 'coins' ? (
-                      <span className="text-xs font-black text-amber-400 font-mono flex items-center gap-1">
-                        <Coins size={13} />
-                        {(p.coinPrice || 100).toLocaleString()} Coins
+                      <span className="text-[10px] font-black text-amber-400 font-mono flex items-center gap-1">
+                        <Coins size={10} />
+                        {coinCost.toLocaleString()}
                       </span>
                     ) : p.pricingMode === 'cash' ? (
-                      <span className="text-xs font-black text-emerald-400 font-mono">
+                      <span className="text-[10px] font-black text-emerald-400 font-mono">
                         ${p.price.toFixed(2)}
                       </span>
                     ) : (
-                      <div className="flex items-center gap-1.5 text-xs font-mono">
-                        <span className="font-black text-emerald-400">${p.price}</span>
-                        <span className="text-slate-500 text-[10px]">/</span>
-                        <span className="font-bold text-amber-400 flex items-center gap-0.5">
-                          <Coins size={11} />
-                          {(p.coinPrice || Math.round(p.price * 100)).toLocaleString()}
-                        </span>
-                      </div>
+                      <span className="text-[10px] font-black text-emerald-400 font-mono">
+                        ${p.price}
+                      </span>
                     )}
                   </div>
 
-                  {/* Top Right Action Tags */}
-                  <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    {/* Share Button */}
+                  {/* Quick Top-Left Digital Indicator */}
+                  {p.isDigital && (
+                    <div className="absolute top-1.5 left-1.5 bg-cyan-500/90 text-black px-1.5 py-0.5 rounded-md font-black text-[9px] uppercase tracking-wider flex items-center gap-0.5 shadow">
+                      <Download size={9} /> {p.downloadFormat || 'PDF'}
+                    </div>
+                  )}
+
+                  {/* Compact Top-Right Utility Buttons */}
+                  <div className="absolute top-1.5 right-1.5 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    {p.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openProductGalleryLightbox(p, 0);
+                        }}
+                        className="w-6 h-6 rounded-lg bg-black/70 hover:bg-black text-amber-300 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
+                        title="Zoom Photo"
+                      >
+                        <ZoomIn size={11} />
+                      </button>
+                    )}
                     <button 
                       type="button"
                       onClick={(e) => handleShareListing(p, e)}
-                      className="w-8 h-8 bg-black/70 backdrop-blur-xl hover:bg-amber-400 hover:text-black text-white rounded-xl flex items-center justify-center transition-all shadow-lg cursor-pointer border border-white/10"
-                      title="Share this listing"
+                      className="w-6 h-6 bg-black/70 hover:bg-amber-400 hover:text-black text-white rounded-lg flex items-center justify-center transition-all cursor-pointer"
+                      title="Share listing"
                     >
-                      <Share2 size={13} />
+                      <Share2 size={11} />
                     </button>
-
-                    {/* Flag / Report Button */}
                     <button 
                       type="button"
                       onClick={(e) => handleOpenFlagModal(p, e)}
-                      className={`w-8 h-8 backdrop-blur-xl rounded-xl flex items-center justify-center transition-all shadow-lg cursor-pointer border ${
+                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
                         p.isFlagged 
-                          ? 'bg-rose-600 text-white border-rose-400' 
-                          : 'bg-black/70 hover:bg-rose-500 hover:text-white text-slate-300 border-white/10'
+                          ? 'bg-rose-600 text-white' 
+                          : 'bg-black/70 hover:bg-rose-500 text-slate-300 hover:text-white'
                       }`}
-                      title={p.isFlagged ? `Flagged: ${p.flagReason || 'Under Review'}` : 'Flag or report item'}
+                      title={p.isFlagged ? `Flagged: ${p.flagReason || 'Under Review'}` : 'Flag item'}
                     >
-                      <Flag size={13} />
+                      <Flag size={11} />
                     </button>
-
-                    {/* Edit & Delete listing buttons for Owner or Admin */}
                     {(isOwner || isAdmin) && (
                       <>
                         <button 
                           type="button"
                           onClick={(e) => handleOpenEditListing(p, e)}
-                          className="w-8 h-8 bg-amber-500/85 backdrop-blur-xl hover:bg-amber-400 text-black font-black rounded-xl flex items-center justify-center transition-all shadow-lg cursor-pointer"
-                          title={isAdmin && !isOwner ? "Admin: Edit listing details" : "Edit listing"}
+                          className="w-6 h-6 bg-amber-500/90 hover:bg-amber-400 text-black rounded-lg flex items-center justify-center transition-all cursor-pointer"
+                          title="Edit listing"
                         >
-                          <Edit3 size={13} />
+                          <Edit3 size={11} />
                         </button>
-
                         <button 
                           type="button"
                           onClick={(e) => handleDeleteListing(p.id, e)}
-                          className="w-8 h-8 bg-red-600/85 backdrop-blur-xl hover:bg-red-600 text-white rounded-xl flex items-center justify-center transition-all shadow-lg cursor-pointer"
-                          title={isAdmin && !isOwner ? "Admin: Delete item from Firestore" : "Delete this listing"}
+                          className="w-6 h-6 bg-red-600/90 hover:bg-red-500 text-white rounded-lg flex items-center justify-center transition-all cursor-pointer"
+                          title="Delete listing"
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={11} />
                         </button>
                       </>
                     )}
                   </div>
 
-                  {/* Flagged Status Banner on Card */}
                   {p.isFlagged && (
-                    <div className="absolute bottom-3.5 right-3.5 bg-rose-600/95 text-white px-2 py-0.5 rounded-lg text-[8px] font-black uppercase tracking-wider flex items-center gap-1 shadow-md border border-rose-400/40">
-                      <AlertTriangle size={10} /> Flagged
+                    <div className="absolute bottom-1.5 right-1.5 bg-rose-600/95 text-white px-1.5 py-0.5 rounded text-[8px] font-black uppercase flex items-center gap-0.5">
+                      <AlertTriangle size={9} /> Flagged
                     </div>
                   )}
                 </div>
                 
-                {/* Content Card Body */}
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[8px] font-black text-amber-400 uppercase tracking-widest px-2 py-0.5 bg-amber-400/10 rounded-md">
+                {/* Compact Card Body */}
+                <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1 text-[10px]">
+                      <span className="font-bold text-amber-400 uppercase tracking-wider truncate">
                         {p.category}
                       </span>
-                      {p.isDigital ? (
-                        <span className="text-[8px] font-black text-cyan-300 uppercase bg-cyan-500/10 px-2 py-0.5 rounded-md flex items-center gap-1">
-                          <Download size={9} /> Instant Download
-                        </span>
-                      ) : (
-                        <span className="text-[8px] font-bold text-slate-400 uppercase">
-                          {p.condition || 'New'}
-                        </span>
-                      )}
+                      <span className="text-slate-400 shrink-0 font-medium">
+                        {p.isDigital ? (p.downloadFormat || 'Digital') : (p.condition || 'New')}
+                      </span>
                     </div>
 
-                    <h3 className="text-sm font-black text-white line-clamp-1 group-hover:text-amber-400 transition-colors">
+                    <h3 className="text-xs sm:text-[13px] font-black text-white line-clamp-1 group-hover:text-amber-400 transition-colors leading-snug">
                       {p.title}
                     </h3>
                     
-                    <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                    <p className="text-[11px] text-slate-400 line-clamp-1 leading-snug">
                       {p.description}
                     </p>
                   </div>
 
-                  {/* 1-Click Card Unlock / Download Trigger on Card */}
-                  <div className="pt-2" onClick={(e) => e.stopPropagation()}>
+                  {/* Compact Unlock / Download Trigger */}
+                  <div onClick={(e) => e.stopPropagation()}>
                     {p.isDigital ? (
                       <button
                         onClick={(e) => handleTriggerDownload(p, e)}
-                        className={`w-full py-2 px-3 rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md ${
+                        className={`w-full min-h-[34px] py-1.5 px-2 rounded-xl font-black text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 transition-all cursor-pointer ${
                           isUnlocked
                             ? 'bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-black border border-cyan-500/40'
                             : 'bg-amber-400 hover:bg-amber-300 text-black'
                         }`}
                       >
-                        <Download size={13} />
-                        <span>{isUnlocked ? 'Download File 📥' : `Unlock Card (${(p.coinPrice || (p.price > 0 ? Math.round(p.price * 100) : 100)).toLocaleString()} Coins)`}</span>
+                        <Download size={11} />
+                        <span className="truncate">{isUnlocked ? 'Download' : `Unlock · ${coinCost}`}</span>
                       </button>
                     ) : (
                       <button
                         onClick={(e) => isUnlocked ? navigate(`/market/${p.id}`) : handleBuyWithCoins(p, e)}
-                        className={`w-full py-2 px-3 rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md ${
+                        className={`w-full min-h-[34px] py-1.5 px-2 rounded-xl font-black text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 transition-all cursor-pointer ${
                           isUnlocked
                             ? 'bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/40'
-                            : 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-black shadow-amber-500/20'
+                            : 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-black'
                         }`}
                       >
-                        {isUnlocked ? <CheckCircle2 size={13} /> : <Coins size={13} />}
-                        <span>{isUnlocked ? 'Card Unlocked ✓ (View Details)' : `Unlock Card (${(p.coinPrice || (p.price > 0 ? Math.round(p.price * 100) : 100)).toLocaleString()} Coins)`}</span>
+                        {isUnlocked ? <CheckCircle2 size={11} /> : <Coins size={11} />}
+                        <span className="truncate">{isUnlocked ? 'View Item' : `Unlock · ${coinCost}`}</span>
                       </button>
                     )}
                   </div>
 
-                  {/* Direct Contact Actions */}
-                  <div className="pt-3 border-t border-white/5 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <div className="w-6 h-6 rounded-lg bg-white/5 flex items-center justify-center text-amber-400 shrink-0">
-                        <UserIcon size={12} />
-                      </div>
-                      <span className="text-[10px] font-bold text-slate-400 truncate">
-                        {p.sellerName.split(' ')[0]}
-                      </span>
-                    </div>
+                  {/* Compact Footer Row */}
+                  <div className="pt-1.5 border-t border-white/5 flex items-center justify-between gap-1 text-[10px]">
+                    <span className="font-semibold text-slate-400 truncate">
+                      {p.sellerName.split(' ')[0]}
+                    </span>
 
                     <div className="flex items-center gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
                       {waUrl && !p.isDigital && (
@@ -1960,15 +1934,14 @@ export default function MarketView({
                           href={waUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-black text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer"
+                          className="px-1.5 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-black font-bold flex items-center gap-0.5 transition-all cursor-pointer"
                           title="Message on WhatsApp"
                         >
-                          <Phone size={11} />
-                          <span>WhatsApp</span>
+                          <Phone size={10} />
+                          <span className="hidden sm:inline">Chat</span>
                         </a>
                       )}
-
-                      <StarRating rating={p.rating || 5} />
+                      <span className="text-amber-400 font-bold">★ {p.rating || 5}</span>
                     </div>
                   </div>
                 </div>
@@ -1977,17 +1950,15 @@ export default function MarketView({
           })}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-28 px-6 glass-panel rounded-[3rem] border-white/10 bg-slate-950/40 text-center">
-          <div className="w-20 h-20 bg-amber-400/10 rounded-[2rem] flex items-center justify-center text-amber-400 mb-6 shadow-2xl">
-             <ShoppingBag size={40} />
-          </div>
+        <div className="flex flex-col items-center justify-center py-20 px-6 text-center border-t border-white/10">
+          <ShoppingBag size={40} className="text-amber-400 mb-5 opacity-80" />
           <h3 className="text-xl font-black text-white mb-2 uppercase italic">No Listings Found</h3>
           <p className="text-slate-400 max-w-sm mx-auto text-xs font-medium leading-relaxed mb-6">
             {searchQuery ? `No listings match "${searchQuery}" in Suq Al-Mubaraki.` : "The marketplace is quiet. Be the first to list a spiritual essential or downloadable digital resource!"}
           </p>
           <button 
             onClick={() => setShowCreateModal(true)}
-            className="px-6 py-3.5 bg-amber-400 text-black rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all shadow-xl shadow-amber-400/20 cursor-pointer"
+            className="px-6 py-3.5 bg-amber-400 text-black rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all cursor-pointer"
           >
             Create First Listing
           </button>

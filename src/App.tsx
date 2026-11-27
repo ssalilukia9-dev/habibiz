@@ -233,6 +233,40 @@ export default function App() {
 
   const trialExpired = trialState.isTrialExpired && !isPremium;
   const isRamadanActive = ramadanStatus.isRamadanActive;
+  const lifecycleMsg = useMemo(
+    () => trialService.getLifecycleMessage(currentUser),
+    [trialState, isPremium, subscriptionTier, premiumExpiresAt, currentUser]
+  );
+
+  // Keep showTrial reference valid while using notification delivery instead of floating Home banners
+  void showTrial;
+
+  // Trigger subscription & trial lifecycle alerts as real notifications (Pay Premium, Soon Getting Done, Half Used, Active Pass)
+  useEffect(() => {
+    if (!currentUser) return;
+    if (lifecycleMsg.phase === 'lifetime') return;
+
+    const todayKey = new Date().toDateString();
+    const storageKey = `sanctuary_sub_notice_${lifecycleMsg.phase}_${todayKey}`;
+    if (localStorage.getItem(storageKey)) return;
+
+    const delayMs =
+      lifecycleMsg.phase === 'expired' || lifecycleMsg.phase === 'soon_done'
+        ? 1800
+        : 3200;
+
+    const timer = setTimeout(() => {
+      notificationService.notify(
+        lifecycleMsg.headline,
+        lifecycleMsg.message,
+        'system',
+        '/premium'
+      );
+      localStorage.setItem(storageKey, 'shown');
+    }, delayMs);
+
+    return () => clearTimeout(timer);
+  }, [currentUser, lifecycleMsg.phase, lifecycleMsg.headline, lifecycleMsg.message]);
   const [hasanat, setHasanat] = useState(0);
   const [rank, setRank] = useState('Seeker');
   const [versesRead, setVersesRead] = useState(0);
@@ -1763,7 +1797,7 @@ export default function App() {
       setInitialResId(null);
     }
     
-    navigate(`/${tab}`);
+    navigate(`/${tab}`, extra ? { state: extra } : undefined);
     if (tab !== 'resources') setSelectedSurah(null);
   };
 
@@ -1835,7 +1869,7 @@ export default function App() {
 
   if (!currentUser) {
     return (
-      <div className="fixed inset-0 flex text-slate-200 overflow-y-auto font-sans selection:bg-brand-primary/30 islamic-pattern bg-brand-depth">
+      <div className="min-h-screen w-full flex flex-col text-slate-200 overflow-x-clip font-sans selection:bg-brand-primary/30 islamic-pattern bg-brand-depth">
         <HeadsUpNotification />
         <AuthView onSuccess={(user) => {
           if (user) {
@@ -1862,7 +1896,7 @@ export default function App() {
 
   if (needsOnboarding) {
     return (
-      <div className="fixed inset-0 flex text-slate-200 overflow-y-auto font-sans selection:bg-brand-primary/30 islamic-pattern bg-brand-depth relative">
+      <div className="min-h-screen w-full flex flex-col text-slate-200 overflow-x-clip font-sans selection:bg-brand-primary/30 islamic-pattern bg-brand-depth relative">
         {/* Visible Spiritual Kaaba Dua Ambient Background */}
         <div 
           className="fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat opacity-25 scale-100 transform-gpu z-0"
@@ -1878,7 +1912,7 @@ export default function App() {
   }
 
   return (
-    <div className="fixed inset-0 flex text-slate-200 overflow-hidden font-sans selection:bg-brand-primary/30 islamic-pattern relative">
+    <div className="min-h-screen w-full flex text-slate-200 overflow-x-clip font-sans selection:bg-brand-primary/30 islamic-pattern relative">
       {/* Visible Spiritual Kaaba Dua Ambient Background */}
       <div 
         className="fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat opacity-25 scale-100 transform-gpu z-0"
@@ -1934,217 +1968,14 @@ export default function App() {
     </button>
   </motion.div>
 )}
-
-{currentUser && !isPremium && !trialExpired && showTrial && (
-  <motion.div 
-    layout
-    key="trial-remaining-status-pill"
-    initial={{ opacity: 0, y: -20, scale: 0.95 }}
-    animate={{ opacity: 1, y: 0, scale: 1 }}
-    exit={{ opacity: 0, y: -20, scale: 0.95 }}
-    transition={{ type: "spring", stiffness: 450, damping: 30 }}
-    className="pointer-events-auto bg-brand-sidebar/95 backdrop-blur-xl border border-amber-500/30 px-4 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-amber-500/10 hover:border-amber-400"
-  >
-    <div className="w-5 h-5 bg-amber-500/20 rounded-full flex items-center justify-center text-amber-400 shrink-0">
-      <Sparkles size={11} className="animate-pulse" />
-    </div>
-    <div className="flex items-center gap-2 leading-none">
-      <p className="text-[9px] font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-        <span>3-Day Free Trial</span>
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
-      </p>
-      <div className="w-[1px] h-2.5 bg-amber-500/30 shrink-0" />
-      <p className="text-[9px] font-bold text-slate-300 font-mono shrink-0">
-        {trialState.daysRemaining > 0 ? `${trialState.daysRemaining}d ${trialState.hoursRemaining}h Left` : `${trialState.hoursRemaining}h ${trialState.minutesRemaining}m Left`}
-      </p>
-    </div>
-    <button
-      onClick={() => setShowTrial(false)}
-      className="ml-1 text-slate-400 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
-      title="Dismiss Trial status"
-    >
-      <X size={11} />
-    </button>
-  </motion.div>
-)}
-{currentUser && !isPremium && trialExpired && showTrial && (
-  <motion.div 
-    layout
-    key="free-plan-status-pill"
-    initial={{ opacity: 0, y: -20, scale: 0.95 }}
-    animate={{ opacity: 1, y: 0, scale: 1 }}
-    exit={{ opacity: 0, y: -20, scale: 0.95 }}
-    transition={{ type: "spring", stiffness: 450, damping: 30 }}
-    className="pointer-events-auto bg-brand-sidebar/95 backdrop-blur-xl border border-emerald-500/30 px-4 py-1.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-emerald-500/10 hover:border-emerald-400"
-  >
-    <div className="w-5 h-5 bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-400 shrink-0">
-      <CheckCircle2 size={11} />
-    </div>
-    <div className="flex items-center gap-2 leading-none">
-      <p className="text-[9px] font-black text-emerald-400 uppercase tracking-wider">Free Plan Active</p>
-      <div className="w-[1px] h-2.5 bg-emerald-500/30 shrink-0" />
-      <button
-        onClick={() => setShowPremiumGateway(true)}
-        className="text-[9px] font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
-      >
-        Upgrade to Elite
-      </button>
-    </div>
-    <button
-      onClick={() => setShowTrial(false)}
-      className="ml-1 text-slate-400 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
-      title="Dismiss Free Plan status"
-    >
-      <X size={11} />
-    </button>
-  </motion.div>
-)}
-{isPremium && showTrial && (
-  (() => {
-    const currentTier = (subscriptionTier || localStorage.getItem('sanctuary_premium_tier') || currentUser?.subscriptionTier || 'monthly').toLowerCase();
-    const rawExpires = premiumExpiresAt || (localStorage.getItem('sanctuary_premium_expires_at') ? new Date(localStorage.getItem('sanctuary_premium_expires_at')!) : (currentUser?.premiumExpiresAt ? new Date(currentUser.premiumExpiresAt) : null));
-    const rawActivated = premiumActivatedAt || (currentUser?.premiumActivatedAt ? (currentUser.premiumActivatedAt.toDate ? currentUser.premiumActivatedAt.toDate() : new Date(currentUser.premiumActivatedAt)) : null);
-
-    const isLifetime = currentTier.includes('lifetime') || currentTier.includes('barakah') || currentTier.includes('special');
-    const is365 = currentTier.includes('annual') || currentTier.includes('yearly') || currentTier.includes('365') || currentTier.includes('vip') || (rawExpires && (rawExpires.getTime() - Date.now() > 35 * 86400000));
-
-    let daysRemaining = 365;
-    if (rawExpires) {
-      const diff = rawExpires.getTime() - Date.now();
-      daysRemaining = Math.max(1, Math.ceil(diff / (1000 * 60 * 60 * 24)));
-    } else if (rawActivated) {
-      const elapsed = Date.now() - rawActivated.getTime();
-      const totalMs = is365 ? 365 * 86400000 : (isLifetime ? 36500 * 86400000 : 30 * 86400000);
-      const diff = totalMs - elapsed;
-      daysRemaining = Math.max(1, Math.ceil(diff / (1000 * 60 * 60 * 24)));
-    } else {
-      daysRemaining = is365 ? 365 : (isLifetime ? 36500 : 30);
-    }
-
-    if (isLifetime) {
-      return (
-        <motion.div 
-          layout
-          key="lifetime-vip-active-status-pill"
-          initial={{ opacity: 0, y: -20, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -20, scale: 0.95 }}
-          transition={{ type: "spring", stiffness: 450, damping: 30 }}
-          onClick={() => navigate('/profile')}
-          title="Click to view Master VIP Status in Profile"
-          className="pointer-events-auto cursor-pointer group bg-gradient-to-r from-amber-950/95 via-amber-900/90 to-amber-950/95 hover:from-amber-900 hover:to-amber-950 text-white px-4 py-1.5 rounded-full shadow-2xl border border-amber-300/60 backdrop-blur-xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-amber-400/20 hover:border-amber-200"
-        >
-          <div className="w-5 h-5 bg-gradient-to-br from-amber-300 to-yellow-500 rounded-full flex items-center justify-center text-brand-depth shrink-0 shadow-md group-hover:rotate-12 transition-transform">
-            <Crown size={11} className="animate-pulse fill-brand-depth text-brand-depth font-black" />
-          </div>
-          <div className="flex items-center gap-2 leading-none">
-            <p className="text-[9px] font-black text-amber-200 uppercase tracking-wider flex items-center gap-1.5">
-              <span>Master VIP Active</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping" />
-            </p>
-            <div className="w-[1px] h-2.5 bg-amber-400/40 shrink-0" />
-            <p className="text-[9px] font-bold text-amber-100 font-mono shrink-0">
-              Permanent Access (365+ Days)
-            </p>
-          </div>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowTrial(false);
-            }}
-            className="ml-1 text-amber-300/70 hover:text-white p-0.5 rounded-full hover:bg-amber-400/20 transition-colors"
-            title="Dismiss VIP status"
-          >
-            <X size={11} />
-          </button>
-        </motion.div>
-      );
-    }
-
-    if (is365) {
-      return (
-        <motion.div 
-          layout
-          key="vip-365-active-status-pill"
-          initial={{ opacity: 0, y: -20, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -20, scale: 0.95 }}
-          transition={{ type: "spring", stiffness: 450, damping: 30 }}
-          onClick={() => navigate('/profile')}
-          title="Click to view 365-Day VIP Countdown in Profile"
-          className="pointer-events-auto cursor-pointer group bg-gradient-to-r from-amber-950/95 via-[#1b1202]/95 to-amber-950/95 hover:from-amber-900/95 hover:to-amber-950/95 text-white px-4 py-1.5 rounded-full shadow-2xl border border-amber-400/50 backdrop-blur-xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-amber-500/20 hover:border-amber-300"
-        >
-          <div className="w-5 h-5 bg-gradient-to-br from-amber-400 to-amber-600 rounded-full flex items-center justify-center text-brand-depth shrink-0 shadow-md group-hover:rotate-12 transition-transform">
-            <Crown size={11} className="animate-pulse fill-brand-depth text-brand-depth font-black" />
-          </div>
-          <div className="flex items-center gap-2 leading-none">
-            <p className="text-[9px] font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-              <span>365-Day VIP Active</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
-            </p>
-            <div className="w-[1px] h-2.5 bg-amber-400/40 shrink-0" />
-            <p className="text-[9px] font-bold text-amber-200 font-mono shrink-0">
-              {daysRemaining > 1 ? `${Math.min(365, daysRemaining)}d Remaining (out of 365)` : `<1d Left (365-Day Pass)`}
-            </p>
-          </div>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowTrial(false);
-            }}
-            className="ml-1 text-amber-400/70 hover:text-white p-0.5 rounded-full hover:bg-amber-400/20 transition-colors"
-            title="Dismiss VIP status"
-          >
-            <X size={11} />
-          </button>
-        </motion.div>
-      );
-    }
-
-    return (
-      <motion.div 
-        layout
-        key="premium-30-active-status-pill"
-        initial={{ opacity: 0, y: -20, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -20, scale: 0.95 }}
-        transition={{ type: "spring", stiffness: 450, damping: 30 }}
-        onClick={() => navigate('/profile')}
-        title="Click to view 30-Day Premium Status in Profile"
-        className="pointer-events-auto cursor-pointer group bg-gradient-to-r from-emerald-950/90 via-[#031c12]/95 to-emerald-950/90 hover:from-emerald-900/90 hover:to-emerald-950/90 text-white px-4 py-1.5 rounded-full shadow-2xl border border-emerald-500/40 backdrop-blur-xl flex items-center gap-2.5 transition-all duration-300 hover:scale-[1.02] shadow-emerald-500/10 hover:border-emerald-400"
-      >
-        <div className="w-5 h-5 bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-400 shrink-0 group-hover:rotate-12 transition-transform">
-          <Crown size={11} className="animate-pulse" />
-        </div>
-        <div className="flex items-center gap-2 leading-none">
-          <p className="text-[9px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-            <span>30-Day Premium Active</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-          </p>
-          <div className="w-[1px] h-2.5 bg-emerald-500/30 shrink-0" />
-          <p className="text-[9px] font-bold text-emerald-300 font-mono shrink-0">
-            {daysRemaining > 1 ? `${Math.min(30, daysRemaining)}d Left (out of 30)` : `<1d Left`}
-          </p>
-        </div>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowTrial(false);
-          }}
-          className="ml-1 text-slate-400 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
-          title="Dismiss Premium status"
-        >
-          <X size={11} />
-        </button>
-      </motion.div>
-    );
-  })()
-)}
 </AnimatePresence>
 </div>
 
       {showPremiumGateway && (
-        <PremiumGateway onActivate={async () => {
+        <PremiumGateway
+          currentUser={currentUser}
+          onClose={() => setShowPremiumGateway(false)}
+          onActivate={async () => {
           const now = new Date();
           const expiry = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
           if (currentUser) {
@@ -2401,10 +2232,10 @@ export default function App() {
       </aside>
 
       {/* Desktop Fixed Sidebar Spacer (Guarantees layout offset without shifting) */}
-      <div className="hidden md:block w-16 shrink-0 h-full select-none pointer-events-none" aria-hidden="true" />
+      <div className="hidden md:block w-16 shrink-0 select-none pointer-events-none" aria-hidden="true" />
 
       {/* Main Content Area */}
-      <main className="flex-1 relative flex flex-col z-10 min-w-0 h-full overflow-hidden">
+      <main className="flex-1 relative flex flex-col z-10 min-w-0 w-full">
         {/* Floating Point Popups */}
         <div className="fixed top-24 right-8 z-[100] flex flex-col gap-2 pointer-events-none">
           <AnimatePresence>
@@ -2475,7 +2306,7 @@ export default function App() {
         </header>
 
         {/* Desktop Header */}
-        <header className="hidden md:flex h-20 items-center justify-between px-6 md:px-10 border-b border-brand-border bg-brand-depth/80 backdrop-blur-md">
+        <header className="hidden md:flex sticky top-0 z-30 shrink-0 h-20 items-center justify-between px-6 md:px-10 border-b border-brand-border bg-brand-depth/85 backdrop-blur-md">
           <div className="flex items-center gap-6 flex-1">
              <div className="lg:hidden p-2 text-brand-primary" onClick={() => setIsSidebarOpen(true)}>
                <Menu size={24} />
@@ -2540,7 +2371,7 @@ export default function App() {
         </header>
 
       {/* Content Scroll Area */}
-        <div className="flex-1 overflow-y-auto scrollbar-hide pt-16 md:pt-0 pb-36 md:pb-12">
+        <div className="flex-1 min-w-0 pt-16 md:pt-0 pb-36 md:pb-12">
           <div className="max-w-6xl mx-auto px-3 py-3 sm:px-6 sm:py-6 md:p-10">
             {currentUser && (
               <AnimatePresence mode="wait">
@@ -2715,6 +2546,7 @@ export default function App() {
                           setLanguage={setLanguage} 
                           isHabibiKing={currentUser && topUserId === currentUser.uid}
                           currentUser={currentUser}
+                          onShowPremium={() => setShowPremiumGateway(true)}
                         />
                       </div>
                     } />
@@ -3178,7 +3010,7 @@ export default function App() {
       </main>
 
       {/* Right Rail: Quick Actions - Desktop */}
-      <aside className="hidden xl:flex w-20 bg-brand-sidebar border-l border-brand-border flex-col items-center py-8 gap-8 z-30">
+      <aside className="hidden xl:flex sticky top-0 h-screen shrink-0 w-20 bg-brand-sidebar border-l border-brand-border flex-col items-center py-8 gap-8 z-30">
         {[
           { icon: LayoutGrid, color: 'text-brand-primary', bg: 'bg-brand-primary/10', title: 'Dashboard', action: () => navigate('/home') },
           { icon: SettingsIcon, color: 'text-slate-400', bg: 'bg-white/5', title: 'Atmosphere Studio', action: () => navigate('/settings/theme') }

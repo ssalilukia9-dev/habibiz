@@ -6,39 +6,25 @@ import {
   Sun, 
   Sunset, 
   Moon, 
-  Calendar,
-  MessageCircle,
   Quote,
   Bell,
   ArrowRight,
-  Zap,
   BookOpen,
   Sparkles,
   CloudSun,
-  Compass,
   MapPin,
   Flame,
   Heart,
-  Target,
-  Crown,
   Star,
-  CheckCircle2,
   Check,
-  Award,
   Activity,
   RotateCcw,
   Plus,
-  HeartHandshake,
   Volume2,
   Pause,
   Play,
-  Baby,
-  Layers,
-  Globe,
   Share2,
-  Music2,
   ZoomIn,
-  Landmark,
   ChevronLeft,
   ChevronRight,
   VolumeX,
@@ -48,24 +34,20 @@ import {
 import { IslamicWisdomService, IslamicTeachingItem } from '../services/islamicWisdomService.ts';
 import { ALL_NAMES_OF_ALLAH, NameOfAllah } from '../data/namesOfAllahData.ts';
 import { getDailyHadith } from '../data/hadiths.ts';
-import { DAILY_ISLAMIC_QUOTES, getDailyQuoteForDate, DailyQuoteItem } from '../data/dailyQuotesData.ts';
-import { getDailyAyahForDate } from '../data/dailyAyahsData.ts';
+import { getDailyQuoteForDate, DailyQuoteItem } from '../data/dailyQuotesData.ts';
 import { dailyWisdomService, WisdomMode, DailyWisdomSummary } from '../services/dailyWisdomService.ts';
 import { shareService } from '../services/shareService.ts';
 import { getPrayerTimes, formatTime, PrayerTimeData } from '../services/prayerService.ts';
-import { VoiceService, VoicePlaybackState } from '../services/voiceService.ts';
-import { YoutubeNamesService, YoutubeNamesState } from '../services/youtubeNamesService.ts';
 import RamadanHub from './RamadanHub.tsx';
 import RamadanCountdownWidget from './RamadanCountdownWidget.tsx';
 import WhiteDaysWidget from './WhiteDaysWidget.tsx';
 import { getRamadanStatus } from '../services/islamicScheduleService.ts';
-import salamSoulBg from '../assets/images/salam_soul_bg_1783445291609.jpg';
 import { 
   fetchDailyBanner, 
   getSynchronousDailyBannerFallback, 
   DailyBannerData 
 } from '../services/dailyBannerService.ts';
-import { MediaLightboxModal, LightboxMediaItem } from './MediaLightboxModal.tsx';
+import { MediaLightboxModal } from './MediaLightboxModal.tsx';
 import MindEasingHopeBeacon from './MindEasingHopeBeacon.tsx';
 import QuickSanctuaryExplorer from './QuickSanctuaryExplorer.tsx';
 
@@ -134,9 +116,6 @@ export default function HomeView({
   const [location, setLocation] = useState<{lat: number, lng: number} | null>(null);
   const [prayerData, setPrayerData] = useState<PrayerTimeData | null>(null);
   const [lastRead, setLastRead] = useState<any>(null);
-  const [voicePlayback, setVoicePlayback] = useState<VoicePlaybackState>(VoiceService.getState());
-  const [ytState, setYtState] = useState<YoutubeNamesState>(YoutubeNamesService.getState());
-  const [copiedAyah, setCopiedAyah] = useState(false);
 
   // 🖼️ Media Lightbox Modal State
   const [isBannerLightboxOpen, setIsBannerLightboxOpen] = useState(false);
@@ -264,15 +243,6 @@ export default function HomeView({
     }
   }, [currentUser?.uid]);
 
-  useEffect(() => {
-    const unsubVoice = VoiceService.subscribe(setVoicePlayback);
-    const unsubYt = YoutubeNamesService.subscribe(setYtState);
-    return () => {
-      unsubVoice();
-      unsubYt();
-    };
-  }, []);
-
   // Force Ramadan Mode State & Listener
   const [forceRamadan, setForceRamadan] = useState(() => {
     return localStorage.getItem('force-ramadan-mode') === 'true';
@@ -381,11 +351,6 @@ export default function HomeView({
     } else if (addHasanat) {
       addHasanat(1);
     }
-  };
-
-  const resetDhikr = () => {
-    setDhikrCount(0);
-    localStorage.setItem(`daily_vigor_dhikr_${todayKey}`, '0');
   };
 
   const completedPrayersCount = Object.values(prayersCompleted).filter(Boolean).length;
@@ -614,7 +579,7 @@ export default function HomeView({
   };
 
   // Daily AI Banner Image & Spiritual Atmosphere State
-  const [bannerVariation, setBannerVariation] = useState<number>(() => {
+  const [bannerVariation] = useState<number>(() => {
     const saved = localStorage.getItem('sanctuary_banner_variation');
     return saved ? parseInt(saved, 10) : 0;
   });
@@ -622,8 +587,6 @@ export default function HomeView({
   const [dailyBanner, setDailyBanner] = useState<DailyBannerData>(() => {
     return getSynchronousDailyBannerFallback(dailyAttribute, currentTime, bannerVariation);
   });
-
-  const [isBannerImageLoaded, setIsBannerImageLoaded] = useState<boolean>(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -636,14 +599,6 @@ export default function HomeView({
       isMounted = false;
     };
   }, [dailyAttribute.id, currentTime.toDateString(), bannerVariation]);
-
-  const handleCycleBannerTheme = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const nextVar = (bannerVariation + 1) % 3;
-    setBannerVariation(nextVar);
-    setIsBannerImageLoaded(false);
-    localStorage.setItem('sanctuary_banner_variation', String(nextVar));
-  };
 
   const handlePlayQuoteVoice = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -725,76 +680,7 @@ export default function HomeView({
     { name: 'Asr', time: formatTime(prayerData.asr), icon: CloudSun, active: prayerData.currentPrayer === 'Asr' },
     { name: 'Maghrib', time: formatTime(prayerData.maghrib), icon: Sunset, active: prayerData.currentPrayer === 'Maghrib' },
     { name: 'Isha', time: formatTime(prayerData.isha), icon: Moon, active: prayerData.currentPrayer === 'Isha' },
-  ] : [];
-
-  const DAILY_VERSES = [
-    {
-      type: 'quran',
-      arabic: "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
-      translation: "For indeed, with hardship [will be] ease.",
-      reference: "Surah Al-Inshirah [94:6]",
-      link: { tab: 'quran', extra: { surahNumber: 94 } }
-    },
-    {
-      type: 'quran',
-      arabic: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
-      translation: "Our Lord, give us in this world that which is good and in the Hereafter that which is good and protect us from the punishment of the Fire.",
-      reference: "Surah Al-Baqarah [2:201]",
-      link: { tab: 'quran', extra: { surahNumber: 2 } }
-    },
-    {
-      type: 'quran',
-      arabic: "اللَّهُ نُورُ السَّمَاوَاتِ وَالْأَرْضِ",
-      translation: "Allah is the Light of the heavens and the earth.",
-      reference: "Surah An-Nur [24:35]",
-      link: { tab: 'quran', extra: { surahNumber: 2 } }
-    },
-    {
-      type: 'quran',
-      arabic: "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
-      translation: "Unquestionably, by the remembrance of Allah hearts are assured.",
-      reference: "Surah Ar-Ra'd [13:28]",
-      link: { tab: 'resources', extra: { resId: 'adhkar' } }
-    }
   ];
-
-  const getDailyRevelation = () => {
-    const day = new Date().getUTCDate();
-    const useHadith = day % 2 === 0;
-
-    if (useHadith) {
-      return {
-        type: 'hadith',
-        arabic: dailyHadith.arabic,
-        translation: dailyHadith.english,
-        reference: `${dailyHadith.narrator} • ${dailyHadith.collection}`,
-        link: { tab: 'resources', extra: { resId: 'hadith' } }
-      };
-    }
-
-    const verseIndex = (day % (DAILY_VERSES.length * 2)) % DAILY_VERSES.length;
-    return DAILY_VERSES[verseIndex];
-  };
-
-  const dailyRevelation = getDailyRevelation();
-
-  const handleCopyAyah = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    navigator.clipboard.writeText(`${dailyRevelation.arabic}\n"${dailyRevelation.translation}"\n- ${dailyRevelation.reference}`);
-    setCopiedAyah(true);
-    setTimeout(() => setCopiedAyah(false), 2000);
-  };
-
-  const isPlayingDailyAttribute = ytState.isPlaying && ytState.activeNameId === dailyAttribute.id;
-
-  const handlePlayDailyAttributeAudio = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (isPlayingDailyAttribute) {
-      YoutubeNamesService.pause();
-    } else {
-      YoutubeNamesService.play(dailyAttribute.id);
-    }
-  };
 
   return (
     <div className="relative space-y-8 md:space-y-10 pb-24 max-w-7xl mx-auto">
@@ -885,343 +771,233 @@ export default function HomeView({
         ) : null}
       </AnimatePresence>
 
-      {/* 1. OFFICIAL SANCTUARY PARTNER RIBBON (Begins the Home Page top as shown in image) */}
-      <motion.div 
+      {/* 1. OPEN SANCTUARY PARTNER RIBBON */}
+      <div
         id="tour-official-ribbon"
-        initial={{ opacity: 0, y: -16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        whileHover={{ scale: 1.006 }}
-        className="relative overflow-hidden glass-panel border-white/5 p-3.5 sm:p-4 rounded-[2rem] flex flex-col sm:flex-row items-center justify-between bg-gradient-to-r from-amber-500/15 via-[#061828]/85 to-emerald-500/15 gap-3 shadow-xl border border-amber-400/25 group"
+        className="py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3"
       >
-        {/* Background Image with Gold Geometric Illumination */}
-        <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
-          <img 
-            src="https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&q=80&w=1200" 
-            alt="Sanctuary banner"
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            className="w-full h-full object-cover object-center opacity-20 filter contrast-125 brightness-90 group-hover:scale-105 transition-all duration-700"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = 'none';
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/65 to-black/85 pointer-events-none" />
-        </div>
-
-        {/* Shimmering Border Light Sweep */}
-        <motion.div 
-          animate={{ x: ['-100%', '200%'] }}
-          transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
-          className="absolute top-0 left-0 h-[2px] w-1/3 bg-gradient-to-r from-transparent via-amber-300 to-transparent pointer-events-none opacity-60 z-10"
-        />
-
-        <div className="relative z-10 flex items-center gap-3.5 w-full sm:w-auto">
-          <motion.div 
-            whileHover={{ rotate: [0, -10, 10, 0], scale: 1.1 }}
-            className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black shadow-md shadow-amber-500/20 shrink-0 text-sm cursor-pointer"
-          >
-            🌴
-          </motion.div>
-          <div>
-            <div className="flex items-center gap-2">
-              <p className="text-[9px] font-black text-amber-400 uppercase tracking-[0.3em]">Sanctuary Foundation</p>
-              <span className="text-[9px] px-2 py-0.5 rounded-md bg-amber-400/15 text-amber-300 font-bold border border-amber-400/30 animate-pulse">ALOHA GROUP</span>
-            </div>
-            <h4 className="text-xs font-black text-white uppercase tracking-tight italic">Aloha Sanctuary &bull; Premium Spiritual Excellence</h4>
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-8 h-8 rounded-full bg-amber-400/15 text-amber-300 flex items-center justify-center shrink-0">
+            <Sparkles size={15} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold text-amber-300 uppercase tracking-[0.22em]">
+              Sanctuary Foundation · Aloha Group
+            </p>
+            <h4 className="text-xs font-semibold text-white truncate">
+              Aloha Sanctuary · Spiritual Excellence
+            </h4>
           </div>
         </div>
-        
-        <div className="relative z-10 flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-          {/* Responsive Network & Data Speed Indicator */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 border border-white/10 text-[10px] font-bold text-slate-300 backdrop-blur-md">
-            <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-            <span>{isOnline ? (connectionType === '4g' || connectionType === 'fast' ? '⚡ Ultra-Fast Sync' : '📶 Cloud Sync Active') : '💾 Fast Offline Cache'}</span>
-          </div>
 
-          <motion.button 
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.96 }}
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
+            <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+            <span>{isOnline ? (connectionType === '4g' || connectionType === 'fast' ? 'Fast Sync' : 'Cloud Sync Active') : 'Offline Cache'}</span>
+          </span>
+
+          <button
+            type="button"
             onClick={() => onNavigate('market')}
-            className="min-h-[38px] px-4 sm:px-5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-black uppercase rounded-xl transition-all tracking-widest cursor-pointer shadow-md shadow-amber-500/10"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            Suq Al-Mubaraki
-          </motion.button>
+            <span>Suq Al-Mubaraki</span>
+            <ArrowRight size={13} />
+          </button>
         </div>
-      </motion.div>
+      </div>
       
-      {/* 2. DYNAMIC DAILY HERO BANNER (Ayah of the Day Hero Banner, Card 2 as in image) */}
-      <motion.div 
+      {/* 2. OPEN EDITORIAL DAILY HADITH / WISDOM SECTION (No outer container box, compact action bar) */}
+      <motion.section
         id="tour-salam-soul"
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-        whileHover={{ scale: 1.003 }}
-        className={`relative overflow-hidden rounded-3xl sm:rounded-[2.5rem] border ${dailyBanner.borderClass} p-4 sm:p-7 md:p-9 min-h-[230px] md:min-h-[260px] flex flex-col justify-between shadow-2xl transition-all duration-700 group`}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        className="relative py-3 sm:py-4 px-1 border-b border-white/10 space-y-3"
       >
-        {/* Dynamic High-Quality Background Image with Blur-Up & Fallback */}
-        <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
-          <img 
-            src={dailyBanner.imageUrl || dailyBanner.fallbackImageUrl}
-            alt={dailyQuote.theme}
-            referrerPolicy="no-referrer"
-            onLoad={() => setIsBannerImageLoaded(true)}
-            onError={(e) => {
-              // Fallback to local high-res asset on network failure
-              (e.currentTarget as HTMLImageElement).src = dailyBanner.fallbackImageUrl;
-              setIsBannerImageLoaded(true);
-            }}
-            className={`w-full h-full object-cover object-center transition-all duration-1000 transform scale-105 group-hover:scale-100 ${
-              isBannerImageLoaded ? 'opacity-35 blur-0' : 'opacity-20 blur-sm'
+        {/* Minimal Unboxed Header Strip */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 text-xs text-slate-300">
+            {wisdomMode === 'ayah' && <BookOpen size={14} className="text-emerald-400" />}
+            {wisdomMode === 'hadith' && <Sparkles size={14} className="text-amber-400" />}
+            {wisdomMode === 'quote' && <Quote size={14} className="text-sky-400" />}
+            <span className="font-bold uppercase tracking-wider text-brand-primary">
+              {wisdomMode === 'ayah' ? 'Ayah of the Day' : wisdomMode === 'hadith' ? 'Hadith of the Day' : 'Quote of the Day'}
+            </span>
+            <span aria-hidden="true" className="text-slate-600">·</span>
+            <span className="text-slate-400 font-medium">{currentWisdom.author}</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleNextWisdomMode}
+              className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+              title="Switch between Ayah, Hadith, and Quote"
+            >
+              <RotateCcw size={12} className="text-brand-primary" />
+              <span>Switch</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowHeartAtEase(true)}
+              className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-emerald-300 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+              title="Open 15-Second Heart at Ease Spotlight"
+            >
+              <Sparkles size={12} />
+              <span>Calm</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleWisdomNotif}
+              className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                isWisdomNotifEnabled
+                  ? 'bg-brand-primary/20 text-brand-primary'
+                  : 'bg-white/[0.04] hover:bg-white/10 text-slate-400 hover:text-white'
+              }`}
+              title={isWisdomNotifEnabled ? 'Daily Alerts ON' : 'Enable Daily Alerts'}
+              aria-label={isWisdomNotifEnabled ? 'Daily Alerts ON' : 'Enable Daily Alerts'}
+            >
+              <Bell size={13} />
+            </button>
+          </div>
+        </div>
+
+        {/* Toast Notification Alert Feedback */}
+        <AnimatePresence>
+          {wisdomNotifToast && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs font-medium flex items-center gap-2"
+            >
+              <Bell size={13} className="text-amber-400 shrink-0" />
+              <span>{wisdomNotifToast}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Open Typography Content (No Inner Boxes or Containers) */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+          <div className="md:col-span-8 space-y-1.5">
+            <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-white tracking-tight leading-snug">
+              "{currentWisdom.mainText}"
+            </h1>
+            <p className="text-xs text-slate-400 font-medium">
+              <span>{currentWisdom.source}</span>
+              <span aria-hidden="true" className="mx-1.5 text-slate-600">·</span>
+              <span className="text-amber-200/80 italic">{currentWisdom.reflection}</span>
+            </p>
+          </div>
+
+          <div className="md:col-span-4 md:text-right">
+            <p className="arabic-text text-lg sm:text-xl font-arabic font-bold text-brand-primary leading-relaxed">
+              {currentWisdom.arabic || 'حِكْمَةُ الْيَوْمِ وَنُورُ الْقَلْبِ'}
+            </p>
+          </div>
+        </div>
+
+        {/* Minimized Single-Row Compact Utility Controls */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 relative">
+          <button
+            type="button"
+            onClick={handleToggleLikeWisdom}
+            className={`h-8 px-2.5 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer relative ${
+              isWisdomLiked
+                ? 'bg-rose-500/15 text-rose-300'
+                : 'bg-white/[0.04] hover:bg-white/10 text-slate-300'
             }`}
-          />
+            title={isWisdomLiked ? 'Liked (+2 Hasanat saved)' : 'Like (+2 Hasanat)'}
+          >
+            <Heart
+              size={13}
+              className={isWisdomLiked ? 'fill-rose-400 text-rose-400' : 'text-slate-400'}
+            />
+            <span className="tabular-nums">{wisdomLikesCount}</span>
+            <AnimatePresence>
+              {showHeartPop && (
+                <motion.div
+                  initial={{ opacity: 1, scale: 0.5, y: 0 }}
+                  animate={{ opacity: 0, scale: 1.6, y: -18 }}
+                  exit={{ opacity: 0 }}
+                  className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                >
+                  <Heart size={20} className="fill-rose-400 text-rose-400" />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePlayQuoteVoice}
+            className={`h-8 px-2.5 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+              isPlayingQuoteVoice
+                ? 'bg-amber-400 text-slate-950 font-semibold'
+                : 'bg-white/[0.04] hover:bg-white/10 text-slate-300'
+            }`}
+            title={`Listen to this daily ${wisdomMode}`}
+          >
+            {isPlayingQuoteVoice ? <Pause size={12} className="fill-current" /> : <Play size={12} className="fill-current" />}
+            <span>{isPlayingQuoteVoice ? 'Pause' : 'Audio'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShareQuote}
+            className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Share"
+          >
+            <Share2 size={12} />
+            <span>Share</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyQuote}
+            className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Copy text"
+          >
+            {copiedQuote ? <Check size={12} className="text-emerald-400" /> : <Quote size={12} />}
+            <span>{copiedQuote ? 'Copied' : 'Copy'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleContinue}
+            className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            title={lastRead ? `Resume ${lastRead.title}` : 'Read Quran'}
+          >
+            <BookOpen size={12} />
+            <span>{lastRead ? 'Resume' : 'Quran'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsBannerLightboxOpen(true)}
+            className="h-8 w-8 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            title="Expand Sanctuary Artwork"
+            aria-label="Expand artwork"
+          >
+            <ZoomIn size={13} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              isFriday
+                ? onNavigate('resources', { resId: 'quran', surahNumber: 18 })
+                : onNavigate('resources', { resId: 'adhkar' })
+            }
+            className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            title={isFriday ? 'Read Surah Al-Kahf on Friday' : 'Daily Adhkar & Calm'}
+          >
+            <Moon size={12} />
+            <span>{isFriday ? 'Al-Kahf' : 'Adhkar'}</span>
+          </button>
         </div>
-
-        {/* Atmospheric Glass & AI Light Overlay */}
-        <div className={`absolute inset-0 bg-gradient-to-r ${dailyBanner.glowGradient} z-0 pointer-events-none`} />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#020a12]/95 via-[#04121e]/80 to-transparent z-0 pointer-events-none" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(245,158,11,0.18)_0%,rgba(16,185,129,0.1)_45%,transparent_75%)] z-0 pointer-events-none" />
-        
-        <div className="absolute top-0 right-0 p-8 opacity-[0.07] pointer-events-none scale-125 transform-gpu z-10">
-          <Quote size={160} style={{ color: dailyQuote.accentColor || dailyBanner.accentColor }} />
-        </div>
-
-        <div className="relative z-10 flex flex-col justify-between h-full space-y-4">
-          
-          {/* Top Bar inside Banner: Single Daily Wisdom Header with Daily Rotation Pill + Notification Alert Toggle + Atmosphere */}
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            {/* Daily Wisdom Rotating Badge & Switcher */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-black/60 border border-amber-500/30 backdrop-blur-xl shadow-inner">
-                {wisdomMode === 'ayah' && <BookOpen size={14} className="text-emerald-400" />}
-                {wisdomMode === 'hadith' && <Sparkles size={14} className="text-amber-400" />}
-                {wisdomMode === 'quote' && <Quote size={14} className="text-sky-400" />}
-                <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-                  {wisdomMode === 'ayah' ? 'Ayah of the Day' : wisdomMode === 'hadith' ? 'Hadith of the Day' : 'Quote of the Day'}
-                </span>
-                <span className="text-[9px] font-bold text-amber-300 uppercase tracking-widest px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/30">
-                  Daily Auto-Switch
-                </span>
-              </div>
-
-              {/* Replay 15s Heart at Ease Spotlight Button */}
-              <button
-                onClick={() => setShowHeartAtEase(true)}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
-                title="Open 15-Second Heart at Ease Spotlight"
-              >
-                <Sparkles size={12} className="text-emerald-400" />
-                <span>Heart At Ease (15s)</span>
-              </button>
-
-              {/* Interchange Button to cycle between Ayah, Hadith, Quote */}
-              <button
-                onClick={handleNextWisdomMode}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white border border-white/10 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Switch to next daily wisdom card (Ayah / Hadith / Quote)"
-              >
-                <RotateCcw size={12} className="text-amber-400" />
-                <span className="hidden sm:inline">Interchange</span>
-              </button>
-            </div>
-
-            {/* Right Action Icons: Notification Bell & Theme Atmosphere Switcher */}
-            <div className="flex items-center gap-2">
-              {/* Daily Push Notification Toggle */}
-              <button
-                onClick={handleToggleWisdomNotif}
-                className={`min-h-[36px] px-3 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm cursor-pointer backdrop-blur-md ${
-                  isWisdomNotifEnabled
-                    ? 'bg-amber-400/20 border border-amber-400/40 text-amber-300 hover:bg-amber-400/30'
-                    : 'bg-white/5 border border-white/10 text-slate-300 hover:text-white hover:bg-white/10'
-                }`}
-                title={`Toggle Daily ${wisdomMode.toUpperCase()} Push Notifications`}
-              >
-                <Bell size={13} className={isWisdomNotifEnabled ? 'text-amber-400 animate-bounce' : 'text-slate-400'} />
-                <span>{isWisdomNotifEnabled ? 'Alerts ON' : 'Enable Alerts'}</span>
-              </button>
-
-              {/* Theme Atmosphere Switcher */}
-              <button 
-                onClick={handleCycleBannerTheme}
-                className="min-h-[36px] px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 hover:text-white text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
-                title="Switch Visual Spiritual Atmosphere & Daily Theme"
-              >
-                <RotateCcw size={12} className="text-amber-300" />
-                <span className="hidden sm:inline">Change Atmosphere</span>
-              </button>
-
-              <div className="hidden lg:flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 backdrop-blur-md">
-                <span className="text-emerald-300 font-serif text-xs font-bold font-arabic">
-                  {isFriday ? 'جُمُعَة مُبَارَكَة' : 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Toast Notification Alert Feedback */}
-          <AnimatePresence>
-            {wisdomNotifToast && (
-              <motion.div
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                className="p-2.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold flex items-center gap-2 backdrop-blur-md"
-              >
-                <Bell size={14} className="text-amber-400 shrink-0" />
-                <span>{wisdomNotifToast}</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Main Wisdom Gem Content (Minimized words & punchy clarity) */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            <div className="md:col-span-8 space-y-2">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span 
-                    className="px-2.5 py-0.5 rounded-lg text-black font-black text-[10px] uppercase tracking-wider shadow-sm"
-                    style={{ backgroundColor: currentWisdom.accentColor || '#f59e0b' }}
-                  >
-                    {currentWisdom.author}
-                  </span>
-                  <span className="text-slate-400 text-xs font-semibold">&bull; {currentWisdom.source}</span>
-                </div>
-                
-                {/* Minimized Punchy Main Text */}
-                <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight leading-snug">
-                  "{currentWisdom.mainText}"
-                </h1>
-              </div>
-              
-              <div className="pt-0.5 flex flex-col sm:flex-row items-start sm:items-center gap-2">
-                <p className="text-[11px] font-semibold text-amber-300/90 italic bg-black/40 border border-white/10 px-3 py-1.5 rounded-xl inline-block shadow-sm">
-                  ✨ {currentWisdom.reflection}
-                </p>
-              </div>
-            </div>
-
-            {/* Arabic Calligraphy Pillar */}
-            <div className="md:col-span-4 flex flex-col items-center md:items-end justify-center">
-              <div className="p-4 rounded-2xl bg-black/50 border border-white/15 text-center space-y-1.5 shadow-inner backdrop-blur-md max-w-xs w-full">
-                <p className="arabic-text text-xl sm:text-2xl font-arabic font-bold text-amber-300 drop-shadow-md leading-relaxed">
-                  {currentWisdom.arabic || 'حِكْمَةُ الْيَوْمِ وَنُورُ الْقَلْبِ'}
-                </p>
-                <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">
-                  {currentWisdom.mode === 'ayah' ? 'Sacred Quranic Verse' : currentWisdom.mode === 'hadith' ? 'Prophetic Wisdom' : 'Daily Islamic Wisdom'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Action Buttons with Interactive Like / Heart Button */}
-          <div className="flex flex-wrap items-center gap-3 pt-1 relative">
-            {/* Heart / Like Wisdom Engagement Button with live counter */}
-            <button 
-              onClick={handleToggleLikeWisdom}
-              className={`px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95 cursor-pointer relative overflow-hidden ${
-                isWisdomLiked
-                  ? 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/50 shadow-rose-500/20'
-                  : 'bg-white/10 hover:bg-white/15 text-slate-300 border border-white/15'
-              }`}
-              title={isWisdomLiked ? 'Liked (+2 Hasanat saved)' : 'Like & Save Daily Reflection (+2 Hasanat)'}
-            >
-              <Heart 
-                size={15} 
-                className={`transition-transform duration-300 ${
-                  isWisdomLiked ? 'fill-rose-500 text-rose-500 scale-110' : 'text-slate-400 group-hover:scale-110'
-                }`} 
-              />
-              <span>{isWisdomLiked ? 'Liked' : 'Like'}</span>
-              <span className="px-1.5 py-0.5 rounded-md bg-black/40 text-[10px] font-mono font-bold text-rose-300">
-                {wisdomLikesCount}
-              </span>
-
-              {/* Floating Heart Burst Particle Animation */}
-              <AnimatePresence>
-                {showHeartPop && (
-                  <motion.div 
-                    initial={{ opacity: 1, scale: 0.5, y: 0 }}
-                    animate={{ opacity: 0, scale: 1.8, y: -25 }}
-                    exit={{ opacity: 0 }}
-                    className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                  >
-                    <Heart size={28} className="fill-rose-400 text-rose-400 drop-shadow-md" />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </button>
-
-            <button 
-              onClick={handlePlayQuoteVoice}
-              className={`px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95 cursor-pointer ${
-                isPlayingQuoteVoice
-                  ? 'bg-amber-400 text-black shadow-amber-400/25 animate-pulse'
-                  : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40'
-              }`}
-              title={`Listen to this daily ${wisdomMode}`}
-            >
-              {isPlayingQuoteVoice ? <Pause size={14} className="fill-current" /> : <Play size={14} className="fill-current" />}
-              <span>{isPlayingQuoteVoice ? 'Pause Voice' : 'Listen Audio'}</span>
-            </button>
-
-            <button 
-              onClick={handleShareQuote}
-              className="px-5 py-2.5 bg-brand-primary text-brand-depth font-black rounded-2xl hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-2 text-xs uppercase tracking-wider shadow-lg shadow-brand-primary/20 cursor-pointer"
-              title="Share across WhatsApp, Telegram, X, Facebook, and Email"
-            >
-              <Share2 size={14} />
-              <span>Share {wisdomMode.toUpperCase()}</span>
-            </button>
-
-            <button 
-              onClick={handleCopyQuote}
-              className="px-4 py-2.5 bg-white/10 text-white font-bold rounded-2xl border border-white/15 hover:bg-white/15 hover:border-brand-primary/40 transition-all flex items-center justify-center gap-2 text-xs uppercase tracking-wider backdrop-blur-md cursor-pointer"
-              title="Copy wisdom text to clipboard"
-            >
-              {copiedQuote ? <Check size={14} className="text-emerald-400" /> : <Quote size={14} />}
-              <span>{copiedQuote ? 'Copied!' : 'Copy'}</span>
-            </button>
-
-            <button 
-              onClick={handleContinue}
-              className="px-5 py-2.5 bg-white/10 text-white font-bold rounded-2xl border border-white/15 hover:bg-white/15 hover:border-brand-primary/40 transition-all flex items-center justify-center gap-2 text-xs uppercase tracking-wider backdrop-blur-md cursor-pointer"
-            >
-              <BookOpen size={14} />
-              <span>{lastRead ? `Resume ${lastRead.title}` : 'Read Quran'}</span>
-            </button>
-
-            {/* Expand Visual Artwork Lightbox Button */}
-            <button 
-              onClick={() => setIsBannerLightboxOpen(true)}
-              className="px-4 py-2.5 bg-white/10 text-white font-bold rounded-2xl border border-white/15 hover:bg-white/15 hover:border-brand-primary/40 transition-all flex items-center justify-center gap-2 text-xs uppercase tracking-wider backdrop-blur-md cursor-pointer"
-              title="Expand & view full sanctuary atmosphere artwork"
-            >
-              <ZoomIn size={14} className="text-amber-300" />
-              <span>Expand Visual</span>
-            </button>
-
-            {isFriday ? (
-              <button 
-                onClick={() => onNavigate('resources', { resId: 'quran', surahNumber: 18 })}
-                className="px-5 py-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/35 font-bold rounded-2xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
-                title="Read Surah Al-Kahf on Friday"
-              >
-                <BookOpen size={14} />
-                <span>Surah Al-Kahf (18)</span>
-              </button>
-            ) : (
-              <button 
-                onClick={() => onNavigate('resources', { resId: 'adhkar' })}
-                className="px-5 py-2.5 bg-white/10 text-white font-bold rounded-2xl border border-white/15 hover:bg-white/15 hover:border-brand-primary/40 transition-all text-xs uppercase tracking-wider flex items-center justify-center gap-2 backdrop-blur-md cursor-pointer"
-              >
-                <span>Find Calm</span>
-                <Moon size={14} />
-              </button>
-            )}
-          </div>
-        </div>
-      </motion.div>
+      </motion.section>
 
       {/* 2.1 QUICK SANCTUARY EXPLORER (Breezy light navigation & instant discovery matrix for all features) */}
       <QuickSanctuaryExplorer 
@@ -1230,202 +1006,154 @@ export default function HomeView({
         onShowPremium={onShowPremium}
       />
 
-      {/* 2.2 NOORTALK COMMUNITY REFLECTION & STORIES SHOWCASE */}
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.15 }}
-        className="glass-panel p-5 sm:p-7 rounded-[2.2rem] border border-emerald-500/25 bg-gradient-to-r from-emerald-950/40 via-slate-900/60 to-teal-950/40 relative overflow-hidden backdrop-blur-2xl shadow-xl space-y-4"
-      >
-        <div className="flex items-center justify-between flex-wrap gap-3 relative z-10">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-black shadow-lg shadow-emerald-500/20 text-lg">
-              💬
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest">Global Ummah Stream</span>
-                <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-400/15 text-emerald-300 font-bold border border-emerald-400/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                  Live NoorTalk
-                </span>
-              </div>
-              <h3 className="text-base sm:text-lg font-black text-white tracking-tight">NoorTalk Community Feed</h3>
-            </div>
+      {/* 2.2 NOORTALK COMMUNITY REFLECTION & STORIES SHOWCASE (Open Horizontal Reel) */}
+      <section className="py-4 border-b border-white/10 space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-[0.22em]">
+              Global Ummah Stream
+            </p>
+            <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
+              NoorTalk Community
+            </h3>
           </div>
 
           <button
+            type="button"
             onClick={() => onNavigate('feed')}
-            className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs rounded-xl transition-all shadow-md shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer active:scale-95"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <span>Open NoorTalk</span>
-            <ArrowRight size={14} />
+            <ArrowRight size={13} />
           </button>
         </div>
 
         {/* Quick Social Stories Avatars Bar */}
-        <div className="flex items-center gap-3 overflow-x-auto py-1 no-scrollbar relative z-10">
-          {/* Add story trigger */}
+        <div className="flex items-center gap-4 overflow-x-auto py-1 no-scrollbar">
           <button
+            type="button"
             onClick={() => onNavigate('feed')}
-            className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer"
+            className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer min-w-[56px]"
           >
-            <div className="w-13 h-13 rounded-full bg-emerald-500/15 border-2 border-dashed border-emerald-400/60 flex items-center justify-center text-emerald-300 group-hover:scale-105 group-hover:border-emerald-400 transition-all">
-              <Plus size={20} />
+            <div className="w-12 h-12 rounded-full border border-dashed border-emerald-400/60 bg-emerald-500/10 flex items-center justify-center text-emerald-300 group-hover:bg-emerald-500/20 transition-colors">
+              <Plus size={18} />
             </div>
-            <span className="text-[10px] font-bold text-slate-300 group-hover:text-emerald-300">Share Story</span>
+            <span className="text-[11px] font-medium text-slate-300 group-hover:text-emerald-300">Share</span>
           </button>
 
           {[
-            { name: 'Dr. Tariq Al-Baqir', role: 'Scholar', img: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120', ring: 'border-emerald-400 shadow-emerald-500/30' },
-            { name: 'Ustadh Omar', role: 'Teacher', img: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=120', ring: 'border-amber-400 shadow-amber-500/30' },
-            { name: 'Fatima Zahra', role: 'Hafiz', img: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=120', ring: 'border-teal-400 shadow-teal-500/30' },
-            { name: 'Hafiz Bilal', role: 'Qari', img: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=120', ring: 'border-indigo-400 shadow-indigo-500/30' },
-            { name: 'Maryam Noor', role: 'Seeker', img: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=120', ring: 'border-rose-400 shadow-rose-500/30' }
+            { name: 'Dr. Tariq Al-Baqir', initials: 'TB', gradient: 'from-emerald-500/30 to-teal-600/30 text-emerald-200 ring-emerald-400/50' },
+            { name: 'Ustadh Omar', initials: 'UO', gradient: 'from-amber-500/30 to-orange-600/30 text-amber-200 ring-amber-400/50' },
+            { name: 'Fatima Zahra', initials: 'FZ', gradient: 'from-teal-500/30 to-cyan-600/30 text-teal-200 ring-teal-400/50' },
+            { name: 'Hafiz Bilal', initials: 'HB', gradient: 'from-indigo-500/30 to-sky-600/30 text-indigo-200 ring-indigo-400/50' },
+            { name: 'Maryam Noor', initials: 'MN', gradient: 'from-rose-500/30 to-amber-500/30 text-rose-200 ring-rose-400/50' }
           ].map((story, idx) => (
             <button
+              type="button"
               key={idx}
               onClick={() => onNavigate('feed')}
-              className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer"
+              className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer min-w-[56px]"
             >
-              <div className={`w-13 h-13 rounded-full p-0.5 border-2 ${story.ring} shadow-md group-hover:scale-105 transition-all relative`}>
-                <img src={story.img} alt={story.name} className="w-full h-full rounded-full object-cover" />
-                <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 rounded-full border-2 border-slate-900" />
+              <div className={`w-12 h-12 rounded-full bg-gradient-to-br ${story.gradient} ring-1 flex items-center justify-center font-bold text-sm group-hover:scale-105 transition-transform`}>
+                {story.initials}
               </div>
-              <span className="text-[10px] font-bold text-slate-300 truncate max-w-[68px] group-hover:text-white">{story.name.split(' ')[0]}</span>
+              <span className="text-[11px] font-medium text-slate-300 truncate max-w-[68px] group-hover:text-white">
+                {story.name.split(' ')[0]}
+              </span>
             </button>
           ))}
         </div>
-      </motion.div>
+      </section>
 
-      {/* 3. ARTISTIC PRAYER CONSOLE & SACRED ISLAMIC LUNAR-SOLAR CALENDAR */}
-      <div 
+      {/* 3. OPEN PRAYER CONSOLE & SACRED HIJRI CALENDAR */}
+      <section
         id="tour-prayer-console"
-        className="glass-panel p-6 sm:p-8 md:p-10 rounded-[2.5rem] border border-white/10 bg-gradient-to-b from-[#061828]/95 via-[#03101C]/90 to-[#020A12]/95 relative overflow-hidden backdrop-blur-3xl shadow-2xl space-y-8 group"
+        className="py-5 border-b border-white/10 space-y-6"
       >
-        {/* Background Image of Illuminated Grand Mosque Arches at Twilight */}
-        <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
-          <img 
-            src="https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1600" 
-            alt="Sanctuary console arches"
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            className="w-full h-full object-cover object-center opacity-25 filter contrast-125 brightness-75 group-hover:scale-105 transition-all duration-1000"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = 'none';
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#061828]/90 via-[#03101C]/90 to-[#020A12]/95 pointer-events-none" />
-        </div>
-
-        {/* Ambient Cosmic Background Glow */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-brand-primary/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute -bottom-10 left-10 w-80 h-80 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
-
-        {/* Top Header: Makkah Time + Sacred Dual Hijri/Gregorian Calendar Card + Countdown */}
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          
-          {/* Left Column: Holy Makkah Time & Local Location Coordinates */}
-          <div className="lg:col-span-3 space-y-2 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-[9px] font-black text-slate-300 uppercase tracking-[0.25em]">Live Sanctuary Clock</span>
-            </div>
-            <h2 className="text-4xl sm:text-5xl md:text-6xl font-black text-white font-mono tracking-tighter tabular-nums drop-shadow-md">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-0 lg:divide-x lg:divide-white/10 items-center">
+          {/* Left Column: Sanctuary Time & Coordinates */}
+          <div className="lg:col-span-3 lg:pr-6 space-y-2 text-center lg:text-left">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.22em] block">
+              Sanctuary Clock
+            </span>
+            <h2 className="text-4xl sm:text-5xl font-black text-white font-mono tracking-tight tabular-nums leading-none">
               {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </h2>
-            <div className="flex items-center justify-center lg:justify-start gap-2 text-xs font-semibold text-slate-400">
-              <MapPin size={14} className="text-brand-primary shrink-0" />
-              <span>{location ? `${location.lat.toFixed(2)}°N, ${location.lng.toFixed(2)}°E` : 'Holy Makkah Sanctuary'}</span>
+            <div className="flex items-center justify-center lg:justify-start gap-1.5 text-xs text-slate-400">
+              <MapPin size={13} className="text-brand-primary shrink-0" />
+              <span className="tabular-nums">
+                {location ? `${location.lat.toFixed(2)}°N, ${location.lng.toFixed(2)}°E` : 'Holy Makkah Sanctuary'}
+              </span>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('prayers')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer shadow-sm hover:scale-105 active:scale-95"
-              title="Open full 5 Daily Prayers, Countdown & Athan Schedule"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 hover:text-emerald-200 transition-colors cursor-pointer pt-1"
             >
-              <Clock size={12} className="text-amber-400" />
-              <span>Open Prayer Times & Athan &rarr;</span>
+              <Clock size={13} className="text-amber-400" />
+              <span>Prayer Times &amp; Athan</span>
+              <ArrowRight size={12} />
             </button>
           </div>
 
-          {/* Center Column: Masterpiece Dual Hijri-Gregorian Calendar & Moon Phase Art */}
-          <div className="lg:col-span-5">
-            <div className="p-5 sm:p-6 rounded-[2rem] bg-gradient-to-br from-amber-500/10 via-white/[0.03] to-emerald-500/10 border border-amber-400/30 relative overflow-hidden shadow-inner group">
-              {/* Subtle Arabesque Pattern Texture */}
-              <div className="absolute -right-6 -bottom-6 text-6xl opacity-10 select-none pointer-events-none">
-                {moonPhase.icon}
-              </div>
+          {/* Center Column: Dual Hijri-Gregorian Calendar */}
+          <div className="lg:col-span-5 lg:px-6 space-y-2 text-center lg:text-left">
+            <div className="flex items-center justify-center lg:justify-start gap-2 text-xs text-amber-300 font-semibold flex-wrap">
+              <span>{moonPhase.icon}</span>
+              <span>{hijriEnglishString}</span>
+              {hMonthMeta.sacred && (
+                <span className="text-emerald-300 font-bold">· Sacred Month</span>
+              )}
+            </div>
 
-              <div className="space-y-3 relative z-10">
-                {/* Badge Row */}
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[10px] font-black uppercase tracking-wider">
-                    <span>{moonPhase.icon}</span>
-                    <span>{hijriEnglishString}</span>
-                  </div>
+            <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-baseline justify-center lg:justify-start gap-2 flex-wrap">
+              <span>{hMonthMeta.en}</span>
+              <span className="text-amber-300 font-arabic text-xl sm:text-2xl">{hijriArabicString}</span>
+            </h3>
 
-                  {hMonthMeta.sacred && (
-                    <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-[9px] font-black uppercase tracking-wider border border-emerald-500/30">
-                      Sacred Month
-                    </span>
-                  )}
-                </div>
+            <p className="text-xs text-slate-400">
+              {gregorianDateString} · {weekdayMeta.title}
+            </p>
 
-                {/* Main Dates (English + Arabic Calligraphy) */}
-                <div className="space-y-1">
-                  <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                    <h3 className="text-lg sm:text-xl font-black text-white tracking-tight">
-                      {hMonthMeta.en} • <span className="text-amber-300 font-serif font-arabic text-lg sm:text-xl">{hijriArabicString}</span>
-                    </h3>
-                  </div>
-
-                  <p className="text-xs text-slate-300 font-medium">
-                    {gregorianDateString} &bull; <span className="text-slate-400">{weekdayMeta.title}</span>
-                  </p>
-                </div>
-
-                {/* Lunar Phase & Spiritual Day Details */}
-                <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
-                  <span className="font-semibold text-amber-200/90 flex items-center gap-1.5">
-                    <span>{moonPhase.name}</span>
-                    {isWhiteDays && <span className="text-emerald-400 font-bold">• White Fasting Day</span>}
-                  </span>
-                  <button
-                    onClick={() => onNavigate('resources', { resId: 'calendar' })}
-                    className="text-brand-primary hover:underline font-bold text-[10px] uppercase tracking-wider cursor-pointer"
-                  >
-                    View Full Hijri Calendar &rarr;
-                  </button>
-                </div>
-              </div>
+            <div className="pt-1 flex items-center justify-center lg:justify-between gap-3 text-xs flex-wrap">
+              <span className="text-slate-300 font-medium">
+                {moonPhase.name}
+                {isWhiteDays && <span className="text-emerald-400 font-semibold"> · White Fasting Day</span>}
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('resources', { resId: 'calendar' })}
+                className="text-brand-primary hover:underline font-semibold text-xs cursor-pointer"
+              >
+                Full Hijri Calendar &rarr;
+              </button>
             </div>
           </div>
 
           {/* Right Column: Next Prayer Countdown Ring */}
-          <div className="lg:col-span-4 flex flex-col items-center justify-center">
+          <div className="lg:col-span-4 lg:pl-6 flex items-center justify-center lg:justify-end">
             {prayerData ? (
               (() => {
                 const now = currentTime.getTime();
                 const nextMs = new Date(prayerData.nextTime).getTime();
                 const diffMs = Math.max(0, nextMs - now);
-                
+
                 const hours = Math.floor(diffMs / (1000 * 60 * 60));
                 const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
                 const secs = Math.floor((diffMs % (1000 * 60)) / 1000);
-                
+
                 const totalEstWindow = 5 * 3600 * 1000;
                 const elapsedMs = Math.max(0, totalEstWindow - diffMs);
                 const progressPct = Math.min(100, Math.max(10, (elapsedMs / totalEstWindow) * 100));
 
-                const radius = 54;
+                const radius = 50;
                 const circumference = 2 * Math.PI * radius;
                 const strokeOffset = circumference - (circumference * progressPct) / 100;
 
                 return (
-                  <div className="flex items-center gap-5 w-full justify-center lg:justify-end">
-                    <div className="relative w-32 h-32 flex items-center justify-center shrink-0">
-                      <svg className="w-32 h-32 -rotate-90 transform" viewBox="0 0 140 140">
+                  <div className="flex items-center gap-5">
+                    <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
+                      <svg className="w-28 h-28 -rotate-90 transform" viewBox="0 0 128 128">
                         <defs>
                           <linearGradient id="sanctuaryPrayerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                             <stop offset="0%" stopColor="#10b981" />
@@ -1433,24 +1161,20 @@ export default function HomeView({
                             <stop offset="100%" stopColor="#38bdf8" />
                           </linearGradient>
                         </defs>
-
-                        {/* Track */}
                         <circle
-                          cx="70"
-                          cy="70"
+                          cx="64"
+                          cy="64"
                           r={radius}
                           className="stroke-white/10"
-                          strokeWidth="7"
+                          strokeWidth="6"
                           fill="none"
                         />
-
-                        {/* Progress */}
-                        <motion.circle
-                          cx="70"
-                          cy="70"
+                        <circle
+                          cx="64"
+                          cy="64"
                           r={radius}
                           stroke="url(#sanctuaryPrayerGrad)"
-                          strokeWidth="8"
+                          strokeWidth="7"
                           strokeLinecap="round"
                           fill="none"
                           strokeDasharray={circumference}
@@ -1459,32 +1183,32 @@ export default function HomeView({
                         />
                       </svg>
 
-                      {/* Content Inside Ring */}
                       <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-2">
-                        <p className="text-[8px] font-black text-amber-300 uppercase tracking-[0.2em]">Next Prayer</p>
-                        <h4 className="text-base font-black text-white uppercase tracking-tight">{prayerData.nextPrayer}</h4>
-                        <span className="text-[10px] font-mono font-bold text-slate-300">{formatTime(prayerData.nextTime)}</span>
+                        <span className="text-[9px] font-bold text-amber-300 uppercase tracking-widest">Next</span>
+                        <h4 className="text-sm font-black text-white uppercase tracking-tight">{prayerData.nextPrayer}</h4>
+                        <span className="text-[10px] font-mono text-slate-300 tabular-nums">{formatTime(prayerData.nextTime)}</span>
                       </div>
                     </div>
 
                     <div className="space-y-2 text-left">
-                      <div className="px-3.5 py-1 rounded-xl bg-black/50 border border-white/10 flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                        <span className="text-xs font-mono font-black text-white">
+                      <div>
+                        <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
+                          Remaining Until {prayerData.nextPrayer}
+                        </p>
+                        <p className="text-xl font-mono font-black text-white tabular-nums">
                           {String(hours).padStart(2, '0')}:{String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
-                        </span>
+                        </p>
                       </div>
-                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Remaining Until {prayerData.nextPrayer}</p>
-                      
-                      <button 
+
+                      <button
+                        type="button"
                         onClick={() => {
                           requestNotificationPermission();
                           onNavigate('prayers');
                         }}
-                        className="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 hover:text-white border border-emerald-500/40 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shadow-md shadow-emerald-500/10"
-                        title="Configure Prayer Alerts & Go to Prayers Section"
+                        className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        <Bell size={12} className="text-amber-400 animate-bounce" />
+                        <Bell size={12} className="text-amber-400" />
                         <span>Live Prayer Adhan</span>
                       </button>
                     </div>
@@ -1492,53 +1216,46 @@ export default function HomeView({
                 );
               })()
             ) : (
-              <div className="h-28 flex items-center justify-center">
-                <div className="w-8 h-8 border-3 border-brand-primary/20 border-t-brand-primary rounded-full animate-spin" />
+              <div className="h-24 flex items-center justify-center">
+                <div className="w-7 h-7 border-2 border-brand-primary/20 border-t-brand-primary rounded-full animate-spin" />
               </div>
             )}
           </div>
         </div>
 
-        {/* Integrated 5-Prayer Ribbon Bar */}
-        <div className="pt-4 border-t border-white/10">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {prayerTimes.map((p, idx) => {
-              const Icon = p.icon;
-              return (
-                <div 
-                  key={`home-prayer-ribbon-${p.name}-${idx}`}
-                  onClick={() => onNavigate('prayers')}
-                  className={`p-3.5 rounded-2xl text-center border transition-all relative overflow-hidden flex flex-col items-center justify-between gap-1.5 cursor-pointer active:scale-95 ${
-                    p.active 
-                      ? 'bg-gradient-to-b from-brand-primary/25 to-brand-primary/10 border-brand-primary shadow-lg shadow-brand-primary/20 hover:brightness-110' 
-                      : 'bg-white/[0.02] border-white/5 hover:border-white/20 hover:bg-white/5'
-                  }`}
-                  title={`View ${p.name} prayer details in Prayers section`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span className={`text-[10px] font-black uppercase tracking-wider ${p.active ? 'text-brand-primary' : 'text-slate-400'}`}>
-                      {p.name}
-                    </span>
-                    <Icon size={14} className={p.active ? 'text-brand-primary' : 'text-slate-500'} />
-                  </div>
-                  <p className={`text-base font-black font-mono tracking-tight ${p.active ? 'text-white' : 'text-slate-200'}`}>
-                    {p.time}
-                  </p>
-                  {p.active ? (
-                    <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-brand-primary text-brand-depth">
-                      Current Window
-                    </span>
-                  ) : (
-                    <span className="text-[8px] text-slate-500 font-bold uppercase group-hover:text-emerald-400">
-                      View Prayer
-                    </span>
-                  )}
+        {/* Open 6-Column Prayer Strip (No boxes, underline active indicator) */}
+        <div className="grid grid-cols-3 sm:grid-cols-6 divide-x divide-white/[0.08] border-t border-white/[0.08] pt-4">
+          {prayerTimes.map((p, idx) => {
+            const Icon = p.icon;
+            return (
+              <button
+                type="button"
+                key={`home-prayer-ribbon-${p.name}-${idx}`}
+                onClick={() => onNavigate('prayers')}
+                className={`px-2 py-2.5 text-center transition-colors flex flex-col items-center justify-between gap-1 cursor-pointer hover:bg-white/[0.03] ${
+                  p.active ? 'border-b-2 border-brand-primary' : ''
+                }`}
+                title={`View ${p.name} prayer details`}
+              >
+                <div className="flex items-center gap-1.5">
+                  <Icon size={13} className={p.active ? 'text-brand-primary' : 'text-slate-500'} />
+                  <span className={`text-[11px] font-bold uppercase tracking-wider ${p.active ? 'text-brand-primary' : 'text-slate-400'}`}>
+                    {p.name}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+                <p className={`text-sm sm:text-base font-bold font-mono tabular-nums ${p.active ? 'text-white' : 'text-slate-200'}`}>
+                  {p.time}
+                </p>
+                {p.active && (
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-brand-primary">
+                    Active
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-      </div>
+      </section>
 
       {/* 3. RAMADAN HUB / COUNTDOWN / WHITE DAYS WIDGET LOGIC */}
       {isRamadanActive ? (
@@ -1574,156 +1291,110 @@ export default function HomeView({
         />
       )}
 
-      {/* 5. DEVOTION STREAK FIRE CARD */}
-      <div id="tour-streak-fire" className={`relative overflow-hidden rounded-[2.5rem] p-6 sm:p-7 transition-all duration-500 border group ${
-        streak >= 7
-          ? 'bg-gradient-to-r from-orange-950/80 via-red-950/60 to-amber-950/80 border-orange-500/60 shadow-[0_0_50px_rgba(249,115,22,0.35)]'
-          : 'bg-[#061828]/70 border-white/10'
-      }`}>
-        {/* Background Image of Desert Dunes under Cosmic Night Sky */}
-        <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
-          <img 
-            src="https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&q=80&w=1200" 
-            alt="Streak flame dunes"
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            className="w-full h-full object-cover object-center opacity-25 filter contrast-125 brightness-90 group-hover:scale-105 transition-all duration-700"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = 'none';
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-orange-950/85 via-black/80 to-amber-950/85 pointer-events-none" />
-        </div>
-
-        <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-            <div className={`relative w-16 h-16 rounded-2xl flex items-center justify-center border transition-all shrink-0 ${
-              streak >= 7
-                ? 'bg-gradient-to-br from-orange-500 via-red-500 to-amber-400 border-orange-300 shadow-[0_0_30px_rgba(249,115,22,0.85)]'
-                : 'bg-white/5 border-white/10 text-slate-400'
-            }`}>
-              <Flame 
-                size={32} 
-                className={streak >= 7 ? 'text-white fill-amber-200 animate-pulse' : 'text-slate-400'} 
-              />
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <span className={`text-[10px] font-black uppercase tracking-[0.3em] ${
-                  streak >= 7 ? 'text-amber-300' : 'text-slate-400'
-                }`}>
-                  Spiritual Devotion Streak
-                </span>
-                {streak >= 7 && (
-                  <span className="px-2 py-0.5 rounded-full bg-orange-500/25 text-orange-200 border border-orange-400/40 text-[9px] font-black uppercase">
-                    7+ Days Active 🔥
-                  </span>
-                )}
-              </div>
-              <h4 className="text-xl sm:text-2xl font-black text-white italic tracking-tight">
-                {streak} {streak === 1 ? 'Day' : 'Days'} Istiqamah Streak
-              </h4>
-              <p className="text-xs text-slate-300 font-medium max-w-xl">
-                {streak >= 7
-                  ? `Masha'Allah! You have maintained an unbroken ${streak}-day spiritual streak.`
-                  : `Return daily to nurture your spiritual consistency and ignite your 7-Day Istiqamah Flame.`}
-              </p>
-            </div>
+      {/* 5. DEVOTION STREAK MILESTONE STRIP */}
+      <section
+        id="tour-streak-fire"
+        className="py-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="flex items-center gap-4">
+          <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${
+            streak >= 7
+              ? 'bg-gradient-to-br from-orange-500 to-amber-400 text-slate-950'
+              : 'bg-white/[0.06] text-amber-300'
+          }`}>
+            <Flame size={22} className={streak >= 7 ? 'fill-current' : ''} />
           </div>
 
-          <button
-            onClick={() => {
-              if (updateStreak) updateStreak();
-              if (addHasanat) addHasanat(5);
-            }}
-            className={`px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest transition-all cursor-pointer flex items-center gap-2 active:scale-95 shadow-xl shrink-0 ${
-              streak >= 7
-                ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-red-500 text-brand-depth hover:brightness-110 shadow-orange-500/30 border border-amber-300/40'
-                : 'bg-white/10 hover:bg-white/15 text-white border border-white/10 hover:border-brand-primary/40'
-            }`}
-          >
-            <Flame size={15} className={streak >= 7 ? 'fill-current animate-pulse' : ''} />
-            <span>{streak >= 7 ? 'Stoke The Flame (+5)' : 'Claim Daily Streak (+5)'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 7. DAILY SPIRITUAL VIGOR & DISCIPLINE TRACKERS */}
-      <div id="tour-daily-vigor" className="glass-panel p-6 sm:p-8 md:p-10 rounded-[2.5rem] border border-white/10 bg-gradient-to-br from-[#061828]/95 via-brand-sidebar to-black/70 space-y-8 shadow-2xl relative overflow-hidden group">
-        
-        {/* Background Image of Peaceful Islamic Marble Courtyard */}
-        <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
-          <img 
-            src="https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&q=80&w=1600" 
-            alt="Spiritual courtyard"
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            className="w-full h-full object-cover object-center opacity-15 filter contrast-125 brightness-80 group-hover:scale-105 transition-all duration-1000"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = 'none';
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-br from-[#061828]/95 via-brand-sidebar/90 to-black/85 pointer-events-none" />
-        </div>
-
-        {/* Header & Vitality Summary */}
-        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-white/10">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-black uppercase tracking-[0.3em] text-brand-primary flex items-center gap-1.5">
-                <Sparkles size={14} /> Daily Spiritual Disciplines
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
+                Spiritual Devotion Streak
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-black font-mono">
-                {vigorPercentage}% Completed
-              </span>
+              {streak >= 7 && (
+                <span className="text-[11px] font-semibold text-orange-300">
+                  · 7+ Days Active
+                </span>
+              )}
             </div>
-            <h3 className="text-2xl sm:text-3xl font-black text-white italic tracking-tight">
-              Daily Vigor & Actions
-            </h3>
-            <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-              Track your prayers, prophetic hadith reflection, and Quran recitation.
+            <h4 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+              <span className="tabular-nums">{streak}</span> {streak === 1 ? 'Day' : 'Days'} Istiqamah Streak
+            </h4>
+            <p className="text-xs text-slate-400 max-w-xl">
+              {streak >= 7
+                ? `Masha'Allah, you have maintained an unbroken ${streak}-day spiritual streak.`
+                : 'Return daily to nurture your spiritual consistency and ignite your 7-Day Istiqamah Flame.'}
             </p>
           </div>
+        </div>
 
-          {/* Quick Stats Pill Badges */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full lg:w-auto">
-            <div className="text-center px-4 py-3 bg-white/5 rounded-2xl border border-white/10">
-              <p className="text-lg font-black text-emerald-400 font-mono">{completedPrayersCount}/5</p>
-              <p className="text-[8px] font-black text-slate-400 uppercase tracking-wider">Prayers</p>
+        <button
+          type="button"
+          onClick={() => {
+            if (updateStreak) updateStreak();
+            if (addHasanat) addHasanat(5);
+          }}
+          className={`min-h-[42px] px-5 py-2 rounded-lg font-bold text-xs transition-colors cursor-pointer flex items-center gap-2 shrink-0 ${
+            streak >= 7
+              ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+              : 'bg-white/[0.06] hover:bg-white/10 text-white'
+          }`}
+        >
+          <Flame size={14} className={streak >= 7 ? 'fill-current' : ''} />
+          <span>{streak >= 7 ? 'Stoke The Flame (+5)' : 'Claim Daily Streak (+5)'}</span>
+        </button>
+      </section>
+
+      {/* 7. DAILY SPIRITUAL VIGOR & DISCIPLINES (Open Editorial) */}
+      <section id="tour-daily-vigor" className="py-5 border-b border-white/10 space-y-6">
+        {/* Header & Inline Tabular Summary */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-primary">
+              <Sparkles size={13} />
+              <span>Daily Spiritual Disciplines</span>
             </div>
-            <div className="text-center px-4 py-3 bg-white/5 rounded-2xl border border-white/10">
-              <p className="text-lg font-black text-amber-400 font-mono">{quranAyahsRead}</p>
-              <p className="text-[8px] font-black text-slate-400 uppercase tracking-wider">Ayahs</p>
+            <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Daily Vigor &amp; Actions
+            </h3>
+          </div>
+
+          <div className="flex items-center gap-5 text-xs font-mono tabular-nums flex-wrap">
+            <div>
+              <span className="text-slate-400 font-sans mr-1.5">Progress</span>
+              <span className="font-bold text-emerald-300">{vigorPercentage}%</span>
             </div>
-            <div className="text-center px-4 py-3 bg-white/5 rounded-2xl border border-white/10 col-span-2 sm:col-span-1">
-              <p className="text-lg font-black text-purple-400 font-mono">{hadithReflected ? '1/1' : '0/1'}</p>
-              <p className="text-[8px] font-black text-slate-400 uppercase tracking-wider">Hadith</p>
+            <div>
+              <span className="text-slate-400 font-sans mr-1.5">Prayers</span>
+              <span className="font-bold text-white">{completedPrayersCount}/5</span>
+            </div>
+            <div>
+              <span className="text-slate-400 font-sans mr-1.5">Ayahs</span>
+              <span className="font-bold text-amber-300">{quranAyahsRead}</span>
+            </div>
+            <div>
+              <span className="text-slate-400 font-sans mr-1.5">Hadith</span>
+              <span className="font-bold text-purple-300">{hadithReflected ? '1/1' : '0/1'}</span>
             </div>
           </div>
         </div>
 
-        {/* 5 DAILY PRAYERS INTERACTIVE CHECKLIST */}
-        <div className="relative z-10 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
-              <Sunrise size={16} className="text-emerald-400" />
+        {/* 5 Obligatory Prayers Checklist (Borderless Row) */}
+        <div className="space-y-3 border-y border-white/[0.06] py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-white uppercase tracking-wider flex items-center gap-2">
+              <Sunrise size={15} className="text-emerald-400" />
               <span>5 Obligatory Prayers</span>
-            </h4>
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => onNavigate('resources', { resId: 'five_pillars' })}
-                className="text-[11px] font-black text-amber-300 hover:text-amber-200 hover:underline flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <span>📖 Explore 5 Pillars of Islam</span>
-              </button>
-              <span className="text-[11px] text-slate-400 font-medium">
-                Tap to complete (+2 Hasanat)
-              </span>
-            </div>
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate('resources', { resId: 'five_pillars' })}
+              className="text-xs font-semibold text-amber-300 hover:underline cursor-pointer"
+            >
+              Explore 5 Pillars &rarr;
+            </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {[
               { name: 'Fajr', icon: Sunrise, time: prayerData ? formatTime(prayerData.fajr) : '05:15 AM' },
               { name: 'Dhuhr', icon: Sun, time: prayerData ? formatTime(prayerData.dhuhr) : '12:30 PM' },
@@ -1735,461 +1406,338 @@ export default function HomeView({
               const Icon = p.icon;
               return (
                 <button
+                  type="button"
                   key={`ramadan-hub-prayer-${p.name}-${idx}`}
                   onClick={() => togglePrayerCompleted(p.name)}
-                  className={`p-4 rounded-2xl border transition-all flex flex-col items-center text-center gap-2 cursor-pointer relative overflow-hidden group hover:scale-[1.02] active:scale-[0.98] ${
-                    isDone 
-                      ? 'bg-gradient-to-b from-emerald-500/25 to-emerald-950/40 border-emerald-500/60 text-white shadow-lg shadow-emerald-500/15' 
-                      : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/20'
+                  className={`min-h-[48px] px-3 py-2.5 rounded-lg transition-colors flex items-center justify-between gap-2 cursor-pointer text-left ${
+                    isDone
+                      ? 'bg-emerald-500/15 text-white'
+                      : 'hover:bg-white/[0.04] text-slate-300'
                   }`}
                 >
-                  <div className="flex items-center justify-between w-full">
-                    <Icon size={16} className={isDone ? 'text-emerald-400' : 'text-slate-400'} />
-                    <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs transition-all ${
-                      isDone ? 'bg-emerald-400 text-black font-black' : 'border border-slate-600'
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                      isDone ? 'bg-emerald-400 text-slate-950' : 'border border-slate-600'
                     }`}>
                       {isDone && <Check size={12} />}
                     </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-xs sm:text-sm text-white truncate">{p.name}</p>
+                      <p className="text-[11px] font-mono text-slate-400 tabular-nums">{p.time}</p>
+                    </div>
                   </div>
-                  <div className="space-y-0.5">
-                    <p className="font-black text-sm text-white tracking-wide">{p.name}</p>
-                    <p className="text-[11px] font-mono text-slate-400">{p.time}</p>
-                  </div>
-                  <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-md ${
-                    isDone ? 'bg-emerald-400/20 text-emerald-300' : 'text-slate-500'
-                  }`}>
-                    {isDone ? 'Completed ✓' : '+2 Hasanat'}
-                  </span>
+                  <Icon size={14} className={isDone ? 'text-emerald-400 shrink-0' : 'text-slate-500 shrink-0'} />
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* TRI-PILLAR INTERACTIVE TRACKERS: HADITH, QURAN & QUICK DHIKR BEAD */}
-        <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          
-          {/* Hadith Reflection Card with Classical Islamic Library Background */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-black/50 border border-white/10 space-y-4 flex flex-col justify-between hover:border-brand-primary/40 transition-all relative overflow-hidden group">
-            {/* Subcard Background Image */}
-            <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
-              <img 
-                src="https://images.unsplash.com/photo-1505664194779-8beaceb93744?auto=format&fit=crop&q=80&w=600" 
-                alt="Hadith reflection"
-                referrerPolicy="no-referrer"
-                loading="lazy"
-                className="w-full h-full object-cover object-center opacity-20 filter contrast-110 brightness-90 group-hover:scale-105 transition-all duration-700"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/70 to-black/50 pointer-events-none" />
-            </div>
-
-            <div className="relative z-10 space-y-3">
+        {/* Tri-Pillar Trackers: Open Hairline-Divided Columns */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-0 md:divide-x md:divide-white/10">
+          {/* Hadith Reflection */}
+          <div className="md:pr-6 space-y-3 flex flex-col justify-between">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center border border-purple-500/30">
-                    <Sparkles size={16} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-black text-white uppercase tracking-wider">Hadith Reflection</h4>
-                    <p className="text-[10px] text-slate-400">Daily Sunnah Guidance</p>
-                  </div>
-                </div>
+                <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <Sparkles size={14} className="text-purple-400" />
+                  <span>Hadith Reflection</span>
+                </span>
                 {hadithReflected && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-black uppercase border border-emerald-500/30">
-                    Reflected ✓
-                  </span>
+                  <span className="text-[11px] font-semibold text-emerald-300">Reflected ✓</span>
                 )}
               </div>
-
-              <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1 backdrop-blur-md">
-                <p className="text-[10px] font-black text-brand-primary uppercase tracking-wider">{dailyHadith.narrator}</p>
-                <p className="text-xs text-slate-200 font-medium leading-relaxed italic line-clamp-3">
-                  "{dailyHadith.english}"
-                </p>
-              </div>
+              <p className="text-[11px] font-semibold text-brand-primary">{dailyHadith.narrator}</p>
+              <p className="text-xs text-slate-300 leading-relaxed italic line-clamp-3">
+                "{dailyHadith.english}"
+              </p>
             </div>
 
-            <div className="relative z-10 flex gap-2 pt-1">
-              <button 
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
                 onClick={toggleHadithReflected}
-                className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
-                  hadithReflected 
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' 
-                    : 'bg-brand-primary text-brand-depth hover:bg-brand-primary/90 shadow-md'
+                className={`min-h-[38px] flex-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  hadithReflected
+                    ? 'bg-emerald-500/15 text-emerald-300'
+                    : 'bg-brand-primary text-brand-depth hover:brightness-110'
                 }`}
               >
                 {hadithReflected ? 'Reflected ✓' : 'Mark Reflected (+2)'}
               </button>
-              <button 
+              <button
+                type="button"
                 onClick={handleHadithClick}
-                className="px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl text-xs font-bold uppercase border border-white/10 transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
               >
-                <BookOpen size={14} />
+                <BookOpen size={13} />
                 <span>Library</span>
               </button>
             </div>
           </div>
 
-          {/* Quran Recitation Counter Card with Open Mushaf Calligraphy Background */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-black/50 border border-white/10 space-y-4 flex flex-col justify-between hover:border-amber-500/40 transition-all relative overflow-hidden group">
-            {/* Subcard Background Image */}
-            <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
-              <img 
-                src="https://images.unsplash.com/photo-1609599006353-e629aaabfeae?auto=format&fit=crop&q=80&w=600" 
-                alt="Quran recitation"
-                referrerPolicy="no-referrer"
-                loading="lazy"
-                className="w-full h-full object-cover object-center opacity-20 filter contrast-110 brightness-90 group-hover:scale-105 transition-all duration-700"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/70 to-black/50 pointer-events-none" />
-            </div>
-
-            <div className="relative z-10 space-y-3">
+          {/* Quran Recitation */}
+          <div className="md:px-6 space-y-3 flex flex-col justify-between">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center border border-amber-500/30">
-                    <BookOpen size={16} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-black text-white uppercase tracking-wider">Quran Recitation</h4>
-                    <p className="text-[10px] text-slate-400">Daily Recitation Progress</p>
-                  </div>
-                </div>
-                <span className="text-xs font-mono font-black text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-xl border border-amber-400/20">
+                <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <BookOpen size={14} className="text-amber-400" />
+                  <span>Quran Recitation</span>
+                </span>
+                <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
                   {quranAyahsRead} Ayahs
                 </span>
               </div>
-
-              <p className="text-xs text-slate-300 font-medium">
-                Log your recitation today to earn Hasanat rewards and maintain your spiritual connection with the Holy Quran.
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Log your daily recitation to earn Hasanat and stay connected to the Noble Quran.
               </p>
             </div>
 
-            <div className="relative z-10 flex items-center gap-2 pt-1">
-              <button 
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
                 onClick={() => incrementQuranAyahs(1)}
-                className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-400 text-amber-950 font-black rounded-xl text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all cursor-pointer"
+                className="min-h-[38px] flex-1 px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-lg text-xs transition-colors cursor-pointer"
               >
                 +1 Ayah
               </button>
-              <button 
+              <button
+                type="button"
                 onClick={() => incrementQuranAyahs(5)}
-                className="flex-1 py-2.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-black rounded-xl text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer"
+                className="min-h-[38px] flex-1 px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-bold rounded-lg text-xs transition-colors cursor-pointer"
               >
                 +5 Ayahs
               </button>
-              <button 
+              <button
+                type="button"
                 onClick={() => onNavigate('quran')}
-                className="px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl text-xs font-bold uppercase border border-white/10 transition-colors cursor-pointer flex items-center gap-1.5"
+                className="min-h-[38px] px-3 py-1.5 bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
               >
-                <BookOpen size={14} />
+                <BookOpen size={13} />
                 <span>Read</span>
               </button>
             </div>
           </div>
 
-          {/* Quick Dhikr & Tasbih Interactive Bead Station with Crystal Prayer Beads Background */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-black/50 border border-white/10 space-y-4 flex flex-col justify-between hover:border-emerald-500/40 transition-all col-span-1 md:col-span-2 lg:col-span-1 relative overflow-hidden group">
-            {/* Subcard Background Image */}
-            <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
-              <img 
-                src="https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&q=80&w=600" 
-                alt="Tasbih beads"
-                referrerPolicy="no-referrer"
-                loading="lazy"
-                className="w-full h-full object-cover object-center opacity-20 filter contrast-110 brightness-90 group-hover:scale-105 transition-all duration-700"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/70 to-black/50 pointer-events-none" />
-            </div>
-
-            <div className="relative z-10 space-y-3">
+          {/* Quick Dhikr Bead */}
+          <div className="md:pl-6 space-y-3 flex flex-col justify-between">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
-                    <Activity size={16} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-black text-white uppercase tracking-wider">Quick Dhikr Bead</h4>
-                    <p className="text-[10px] text-slate-400">Instant Remembrance</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <Activity size={14} className="text-emerald-400" />
+                  <span>Quick Dhikr</span>
+                </span>
+                <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => {
                       setDhikrPhraseIdx(prev => (prev + 1) % dhikrPhrases.length);
                       playTactileChime('dhikr');
                     }}
-                    className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 text-[9px] font-bold uppercase cursor-pointer"
+                    className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
                     title="Change Dhikr Phrase"
                   >
-                    <RotateCcw size={11} />
+                    <RotateCcw size={12} />
                   </button>
-                  <span className="text-xs font-mono font-black text-emerald-400 bg-emerald-400/10 px-2.5 py-1 rounded-xl border border-emerald-400/20">
+                  <span className="text-xs font-mono font-bold text-emerald-300 tabular-nums">
                     {dhikrCount} / 33
                   </span>
                 </div>
               </div>
 
-              {/* Phrase Display */}
-              <div className="p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/20 text-center space-y-0.5 backdrop-blur-md">
-                <p className="text-sm font-bold font-arabic text-emerald-300">
+              <div>
+                <p className="text-base font-bold font-arabic text-emerald-300">
                   {dhikrPhrases[dhikrPhraseIdx]?.ar}
                 </p>
-                <p className="text-[10px] font-semibold text-slate-300">
-                  {dhikrPhrases[dhikrPhraseIdx]?.en} &bull; <span className="text-slate-400 text-[9px]">{dhikrPhrases[dhikrPhraseIdx]?.tr}</span>
+                <p className="text-xs text-slate-300">
+                  {dhikrPhrases[dhikrPhraseIdx]?.en} · <span className="text-slate-400">{dhikrPhrases[dhikrPhraseIdx]?.tr}</span>
                 </p>
               </div>
             </div>
 
-            <div className="relative z-10 flex items-center gap-2 pt-1">
-              <button 
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
                 onClick={() => {
                   playTactileChime('dhikr');
                   incrementDhikr();
                 }}
-                className="flex-1 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+                className="min-h-[38px] flex-1 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-xs transition-colors cursor-pointer"
               >
-                <span>Tap Dhikr</span>
-                <span className="w-4 h-4 rounded-full bg-slate-950/30 text-white text-[9px] flex items-center justify-center font-mono font-bold">
-                  +1
-                </span>
+                Tap Dhikr +1
               </button>
-              <button 
+              <button
+                type="button"
                 onClick={() => onNavigate('resources', { resId: 'tasbih' })}
-                className="px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl text-xs font-bold uppercase border border-white/10 transition-colors cursor-pointer flex items-center gap-1.5"
-                title="Open Full 3D Digital Tasbih"
+                className="min-h-[38px] px-3 py-1.5 bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white rounded-lg text-xs font-medium transition-colors cursor-pointer"
               >
-                <span>Tasbih</span>
+                Tasbih
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2.05 REALTIME PROPHETIC WISDOM SPOTLIGHT (Open Editorial) */}
+      {currentTeaching && (
+        <section className="py-5 space-y-5">
+          <div className="flex items-center justify-between flex-wrap gap-3 border-b border-white/[0.06] pb-3">
+            <div className="flex items-center gap-2.5 flex-wrap text-xs">
+              <GraduationCap size={15} className="text-emerald-400" />
+              <span className="font-bold uppercase tracking-wider text-amber-300">
+                {currentTeaching.categoryLabel || currentTeaching.category.replace('_', ' ')}
+              </span>
+              {currentTeaching.featured && (
+                <span className="text-amber-300 font-semibold flex items-center gap-1">
+                  <Star size={11} className="fill-current" /> Featured Gem
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-mono text-slate-400 mr-1 tabular-nums">
+                {activeTeachingIdx + 1} / {liveTeachings.length}
+              </span>
+
+              <button
+                type="button"
+                onClick={handlePrevTeaching}
+                disabled={liveTeachings.length <= 1}
+                className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer disabled:opacity-40 flex items-center justify-center"
+                title="Previous teaching"
+              >
+                <ChevronLeft size={16} />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNextTeaching}
+                disabled={liveTeachings.length <= 1}
+                className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer disabled:opacity-40 flex items-center justify-center"
+                title="Next teaching"
+              >
+                <ChevronRight size={16} />
               </button>
             </div>
           </div>
 
-        </div>
-      </div>
-
-      {/* 2.05 REALTIME FIRESTORE INFORMATIONAL CARDS & PROPHETIC WISDOM SPOTLIGHT */}
-      {currentTeaching && (
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.12 }}
-          className="glass-panel rounded-[2.5rem] border border-emerald-500/30 bg-gradient-to-br from-emerald-950/30 via-slate-900/70 to-[#020a12]/95 overflow-hidden shadow-2xl relative group"
-        >
-          {/* Background Ambient Imagery & Gradients */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {currentTeaching.imageUrl && (
-              <img
-                src={currentTeaching.imageUrl}
-                alt={currentTeaching.title}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-center opacity-15 filter blur-xs group-hover:scale-105 transition-transform duration-1000"
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#020a12] via-slate-950/85 to-transparent" />
-            <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl" />
-          </div>
-
-          <div className="relative z-10 p-6 sm:p-8 space-y-6">
-            
-            {/* Top Bar: Live Firestore Tag, Category Badge & Navigation Controls */}
-            <div className="flex items-center justify-between flex-wrap gap-3 border-b border-white/10 pb-4">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                {/* Live Real-time Propagation Badge */}
-                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase tracking-wider shadow-inner">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span>Live Firestore Synced</span>
-                </div>
-
-                {/* Category Pill */}
-                <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black uppercase tracking-wider">
-                  {currentTeaching.categoryLabel || currentTeaching.category.replace('_', ' ')}
-                </span>
-
-                {currentTeaching.featured && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase tracking-wider flex items-center gap-1">
-                    <Star size={10} className="fill-current" />
-                    <span>Featured Gem</span>
-                  </span>
-                )}
-              </div>
-
-              {/* Navigation Arrows & Counter */}
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono text-slate-400 mr-1">
-                  Card {activeTeachingIdx + 1} of {liveTeachings.length}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={handlePrevTeaching}
-                  disabled={liveTeachings.length <= 1}
-                  className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer disabled:opacity-40"
-                  title="Previous informational card"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleNextTeaching}
-                  disabled={liveTeachings.length <= 1}
-                  className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer disabled:opacity-40"
-                  title="Next informational card"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-            </div>
-
-            {/* Main Card Content Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              
-              {/* Left Column: Visual Artwork Image */}
               <div className="lg:col-span-4">
-                <div 
+                <div
                   onClick={() => setTeachingLightboxUrl(currentTeaching.imageUrl)}
-                  className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-black/60 border border-white/15 shadow-xl group/img cursor-pointer"
+                  className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-black/40 cursor-pointer group/img"
                 >
                   <img
-                    src={currentTeaching.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
+                    src={currentTeaching.imageUrl}
                     alt={currentTeaching.title}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-700"
+                    className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end justify-between p-3.5 opacity-90">
-                    <span className="text-[10px] font-bold text-amber-300 flex items-center gap-1">
-                      <Sparkles size={11} /> Click to Expand
-                    </span>
-                    <ZoomIn size={14} className="text-white/80" />
+                  <div className="absolute bottom-2.5 right-2.5 p-1.5 rounded-lg bg-black/60 text-white/90">
+                    <ZoomIn size={14} />
                   </div>
                 </div>
-              </div>
-
-              {/* Right Column: Card Details & Matn */}
-              <div className="lg:col-span-8 space-y-4">
-                
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <GraduationCap size={14} className="text-emerald-400" />
-                    <span className="font-semibold text-slate-300">
-                      {currentTeaching.scholarOrSource || currentTeaching.scholar || 'Sacred Tradition'}
-                    </span>
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
-                    {currentTeaching.title}
-                  </h3>
-                </div>
-
-                {/* Arabic Matn Calligraphy Box */}
-                {(currentTeaching.arabicText || currentTeaching.arabic) && (
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-black/50 border border-amber-500/20 text-right backdrop-blur-md">
-                    <p className="font-serif font-arabic text-amber-200 text-lg sm:text-xl leading-loose">
-                      {currentTeaching.arabicText || currentTeaching.arabic}
-                    </p>
-                  </div>
-                )}
-
-                {/* English Content / Reflection */}
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                  {currentTeaching.content}
-                </p>
-
-                {/* Interactive Action Toolbar */}
-                <div className="pt-2 flex items-center gap-2.5 flex-wrap">
-                  {/* Like Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleToggleLikeTeaching(currentTeaching.id)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-md ${
-                      likedTeachingIds[currentTeaching.id]
-                        ? 'bg-rose-500 text-white shadow-rose-500/30'
-                        : 'bg-white/10 hover:bg-white/15 text-slate-300 border border-white/10'
-                    }`}
-                  >
-                    <Heart size={14} className={likedTeachingIds[currentTeaching.id] ? 'fill-current' : ''} />
-                    <span>{likedTeachingIds[currentTeaching.id] ? 'Saved' : 'Like (+2 Hasanat)'}</span>
-                  </button>
-
-                  {/* Audio Voice Narration */}
-                  <button
-                    type="button"
-                    onClick={() => handlePlayTeachingVoice(currentTeaching)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-md ${
-                      isPlayingTeachingVoice
-                        ? 'bg-amber-400 text-black shadow-amber-400/30 animate-pulse'
-                        : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40'
-                    }`}
-                  >
-                    {isPlayingTeachingVoice ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                    <span>{isPlayingTeachingVoice ? 'Stop Audio' : 'Listen Voice'}</span>
-                  </button>
-
-                  {/* Copy Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleCopyTeaching(currentTeaching)}
-                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 hover:text-white border border-white/10 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    {copiedTeachingId === currentTeaching.id ? <Check size={14} className="text-emerald-400" /> : <Quote size={14} />}
-                    <span>{copiedTeachingId === currentTeaching.id ? 'Copied!' : 'Copy'}</span>
-                  </button>
-
-                  {/* Share Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleShareTeaching(currentTeaching)}
-                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md shadow-emerald-500/20 cursor-pointer"
-                  >
-                    <Share2 size={14} />
-                    <span>Share Card</span>
-                  </button>
-
-                  {/* Admin Shortcut to Edit */}
-                  {currentUser?.role === 'admin' && (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('admin')}
-                      className="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ml-auto"
-                    >
-                      <Sparkles size={13} />
-                      <span>Admin Edit</span>
-                    </button>
-                  )}
-                </div>
-
-              </div>
-            </div>
-
-            {/* Quick Cards Selector Thumbnail Dots */}
-            {liveTeachings.length > 1 && (
-              <div className="flex items-center justify-center gap-1.5 pt-2">
-                {liveTeachings.map((t, idx) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setActiveTeachingIdx(idx)}
-                    className={`h-2 rounded-full transition-all cursor-pointer ${
-                      idx === activeTeachingIdx
-                        ? 'w-8 bg-emerald-400'
-                        : 'w-2 bg-white/20 hover:bg-white/40'
-                    }`}
-                    title={t.title}
-                  />
-                ))}
               </div>
             )}
 
+            <div className={`${currentTeaching.imageUrl ? 'lg:col-span-8' : 'lg:col-span-12'} space-y-3`}>
+              <div className="space-y-1">
+                <p className="text-xs text-slate-400">
+                  {currentTeaching.scholarOrSource || currentTeaching.scholar || 'Sacred Tradition'}
+                </p>
+                <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug">
+                  {currentTeaching.title}
+                </h3>
+              </div>
+
+              {(currentTeaching.arabicText || currentTeaching.arabic) && (
+                <p className="font-arabic text-amber-200 text-lg sm:text-xl leading-loose text-right">
+                  {currentTeaching.arabicText || currentTeaching.arabic}
+                </p>
+              )}
+
+              <p className="text-sm text-slate-300 leading-relaxed">
+                {currentTeaching.content}
+              </p>
+
+              <div className="pt-1 flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => handleToggleLikeTeaching(currentTeaching.id)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    likedTeachingIds[currentTeaching.id]
+                      ? 'bg-rose-500/20 text-rose-300'
+                      : 'bg-white/[0.04] hover:bg-white/10 text-slate-300'
+                  }`}
+                >
+                  <Heart size={13} className={likedTeachingIds[currentTeaching.id] ? 'fill-current' : ''} />
+                  <span>{likedTeachingIds[currentTeaching.id] ? 'Saved' : 'Like (+2)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handlePlayTeachingVoice(currentTeaching)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    isPlayingTeachingVoice
+                      ? 'bg-amber-400 text-slate-950 font-semibold'
+                      : 'bg-white/[0.04] hover:bg-white/10 text-emerald-300'
+                  }`}
+                >
+                  {isPlayingTeachingVoice ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                  <span>{isPlayingTeachingVoice ? 'Stop Audio' : 'Listen'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleCopyTeaching(currentTeaching)}
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  {copiedTeachingId === currentTeaching.id ? <Check size={13} className="text-emerald-400" /> : <Quote size={13} />}
+                  <span>{copiedTeachingId === currentTeaching.id ? 'Copied' : 'Copy'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleShareTeaching(currentTeaching)}
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Share2 size={13} />
+                  <span>Share</span>
+                </button>
+
+                {currentUser?.role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('admin')}
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-sky-300 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ml-auto"
+                  >
+                    <Sparkles size={13} />
+                    <span>Admin Edit</span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
-        </motion.div>
+
+          {liveTeachings.length > 1 && (
+            <div className="flex items-center justify-center gap-1.5 pt-1">
+              {liveTeachings.map((t, idx) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTeachingIdx(idx)}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    idx === activeTeachingIdx
+                      ? 'w-7 bg-emerald-400'
+                      : 'w-2 bg-white/20 hover:bg-white/40'
+                  }`}
+                  title={t.title}
+                />
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {/* Lightbox for Informational Card Artwork */}

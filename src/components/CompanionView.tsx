@@ -36,9 +36,7 @@ import {
   Headphones,
   Sliders,
   Copy,
-  Check,
-  Construction,
-  AlertTriangle
+  Check
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -129,7 +127,7 @@ export default function CompanionView({
 }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'talk' | 'chat' | 'gratitude'>('talk');
+  const [activeTab, setActiveTab] = useState<'talk' | 'chat' | 'gratitude'>('chat');
   
   // Chat state
   const [messages, setMessages] = useState<Message[]>([]);
@@ -711,9 +709,9 @@ export default function CompanionView({
   };
 
   return (
-    <div className="flex h-[calc(100vh-140px)] min-h-[520px] md:h-[700px] max-w-6xl mx-auto glass-panel rounded-[2rem] md:rounded-[2.5rem] overflow-hidden border-white/10 shadow-2xl relative">
+    <div className="flex h-[calc(100dvh-132px)] sm:h-[calc(100vh-140px)] min-h-[460px] md:h-[700px] max-w-6xl mx-auto rounded-2xl sm:rounded-3xl overflow-hidden border border-white/10 bg-[#0d1117]/95 shadow-2xl relative">
       
-      {/* Sidebar - Chat History */}
+      {/* Sidebar - ChatGPT Style Past Conversations Drawer */}
       <AnimatePresence mode="wait">
         {showSidebar && (
           <>
@@ -722,493 +720,312 @@ export default function CompanionView({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowSidebar(false)}
-              className="fixed inset-0 bg-brand-depth/80 backdrop-blur-sm z-40 lg:hidden"
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 lg:hidden"
             />
             
             <motion.aside 
-              initial={{ x: -280, opacity: 0 }}
+              initial={{ x: -260, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
-              exit={{ x: -280, opacity: 0 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed lg:relative inset-y-0 left-0 w-[280px] bg-brand-sidebar/95 lg:bg-brand-sidebar/50 border-r border-white/5 flex flex-col z-50 lg:z-auto overflow-hidden"
+              exit={{ x: -260, opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+              className="fixed lg:relative inset-y-0 left-0 w-[260px] bg-[#0a0f18] border-r border-white/10 flex flex-col z-50 lg:z-auto overflow-hidden"
             >
-              <div className="p-4 border-b border-white/5 flex items-center justify-between">
-                <h3 className="text-xs font-black text-slate-300 uppercase tracking-widest flex items-center gap-2">
-                  <History size={14} className="text-brand-primary" /> Past Talks with Aliyah
-                </h3>
+              <div className="p-3 border-b border-white/10 flex items-center justify-between gap-2">
+                <button 
+                  onClick={() => {
+                    startNewChat();
+                    setActiveTab('chat');
+                    if (window.innerWidth < 1024) setShowSidebar(false);
+                  }}
+                  className="flex-1 min-h-[40px] flex items-center justify-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/15 text-white rounded-xl font-semibold text-xs transition-all cursor-pointer"
+                >
+                  <Plus size={15} />
+                  <span>New chat</span>
+                </button>
                 <button 
                   onClick={() => setShowSidebar(false)}
-                  className="p-1.5 text-slate-500 hover:text-white transition-colors"
+                  className="min-w-[40px] min-h-[40px] p-2 text-slate-400 hover:text-white rounded-xl hover:bg-white/5 flex items-center justify-center cursor-pointer"
+                  title="Close history"
                 >
-                  <X size={18} />
+                  <X size={17} />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 space-y-2 scrollbar-hide">
+              <div className="px-3 pt-3 pb-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Recent Chats</span>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-2 py-1.5 space-y-1 scrollbar-hide">
                 {conversations.map(conv => (
                   <div
                     key={conv.id}
                     onClick={() => {
                       setActiveConvId(conv.id);
+                      setActiveTab('chat');
                       if (window.innerWidth < 1024) setShowSidebar(false);
                     }}
                     role="button"
                     tabIndex={0}
-                    className={`w-full group text-left p-3 rounded-xl flex items-center gap-3 transition-all cursor-pointer outline-none ${
+                    className={`w-full group text-left px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition-all cursor-pointer outline-none ${
                       activeConvId === conv.id 
-                        ? 'bg-brand-primary/15 border border-brand-primary/30 text-brand-primary font-bold' 
-                        : 'hover:bg-white/5 text-slate-400'
+                        ? 'bg-white/10 text-white font-semibold' 
+                        : 'hover:bg-white/5 text-slate-300'
                     }`}
                   >
-                    <MessageSquare size={16} className={`${activeConvId === conv.id ? 'text-brand-primary' : 'text-slate-500'}`} />
+                    <MessageSquare size={14} className={activeConvId === conv.id ? 'text-emerald-400 shrink-0' : 'text-slate-500 shrink-0'} />
                     <span className="flex-1 text-xs truncate">{conv.title}</span>
                     <button 
                       onClick={(e) => deleteConversation(conv.id, e)}
-                      className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 transition-all focus:opacity-100 outline-none"
+                      className="opacity-70 lg:opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-400 transition-all focus:opacity-100 outline-none shrink-0"
                       title="Delete conversation"
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 ))}
                 
                 {conversations.length === 0 && (
-                  <div className="text-center py-12 opacity-40">
-                    <Sparkles size={28} className="mx-auto mb-3 text-brand-primary" />
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">No past talks yet</p>
+                  <div className="text-center py-10 px-4">
+                    <Sparkles size={22} className="mx-auto mb-2 text-emerald-400/50" />
+                    <p className="text-xs text-slate-500">Your conversations with Aliyah will appear here.</p>
                   </div>
                 )}
-              </div>
-
-              <div className="p-4 border-t border-white/5">
-                <button 
-                  onClick={() => {
-                    startNewChat();
-                    if (window.innerWidth < 1024) setShowSidebar(false);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 py-3 bg-brand-primary/10 border border-brand-primary/20 text-brand-primary rounded-xl font-bold text-xs hover:bg-brand-primary/20 transition-all cursor-pointer"
-                >
-                  <Plus size={16} /> NEW TALK
-                </button>
               </div>
             </motion.aside>
           </>
         )}
       </AnimatePresence>
 
-      {/* Main Container */}
-      <div className="flex-1 flex flex-col relative islamic-pattern overflow-hidden">
+      {/* Main ChatGPT-Style Workspace */}
+      <div className="flex-1 min-w-0 flex flex-col relative overflow-hidden bg-[#111722]">
         
-        {/* Aliyah Under Construction Header Banner */}
-        <div className="w-full bg-gradient-to-r from-amber-500/20 via-amber-400/15 to-amber-500/20 border-b border-amber-500/30 px-3.5 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-amber-200 backdrop-blur-md z-40">
-          <div className="flex items-center gap-2.5 text-xs">
-            <div className="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
-              <Construction size={14} className="animate-pulse" />
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="font-black text-amber-300 uppercase tracking-widest text-[10px] bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/30">
-                Notice • Under Construction
-              </span>
-              <span className="text-[11px] sm:text-xs text-amber-100 font-medium">
-                Aliyah is currently under active construction & fine-tuning. Continuous upgrades to intelligence, voice, and responsiveness are in progress.
-              </span>
-            </div>
-          </div>
-          <span className="px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-400/30 text-amber-300 text-[9px] font-black uppercase tracking-widest shrink-0 hidden lg:inline-flex items-center gap-1">
-            <Construction size={11} /> Beta Mode
-          </span>
-        </div>
-
-        {/* Top Header Bar */}
-        <header className="p-3.5 md:p-5 border-b border-white/5 flex items-center justify-between bg-brand-sidebar/60 backdrop-blur-xl sticky top-0 z-30">
-          <div className="flex items-center gap-3 md:gap-4">
+        {/* Clean Single-Row ChatGPT Header */}
+        <header className="h-13 sm:h-14 px-2.5 sm:px-4 border-b border-white/10 flex items-center justify-between gap-2 bg-[#111722]/95 backdrop-blur-md shrink-0 z-30">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <button 
               onClick={() => setShowSidebar(prev => !prev)} 
-              className="p-2 text-slate-400 hover:text-brand-primary transition-colors cursor-pointer rounded-lg hover:bg-white/5"
-              title="Toggle Past Talks"
+              className="min-w-[40px] min-h-[40px] p-2 text-slate-300 hover:text-white transition-colors cursor-pointer rounded-xl hover:bg-white/5 flex items-center justify-center shrink-0"
+              title="Toggle chat history"
             >
-              {showSidebar ? <PanelLeftClose size={20} /> : <PanelLeftOpen size={20} />}
+              {showSidebar ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}
             </button>
 
-            {/* Aliyah Avatar Badge */}
-            <div className="relative">
-              <div className="w-10 h-10 md:w-11 md:h-11 rounded-2xl bg-gradient-to-tr from-brand-primary via-emerald-400 to-teal-200 p-0.5 shadow-lg shadow-brand-primary/20 flex items-center justify-center">
-                <div className="w-full h-full bg-brand-sidebar rounded-[14px] flex items-center justify-center text-brand-primary">
-                  <Sparkles size={20} className="animate-pulse text-brand-primary" />
-                </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
+                <Sparkles size={14} />
               </div>
-              <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-400 border-2 border-brand-sidebar rounded-full shadow" />
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base md:text-lg font-black text-white tracking-tight">
-                  Aliyah
-                </h2>
-                <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-primary/15 text-brand-primary border border-brand-primary/30">
-                  Gemini Talk Pal
-                </span>
-                <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
-                  <Construction size={10} /> Under Construction
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-400 font-medium hidden sm:block">
-                Listens and responds freely to any topic with warmth & wisdom
-              </p>
+              <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                Aliyah
+              </h2>
             </div>
           </div>
 
-          {/* Navigation Pill Switches */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-center bg-white/5 rounded-xl p-1 border border-white/10">
-              <button 
-                onClick={() => setActiveTab('talk')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'talk' ? 'bg-brand-primary text-brand-depth shadow-md' : 'text-slate-400 hover:text-white'}`}
-              >
-                <Radio size={13} />
-                <span>Talk Pal</span>
-              </button>
+          {/* Compact Mode Switcher + New Chat & Audio */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center bg-black/40 rounded-xl p-0.5 border border-white/10">
               <button 
                 onClick={() => setActiveTab('chat')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'chat' ? 'bg-brand-primary text-brand-depth shadow-md' : 'text-slate-400 hover:text-white'}`}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'chat' ? 'bg-white text-black shadow-sm' : 'text-slate-300 hover:text-white'
+                }`}
               >
-                <MessageSquare size={13} />
+                <MessageSquare size={12} />
                 <span>Chat</span>
               </button>
               <button 
-                onClick={() => setActiveTab('gratitude')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'gratitude' ? 'bg-brand-primary text-brand-depth shadow-md' : 'text-slate-400 hover:text-white'}`}
+                onClick={() => setActiveTab('talk')}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'talk' ? 'bg-white text-black shadow-sm' : 'text-slate-300 hover:text-white'
+                }`}
               >
-                <Heart size={13} className={activeTab === 'gratitude' ? "fill-brand-depth" : "text-brand-primary"} />
-                <span>Gratitude</span>
+                <Radio size={12} />
+                <span>Voice</span>
+              </button>
+              <button 
+                onClick={() => setActiveTab('gratitude')}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'gratitude' ? 'bg-white text-black shadow-sm' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Heart size={12} className={activeTab === 'gratitude' ? 'fill-black' : ''} />
+                <span className="hidden xs:inline sm:inline">Shukr</span>
               </button>
             </div>
 
-            {/* Voice Sound Toggle */}
+            <button
+              onClick={() => {
+                startNewChat();
+                setActiveTab('chat');
+              }}
+              className="min-w-[38px] min-h-[38px] p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/5 border border-white/10 transition-colors cursor-pointer flex items-center justify-center"
+              title="New Chat"
+            >
+              <Plus size={16} />
+            </button>
+
             <button 
               onClick={() => {
                 if (voiceEnabled && isSpeaking) stopSpeech();
                 setVoiceEnabled(!voiceEnabled);
               }}
-              className={`p-2.5 rounded-xl transition-all border border-white/5 cursor-pointer ${voiceEnabled ? 'text-brand-primary bg-brand-primary/10 border-brand-primary/20' : 'text-slate-500 hover:bg-white/5'}`}
-              title={voiceEnabled ? "Voice Output Active" : "Voice Output Muted"}
+              className={`min-w-[38px] min-h-[38px] p-2 rounded-xl transition-all border cursor-pointer flex items-center justify-center ${
+                voiceEnabled ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30' : 'text-slate-400 border-white/10 hover:bg-white/5'
+              }`}
+              title={voiceEnabled ? "Voice Output On" : "Voice Output Muted"}
             >
-              {voiceEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+              {voiceEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
             </button>
           </div>
         </header>
 
-        {/* TAB 1: LIVE TALK PAL MODE (Voice & Conversation Center) */}
-        {activeTab === 'talk' && (
-          <div className="flex-1 flex flex-col justify-between p-4 md:p-8 overflow-y-auto scrollbar-hide relative">
-            
-            {/* Top Status & Personality Insight */}
-            <div className="max-w-2xl mx-auto w-full text-center space-y-2">
-              <span className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 inline-block">
-                {isListening ? '🎙️ Aliyah is listening to you...' : isSpeaking ? '🔊 Aliyah is talking...' : isLoading ? '✨ Aliyah is thinking...' : '🌿 Ready to talk freely about any topic'}
-              </span>
-            </div>
-
-            {/* Central Animated Interactive Voice Visualizer */}
-            <div className="my-auto py-6 flex flex-col items-center justify-center max-w-lg mx-auto w-full text-center space-y-6">
-              
-              {/* Outer Glowing Ripple Orb */}
-              <div className="relative flex items-center justify-center">
-                <motion.div 
-                  animate={{ 
-                    scale: isSpeaking || isListening ? [1, 1.15, 1] : 1,
-                    opacity: isSpeaking || isListening ? [0.2, 0.45, 0.2] : 0.15
-                  }}
-                  transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-                  className="absolute w-48 h-48 md:w-56 md:h-56 rounded-full bg-brand-primary blur-3xl pointer-events-none"
-                />
-
-                {/* Main Orb */}
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => {
-                    if (isListening) {
-                      stopTalkListening();
-                    } else if (isSpeaking) {
-                      stopSpeech();
-                    } else {
-                      startTalkListening();
-                    }
-                  }}
-                  className={`w-32 h-32 md:w-36 md:h-36 rounded-[2.5rem] flex flex-col items-center justify-center transition-all shadow-2xl relative border-2 cursor-pointer ${
-                    isListening 
-                      ? 'bg-rose-500/20 border-rose-500 text-rose-400 ring-8 ring-rose-500/15 animate-pulse'
-                      : isSpeaking 
-                      ? 'bg-brand-primary/20 border-brand-primary text-brand-primary ring-8 ring-brand-primary/20 shadow-brand-primary/30'
-                      : 'bg-white/5 border-white/10 hover:border-brand-primary/40 text-slate-300'
-                  }`}
-                >
-                  {isListening ? (
-                    <>
-                      <Mic size={36} className="animate-bounce" />
-                      <span className="text-[10px] font-black uppercase tracking-wider mt-2">Listening...</span>
-                    </>
-                  ) : isSpeaking ? (
-                    <>
-                      <Volume2 size={36} className="animate-pulse" />
-                      <span className="text-[10px] font-black uppercase tracking-wider mt-2">Speaking</span>
-                    </>
-                  ) : isLoading ? (
-                    <>
-                      <Loader2 size={36} className="animate-spin text-brand-primary" />
-                      <span className="text-[10px] font-black uppercase tracking-wider mt-2 text-brand-primary">Thinking...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mic size={36} className="text-brand-primary" />
-                      <span className="text-[10px] font-black uppercase tracking-wider mt-2 text-slate-300">Tap to Talk</span>
-                    </>
-                  )}
-                </motion.button>
-              </div>
-
-              {/* Audio Wave Visualizer Bars */}
-              <div className="flex items-center justify-center gap-1.5 h-10">
-                {audioWaveLevel.map((height, i) => (
-                  <motion.div
-                    key={i}
-                    animate={{ height: `${height}px` }}
-                    transition={{ duration: 0.15 }}
-                    className={`w-1.5 rounded-full ${
-                      isListening ? 'bg-rose-400' : isSpeaking ? 'bg-brand-primary' : 'bg-slate-600'
-                    }`}
-                  />
-                ))}
-              </div>
-
-              {/* Live Transcript / Last Spoken Message Display */}
-              <div className="w-full max-w-md min-h-[70px] flex items-center justify-center p-4 rounded-2xl bg-brand-sidebar/80 border border-white/10 shadow-inner text-center">
-                {liveTranscript ? (
-                  <p className="text-xs md:text-sm text-slate-200 italic font-medium animate-pulse">
-                    "{liveTranscript}"
-                  </p>
-                ) : messages.length > 0 ? (
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-black text-brand-primary uppercase tracking-wider">
-                      {messages[messages.length - 1].role === 'user' ? 'You said:' : 'Aliyah said:'}
-                    </p>
-                    <p className="text-xs md:text-sm text-slate-300 font-medium line-clamp-2">
-                      "{messages[messages.length - 1].content.slice(0, 160)}"
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-500 font-medium">
-                    "Say anything! How you feel, ask life advice, explore the universe, or talk about spirituality..."
-                  </p>
-                )}
-              </div>
-
-              {/* Continuous Conversation Toggle */}
-              <div className="flex items-center gap-3 bg-white/5 px-4 py-2 rounded-full border border-white/10">
-                <button
-                  onClick={() => setAutoListenContinuous(!autoListenContinuous)}
-                  className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
-                    autoListenContinuous ? 'bg-brand-primary border-brand-primary' : 'border-slate-500'
-                  }`}
-                >
-                  {autoListenContinuous && <Check size={10} className="text-brand-depth font-black" />}
-                </button>
-                <span className="text-[11px] font-bold text-slate-300">
-                  Continuous Spoken Conversation (Hands-Free)
-                </span>
-              </div>
-            </div>
-
-            {/* Quick Conversation Starters Carousel */}
-            <div className="space-y-2 max-w-3xl mx-auto w-full pt-2">
-              <div className="flex items-center justify-between px-1">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                  Topic Inspiration
-                </p>
-                <button 
-                  onClick={() => setActiveTab('chat')}
-                  className="text-[10px] font-bold text-brand-primary hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  View Full Chat <ChevronRight size={12} />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
-                {CONVERSATION_STARTERS.slice(0, 4).map((item, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => {
-                      sendToAliyah(item.prompt, [], true);
-                    }}
-                    className="p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-brand-primary/30 transition-all text-left group cursor-pointer"
-                  >
-                    <span className="text-[9px] font-bold text-brand-primary uppercase block mb-0.5">
-                      {item.topic}
-                    </span>
-                    <p className="text-xs font-semibold text-white group-hover:text-brand-primary transition-colors truncate">
-                      {item.title}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-          </div>
-        )}
-
-        {/* TAB 2: RICH CHAT MODE */}
+        {/* TAB 1: CHATGPT-STYLE CHAT WORKSPACE */}
         {activeTab === 'chat' && (
           <>
-            {/* Messages Container */}
+            {/* Scrollable Messages Area */}
             <div 
               ref={scrollRef}
-              className="flex-1 overflow-y-auto p-4 md:p-8 space-y-6 scrollbar-hide"
+              className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 scrollbar-hide"
             >
               {messages.length === 0 && (
-                <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-6 py-8">
-                  <div className="w-16 h-16 bg-brand-primary/10 rounded-2xl flex items-center justify-center border border-brand-primary/20 shadow-2xl">
-                    <Sparkles size={32} className="text-brand-primary" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-white mb-1.5">Talk Freely with Aliyah</h3>
-                    <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                      Aliyah listens and responds openly to any topic — your thoughts, feelings, deep reflections, curiosities, or stories.
+                <div className="min-h-full flex flex-col items-center justify-center text-center max-w-xl mx-auto space-y-5 py-4">
+                  <div className="space-y-2">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center mx-auto text-emerald-300">
+                      <Sparkles size={24} />
+                    </div>
+                    <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                      What can I help with?
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-400 max-w-sm mx-auto leading-relaxed">
+                      Talk naturally with Aliyah about everyday life, questions, stories, or reflections.
                     </p>
                   </div>
 
-                  {/* Suggestion Prompts */}
-                  <div className="grid grid-cols-1 gap-2.5 w-full">
-                    {CONVERSATION_STARTERS.map((s, idx) => (
+                  {/* Compact Starter Prompt Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+                    {CONVERSATION_STARTERS.slice(0, 4).map((s, idx) => (
                       <button
                         key={idx}
-                        onClick={() => {
-                          setInput(s.prompt);
-                        }}
-                        className="p-3.5 rounded-xl bg-white/5 border border-white/5 hover:border-brand-primary/40 hover:bg-white/10 text-xs text-slate-300 hover:text-brand-primary transition-all text-left flex items-center justify-between cursor-pointer group"
+                        onClick={() => sendToAliyah(s.prompt, [], false)}
+                        className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 hover:border-white/25 hover:bg-white/[0.08] text-left transition-all cursor-pointer group"
                       >
-                        <div>
-                          <span className="text-[9px] font-black uppercase text-brand-primary block">{s.topic}</span>
-                          <span className="font-medium text-slate-200">{s.title}</span>
-                        </div>
-                        <ChevronRight size={14} className="text-slate-500 group-hover:text-brand-primary transition-colors" />
+                        <span className="text-[10px] font-bold text-emerald-400 block">{s.topic}</span>
+                        <span className="text-xs font-medium text-slate-200 group-hover:text-white line-clamp-1">{s.title}</span>
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Message List */}
-              <AnimatePresence initial={false}>
-                {messages.map((m, idx) => (
-                  <motion.div
-                    key={m.id || idx}
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                  >
-                    <div className={`flex gap-3 max-w-[92%] md:max-w-[80%] ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
-                      
-                      {/* Avatar */}
-                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 shadow-md ${
-                        m.role === 'user' ? 'bg-slate-700 text-slate-200' : 'bg-brand-primary text-brand-depth font-black'
-                      }`}>
-                        {m.role === 'user' ? <User size={15} /> : <Sparkles size={15} />}
-                      </div>
-
-                      {/* Content Box */}
-                      <div className="relative group/msg">
-                        <div className={`p-4 md:p-5 rounded-2xl text-xs md:text-sm leading-relaxed shadow-lg relative ${
-                          m.role === 'user' 
-                            ? 'bg-brand-primary text-brand-depth font-semibold rounded-tr-none' 
-                            : 'glass-panel text-slate-200 border-white/10 rounded-tl-none'
-                        }`}>
-                          {/* Attachments */}
-                          {m.attachments && m.attachments.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mb-3">
-                              {m.attachments.map(a => (
-                                <div key={a.id} className="relative">
-                                  {a.type === 'image' ? (
-                                    <img src={a.url} alt={a.name} className="w-36 h-36 object-cover rounded-lg border border-white/10" />
-                                  ) : (
-                                    <div className="bg-white/10 p-2.5 rounded-lg flex items-center gap-2 border border-white/5">
-                                      <FileText size={15} className="text-brand-primary" />
-                                      <span className="text-[10px] font-bold truncate max-w-[120px]">{a.name}</span>
+              {/* Message Thread */}
+              <div className="max-w-3xl mx-auto space-y-5">
+                <AnimatePresence initial={false}>
+                  {messages.map((m, idx) => {
+                    const isUser = m.role === 'user';
+                    return (
+                      <motion.div
+                        key={m.id || idx}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className={`flex w-full ${isUser ? 'justify-end' : 'justify-start'}`}
+                      >
+                        {isUser ? (
+                          <div className="max-w-[85%] sm:max-w-[75%] space-y-1.5 flex flex-col items-end">
+                            <div className="px-4 py-2.5 rounded-3xl rounded-tr-md bg-[#243044] text-white text-sm leading-relaxed border border-white/10 shadow-sm">
+                              {m.attachments && m.attachments.length > 0 && (
+                                <div className="flex flex-wrap gap-2 mb-2">
+                                  {m.attachments.map(a => (
+                                    <div key={a.id}>
+                                      {a.type === 'image' ? (
+                                        <img src={a.url} alt={a.name} className="w-32 h-32 object-cover rounded-xl border border-white/10" />
+                                      ) : (
+                                        <div className="bg-black/30 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 border border-white/10">
+                                          <FileText size={13} className="text-emerald-400" />
+                                          <span className="text-[11px] font-medium truncate max-w-[120px]">{a.name}</span>
+                                        </div>
+                                      )}
                                     </div>
-                                  )}
+                                  ))}
                                 </div>
-                              ))}
+                              )}
+                              <div className="markdown-body prose prose-invert prose-sm max-w-none prose-p:my-0">
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {m.content}
+                                </ReactMarkdown>
+                              </div>
                             </div>
-                          )}
-
-                          {/* Markdown Text */}
-                          <div className="markdown-body prose prose-invert prose-xs max-w-none prose-p:leading-relaxed prose-headings:text-white prose-strong:text-brand-primary">
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                              {m.content}
-                            </ReactMarkdown>
                           </div>
-                        </div>
+                        ) : (
+                          <div className="flex items-start gap-2.5 sm:gap-3.5 max-w-full w-full">
+                            <div className="w-7 h-7 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0 mt-0.5 text-emerald-300">
+                              <Sparkles size={13} />
+                            </div>
+                            <div className="flex-1 min-w-0 space-y-1.5">
+                              <div className="markdown-body prose prose-invert prose-sm max-w-none text-slate-100 prose-p:leading-relaxed prose-headings:text-white prose-strong:text-emerald-300">
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {m.content}
+                                </ReactMarkdown>
+                              </div>
+                              <div className="flex items-center gap-1 pt-0.5">
+                                <button
+                                  onClick={() => speakText(m.content)}
+                                  className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center"
+                                  title="Read aloud"
+                                >
+                                  <Volume2 size={14} />
+                                </button>
+                                <button
+                                  onClick={() => copyToClipboard(m.content, m.id || String(idx))}
+                                  className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center"
+                                  title="Copy response"
+                                >
+                                  {copiedId === (m.id || String(idx)) ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
 
-                        {/* Action Toolbar on Hover */}
-                        <div className={`flex items-center gap-1.5 mt-1 opacity-0 group-hover/msg:opacity-100 transition-opacity ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                          <button
-                            onClick={() => speakText(m.content)}
-                            className="p-1 text-slate-400 hover:text-brand-primary transition-colors cursor-pointer"
-                            title="Read out loud"
-                          >
-                            <Volume2 size={13} />
-                          </button>
-                          <button
-                            onClick={() => copyToClipboard(m.content, m.id || String(idx))}
-                            className="p-1 text-slate-400 hover:text-brand-primary transition-colors cursor-pointer"
-                            title="Copy text"
-                          >
-                            {copiedId === (m.id || String(idx)) ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-                          </button>
-                        </div>
-                      </div>
-
+                {isLoading && (
+                  <div className="flex items-start gap-3">
+                    <div className="w-7 h-7 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0 text-emerald-300">
+                      <Sparkles size={13} className="animate-pulse" />
                     </div>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-
-              {isLoading && (
-                <div className="flex justify-start">
-                  <div className="bg-white/5 border border-white/10 p-4 rounded-2xl rounded-tl-none flex items-center gap-2 shadow-inner">
-                    <div className="w-2 h-2 bg-brand-primary rounded-full animate-bounce [animation-delay:-0.3s]" />
-                    <div className="w-2 h-2 bg-brand-primary rounded-full animate-bounce [animation-delay:-0.15s]" />
-                    <div className="w-2 h-2 bg-brand-primary rounded-full animate-bounce" />
-                    <span className="text-[10px] text-slate-400 font-bold ml-2">Aliyah is typing...</span>
+                    <div className="px-3.5 py-2.5 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-1.5">
+                      <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                      <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                      <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce" />
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
-            {/* Chat Input Bar */}
-            <div className="p-3 md:p-6 bg-gradient-to-t from-brand-sidebar/90 via-brand-sidebar/60 to-transparent border-t border-white/5">
+            {/* Bottom ChatGPT Pill Composer */}
+            <div className="px-2.5 sm:px-6 pb-2.5 sm:pb-4 pt-2 bg-[#111722] border-t border-white/5 shrink-0">
               <div className="max-w-3xl mx-auto space-y-2">
-                
-                {/* Attachments Preview */}
                 <AnimatePresence>
                   {attachments.length > 0 && (
                     <motion.div 
-                      initial={{ opacity: 0, y: 10 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 10 }}
-                      className="flex flex-wrap gap-2 p-3 glass-panel border-white/10 rounded-xl"
+                      exit={{ opacity: 0, y: 8 }}
+                      className="flex flex-wrap gap-2 p-2.5 bg-[#1b2332] border border-white/10 rounded-2xl"
                     >
                       {attachments.map(a => (
-                        <div key={a.id} className="relative group/prev">
-                          <div className="h-12 px-3 bg-white/5 rounded-lg flex items-center gap-2 border border-white/10 text-xs">
-                            {a.type === 'image' ? <img src={a.url} alt="" className="w-8 h-8 object-cover rounded" /> : <FileText size={14} className="text-brand-primary" />}
-                            <span className="text-[10px] font-bold max-w-[80px] truncate">{a.name}</span>
+                        <div key={a.id} className="relative">
+                          <div className="h-10 px-2.5 bg-black/30 rounded-lg flex items-center gap-2 border border-white/10 text-xs">
+                            {a.type === 'image' ? <img src={a.url} alt="" className="w-6 h-6 object-cover rounded" /> : <FileText size={13} className="text-emerald-400" />}
+                            <span className="text-[11px] font-medium max-w-[90px] truncate text-slate-200">{a.name}</span>
                           </div>
                           <button 
                             onClick={() => setAttachments(prev => prev.filter(x => x.id !== a.id))}
-                            className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-rose-500 text-white rounded-full flex items-center justify-center cursor-pointer shadow"
+                            className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-rose-500 text-white rounded-full flex items-center justify-center cursor-pointer"
                           >
-                            <X size={10} />
+                            <X size={9} />
                           </button>
                         </div>
                       ))}
@@ -1216,7 +1033,7 @@ export default function CompanionView({
                   )}
                 </AnimatePresence>
 
-                <div className="relative glass-panel p-1.5 md:p-2 rounded-2xl flex items-center gap-2 border-white/10 focus-within:border-brand-primary/50 focus-within:ring-1 focus-within:ring-brand-primary/50 transition-all shadow-xl bg-brand-sidebar/80">
+                <div className="rounded-[1.75rem] bg-[#1b2332] border border-white/15 focus-within:border-emerald-400/50 px-2 py-1.5 flex items-end gap-1 shadow-xl transition-colors">
                   <input 
                     type="file" 
                     ref={fileInputRef} 
@@ -1228,22 +1045,10 @@ export default function CompanionView({
 
                   <button 
                     onClick={() => fileInputRef.current?.click()}
-                    className="p-2.5 text-slate-400 hover:text-brand-primary hover:bg-white/5 rounded-xl transition-all cursor-pointer"
+                    className="min-w-[40px] min-h-[40px] p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-full transition-colors cursor-pointer flex items-center justify-center shrink-0"
                     title="Attach image or file"
                   >
                     <Paperclip size={18} />
-                  </button>
-
-                  <button 
-                    onClick={toggleListening}
-                    className={`p-2.5 rounded-xl transition-all cursor-pointer ${
-                      isListening 
-                        ? 'bg-rose-500/20 text-rose-400 animate-pulse border border-rose-500/40' 
-                        : 'text-slate-400 hover:text-brand-primary hover:bg-white/5'
-                    }`}
-                    title={isListening ? "Listening... (Click to stop)" : "Speech-to-text"}
-                  >
-                    <Mic size={18} />
                   </button>
 
                   <textarea 
@@ -1253,7 +1058,7 @@ export default function CompanionView({
                     onChange={(e) => {
                       setInput(e.target.value);
                       e.target.style.height = 'auto';
-                      e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px';
+                      e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px';
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) {
@@ -1261,42 +1066,171 @@ export default function CompanionView({
                         handleSend();
                       }
                     }}
-                    placeholder="Talk to Aliyah about anything (Shift+Enter for new line)..." 
-                    className="flex-1 bg-transparent border-none outline-none px-3 py-2 text-slate-100 placeholder:text-slate-500 text-xs md:text-sm resize-none overflow-y-auto max-h-40 leading-relaxed"
+                    placeholder="Message Aliyah..." 
+                    className="flex-1 min-w-0 bg-transparent border-none outline-none px-1.5 py-2.5 text-slate-100 placeholder:text-slate-400 text-sm resize-none overflow-y-auto max-h-36 leading-snug"
                   />
+
+                  <button 
+                    onClick={toggleListening}
+                    className={`min-w-[40px] min-h-[40px] p-2 rounded-full transition-all cursor-pointer flex items-center justify-center shrink-0 ${
+                      isListening 
+                        ? 'bg-rose-500/20 text-rose-400 animate-pulse' 
+                        : 'text-slate-300 hover:text-white hover:bg-white/10'
+                    }`}
+                    title={isListening ? "Stop dictation" : "Dictate"}
+                  >
+                    <Mic size={18} />
+                  </button>
+
+                  <button 
+                    onClick={() => setActiveTab('talk')}
+                    className="hidden sm:flex min-w-[40px] min-h-[40px] p-2 rounded-full text-slate-300 hover:text-emerald-300 hover:bg-white/10 transition-colors cursor-pointer items-center justify-center shrink-0"
+                    title="Voice mode"
+                  >
+                    <Radio size={17} />
+                  </button>
 
                   <button 
                     onClick={handleSend}
                     disabled={isLoading || (!input.trim() && attachments.length === 0)}
-                    className="bg-brand-primary text-brand-depth w-10 h-10 md:w-11 md:h-11 rounded-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all disabled:opacity-30 disabled:scale-100 font-bold shadow-lg shadow-brand-primary/25 cursor-pointer shrink-0"
+                    className="w-10 h-10 rounded-full bg-white text-black hover:bg-slate-200 disabled:bg-white/15 disabled:text-slate-500 flex items-center justify-center transition-all cursor-pointer shrink-0 shadow"
                     title="Send message"
                   >
                     <Send size={16} />
                   </button>
                 </div>
-
-                <div className="flex justify-between items-center px-3 text-[10px] text-slate-500 font-medium">
-                  <span>Gemini 3.7 Flash Intelligence</span>
-                  <button 
-                    onClick={() => setActiveTab('talk')}
-                    className="text-brand-primary hover:underline flex items-center gap-1 cursor-pointer font-bold"
-                  >
-                    <Radio size={11} /> Switch to Live Voice Call
-                  </button>
-                </div>
-
               </div>
             </div>
           </>
         )}
 
-        {/* TAB 3: GRATITUDE JOURNAL (Sacred Shukr & Daily Blessings) */}
+        {/* TAB 2: VOICE CALL MODE */}
+        {activeTab === 'talk' && (
+          <div className="flex-1 min-h-0 flex flex-col justify-between p-4 sm:p-6 overflow-y-auto scrollbar-hide">
+            <div className="max-w-lg mx-auto w-full text-center">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-400">
+                {isListening ? 'Listening...' : isSpeaking ? 'Speaking...' : isLoading ? 'Thinking...' : 'Tap the orb to speak with Aliyah'}
+              </span>
+            </div>
+
+            <div className="my-auto py-4 flex flex-col items-center justify-center max-w-md mx-auto w-full text-center space-y-5">
+              <div className="relative flex items-center justify-center">
+                <motion.div 
+                  animate={{ 
+                    scale: isSpeaking || isListening ? [1, 1.15, 1] : 1,
+                    opacity: isSpeaking || isListening ? [0.25, 0.5, 0.25] : 0.15
+                  }}
+                  transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+                  className="absolute w-40 h-40 sm:w-48 sm:h-48 rounded-full bg-emerald-400 blur-3xl pointer-events-none"
+                />
+
+                <motion.button
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => {
+                    if (isListening) {
+                      stopTalkListening();
+                    } else if (isSpeaking) {
+                      stopSpeech();
+                    } else {
+                      startTalkListening();
+                    }
+                  }}
+                  className={`w-28 h-28 sm:w-32 sm:h-32 rounded-full flex flex-col items-center justify-center transition-all shadow-2xl relative border-2 cursor-pointer ${
+                    isListening 
+                      ? 'bg-rose-500/20 border-rose-500 text-rose-400 ring-8 ring-rose-500/15 animate-pulse'
+                      : isSpeaking 
+                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 ring-8 ring-emerald-500/20'
+                      : 'bg-white/5 border-white/15 hover:border-emerald-400/50 text-slate-200'
+                  }`}
+                >
+                  {isListening ? (
+                    <>
+                      <Mic size={32} className="animate-bounce" />
+                      <span className="text-[10px] font-bold uppercase mt-1.5">Listening</span>
+                    </>
+                  ) : isSpeaking ? (
+                    <>
+                      <Volume2 size={32} className="animate-pulse" />
+                      <span className="text-[10px] font-bold uppercase mt-1.5">Speaking</span>
+                    </>
+                  ) : isLoading ? (
+                    <>
+                      <Loader2 size={32} className="animate-spin text-emerald-400" />
+                      <span className="text-[10px] font-bold uppercase mt-1.5 text-emerald-400">Thinking</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic size={32} className="text-emerald-400" />
+                      <span className="text-[10px] font-bold uppercase mt-1.5">Tap to Talk</span>
+                    </>
+                  )}
+                </motion.button>
+              </div>
+
+              <div className="flex items-center justify-center gap-1.5 h-8">
+                {audioWaveLevel.map((height, i) => (
+                  <motion.div
+                    key={i}
+                    animate={{ height: `${height}px` }}
+                    transition={{ duration: 0.15 }}
+                    className={`w-1.5 rounded-full ${
+                      isListening ? 'bg-rose-400' : isSpeaking ? 'bg-emerald-400' : 'bg-slate-600'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <div className="w-full min-h-[60px] flex items-center justify-center p-3.5 rounded-2xl bg-black/30 border border-white/10 text-center">
+                {liveTranscript ? (
+                  <p className="text-xs sm:text-sm text-slate-200 italic font-medium">
+                    "{liveTranscript}"
+                  </p>
+                ) : messages.length > 0 ? (
+                  <p className="text-xs sm:text-sm text-slate-300 line-clamp-2">
+                    "{messages[messages.length - 1].content.slice(0, 140)}"
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    Start speaking freely about anything on your mind.
+                  </p>
+                )}
+              </div>
+
+              <button
+                onClick={() => setAutoListenContinuous(!autoListenContinuous)}
+                className="flex items-center gap-2.5 bg-white/5 px-4 py-2 rounded-full border border-white/10 cursor-pointer"
+              >
+                <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                  autoListenContinuous ? 'bg-emerald-400 border-emerald-400' : 'border-slate-500'
+                }`}>
+                  {autoListenContinuous && <Check size={10} className="text-black" />}
+                </span>
+                <span className="text-xs font-medium text-slate-300">Hands-free continuous reply</span>
+              </button>
+            </div>
+
+            <div className="flex justify-center pt-2">
+              <button
+                onClick={() => setActiveTab('chat')}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+              >
+                <MessageSquare size={14} />
+                <span>Switch to Text Chat</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: GRATITUDE JOURNAL */}
         {activeTab === 'gratitude' && (
-          <GratitudeJournal 
-            currentUser={currentUser}
-            addHasanat={addHasanat}
-            speakText={speakText}
-          />
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <GratitudeJournal 
+              currentUser={currentUser}
+              addHasanat={addHasanat}
+              speakText={speakText}
+            />
+          </div>
         )}
 
       </div>

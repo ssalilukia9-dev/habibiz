@@ -74,6 +74,7 @@ import OfflineManagerView from './OfflineManagerView.tsx';
 import NotificationsView from './NotificationsView.tsx';
 import SanctuaryOSCore from './SanctuaryOSCore.tsx';
 import ReadLaterQueueView from './ReadLaterQueueView.tsx';
+import { SanctuaryMedallionButton } from './SanctuaryMedallionIcons.tsx';
 
 interface ResourcesViewProps {
   selectedSurah: Surah | null;
@@ -164,6 +165,7 @@ export default function ResourcesView({
     'games',
     'babynames',
     'names',
+    'mosques',
     'zakat',
     'marriage_duas',
     'hajj_umrah',
@@ -330,21 +332,21 @@ export default function ResourcesView({
   };
 
   return (
-    <div className="space-y-12 min-h-screen pb-32">
-      {/* Header */}
+    <div className="space-y-10 min-h-screen pb-32">
+      {/* Header (Open Typography — No Outer Container) */}
       {!selectedSurah && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-0 sm:px-4 pt-2 sm:pt-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-0 sm:px-2 pt-2 sm:pt-4 pb-4 border-b border-white/10">
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-3 sm:gap-4">
               {activeRes && (
                 <button 
                   onClick={() => { setActiveRes(null); onSelectSurah(null); }}
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 sm:w-12 sm:h-12 bg-white/5 border border-white/10 text-white rounded-2xl flex items-center justify-center hover:bg-white/10 hover:border-brand-primary/30 transition-all group shrink-0"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 bg-white/[0.04] hover:bg-white/10 text-white rounded-full flex items-center justify-center transition-all group shrink-0 cursor-pointer"
                 >
-                  <ChevronLeft size={24} className="group-hover:-translate-x-1 transition-transform" />
+                  <ChevronLeft size={22} className="group-hover:-translate-x-0.5 transition-transform" />
                 </button>
               )}
-              <div className="space-y-1 min-w-0">
+              <div className="space-y-0.5 min-w-0">
                 <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight break-words">
                   {activeRes === 'feed' ? 'NoorTalk Community Feed' : (activeRes ? activeRes.charAt(0).toUpperCase() + activeRes.slice(1).replace('_', ' ') : 'The Conservatory')}
                 </h1>
@@ -356,29 +358,29 @@ export default function ResourcesView({
           </div>
           {!activeRes && (
             <div className="flex items-center gap-4">
-              <div className="hidden md:flex items-center gap-4 relative">
-                 <Search className="absolute left-4 text-brand-primary/40" size={16} />
+              <div className="flex items-center gap-2 relative w-full sm:w-64 md:w-72">
+                 <Search className="absolute left-3.5 text-brand-primary/60" size={16} />
                  <input 
                    type="text" 
                    placeholder="Search library..."
-                   className="w-full bg-white/5 border border-white/5 rounded-2xl pl-11 pr-12 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary/40 transition-all text-slate-200"
+                   className="w-full min-h-[44px] bg-white/[0.04] border-b border-white/15 rounded-xl pl-10 pr-11 py-2.5 text-xs focus:outline-none focus:border-brand-primary transition-colors text-slate-200 placeholder:text-slate-500"
                    value={searchQuery}
                    onChange={(e) => setSearchQuery(e.target.value)}
                  />
                  <button 
                    onClick={toggleListening}
-                   className={`absolute right-4 p-1.5 rounded-lg transition-all ${isListening ? 'text-brand-primary bg-brand-primary/10 animate-pulse' : 'text-slate-500 hover:text-white'}`}
+                   className={`absolute right-2.5 p-1.5 rounded-lg transition-all cursor-pointer ${isListening ? 'text-brand-primary bg-brand-primary/15 animate-pulse' : 'text-slate-400 hover:text-white'}`}
                    title="Voice Search"
                  >
                    <Mic size={16} />
                  </button>
               </div>
-              <div className="hidden md:flex items-center gap-4 px-6 py-3 glass-panel rounded-2xl border-white/5">
-                 <div className="text-right">
-                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Aura Level</p>
+              <div className="hidden md:flex items-center gap-3 text-right shrink-0">
+                 <div>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Aura</p>
                     <p className="text-sm font-black text-brand-primary">Radiant</p>
                  </div>
-                 <div className="w-12 h-12 rounded-2xl overflow-hidden border-2 border-brand-primary/20 shadow-lg shadow-brand-primary/10">
+                 <div className="w-10 h-10 rounded-full overflow-hidden border border-brand-primary/30">
                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Sanctuary" alt="Profile" className="w-full h-full object-cover" />
                  </div>
               </div>
@@ -387,162 +389,129 @@ export default function ResourcesView({
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="px-0 sm:px-4 min-h-[70vh]">
+      {/* Main Content Area (Container-Free Open Canvas) */}
+      <div className="px-0 sm:px-2 min-h-[70vh]">
          <AnimatePresence mode="popLayout" initial={false}>
             {!activeRes ? (
               <motion.div 
                 key="dashboard-view"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 1.05 }}
-                transition={{ duration: 0.5, ease: [0.19, 1, 0.22, 1] }}
-                className="space-y-16"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                className="space-y-12"
               >
-                {/* Immersive Category Layout */}
-                {categories.map((category, catIdx) => {
+                {categories.map((category) => {
                   const filteredCards = category.cards.filter(c => 
                     c.title.toLowerCase().includes(searchQuery.toLowerCase())
                   );
                   if (filteredCards.length === 0) return null;
 
+                  const featured = filteredCards[0];
+                  const FeaturedIcon = featured.icon;
+                  const isFeaturedLocked = !isPremium && !FREE_RESOURCE_IDS.includes(featured.id);
+                  const secondaryRow = filteredCards.slice(1, 5);
+                  const medallionItems = filteredCards.slice(5);
+
                   return (
-                  <div key={category.title} className="space-y-8">
-                    <div className="flex items-center gap-4">
-                      <div className="h-[2px] flex-1 bg-gradient-to-r from-transparent via-white/5 to-transparent" />
-                      <h3 className="text-[11px] font-black text-brand-primary uppercase tracking-[0.4em] px-4 py-1.5 bg-brand-primary/5 border border-brand-primary/10 rounded-full">
+                  <section key={category.title} className="space-y-6 pb-8 border-b border-white/10 last:border-b-0">
+                    {/* Open Editorial Category Heading (No Pill Enclosure) */}
+                    <div className="flex items-baseline justify-between gap-4">
+                      <h3 className="text-xs font-black text-brand-primary uppercase tracking-[0.28em]">
                         {category.title}
                       </h3>
-                      <div className="h-[2px] flex-1 bg-gradient-to-r from-transparent via-white/5 to-transparent" />
+                      <span className="text-[11px] text-slate-500 tabular-nums">
+                        {filteredCards.length} {filteredCards.length === 1 ? 'module' : 'modules'}
+                      </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                      {/* Featured Hero for each category */}
-                      {(() => {
-                        const Icon = filteredCards[0].icon;
-                        const isCardLocked = !isPremium && !FREE_RESOURCE_IDS.includes(filteredCards[0].id);
-                        return (
-                          <motion.button
-                            id={`tour-resource-${filteredCards[0].id}`}
-                            whileHover={{ scale: 1.01 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => handleCardClick(filteredCards[0].id, filteredCards[0].title)}
-                            className="md:col-span-8 relative min-h-[260px] h-64 sm:h-80 rounded-3xl sm:rounded-[3rem] overflow-hidden group shadow-2xl border border-white/5 bg-brand-depth/40"
-                          >
-                            <img 
-                              src={filteredCards[0].image} 
-                              alt="" 
-                              className="w-full h-full object-cover transition-transform duration-[2000ms] group-hover:scale-105" 
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1591146200259-8692697a5a8f?auto=format&fit=crop&q=80&w=800';
-                              }}
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-transparent" />
-                            
-                            {isCardLocked && (
-                              <div className="absolute top-4 right-4 sm:top-6 sm:right-6 px-3.5 py-1.5 sm:px-4 sm:py-2 bg-black/80 backdrop-blur-md rounded-2xl border border-amber-500/40 flex items-center gap-2 text-amber-400 z-10 shadow-xl">
-                                <Lock size={14} />
-                                <span className="text-[11px] font-black uppercase tracking-widest">Premium</span>
-                              </div>
+                    {/* Featured Spotlight (Open Row — No Heavy Image Box Container) */}
+                    <button
+                      id={`tour-resource-${featured.id}`}
+                      type="button"
+                      onClick={() => handleCardClick(featured.id, featured.title)}
+                      className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-3 text-left group cursor-pointer border-b border-white/[0.06] hover:border-brand-primary/30 transition-colors"
+                    >
+                      <div className="flex items-center gap-4 min-w-0">
+                        <div className="w-12 h-12 rounded-full bg-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                          <FeaturedIcon size={22} />
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="text-xl sm:text-2xl font-black text-white tracking-tight group-hover:text-brand-primary transition-colors">
+                              {featured.title}
+                            </h4>
+                            {isFeaturedLocked && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                                <Lock size={11} /> Premium
+                              </span>
                             )}
+                          </div>
+                          <p className="text-xs text-slate-400 font-medium">
+                            {featured.id === 'hajj_umrah' ? 'Coordinate the sacred steps' : `Explore ${featured.title.toLowerCase()}`}
+                          </p>
+                        </div>
+                      </div>
 
-                            <span className="absolute inset-x-5 bottom-5 sm:inset-x-10 sm:bottom-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6 text-left">
-                              <span className="space-y-2.5 sm:space-y-4">
-                                <span className="w-12 h-12 sm:w-16 sm:h-16 bg-brand-primary rounded-2xl sm:rounded-[2rem] flex items-center justify-center text-brand-depth shadow-2xl shadow-brand-primary/20">
-                                  <Icon size={26} className="sm:hidden" />
-                                  <Icon size={34} className="hidden sm:block" />
-                                </span>
-                                <span className="block space-y-1">
-                                  <h4 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white italic tracking-tighter leading-tight">{filteredCards[0].title}</h4>
-                                  <p className="text-slate-300 font-bold uppercase text-[11px] tracking-widest">{filteredCards[0].id === 'hajj_umrah' ? 'Coordinate the sacred steps' : `Explore the ${filteredCards[0].title.toLowerCase()}`}</p>
-                                </span>
-                              </span>
-                              <span className="self-start sm:self-end px-5 py-3 sm:px-8 sm:py-4 bg-white text-black font-black rounded-2xl sm:rounded-[2rem] text-xs uppercase tracking-widest shadow-2xl hover:bg-brand-primary transition-colors flex items-center gap-3 shrink-0">
-                                {isCardLocked ? 'Unlock Module' : 'Open Module'} <ArrowRight size={16} />
-                              </span>
-                            </span>
+                      <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-brand-primary group-hover:translate-x-1 transition-transform shrink-0">
+                        <span>{isFeaturedLocked ? 'Unlock' : 'Open'}</span>
+                        <ArrowRight size={15} />
+                      </span>
+                    </button>
 
-                            <ChevronRight className="absolute bottom-10 right-10 text-brand-primary opacity-0 group-hover:opacity-100 transition-all transform group-hover:translate-x-2 hidden sm:block" size={32} />
-                          </motion.button>
-                        );
-                      })()}
-
-                      {/* Side Grid for others in category */}
-                      <div className="md:col-span-4 grid grid-cols-2 gap-3 sm:gap-4">
-                        {filteredCards.slice(1, 5).map((card) => {
+                    {/* Secondary Items Row (Open Editorial Links — No Card Boxes) */}
+                    {secondaryRow.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-2">
+                        {secondaryRow.map((card) => {
                           const CardIcon = card.icon;
                           const isSideCardLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
                           return (
-                            <motion.button
+                            <button
                               id={`tour-resource-${card.id}`}
                               key={`${category.title}-${card.id}`}
-                              whileHover={{ scale: 1.05 }}
-                              whileTap={{ scale: 0.95 }}
+                              type="button"
                               onClick={() => handleCardClick(card.id, card.title)}
-                              className="relative aspect-square min-h-[120px] rounded-2xl sm:rounded-[2rem] overflow-hidden group border border-white/10 shadow-xl bg-brand-depth/40"
+                              className="min-h-[52px] flex items-center justify-between gap-3 py-2.5 border-b border-white/[0.06] hover:border-brand-primary/40 transition-colors text-left group cursor-pointer"
                             >
-                              <img 
-                                src={card.image} 
-                                alt="" 
-                                className="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 transition-all duration-700" 
-                                onError={(e) => {
-                                  (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=600';
-                                }}
-                              />
-                              <span className="absolute inset-0 bg-brand-depth/40 group-hover:bg-transparent transition-colors" />
-                              <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
-                              
-                              <span className="absolute inset-0 flex flex-col items-center justify-center p-3 sm:p-4 text-center space-y-2.5">
-                                <span className="w-10 h-10 bg-white/10 backdrop-blur-xl rounded-xl flex items-center justify-center border border-white/10 group-hover:scale-110 transition-transform">
-                                  <CardIcon size={18} className="text-white" />
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-full bg-white/[0.05] group-hover:bg-brand-primary/15 text-slate-300 group-hover:text-brand-primary flex items-center justify-center shrink-0 transition-colors">
+                                  <CardIcon size={16} />
+                                </div>
+                                <span className="text-xs sm:text-sm font-bold text-slate-100 group-hover:text-brand-accent truncate transition-colors">
+                                  {card.title}
                                 </span>
-                                <span className="block text-[11px] sm:text-xs font-black text-white uppercase tracking-wider leading-tight">{card.title}</span>
-                              </span>
-                              
+                              </div>
                               {isSideCardLocked ? (
-                                <div className="absolute top-3 right-3 p-1.5 bg-black/80 backdrop-blur-md rounded-xl border border-amber-500/40 text-amber-400 shadow-md">
-                                  <Lock size={12} />
-                                </div>
-                              ) : (card as any).premium ? (
-                                <div className="absolute top-4 right-4 text-amber-500">
-                                  <Star size={10} fill="currentColor" />
-                                </div>
-                              ) : null}
-                            </motion.button>
+                                <Lock size={13} className="text-amber-400 shrink-0" />
+                              ) : (
+                                <ChevronRight size={14} className="text-slate-600 group-hover:text-brand-primary shrink-0 transition-colors" />
+                              )}
+                            </button>
                           );
                         })}
                       </div>
-                    </div>
+                    )}
 
-                    {/* Remaining items as a clean list for this category */}
-                    {filteredCards.length > 5 && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-                         {filteredCards.slice(5).map((card) => {
-                           const ListIcon = card.icon;
-                           const isListLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
-                           return (
-                             <motion.button
-                               key={`${category.title}-${card.id}`}
-                               whileHover={{ scale: 1.02 }}
-                               whileTap={{ scale: 0.98 }}
-                               onClick={() => handleCardClick(card.id, card.title)}
-                               className="min-h-[56px] flex items-center gap-3.5 p-3.5 sm:p-4 bg-white/[0.03] border border-white/10 rounded-2xl hover:bg-white/5 hover:border-brand-primary/30 transition-all group text-left"
-                             >
-                                <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-slate-300 group-hover:text-brand-primary transition-colors shrink-0">
-                                  <ListIcon size={18} />
-                                </div>
-                                <span className="text-xs font-bold text-white uppercase tracking-wider">{card.title}</span>
-                                {isListLocked && (
-                                  <div className="ml-auto text-amber-400 p-1 shrink-0">
-                                    <Lock size={14} />
-                                  </div>
-                                )}
-                             </motion.button>
-                           );
-                         })}
+                    {/* Circular Medallion Icons matching HomeView (Khatam Journey through Ilm Games & beyond) */}
+                    {medallionItems.length > 0 && (
+                      <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-9 gap-x-2 gap-y-6 pt-2">
+                        {medallionItems.map((card) => {
+                          const isMedallionLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
+                          return (
+                            <SanctuaryMedallionButton
+                              key={`${category.title}-${card.id}`}
+                              id={card.id}
+                              domId={`tour-resource-${card.id}`}
+                              label={card.title}
+                              locked={isMedallionLocked}
+                              isPremiumStar={!!(card as any).premium}
+                              onClick={() => handleCardClick(card.id, card.title)}
+                            />
+                          );
+                        })}
                       </div>
                     )}
-                  </div>
+                  </section>
                   );
                 })}
               </motion.div>

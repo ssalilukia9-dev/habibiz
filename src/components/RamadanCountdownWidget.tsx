@@ -80,47 +80,45 @@ export default function RamadanCountdownWidget({
   };
 
   return (
-    <div 
+    <section
       id="ramadan-countdown-widget"
-      className="relative overflow-hidden rounded-[2.5rem] border border-amber-400/40 bg-gradient-to-br from-[#1a1408] via-[#0f141c] to-[#0a0612] p-6 sm:p-8 backdrop-blur-2xl shadow-[0_15px_50px_rgba(245,158,11,0.18)] space-y-6"
+      className="py-5 border-b border-white/10 space-y-5"
     >
-      {/* Ambient Celestial Glow */}
-      <div className="absolute -top-10 -right-10 w-72 h-72 bg-amber-500/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
-      <div className="absolute -bottom-10 -left-10 w-72 h-72 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
-
       {/* Top Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-black shadow-lg shadow-amber-500/30 shrink-0">
-            <Moon size={26} className="fill-black" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-300 shrink-0">
+            <Moon size={20} className="fill-current" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+              <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
                 Countdown to Ramadan
               </h3>
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                <Sparkles size={11} /> Holy Month Approaching
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                · Holy Month Approaching
               </span>
             </div>
-            <p className="text-xs text-amber-200/80 font-medium">
-              Expected 1st of Ramadan {status.currentHijriYear} AH • {status.nextRamadanStartStr}
+            <p className="text-xs text-slate-400">
+              Expected 1st of Ramadan {status.currentHijriYear} AH · {status.nextRamadanStartStr}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
+            type="button"
             onClick={() => setShowDuaModal(true)}
-            className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-amber-200 border border-white/10 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-amber-200 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Heart size={13} className="text-amber-400" />
             <span>Welcoming Du'a</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setShowPrepModal(true)}
-            className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-emerald-300 border border-emerald-500/20 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-emerald-300 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <BookOpen size={13} />
             <span>Prep Checklist</span>
@@ -128,8 +126,9 @@ export default function RamadanCountdownWidget({
 
           {onActivateRamadanMode && (
             <button
+              type="button"
               onClick={onActivateRamadanMode}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:brightness-110 text-black text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-md shadow-amber-500/20 cursor-pointer"
+              className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <Sparkles size={13} />
               <span>Preview Ramadan Mode</span>
@@ -138,8 +137,9 @@ export default function RamadanCountdownWidget({
 
           {onClosePreview && (
             <button
+              type="button"
               onClick={onClosePreview}
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-all cursor-pointer"
+              className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
               title="Close Countdown Preview"
             >
               <X size={16} />
@@ -148,110 +148,103 @@ export default function RamadanCountdownWidget({
         </div>
       </div>
 
-      {/* Main Countdown Hero Board */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-black/80 via-amber-950/30 to-black/80 border border-amber-400/30 p-5 sm:p-6 shadow-inner">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-1.5 max-w-md">
-            <div className="flex items-center gap-2">
-              <Clock size={16} className="text-amber-400 animate-spin" style={{ animationDuration: '8s' }} />
-              <span className="text-xs font-black uppercase tracking-[0.25em] text-amber-300">
-                Time Remaining Until 1st Ramadan
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-medium">
-              "When Ramadan begins, the gates of Paradise are opened, the gates of Hell are closed, and the devils are chained."
-            </p>
-            <span className="text-[10px] text-amber-300/80 font-bold block">— Sahih al-Bukhari</span>
+      {/* Main Countdown Open Strip */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 py-2">
+        <div className="space-y-1 max-w-md">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+            <Clock size={14} />
+            <span>Time Remaining Until 1st Ramadan</span>
           </div>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            "When Ramadan begins, the gates of Paradise are opened, the gates of Hell are closed, and the devils are chained." <span className="text-slate-500">— Sahih al-Bukhari</span>
+          </p>
+        </div>
 
-          {/* 4 Digit Count Tile Blocks */}
-          <div className="grid grid-cols-4 gap-2 sm:gap-3 font-mono">
-            <div className="flex flex-col items-center bg-black/70 border border-amber-400/40 rounded-2xl p-2.5 sm:p-3 min-w-[62px]">
-              <span className="text-2xl sm:text-3xl font-black text-amber-300 drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]">
-                {String(status.daysUntilRamadan).padStart(2, '0')}
-              </span>
-              <span className="text-[9px] uppercase tracking-widest text-slate-400 font-bold font-sans mt-0.5">Days</span>
-            </div>
-
-            <div className="flex flex-col items-center bg-black/70 border border-amber-400/40 rounded-2xl p-2.5 sm:p-3 min-w-[62px]">
-              <span className="text-2xl sm:text-3xl font-black text-white">
-                {String(status.hoursUntilRamadan).padStart(2, '0')}
-              </span>
-              <span className="text-[9px] uppercase tracking-widest text-slate-400 font-bold font-sans mt-0.5">Hours</span>
-            </div>
-
-            <div className="flex flex-col items-center bg-black/70 border border-amber-400/40 rounded-2xl p-2.5 sm:p-3 min-w-[62px]">
-              <span className="text-2xl sm:text-3xl font-black text-white">
-                {String(status.minutesUntilRamadan).padStart(2, '0')}
-              </span>
-              <span className="text-[9px] uppercase tracking-widest text-slate-400 font-bold font-sans mt-0.5">Mins</span>
-            </div>
-
-            <div className="flex flex-col items-center bg-black/70 border border-amber-400/40 rounded-2xl p-2.5 sm:p-3 min-w-[62px]">
-              <span className="text-2xl sm:text-3xl font-black text-amber-400">
-                {String(status.secondsUntilRamadan).padStart(2, '0')}
-              </span>
-              <span className="text-[9px] uppercase tracking-widest text-slate-400 font-bold font-sans mt-0.5">Secs</span>
-            </div>
+        <div className="flex items-center gap-6 sm:gap-8 font-mono tabular-nums">
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-amber-300 block leading-none">
+              {String(status.daysUntilRamadan).padStart(2, '0')}
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-sans">Days</span>
+          </div>
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-white block leading-none">
+              {String(status.hoursUntilRamadan).padStart(2, '0')}
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-sans">Hours</span>
+          </div>
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-white block leading-none">
+              {String(status.minutesUntilRamadan).padStart(2, '0')}
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-sans">Mins</span>
+          </div>
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-amber-400 block leading-none">
+              {String(status.secondsUntilRamadan).padStart(2, '0')}
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-sans">Secs</span>
           </div>
         </div>
       </div>
 
-      {/* Pre-Ramadan Spiritual Roadmap */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+      {/* Pre-Ramadan Spiritual Roadmap (Hairline divided columns) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-0 sm:divide-x sm:divide-white/10 border-t border-white/[0.06] pt-4">
+        <div className="sm:pr-4 space-y-1">
           <div className="flex items-center gap-2 text-amber-300">
-            <BookOpen size={16} />
+            <BookOpen size={15} />
             <h4 className="text-xs font-bold uppercase tracking-wider">Khatam Quran Goal</h4>
           </div>
-          <p className="text-[11px] text-slate-300 leading-snug">
+          <p className="text-xs text-slate-400 leading-relaxed">
             Recite 1 Juz (20 pages) daily to complete the entire Holy Quran during the blessed 30 days.
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+        <div className="sm:px-4 space-y-1">
           <div className="flex items-center gap-2 text-emerald-400">
-            <Flame size={16} />
+            <Flame size={15} />
             <h4 className="text-xs font-bold uppercase tracking-wider">Sha'ban Sunnah Fasts</h4>
           </div>
-          <p className="text-[11px] text-slate-300 leading-snug">
+          <p className="text-xs text-slate-400 leading-relaxed">
             Build your spiritual momentum by fasting Mondays, Thursdays, and the lunar White Days.
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+        <div className="sm:pl-4 space-y-1">
           <div className="flex items-center gap-2 text-purple-400">
-            <Heart size={16} />
+            <Heart size={15} />
             <h4 className="text-xs font-bold uppercase tracking-wider">Heart Purification</h4>
           </div>
-          <p className="text-[11px] text-slate-300 leading-snug">
+          <p className="text-xs text-slate-400 leading-relaxed">
             Seek forgiveness, restore ties with family, and make frequent Tawbah before the holy month.
           </p>
         </div>
       </div>
 
       {/* Bottom Footer Actions */}
-      <div className="flex items-center justify-between text-xs pt-1 border-t border-white/10 flex-wrap gap-2">
+      <div className="flex items-center justify-between text-xs pt-2 border-t border-white/[0.06] flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={handleShare}
-            className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[34px] px-3 py-1 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Share2 size={12} />
-            <span>{copiedShare ? 'Copied Link!' : 'Share Countdown with Ummah'}</span>
+            <span>{copiedShare ? 'Copied' : 'Share Countdown'}</span>
           </button>
 
           <button
+            type="button"
             onClick={playWelcomeDua}
-            className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[34px] px-3 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Volume2 size={12} className={playingAudio ? 'animate-bounce' : ''} />
+            <Volume2 size={12} />
             <span>Listen Ramadan Du'a</span>
           </button>
         </div>
 
-        <span className="text-[11px] text-amber-200/80 italic">
-          "Allahumma Sallimna li-Ramadan" • O Allah, preserve us for Ramadan
+        <span className="text-[11px] text-slate-400 italic">
+          "Allahumma Sallimna li-Ramadan" · O Allah, preserve us for Ramadan
         </span>
       </div>
 
@@ -368,6 +361,6 @@ export default function RamadanCountdownWidget({
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </section>
   );
 }

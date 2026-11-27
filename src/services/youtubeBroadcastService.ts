@@ -310,7 +310,7 @@ export class YoutubeBroadcastService {
     if (ytId) {
       return {
         youtubeId: ytId,
-        embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&enablejsapi=1`,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1&fs=1&enablejsapi=1`,
         thumbnailUrl: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`,
         videoType: 'youtube',
         isValid: true

@@ -59,11 +59,6 @@ export default function WhiteDaysWidget({
   // Visible starting 3 days before (10th of Hijri month) through the 15th, and disappears when done (16th onwards)
   const isWindowActive = whiteDaysInfo.isWithin3DaysOrActive;
 
-  // If outside the 3-day window and not force-shown, don't render
-  if (!forceShow && !isWindowActive) {
-    return null;
-  }
-
   // Load reminder settings from storage
   useEffect(() => {
     try {
@@ -118,6 +113,11 @@ export default function WhiteDaysWidget({
     return () => clearInterval(interval);
   }, []);
 
+  // If outside the 3-day window and not force-shown, don't render
+  if (!forceShow && !isWindowActive) {
+    return null;
+  }
+
   const toggleReminder = () => {
     const nextState = !remindersEnabled;
     setRemindersEnabled(nextState);
@@ -126,7 +126,7 @@ export default function WhiteDaysWidget({
     if (nextState) {
       notificationService.requestPermission();
       notificationService.notify(
-        '🌕 White Days Fasting Alarms Active',
+        'White Days Fasting Alarms Active',
         'You will receive reminders for the 13th, 14th, and 15th of the Hijri month.',
         'whitedays'
       );
@@ -140,7 +140,7 @@ export default function WhiteDaysWidget({
     
     if (nextState) {
       notificationService.notify(
-        '🔔 3-Day Advance Notice Enabled',
+        '3-Day Advance Notice Enabled',
         'You will be reminded 3 days before the White Days begin to prepare your fasting intention.',
         'whitedays'
       );
@@ -169,7 +169,7 @@ export default function WhiteDaysWidget({
   };
 
   const handleShare = async () => {
-    const text = `🌙 Reminder: Upcoming White Days Sunnah Fasting (13th, 14th, 15th ${whiteDaysInfo.currentHijriMonthName}). The Prophet ﷺ said: "Fasting three days of every month is equivalent to fasting a whole lifetime." Join me in fasting!`;
+    const text = `Reminder: Upcoming White Days Sunnah Fasting (13th, 14th, 15th ${whiteDaysInfo.currentHijriMonthName}). The Prophet (peace be upon him) said: "Fasting three days of every month is equivalent to fasting a whole lifetime."`;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'White Days Sunnah Fasting', text });
@@ -204,159 +204,135 @@ export default function WhiteDaysWidget({
     : whiteDaysInfo.nextMonthDays;
 
   return (
-    <div 
+    <section
       id="white-days-widget"
-      className={`relative overflow-hidden rounded-[2.5rem] border border-amber-500/30 bg-gradient-to-br from-amber-950/50 via-[#131118]/90 to-black/85 p-6 sm:p-8 backdrop-blur-xl shadow-[0_10px_40px_rgba(245,158,11,0.12)] space-y-6 group ${className}`}
+      className={`py-5 border-b border-white/10 space-y-5 ${className}`}
     >
-      {/* Background Image of Radiant Full Moon over Desert */}
-      <div className="absolute inset-0 overflow-hidden z-0 pointer-events-none">
-        <img 
-          src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&q=80&w=1200" 
-          alt="White days moonscape"
-          referrerPolicy="no-referrer"
-          loading="lazy"
-          className="w-full h-full object-cover object-center opacity-20 filter contrast-125 brightness-90 group-hover:scale-105 transition-all duration-700"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).style.display = 'none';
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-amber-950/70 via-black/80 to-black/90 pointer-events-none" />
-      </div>
-
-      {/* Ambient glowing lunar aura */}
-      <div className="absolute -top-12 -right-12 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-12 -left-12 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
-
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 shadow-inner shrink-0">
-            <Moon size={26} className="text-amber-300 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-300 shrink-0">
+            <Moon size={20} className="text-amber-300" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+              <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
                 White Days Fasting
               </h3>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
-                <Sparkles size={11} /> Ayyam al-Beed
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                · Ayyam al-Beed
               </span>
             </div>
-            <p className="text-xs text-amber-200/75 font-medium">
-              13th, 14th, 15th {activeDays[0]?.hijriMonthName} • Sunnah of the Prophet ﷺ
+            <p className="text-xs text-slate-400">
+              13th, 14th, 15th {activeDays[0]?.hijriMonthName} · Sunnah of the Prophet
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
+            type="button"
             onClick={() => setShowHadithModal(true)}
-            className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-amber-200 border border-white/10 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-amber-200 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <BookOpen size={13} />
             <span>Virtues</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setShowDuasModal(true)}
-            className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-amber-200 border border-white/10 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/10 text-amber-200 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Heart size={13} className="text-amber-400" />
             <span>Duas</span>
           </button>
 
           <button
+            type="button"
             onClick={toggleReminder}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 border cursor-pointer ${
+            className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
               remindersEnabled
-                ? 'bg-amber-500 text-black border-amber-400 font-black shadow-md shadow-amber-500/25'
-                : 'bg-white/5 text-slate-400 border-white/10 hover:text-white'
+                ? 'bg-amber-400 text-slate-950'
+                : 'bg-white/[0.04] text-slate-400 hover:text-white'
             }`}
           >
-            <Bell size={13} className={remindersEnabled ? 'animate-bounce' : ''} />
+            <Bell size={13} />
             <span>{remindersEnabled ? 'Alerts ON' : 'Alerts OFF'}</span>
           </button>
         </div>
       </div>
 
-      {/* Ramadan Approaching Teaser Banner if within 60 days */}
+      {/* Ramadan Approaching Inline Notice */}
       {daysUntilRamadan !== undefined && daysUntilRamadan > 0 && daysUntilRamadan <= 60 && (
-        <div className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-amber-500/15 via-purple-500/10 to-amber-500/15 border border-amber-400/30 text-xs">
-          <div className="flex items-center gap-2.5">
-            <span className="text-base">🌙</span>
-            <div>
-              <span className="font-black text-amber-300">Blessed Month of Ramadan is approaching</span>
-              <span className="text-slate-300 ml-1.5 font-medium hidden sm:inline">({daysUntilRamadan} days remaining)</span>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 border-y border-white/[0.06] text-xs">
+          <div className="text-slate-300">
+            <span className="font-semibold text-amber-300">Ramadan is approaching</span>
+            <span className="text-slate-400 ml-1.5 tabular-nums">({daysUntilRamadan} days remaining)</span>
           </div>
           {onPreviewRamadanCountdown && (
             <button
+              type="button"
               onClick={onPreviewRamadanCountdown}
-              className="px-3 py-1 rounded-xl bg-amber-400 text-black font-black text-[10px] uppercase tracking-wider hover:bg-amber-300 transition-all flex items-center gap-1 shadow-md shadow-amber-400/20 cursor-pointer shrink-0"
+              className="text-amber-300 hover:text-amber-200 font-semibold text-xs flex items-center gap-1 cursor-pointer"
             >
-              <Sparkles size={11} />
+              <Sparkles size={12} />
               <span>Preview Ramadan Countdown</span>
             </button>
           )}
         </div>
       )}
 
-      {/* Countdown Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-black/70 via-amber-950/40 to-black/70 border border-amber-500/25 p-4 sm:p-5 shadow-inner">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Clock size={15} className="text-amber-400 animate-pulse" />
-              <span className="text-[11px] font-black uppercase tracking-widest text-amber-300">
-                {countdown.isTodayActive 
-                  ? '✨ White Days Fasting Active Today!' 
-                  : 'Countdown to Next White Days Fast'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-300 font-medium">
-              {countdown.isTodayActive 
-                ? 'Time remaining until Iftar at Sunset:' 
-                : `Next window starts Fajr on ${whiteDaysInfo.nextUpcomingDay?.dateStr || 'the 13th'}:`}
-            </p>
+      {/* Open Countdown Strip */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-2">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+            <Clock size={14} />
+            <span>
+              {countdown.isTodayActive
+                ? 'White Days Fasting Active Today'
+                : 'Countdown to Next White Days Fast'}
+            </span>
           </div>
+          <p className="text-xs text-slate-400">
+            {countdown.isTodayActive
+              ? 'Time remaining until Iftar at Sunset'
+              : `Next window starts Fajr on ${whiteDaysInfo.nextUpcomingDay?.dateStr || 'the 13th'}`}
+          </p>
+        </div>
 
-          {/* Countdown Clock Tiles */}
-          <div className="flex items-center gap-2 sm:gap-3 font-mono">
-            {!countdown.isTodayActive && (
-              <div className="flex flex-col items-center bg-black/60 border border-amber-500/30 rounded-xl px-3 py-1.5 min-w-[54px]">
-                <span className="text-xl sm:text-2xl font-black text-amber-300">
-                  {String(countdown.days).padStart(2, '0')}
-                </span>
-                <span className="text-[9px] uppercase tracking-wider text-slate-400 font-bold font-sans">Days</span>
-              </div>
-            )}
-
-            <div className="flex flex-col items-center bg-black/60 border border-amber-500/30 rounded-xl px-3 py-1.5 min-w-[54px]">
-              <span className="text-xl sm:text-2xl font-black text-white">
-                {String(countdown.hours).padStart(2, '0')}
+        <div className="flex items-center gap-5 sm:gap-7 font-mono tabular-nums">
+          {!countdown.isTodayActive && (
+            <div>
+              <span className="text-2xl sm:text-3xl font-black text-amber-300 block leading-none">
+                {String(countdown.days).padStart(2, '0')}
               </span>
-              <span className="text-[9px] uppercase tracking-wider text-slate-400 font-bold font-sans">Hours</span>
+              <span className="text-[10px] uppercase tracking-wider text-slate-500 font-sans">Days</span>
             </div>
-
-            <div className="flex flex-col items-center bg-black/60 border border-amber-500/30 rounded-xl px-3 py-1.5 min-w-[54px]">
-              <span className="text-xl sm:text-2xl font-black text-white">
-                {String(countdown.minutes).padStart(2, '0')}
-              </span>
-              <span className="text-[9px] uppercase tracking-wider text-slate-400 font-bold font-sans">Mins</span>
-            </div>
-
-            <div className="flex flex-col items-center bg-black/60 border border-amber-500/30 rounded-xl px-3 py-1.5 min-w-[54px]">
-              <span className="text-xl sm:text-2xl font-black text-amber-400">
-                {String(countdown.seconds).padStart(2, '0')}
-              </span>
-              <span className="text-[9px] uppercase tracking-wider text-slate-400 font-bold font-sans">Secs</span>
-            </div>
+          )}
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-white block leading-none">
+              {String(countdown.hours).padStart(2, '0')}
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-sans">Hours</span>
+          </div>
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-white block leading-none">
+              {String(countdown.minutes).padStart(2, '0')}
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-sans">Mins</span>
+          </div>
+          <div>
+            <span className="text-2xl sm:text-3xl font-black text-amber-400 block leading-none">
+              {String(countdown.seconds).padStart(2, '0')}
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-sans">Secs</span>
           </div>
         </div>
       </div>
 
-      {/* 3 Lunar White Days Visual Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+      {/* 3 Lunar White Days Open Columns */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-0 sm:divide-x sm:divide-white/10 border-t border-white/[0.06] pt-4">
         {activeDays.map((day, idx) => {
           const isFullMoon = day.hijriDay === 14;
           const isPast = day.daysRemaining < 0;
@@ -364,113 +340,72 @@ export default function WhiteDaysWidget({
           const isIntended = !!fastingIntentions[dateKey];
 
           return (
-            <motion.div
+            <div
               key={`${dateKey}-${idx}`}
-              whileHover={{ y: -2 }}
-              className={`relative rounded-2xl p-4 border transition-all flex flex-col justify-between gap-3 ${
-                day.isToday
-                  ? 'bg-amber-500/20 border-amber-400 shadow-lg shadow-amber-500/20 ring-1 ring-amber-400/50'
-                  : isFullMoon
-                  ? 'bg-white/5 border-amber-500/30'
-                  : 'bg-black/30 border-white/10'
-              }`}
+              className="sm:px-4 first:sm:pl-0 last:sm:pr-0 flex flex-col justify-between gap-2.5"
             >
-              {/* Top Tag & Lunar Phase */}
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-2">
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-sm ${
-                    day.isToday
-                      ? 'bg-amber-400 text-black shadow-md'
-                      : isFullMoon
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                      : 'bg-white/5 text-slate-300 border border-white/10'
-                  }`}>
-                    {day.hijriDay}
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-300 block">
-                      Day {idx + 1}
-                    </span>
-                    <span className="text-xs font-bold text-white truncate">
-                      {day.hijriDay}th {day.hijriMonthName}
-                    </span>
-                  </div>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className={`text-sm font-bold ${day.isToday ? 'text-amber-300' : 'text-white'}`}>
+                    {day.hijriDay}th {day.hijriMonthName}
+                  </p>
+                  <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                    <Calendar size={11} className="text-amber-400" />
+                    <span>{day.dateStr}</span>
+                  </p>
                 </div>
 
-                <div className="text-right">
-                  {day.isToday ? (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[9px] font-black uppercase tracking-wider animate-pulse">
-                      Today
-                    </span>
-                  ) : day.isTomorrow ? (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-black uppercase tracking-wider">
-                      Tomorrow
-                    </span>
-                  ) : isPast ? (
-                    <span className="px-2 py-0.5 rounded-full bg-white/5 text-slate-400 text-[9px] font-bold">
-                      Completed
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded-full bg-white/5 text-amber-200/80 border border-white/5 text-[9px] font-bold">
-                      In {day.daysRemaining} days
-                    </span>
-                  )}
-                </div>
+                <span className={`text-[10px] font-semibold uppercase tracking-wider ${
+                  day.isToday ? 'text-emerald-300' : day.isTomorrow ? 'text-amber-300' : 'text-slate-500'
+                }`}>
+                  {day.isToday ? 'Today' : day.isTomorrow ? 'Tomorrow' : isPast ? 'Completed' : `In ${day.daysRemaining}d`}
+                </span>
               </div>
 
-              {/* Gregorian Date */}
-              <div className="space-y-0.5 py-1">
-                <p className="text-xs font-black text-slate-200 flex items-center gap-1.5">
-                  <Calendar size={12} className="text-amber-400" />
-                  {day.dateStr}
-                </p>
-                <p className="text-[10px] text-slate-400 font-medium">
-                  {isFullMoon ? '🌕 Full Moon (Peak Luminosity)' : idx === 0 ? '🌔 Waxing Gibbous' : '🌖 Waning Gibbous'}
-                </p>
-              </div>
-
-              {/* Intention / Completed Checkbox Button */}
               <button
+                type="button"
                 onClick={() => toggleIntention(dateKey)}
-                className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 border cursor-pointer ${
+                className={`min-h-[38px] w-full py-2 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                   isIntended
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
-                    : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10 hover:text-white'
+                    ? 'bg-emerald-500/15 text-emerald-300'
+                    : 'bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white'
                 }`}
               >
                 <CheckCircle2 size={14} className={isIntended ? 'text-emerald-400' : 'text-slate-500'} />
                 <span>{isIntended ? 'Intention Set (+25)' : 'Make Fasting Niyyah'}</span>
               </button>
-            </motion.div>
+            </div>
           );
         })}
       </div>
 
       {/* Bottom Action Footer */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-xs border-t border-white/10">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 text-xs border-t border-white/[0.06]">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
+            type="button"
             onClick={toggleThreeDaysEarly}
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`min-h-[34px] px-3 py-1 rounded-lg text-[11px] font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
               threeDaysEarlyAlert
-                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                : 'bg-white/5 text-slate-400 border-white/10'
+                ? 'bg-amber-500/15 text-amber-300'
+                : 'bg-white/[0.04] text-slate-400'
             }`}
           >
             <Bell size={12} />
-            <span>3-Day Early Alert: {threeDaysEarlyAlert ? 'Active' : 'Muted'}</span>
+            <span>3-Day Alert: {threeDaysEarlyAlert ? 'Active' : 'Muted'}</span>
           </button>
 
           <button
+            type="button"
             onClick={handleShare}
-            className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[34px] px-3 py-1 rounded-lg bg-white/[0.04] hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Share2 size={12} />
-            <span>{copiedLink ? 'Copied Schedule!' : 'Share Sunnah'}</span>
+            <span>{copiedLink ? 'Copied' : 'Share Sunnah'}</span>
           </button>
         </div>
 
-        <p className="text-[11px] text-amber-200/80 italic">
+        <p className="text-[11px] text-slate-400 italic">
           "Fasting 3 days every month is like fasting for a lifetime." (Sahih Bukhari)
         </p>
       </div>
@@ -618,6 +553,6 @@ export default function WhiteDaysWidget({
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </section>
   );
 }

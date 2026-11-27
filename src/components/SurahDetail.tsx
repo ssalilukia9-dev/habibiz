@@ -515,22 +515,22 @@ export default function SurahDetail({
   }
 
   return (
-    <div className="space-y-12 pb-32">
+    <div className="space-y-10 pb-32">
       {/* Surah Header */}
-      <div className="bg-brand-sidebar/95 backdrop-blur-xl p-4 md:p-8 rounded-[1.5rem] md:rounded-[2.5rem] border border-brand-border flex items-center justify-between sticky top-2 md:top-4 z-40 shadow-2xl shadow-black/40">
-        <div className="flex items-center gap-3 md:gap-6">
-          <button onClick={onBack} className="w-10 h-10 md:w-12 md:h-12 bg-white/5 border border-white/5 rounded-xl md:rounded-2xl flex items-center justify-center text-brand-primary hover:bg-brand-primary/20 transition-all shadow-inner">
+      <div className="bg-brand-depth/90 backdrop-blur-xl py-4 border-b border-white/10 flex items-center justify-between sticky top-0 z-40">
+        <div className="flex items-center gap-3 md:gap-5">
+          <button onClick={onBack} className="w-10 h-10 md:w-11 md:h-11 rounded-xl flex items-center justify-center text-brand-primary hover:bg-white/5 transition-all cursor-pointer">
             <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" />
           </button>
           <div>
             <h2 className="text-lg md:text-2xl font-bold text-white tracking-tight">{surah.englishName}</h2>
             <div className="flex items-center flex-wrap gap-2">
                <span className="text-[11px] sm:text-xs text-brand-primary font-bold uppercase tracking-wider">{surah.revelationType} • {surah.numberOfAyahs} Ayahs</span>
-               <div className="w-1 h-1 bg-slate-700 rounded-full" />
-               <span className="text-[11px] sm:text-xs text-emerald-400 font-bold uppercase tracking-wider bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.1)]">
+               <span className="text-white/20">·</span>
+               <span className="text-[11px] sm:text-xs text-emerald-400 font-bold uppercase tracking-wider tabular-nums">
                  {scrollPercentage}% Read
                </span>
-               <div className="w-1 h-1 bg-slate-700 rounded-full" />
+               <span className="text-white/20">·</span>
                <button 
                  onClick={downloadFullSurah}
                  disabled={isDownloadingAll}
@@ -710,26 +710,19 @@ export default function SurahDetail({
       )}
 
       {/* Verses */}
-      <div className="space-y-12 md:space-y-16">
+      <div className="divide-y divide-white/10">
         {ayahs.map((ayah) => (
           <motion.div 
             key={ayah.number}
             id={`ayah-${ayah.number}`}
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: '-100px' }}
-            className={`group relative p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[2.5rem] transition-all duration-700 overflow-hidden ${playingAyah === ayah.number ? 'bg-brand-primary/[0.08] shadow-[0_0_40px_rgba(168,85,247,0.15)] border border-brand-primary/30' : ''}`}
+            className={`group relative py-8 sm:py-10 px-2 sm:px-4 transition-colors duration-500 ${playingAyah === ayah.number ? 'bg-brand-primary/[0.06] border-y border-brand-primary/40' : ''}`}
           >
-            {/* Active Glow Ornament */}
-            {playingAyah === ayah.number && (
-              <motion.div 
-                layoutId="ayah-highlight-glow"
-                className="absolute inset-0 bg-gradient-to-br from-brand-primary/[0.05] via-transparent to-transparent pointer-events-none"
-              />
-            )}
             {/* Verse Number & Actions */}
             <div className="flex items-center gap-3 md:gap-4 mb-6 md:mb-8 relative z-10">
-               <div className={`w-8 h-8 md:w-10 md:h-10 border rounded-full flex items-center justify-center text-[10px] md:text-xs font-bold font-mono transition-colors shadow-lg ${playingAyah === ayah.number ? 'bg-brand-primary border-brand-primary text-brand-depth shadow-brand-primary/20' : 'border-brand-primary/30 text-brand-primary shadow-black/20'}`}>
+               <div className={`w-8 h-8 md:w-10 md:h-10 border rounded-full flex items-center justify-center text-[10px] md:text-xs font-bold font-mono tabular-nums transition-colors ${playingAyah === ayah.number ? 'bg-brand-primary border-brand-primary text-brand-depth' : 'border-brand-primary/30 text-brand-primary'}`}>
                   {ayah.numberInSurah}
                </div>
                <div className="h-[1px] flex-1 bg-gradient-to-r from-brand-primary/20 to-transparent" />
@@ -835,22 +828,18 @@ export default function SurahDetail({
               </p>
             </div>
 
-            {/* Tafsir Panel */}
+            {/* Tafsir Editorial Extract */}
             {showTafsir === ayah.number && (
               <motion.div 
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="mt-12 bg-white/5 border border-white/5 rounded-[2rem] p-8 backdrop-blur-md relative overflow-hidden group/tafsir shadow-2xl"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-8 border-t border-brand-primary/20 pt-6 relative"
               >
-                <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none transition-opacity group-hover/tafsir:opacity-10 text-brand-primary">
-                  <BookOpen size={120} />
-                </div>
-                <h4 className="text-[10px] uppercase font-bold text-brand-primary tracking-[0.2em] mb-4">Deep Insight • Tafsir Extract</h4>
-                <p className="text-slate-400 leading-relaxed text-sm md:text-base relative z-10 font-medium">
-                  {/* Mock content updated for purple theme */}
+                <h4 className="text-[10px] uppercase font-bold text-brand-primary tracking-[0.2em] mb-3">Deep Insight • Tafsir Extract</h4>
+                <p className="text-slate-300 leading-relaxed text-sm md:text-base font-medium">
                   This realization highlights the depth of the sacred message. In this context, it serves as a divine reassurance for the heart, emphasizing clarity and guidance.
                 </p>
-                <button className="mt-6 text-brand-primary text-xs font-bold uppercase tracking-widest hover:underline">Read Complete Tafsir →</button>
+                <button className="mt-4 text-brand-primary text-xs font-bold uppercase tracking-widest hover:underline">Read Complete Tafsir →</button>
               </motion.div>
             )}
           </motion.div>
@@ -867,11 +856,11 @@ export default function SurahDetail({
       </AnimatePresence>
 
       {/* Unified Audio Player Control Bar */}
-      <div className="fixed bottom-24 lg:bottom-10 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-2xl">
+      <div className="fixed bottom-24 lg:bottom-8 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-2xl">
          <motion.div 
            initial={{ y: 100, opacity: 0 }}
            animate={{ y: 0, opacity: 1 }}
-           className="glass-panel-purple border-brand-primary/30 p-3 md:p-4 rounded-[2rem] shadow-2xl backdrop-blur-3xl flex flex-col gap-2 md:gap-3"
+           className="bg-brand-depth/95 border border-white/15 p-3 md:p-4 rounded-2xl shadow-2xl backdrop-blur-3xl flex flex-col gap-2 md:gap-3"
          >
            {/* Real-time D3 Waveform Visualizer */}
            <div className="px-4 pt-1 pb-1">

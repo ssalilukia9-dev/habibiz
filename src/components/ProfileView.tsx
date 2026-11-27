@@ -51,6 +51,7 @@ import { getAudioStreamUrl } from '../lib/api.ts';
 import { apiFetch } from '../lib/api';
 import { restDbClient } from '../lib/restDbClient.ts';
 import ProfilePictureLightboxModal from './ProfilePictureLightboxModal';
+import SubscriptionStatusCard from './SubscriptionStatusCard';
 
 interface ProfileImageProps {
   src: string | null;
@@ -111,6 +112,7 @@ interface ProfileViewProps {
   setLanguage: (val: string) => void;
   isHabibiKing?: boolean;
   currentUser: any;
+  onShowPremium?: () => void;
 }
 
 export default function ProfileView({ 
@@ -122,7 +124,8 @@ export default function ProfileView({
   language, 
   setLanguage, 
   isHabibiKing,
-  currentUser
+  currentUser,
+  onShowPremium
 }: ProfileViewProps) {
   const navigate = useNavigate();
   const [userData, setUserData] = useState<any>(null);
@@ -680,15 +683,11 @@ export default function ProfileView({
 
   return (
     <div className="space-y-12 pb-20">
-      {/* HEADER / PROFILE CARD */}
-      <div className="relative p-5 sm:p-8 md:p-12 glass-panel border-brand-primary/20 rounded-3xl sm:rounded-[3rem] overflow-hidden shadow-2xl">
-        <div className="absolute top-0 right-0 p-8 opacity-5">
-           <UserIcon size={120} className="text-brand-primary" />
-        </div>
-        
+      {/* HEADER / PROFILE HERO */}
+      <div className="relative pb-8 border-b border-white/10">
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-6 sm:gap-8 md:gap-12">
-          <div 
-            className="relative cursor-pointer group/avatar" 
+          <div
+            className="relative cursor-pointer group/avatar"
             onClick={() => {
               if (isEditing) {
                 fileInputRef.current?.click();
@@ -697,20 +696,20 @@ export default function ProfileView({
               }
             }}
           >
-            <input 
+            <input
               type="file"
               ref={fileInputRef}
               onChange={handleFileChange}
               accept="image/*"
               className="hidden"
             />
-            <ProfileImage 
-              src={isEditing ? editPhoto : userData.photoURL} 
-              name={userData.displayName || 'User'} 
+            <ProfileImage
+              src={isEditing ? editPhoto : userData.photoURL}
+              name={userData.displayName || 'User'}
               isEditing={isEditing}
             />
             {isEditing ? (
-              <div className="absolute -bottom-2 -right-2 w-10 h-10 bg-brand-primary text-brand-depth rounded-xl flex items-center justify-center shadow-xl z-20">
+              <div className="absolute -bottom-2 -right-2 w-10 h-10 bg-brand-primary text-brand-depth rounded-full flex items-center justify-center shadow-xl z-20">
                 <Camera size={18} />
               </div>
             ) : (
@@ -723,39 +722,39 @@ export default function ProfileView({
 
           <div className="flex-1 text-center md:text-left space-y-4">
             <div>
-              <div className="flex items-center justify-center md:justify-start gap-2 mb-1.5 flex-wrap">
-                <span className="text-[11px] font-black text-brand-primary uppercase tracking-[0.3em]">Spirit Seeker Profile</span>
+              <div className="flex items-center justify-center md:justify-start gap-2.5 mb-1.5 flex-wrap text-[11px] font-black uppercase tracking-[0.22em]">
+                <span className="text-brand-primary">Spirit Seeker Profile</span>
                 {(currentUser?.email === 'ssalilukia9@gmail.com' || userData?.role === 'superadmin' || userData?.isPremium || isHabibiKing) && (
-                  <span className="bg-gradient-to-r from-amber-500/20 to-emerald-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-amber-500/10">
-                    <Crown size={12} className="text-amber-400" /> Google Pro • Super Admin
+                  <span className="text-amber-300 flex items-center gap-1">
+                    · <Crown size={12} className="text-amber-400" /> Google Pro · Super Admin
                   </span>
                 )}
                 {userData.isPremium && !(currentUser?.email === 'ssalilukia9@gmail.com') && (
-                  <span className="bg-brand-primary/10 text-brand-primary border border-brand-primary/30 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider">Premium Elite</span>
+                  <span className="text-brand-primary">· Premium Elite</span>
                 )}
                 {isHabibiKing && !(currentUser?.email === 'ssalilukia9@gmail.com') && (
-                  <span className="bg-yellow-500/10 text-yellow-500 border border-yellow-500/30 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                    <Crown size={10} /> Habibi King
+                  <span className="text-yellow-400 flex items-center gap-1">
+                    · <Crown size={11} /> Habibi King
                   </span>
                 )}
               </div>
-              
+
               <h1 className="text-3xl md:text-5xl font-black text-white uppercase italic tracking-tighter leading-none mb-2">
                 {userData.displayName || 'Unidentified Wanderer'}
               </h1>
-              
+
               {userData.bio && (
-                <p className="text-sm text-slate-400 font-medium italic mb-2 max-w-lg mx-auto md:mx-0">
-                  "{userData.bio}"
+                <p className="text-sm text-slate-300 font-medium italic mb-2 max-w-lg mx-auto md:mx-0">
+                  &quot;{userData.bio}&quot;
                 </p>
               )}
-              
-              <div className="flex items-center justify-center md:justify-start gap-4 text-slate-500 font-medium">
+
+              <div className="flex items-center justify-center md:justify-start gap-4 text-slate-400 font-medium">
                 <div className="flex items-center gap-1.5 text-xs">
-                  <Mail size={14} className="text-brand-primary/60" />
+                  <Mail size={14} className="text-brand-primary/70" />
                   {currentUser.email}
                 </div>
-                <div className="w-[1px] h-3 bg-white/10 hidden sm:block" />
+                <div className="w-[1px] h-3 bg-white/15 hidden sm:block" />
                 <div className={`flex items-center gap-1.5 text-xs ${currentUser.emailVerified ? 'text-green-400' : 'text-amber-400'}`}>
                   {currentUser.emailVerified ? <CheckCircle size={14} /> : <XCircle size={14} />}
                   {currentUser.emailVerified ? 'Verified' : 'Unverified'}
@@ -764,12 +763,12 @@ export default function ProfileView({
             </div>
 
             {!isEditing && (
-              <div className="flex flex-col sm:flex-row items-center gap-4">
-                <button 
+              <div className="flex flex-col sm:flex-row items-center gap-3">
+                <button
                   onClick={() => setIsEditing(true)}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 bg-brand-primary/10 hover:bg-brand-primary/20 border border-brand-primary/30 rounded-2xl text-[10px] font-black text-brand-primary uppercase tracking-widest transition-all"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 border border-brand-primary/35 hover:bg-brand-primary/10 rounded-xl text-[11px] font-black text-brand-primary uppercase tracking-widest transition-all cursor-pointer min-h-[40px]"
                 >
-                  <Edit2 size={12} /> Edit Sacred Profile
+                  <Edit2 size={13} /> Edit Sacred Profile
                 </button>
 
                 {currentUser?.uid?.startsWith('local_') && (
@@ -777,7 +776,7 @@ export default function ProfileView({
                     href={window.location.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-[10px] font-black text-white uppercase tracking-widest transition-all"
+                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 border border-white/15 hover:bg-white/5 rounded-xl text-[11px] font-black text-white uppercase tracking-widest transition-all min-h-[40px]"
                   >
                     Open Standalone Browser
                   </a>
@@ -786,20 +785,18 @@ export default function ProfileView({
             )}
 
             {currentUser?.uid?.startsWith('local_') && (
-              <div className="mt-4 p-5 bg-gradient-to-r from-amber-500/10 to-brand-primary/10 border border-brand-primary/20 rounded-2xl space-y-3">
+              <div className="pt-4 border-t border-white/10 space-y-3">
                 <div className="flex items-start gap-3">
-                  <div className="p-2 bg-amber-500/20 text-amber-400 rounded-xl mt-0.5">
-                    <Shield size={16} />
-                  </div>
+                  <Shield size={16} className="text-amber-400 mt-0.5 shrink-0" />
                   <div>
-                    <h4 className="text-xs font-black text-white uppercase tracking-wider">Unsecured Offline-Only Profile</h4>
-                    <p className="text-[11px] text-slate-300 leading-relaxed font-semibold">
-                      Secure your spiritual records. Link your account to Firebase to save your progress, streaks, bookmarks, and settings permanently in the Cloud.
+                    <h4 className="text-xs font-black text-white uppercase tracking-wider">Offline-Only Profile</h4>
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      Link your account to Firebase to save progress, streaks, bookmarks, and settings in the Cloud.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2 pt-1.5">
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={async () => {
                       try {
@@ -809,7 +806,7 @@ export default function ProfileView({
                         alert("Secure with Google failed. If you are inside the preview iframe, open a standalone browser window first using the button above.");
                       }
                     }}
-                    className="text-[10px] font-black text-brand-depth bg-brand-primary px-4 py-2.5 rounded-xl uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all cursor-pointer flex items-center gap-2"
+                    className="text-[10px] font-black text-brand-depth bg-brand-primary px-4 py-2.5 rounded-xl uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all cursor-pointer flex items-center gap-2 min-h-[40px]"
                   >
                     <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
@@ -829,53 +826,49 @@ export default function ProfileView({
       {/* EDITING CONTROLS */}
       <AnimatePresence>
         {isEditing && (
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="p-8 glass-panel-purple border-brand-primary/30 rounded-[3rem] space-y-6"
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="pb-8 border-b border-white/10 space-y-6"
           >
-            <h3 className="text-xs font-black text-brand-primary uppercase tracking-[0.4em]">Modification Chamber</h3>
+            <h3 className="text-xs font-black text-brand-primary uppercase tracking-[0.3em]">Modification Chamber</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-4">Display Identity</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Display Identity</label>
                 <div className="relative">
-                  <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-primary" size={16} />
-                  <input 
+                  <UserIcon className="absolute left-0 top-1/2 -translate-y-1/2 text-brand-primary" size={16} />
+                  <input
                     value={editName || ''}
                     onChange={(e) => {
                       setEditName(e.target.value);
                       if (nameError) setNameError(null);
                     }}
-                    className={`w-full bg-black/40 border ${nameError ? 'border-red-500/50' : 'border-white/10'} p-4 pl-12 rounded-2xl text-sm focus:border-brand-primary outline-none transition-all text-white`}
+                    className={`w-full bg-transparent border-b ${nameError ? 'border-red-500' : 'border-white/20'} py-3 pl-7 text-sm focus:border-brand-primary outline-none transition-all text-white`}
                     placeholder="Enter full name..."
                   />
                 </div>
                 {nameError && (
-                  <motion.p 
-                    initial={{ opacity: 0, y: -10 }} 
-                    animate={{ opacity: 1, y: 0 }} 
-                    className="text-[10px] font-bold text-red-400 pl-4 flex items-center gap-1"
-                  >
+                  <p className="text-[10px] font-bold text-red-400 flex items-center gap-1">
                     <AlertCircle size={10} /> {nameError}
-                  </motion.p>
+                  </p>
                 )}
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-4">Sacred Image (URL or Upload)</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Sacred Image (URL or Upload)</label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
-                    <Camera className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-primary" size={16} />
-                    <input 
+                    <Camera className="absolute left-0 top-1/2 -translate-y-1/2 text-brand-primary" size={16} />
+                    <input
                       value={editPhoto || ''}
                       onChange={(e) => setEditPhoto(e.target.value)}
-                      className="w-full bg-black/40 border border-white/10 p-4 pl-12 rounded-2xl text-sm focus:border-brand-primary outline-none transition-all text-white"
+                      className="w-full bg-transparent border-b border-white/20 py-3 pl-7 text-sm focus:border-brand-primary outline-none transition-all text-white"
                       placeholder="Enter image URL..."
                     />
                   </div>
-                  <button 
+                  <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-6 bg-brand-primary/10 border border-brand-primary/30 rounded-2xl text-[10px] font-black text-brand-primary uppercase tracking-widest hover:bg-brand-primary/20 transition-all"
+                    className="px-4 border border-brand-primary/35 rounded-xl text-[10px] font-black text-brand-primary uppercase tracking-widest hover:bg-brand-primary/10 transition-all cursor-pointer min-h-[40px]"
                   >
                     Upload
                   </button>
@@ -884,41 +877,41 @@ export default function ProfileView({
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between pl-4 pr-2">
-                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Divine Bio</label>
-                 <button 
+              <div className="flex items-center justify-between">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Divine Bio</label>
+                <button
                   onClick={generateBio}
                   disabled={isGeneratingBio}
-                  className="flex items-center gap-1.5 text-[8px] font-black text-brand-primary uppercase tracking-widest hover:text-white transition-colors disabled:opacity-50"
-                 >
-                   <Sparkles size={10} className={isGeneratingBio ? 'animate-spin' : ''} />
-                   {isGeneratingBio ? 'Generating...' : 'AI Spirit Generate'}
-                 </button>
+                  className="flex items-center gap-1.5 text-[10px] font-black text-brand-primary uppercase tracking-widest hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  <Sparkles size={11} className={isGeneratingBio ? 'animate-spin' : ''} />
+                  {isGeneratingBio ? 'Generating...' : 'AI Spirit Generate'}
+                </button>
               </div>
-              <textarea 
+              <textarea
                 value={editBio || ''}
                 onChange={(e) => setEditBio(e.target.value)}
                 placeholder="Share your spiritual journey in a few words..."
-                className="w-full bg-black/40 border border-white/10 p-4 rounded-2xl text-xs focus:border-brand-primary outline-none transition-all text-white resize-none h-24"
+                className="w-full bg-transparent border-b border-white/20 py-3 text-xs focus:border-brand-primary outline-none transition-all text-white resize-none h-20"
               />
             </div>
-            
-            <div className="flex gap-4 pt-4">
-              <button 
+
+            <div className="flex gap-3 pt-2">
+              <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 py-4 bg-brand-primary text-brand-depth rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-brand-primary/20 active:scale-95 disabled:opacity-50 transition-all"
+                className="flex-1 py-3.5 bg-brand-primary text-brand-depth rounded-xl text-xs font-black uppercase tracking-widest active:scale-95 disabled:opacity-50 transition-all cursor-pointer min-h-[44px]"
               >
                 {saving ? 'Syncing Records...' : 'Ascend Changes'}
               </button>
-              <button 
+              <button
                 onClick={() => {
                   setIsEditing(false);
                   setEditName(userData.displayName || '');
                   setEditPhoto(userData.photoURL || '');
                   setNameError(null);
                 }}
-                className="px-8 py-4 bg-white/5 border border-white/10 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-red-400/10 hover:text-red-400 transition-all"
+                className="px-6 py-3.5 border border-white/15 rounded-xl text-xs font-black uppercase tracking-widest text-slate-300 hover:text-red-400 transition-all cursor-pointer min-h-[44px]"
               >
                 Discard
               </button>
@@ -927,44 +920,51 @@ export default function ProfileView({
         )}
       </AnimatePresence>
 
-      {/* VIP GATE PASS REDEMPTION CARD (MH-VIP SYSTEM - 365 DAYS COUNTDOWN) */}
-      <div className="glass-panel p-6 sm:p-8 rounded-[2.5rem] border border-amber-500/30 bg-gradient-to-r from-amber-950/30 via-brand-depth to-black/60 shadow-2xl relative overflow-hidden space-y-5">
+      {/* SUBSCRIPTION & TRIAL STATUS LIFECYCLE CARD */}
+      <SubscriptionStatusCard
+        currentUser={currentUser}
+        onPayPremium={() => {
+          if (onShowPremium) {
+            onShowPremium();
+          } else {
+            navigate('/premium');
+          }
+        }}
+        compact
+      />
+
+      {/* VIP GATE PASS REDEMPTION (MH-VIP SYSTEM - 365 DAYS COUNTDOWN) */}
+      <div className="pb-8 border-b border-white/10 space-y-5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shadow-lg shrink-0">
-              <Ticket size={22} />
-            </div>
+          <div className="flex items-center gap-3">
+            <Ticket size={22} className="text-amber-400 shrink-0" />
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-black text-white uppercase tracking-wider">Sanctuary VIP Gate Pass</h3>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-brand-depth text-[9px] font-black uppercase tracking-widest">
-                  365-Day Gate
+                <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">
+                  · 365-Day Gate
                 </span>
               </div>
               <p className="text-xs text-slate-300">
-                Enter your authorized VIP pass starting with <strong className="text-amber-400 font-mono">MH-VIP</strong> for 1 Full Year (365 Days) of Sanctuary Elite VIP Access.
+                Enter your authorized VIP pass starting with <strong className="text-amber-400 font-mono">MH-VIP</strong> for 1 Full Year (365 Days) of Sanctuary Elite Access.
               </p>
             </div>
           </div>
 
           {(userData?.isPremium || isHabibiKing) && (
-            <div className="px-4 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0">
+            <div className="text-emerald-300 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0">
               <Crown size={12} className="text-amber-400" /> 365-Day Gate Active
             </div>
           )}
         </div>
 
-        {/* 365-Day Live Countdown Card if Premium is Active */}
         {(userData?.isPremium || isHabibiKing) && (
-          <div className="p-4 rounded-2xl bg-black/40 border border-amber-500/20 space-y-2">
+          <div className="py-3 border-y border-white/10 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span className="font-black text-amber-300 uppercase tracking-wider text-[11px]">
-                  VIP Gate Pass Countdown
-                </span>
-              </div>
-              <span className="font-mono font-bold text-white text-xs">
+              <span className="font-black text-amber-300 uppercase tracking-wider text-[11px]">
+                VIP Gate Pass Countdown
+              </span>
+              <span className="font-mono font-bold text-white text-xs tabular-nums">
                 {(() => {
                   const exp = userData?.premiumExpiresAt || localStorage.getItem('sanctuary_premium_expires_at');
                   if (!exp) return '365 / 365 Days Active';
@@ -975,9 +975,8 @@ export default function ProfileView({
                 })()}
               </span>
             </div>
-            {/* Progress Bar (365 Days) */}
-            <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-              <div 
+            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div
                 className="h-full bg-gradient-to-r from-amber-400 via-emerald-400 to-teal-300 rounded-full transition-all duration-500"
                 style={{
                   width: (() => {
@@ -997,7 +996,7 @@ export default function ProfileView({
         <form onSubmit={handleRedeemVipGatePass} className="space-y-2">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
-              <KeyRound size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-amber-400" />
+              <KeyRound size={16} className="absolute left-0 top-1/2 -translate-y-1/2 text-amber-400" />
               <input
                 type="text"
                 value={vipPassInput}
@@ -1008,16 +1007,16 @@ export default function ProfileView({
                   }
                 }}
                 placeholder="Enter Gate Pass (e.g. MH-VIP-2026)"
-                className="w-full bg-black/60 border border-amber-500/30 focus:border-amber-400 rounded-2xl py-3.5 pl-11 pr-4 text-xs text-white uppercase font-mono tracking-wider placeholder:text-slate-500 outline-none transition-all"
+                className="w-full bg-transparent border-b border-amber-500/40 focus:border-amber-400 py-3 pl-7 pr-4 text-xs text-white uppercase font-mono tracking-wider placeholder:text-slate-500 outline-none transition-all"
               />
             </div>
             <button
               type="submit"
               disabled={vipPassStatus.type === 'loading'}
-              className="px-8 py-3.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-brand-depth font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl shadow-amber-500/20 transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+              className="px-6 py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-wider rounded-xl transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 min-h-[44px]"
             >
               <Ticket size={14} />
-              <span>{vipPassStatus.type === 'loading' ? 'Verifying 365-Day Pass...' : 'Redeem 365-Day VIP Pass'}</span>
+              <span>{vipPassStatus.type === 'loading' ? 'Verifying...' : 'Redeem 365-Day VIP Pass'}</span>
             </button>
           </div>
 
@@ -1027,10 +1026,8 @@ export default function ProfileView({
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                className={`p-3 rounded-2xl text-xs font-bold flex items-center gap-2 ${
-                  vipPassStatus.type === 'success'
-                    ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300'
-                    : 'bg-red-500/20 border border-red-500/40 text-red-300'
+                className={`pt-2 text-xs font-bold flex items-center gap-2 ${
+                  vipPassStatus.type === 'success' ? 'text-emerald-300' : 'text-red-300'
                 }`}
               >
                 {vipPassStatus.type === 'success' ? (
@@ -1045,64 +1042,60 @@ export default function ProfileView({
         </form>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-10 pb-8 border-b border-white/10">
         {/* SETTINGS SECTION 1: APPEARANCE */}
         <section className="space-y-6">
-          <div className="flex items-center gap-3">
-             <div className="p-2 bg-brand-primary/10 rounded-lg text-brand-primary">
-                <Sparkles size={16} />
-             </div>
-             <h3 className="text-xs font-black text-white uppercase tracking-widest">Aura & Themes</h3>
+          <div className="flex items-center gap-2.5">
+            <Sparkles size={16} className="text-brand-primary" />
+            <h3 className="text-xs font-black text-white uppercase tracking-widest">Aura & Themes</h3>
           </div>
-          
-          <div className="bg-white/5 rounded-[2rem] border border-white/5 overflow-hidden shadow-xl">
-             <div className="p-6 space-y-4 border-b border-white/5">
-                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Select Your Sanctuary Essence</p>
-                <div className="grid grid-cols-2 gap-3">
-                   {[
-                     { id: 'light', label: 'Celestial Blue', desc: 'Light & Airy', icon: Sun, color: 'bg-blue-500' },
-                     { id: 'dark', label: 'Deep Soul', desc: 'Cosmic Reflection', icon: Moon, color: 'bg-slate-900' },
-                     { id: 'green', label: 'Eden Green', desc: 'Paradise Growth', icon: Leaf, color: 'bg-emerald-600' },
-                     { id: 'purple', label: 'Mystic Night', desc: 'Royal Spirit', icon: Zap, color: 'bg-purple-600' }
-                   ].map((t) => (
-                     <button
-                       key={t.id}
-                       onClick={() => setTheme(t.id)}
-                       className={`p-4 rounded-2xl border flex flex-col items-start gap-2 transition-all ${
-                         theme === t.id 
-                           ? 'bg-brand-primary/10 border-brand-primary/40 ring-1 ring-brand-primary/40' 
-                           : 'bg-black/20 border-white/5 hover:border-white/10'
-                       }`}
-                     >
-                       <div className={`w-8 h-8 rounded-lg ${t.color} flex items-center justify-center text-white ring-2 ring-white/10`}>
-                          <t.icon size={16} />
-                       </div>
-                       <div className="text-left">
-                          <p className="text-[11px] font-black text-white uppercase leading-none mb-1">{t.label}</p>
-                          <p className="text-[8px] font-bold text-slate-500 uppercase">{t.desc}</p>
-                       </div>
-                     </button>
-                   ))}
-                </div>
-             </div>
 
-             <div className="p-6 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                   <div className="p-2.5 bg-brand-sidebar rounded-xl text-brand-primary">
-                      <Globe size={20} />
-                   </div>
-                   <div>
-                      <p className="text-sm font-bold text-slate-200">Language</p>
-                      <p className="text-[10px] text-slate-500">Translation context</p>
-                   </div>
+          <div className="space-y-6">
+            <div className="space-y-3 pb-4 border-b border-white/10">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Select Your Sanctuary Essence</p>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: 'light', label: 'Celestial Blue', desc: 'Light & Airy', icon: Sun, color: 'bg-blue-500' },
+                  { id: 'dark', label: 'Deep Soul', desc: 'Cosmic Reflection', icon: Moon, color: 'bg-slate-900' },
+                  { id: 'green', label: 'Eden Green', desc: 'Paradise Growth', icon: Leaf, color: 'bg-emerald-600' },
+                  { id: 'purple', label: 'Mystic Night', desc: 'Royal Spirit', icon: Zap, color: 'bg-purple-600' }
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setTheme(t.id)}
+                    className={`py-3 px-2 border-b-2 flex items-center gap-3 transition-all cursor-pointer min-h-[48px] ${
+                      theme === t.id
+                        ? 'border-brand-primary text-white'
+                        : 'border-white/10 text-slate-400 hover:border-white/30'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-full ${t.color} flex items-center justify-center text-white shrink-0`}>
+                      <t.icon size={15} />
+                    </div>
+                    <div className="text-left min-w-0">
+                      <p className="text-[11px] font-black text-white uppercase leading-none mb-1 truncate">{t.label}</p>
+                      <p className="text-[9px] font-bold text-slate-400 uppercase truncate">{t.desc}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+             <div className="py-2 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Globe size={18} className="text-brand-primary" />
+                  <div>
+                    <p className="text-sm font-bold text-slate-200">Language</p>
+                    <p className="text-[11px] text-slate-400">Translation context</p>
+                  </div>
                 </div>
-                <select 
+                <select
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="bg-brand-depth border border-white/10 rounded-xl text-[10px] font-black uppercase tracking-widest p-2 outline-none text-brand-primary cursor-pointer"
+                  className="bg-transparent border-b border-white/20 text-[11px] font-black uppercase tracking-widest py-1.5 px-2 outline-none text-brand-primary cursor-pointer"
                 >
                   {LANGUAGES.map(lang => (
-                    <option key={lang.code} value={lang.code}>{lang.name}</option>
+                    <option key={lang.code} value={lang.code} className="bg-slate-900 text-white">{lang.name}</option>
                   ))}
                 </select>
              </div>
@@ -1111,304 +1104,283 @@ export default function ProfileView({
 
         {/* SETTINGS SECTION 2: NOTIFICATIONS */}
         <section className="space-y-6">
-           <div className="flex items-center gap-3">
-              <div className="p-2 bg-brand-primary/10 rounded-lg text-brand-primary">
-                 <Bell size={16} />
+          <div className="flex items-center gap-2.5">
+            <Bell size={16} className="text-brand-primary" />
+            <h3 className="text-xs font-black text-white uppercase tracking-widest">Divine Signals</h3>
+          </div>
+
+          <div className="divide-y divide-white/10 border-t border-white/10">
+            <div className="flex items-center justify-between py-4" onClick={() => setIsRemindersExpanded(!isRemindersExpanded)}>
+              <div className="flex items-center gap-3 cursor-pointer">
+                <Bell size={18} className="text-brand-primary" />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-slate-200">Prayer Alerts</p>
+                    <ChevronRight size={13} className={`text-slate-400 transition-transform ${isRemindersExpanded ? 'rotate-90' : ''}`} />
+                  </div>
+                  <p className="text-[11px] text-slate-400">Adhan & Iqamah</p>
+                </div>
               </div>
-              <h3 className="text-xs font-black text-white uppercase tracking-widest">Divine Signals</h3>
-           </div>
+              <button
+                onClick={(e) => { e.stopPropagation(); toggleGlobalReminders(); }}
+                className={`w-12 h-7 rounded-full transition-all relative cursor-pointer ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-800'}`}
+              >
+                <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${reminders.Global ? 'left-6' : 'left-1'} shadow-md`} />
+              </button>
+            </div>
 
-           <div className="bg-white/5 rounded-[2rem] border border-white/5 overflow-hidden shadow-xl">
-              <div className="flex items-center justify-between p-6 border-b border-white/5" onClick={() => setIsRemindersExpanded(!isRemindersExpanded)}>
-                 <div className="flex items-center gap-4 cursor-pointer">
-                    <div className="p-2.5 bg-brand-sidebar rounded-xl text-brand-primary">
-                       <Bell size={20} />
-                    </div>
-                    <div>
-                       <div className="flex items-center gap-2">
-                          <p className="text-sm font-bold text-slate-200">Prayer Alerts</p>
-                          <ChevronRight size={12} className={`text-slate-500 transition-transform ${isRemindersExpanded ? 'rotate-90' : ''}`} />
-                       </div>
-                       <p className="text-[10px] text-slate-500">Adhan & Iqamah</p>
-                    </div>
-                 </div>
-                 <button 
-                  onClick={(e) => { e.stopPropagation(); toggleGlobalReminders(); }}
-                  className={`w-14 h-8 rounded-full transition-all relative ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-800'}`}
-                >
-                  <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${reminders.Global ? 'left-7' : 'left-1'} shadow-lg`} />
-                </button>
-              </div>
-
-              <AnimatePresence>
-                {isRemindersExpanded && (
-                  <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden bg-black/20">
-                     <div className="p-6 grid grid-cols-2 gap-4">
-                        {['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((p) => (
-                          <div key={p} className="flex items-center justify-between">
-                             <span className="text-[10px] font-bold text-slate-400">{p}</span>
-                             <button 
-                              onClick={() => toggleIndividualReminder(p)}
-                              className={`w-10 h-6 rounded-full relative transition-all ${reminders[p] ? 'bg-brand-primary/40' : 'bg-white/5'}`}
-                             >
-                                <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${reminders[p] ? 'left-5' : 'left-1'}`} />
-                             </button>
-                          </div>
-                        ))}
-                     </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <div className="p-6 flex items-center justify-between">
-                 <div className="flex items-center gap-4">
-                    <div className="p-2.5 bg-brand-sidebar rounded-xl text-brand-primary">
-                       <MessageSquare size={20} />
-                    </div>
-                    <div>
-                       <p className="text-sm font-bold text-slate-200">Community Notifs</p>
-                       <p className="text-[10px] text-slate-500">Social activity signals</p>
-                    </div>
-                 </div>
-                 <button 
-                  onClick={() => { setCommunityNotifs(!communityNotifs); localStorage.setItem('community-notifs', (!communityNotifs).toString()); }}
-                  className={`w-14 h-8 rounded-full transition-all relative ${communityNotifs ? 'bg-brand-primary' : 'bg-slate-800'}`}
-                >
-                  <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${communityNotifs ? 'left-7' : 'left-1'} shadow-lg`} />
-                </button>
-              </div>
-           </div>
-
-           {/* ADHAN SELECTION SECTION */}
-           <div className="flex items-center gap-3 mt-8">
-              <div className="p-2 bg-brand-primary/10 rounded-lg text-brand-primary">
-                 <Volume2 size={16} />
-              </div>
-              <h3 className="text-xs font-black text-white uppercase tracking-widest">Adhan Symphony</h3>
-           </div>
-
-           <div className="bg-white/5 rounded-[2rem] border border-white/5 overflow-hidden shadow-xl mt-4">
-              <div className="p-6 space-y-6">
-                 <div className="grid grid-cols-1 gap-3">
-                    {adhanOptions.map((opt) => (
-                      <button 
-                        key={opt.id}
-                        onClick={() => setPreferredAdhan(opt.id)}
-                        className={`group flex items-center justify-between p-4 rounded-2xl border transition-all ${
-                          preferredAdhan === opt.id 
-                            ? 'bg-brand-primary/10 border-brand-primary/30' 
-                            : 'bg-black/20 border-white/5 hover:border-white/10'
-                        }`}
-                      >
-                         <div className="flex items-center gap-4">
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
-                              preferredAdhan === opt.id ? 'bg-brand-primary text-brand-depth' : 'bg-white/5 text-slate-500 group-hover:text-white'
-                            }`}>
-                               <Sun size={20} />
-                            </div>
-                            <div className="text-left">
-                               <p className={`text-sm font-bold ${preferredAdhan === opt.id ? 'text-white' : 'text-slate-400'}`}>{opt.name}</p>
-                               <p className="text-[10px] text-slate-500 uppercase tracking-widest font-black leading-none">{opt.city}</p>
-                            </div>
-                         </div>
-                         {preferredAdhan === opt.id && <CheckCircle2 size={16} className="text-brand-primary" />}
-                      </button>
-                    ))}
-                 </div>
-
-                 {preferredAdhan === 'custom' && (
-                   <div className="p-5 bg-brand-primary/5 border border-brand-primary/20 rounded-2xl space-y-4">
-                      <div className="flex items-center justify-between">
-                         <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Custom Audio File</span>
-                         <label className="cursor-pointer px-4 py-2 bg-brand-primary text-brand-depth rounded-xl text-[10px] font-black uppercase tracking-widest hover:scale-105 transition-all">
-                            Choose File
-                            <input type="file" className="hidden" accept="audio/*" onChange={handleCustomAudioUpload} />
-                         </label>
+            <AnimatePresence>
+              {isRemindersExpanded && (
+                <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
+                  <div className="py-4 grid grid-cols-2 gap-4">
+                    {['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((p) => (
+                      <div key={p} className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-300">{p}</span>
+                        <button
+                          onClick={() => toggleIndividualReminder(p)}
+                          className={`w-10 h-6 rounded-full relative transition-all cursor-pointer ${reminders[p] ? 'bg-brand-primary/50' : 'bg-white/10'}`}
+                        >
+                          <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${reminders[p] ? 'left-5' : 'left-1'}`} />
+                        </button>
                       </div>
-                      {customAdhanUrl && (
-                        <div className="flex items-center gap-3 p-3 bg-black/40 rounded-xl border border-white/5">
-                           <Volume2 size={14} className="text-brand-primary" />
-                           <span className="text-[10px] text-slate-400 font-bold truncate">Custom Adhan Loaded (Ready to Manifest)</span>
-                        </div>
-                      )}
-                   </div>
-                 )}
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-                 <button 
-                  onClick={testAdhan}
-                  className="w-full py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl flex items-center justify-center gap-3 text-[10px] font-black text-brand-primary uppercase tracking-widest transition-all"
-                 >
-                   <Play size={16} /> Test Sacred Call
-                 </button>
+            <div className="py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <MessageSquare size={18} className="text-brand-primary" />
+                <div>
+                  <p className="text-sm font-bold text-slate-200">Community Notifs</p>
+                  <p className="text-[11px] text-slate-400">Social activity signals</p>
+                </div>
               </div>
-           </div>
+              <button
+                onClick={() => { setCommunityNotifs(!communityNotifs); localStorage.setItem('community-notifs', (!communityNotifs).toString()); }}
+                className={`w-12 h-7 rounded-full transition-all relative cursor-pointer ${communityNotifs ? 'bg-brand-primary' : 'bg-slate-800'}`}
+              >
+                <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${communityNotifs ? 'left-6' : 'left-1'} shadow-md`} />
+              </button>
+            </div>
+          </div>
+
+          {/* ADHAN SELECTION SECTION */}
+          <div className="pt-4 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <Volume2 size={16} className="text-brand-primary" />
+              <h3 className="text-xs font-black text-white uppercase tracking-widest">Adhan Symphony</h3>
+            </div>
+
+            <div className="divide-y divide-white/[0.06] border-t border-white/10">
+              {adhanOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  onClick={() => setPreferredAdhan(opt.id)}
+                  className={`w-full flex items-center justify-between py-3 px-1 transition-colors cursor-pointer ${
+                    preferredAdhan === opt.id ? 'text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Sun size={16} className={preferredAdhan === opt.id ? 'text-brand-primary' : 'text-slate-500'} />
+                    <div className="text-left">
+                      <p className={`text-sm font-bold ${preferredAdhan === opt.id ? 'text-white' : 'text-slate-300'}`}>{opt.name}</p>
+                      <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">{opt.city}</p>
+                    </div>
+                  </div>
+                  {preferredAdhan === opt.id && <CheckCircle2 size={16} className="text-brand-primary shrink-0" />}
+                </button>
+              ))}
+            </div>
+
+            {preferredAdhan === 'custom' && (
+              <div className="pt-2 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Custom Audio File</span>
+                  <label className="cursor-pointer px-4 py-2 bg-brand-primary text-brand-depth rounded-xl text-[10px] font-black uppercase tracking-widest">
+                    Choose File
+                    <input type="file" className="hidden" accept="audio/*" onChange={handleCustomAudioUpload} />
+                  </label>
+                </div>
+                {customAdhanUrl && (
+                  <div className="flex items-center gap-2 text-xs text-slate-300">
+                    <Volume2 size={14} className="text-brand-primary" />
+                    <span>Custom Adhan Loaded</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button
+              onClick={testAdhan}
+              className="w-full py-3 border border-white/15 hover:border-brand-primary/40 rounded-xl flex items-center justify-center gap-2.5 text-xs font-black text-brand-primary uppercase tracking-widest transition-all cursor-pointer min-h-[44px]"
+            >
+              <Play size={15} /> Test Sacred Call
+            </button>
+          </div>
         </section>
       </div>
 
       {/* SOCIAL CONNECTIVITY */}
-      <section className="space-y-6">
-         <div className="flex items-center gap-3">
-            <div className="p-2 bg-brand-primary/10 rounded-lg text-brand-primary">
-               <UserPlus size={16} />
-            </div>
-            <h3 className="text-xs font-black text-white uppercase tracking-widest">Ummah Connections</h3>
-         </div>
+      <section className="space-y-4 pb-8 border-b border-white/10">
+        <div className="flex items-center gap-2.5">
+          <UserPlus size={16} className="text-brand-primary" />
+          <h3 className="text-xs font-black text-white uppercase tracking-widest">Ummah Connections</h3>
+        </div>
 
-         <div className="bg-white/5 rounded-[2rem] border border-white/5 overflow-hidden shadow-xl p-8">
-            {incomingRequests.length > 0 ? (
-              <div className="space-y-4">
-                 <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest mb-6">Pending Friendly Requests ({incomingRequests.length})</p>
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {incomingRequests.map((req) => (
-                      <div key={req.id} className="flex items-center justify-between p-4 bg-white/5 rounded-2xl border border-white/5 group hover:border-brand-primary/30 transition-all">
-                         <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-xl border border-white/10 overflow-hidden">
-                               <img src={req.fromPhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${req.fromId}`} alt="" className="w-full h-full object-cover" />
-                            </div>
-                            <div>
-                               <p className="text-sm font-bold text-white">{req.fromName}</p>
-                               <p className="text-[10px] text-slate-500 uppercase font-black">Wants to Connect</p>
-                            </div>
-                         </div>
-                         <div className="flex gap-2">
-                            <button 
-                              onClick={() => handleAcceptRequest(req)}
-                              className="p-3 bg-brand-primary/10 text-brand-primary rounded-xl hover:bg-brand-primary hover:text-brand-depth transition-all"
-                            >
-                               <CheckCircle2 size={18} />
-                            </button>
-                            <button 
-                              onClick={async () => {
-                                 await updateDoc(doc(db, 'friend_requests', req.id), { status: 'rejected' });
-                              }}
-                              className="p-3 bg-red-400/10 text-red-400 rounded-xl hover:bg-red-400 hover:text-white transition-all"
-                            >
-                               <XCircle size={18} />
-                            </button>
-                         </div>
-                      </div>
-                    ))}
-                 </div>
+        {incomingRequests.length > 0 ? (
+          <div className="space-y-4">
+            <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest">
+              Pending Friendly Requests ({incomingRequests.length})
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 divide-y md:divide-y-0 divide-white/10">
+              {incomingRequests.map((req) => (
+                <div key={req.id} className="flex items-center justify-between py-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-full overflow-hidden shrink-0">
+                      <img src={req.fromPhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${req.fromId}`} alt="" className="w-full h-full object-cover" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-white">{req.fromName}</p>
+                      <p className="text-[10px] text-slate-400 uppercase font-black">Wants to Connect</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleAcceptRequest(req)}
+                      className="p-2.5 text-brand-primary hover:bg-brand-primary/10 rounded-full transition-all cursor-pointer"
+                    >
+                      <CheckCircle2 size={20} />
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await updateDoc(doc(db, 'friend_requests', req.id), { status: 'rejected' });
+                      }}
+                      className="p-2.5 text-red-400 hover:bg-red-400/10 rounded-full transition-all cursor-pointer"
+                    >
+                      <XCircle size={20} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4">
+            <div className="flex items-center gap-3">
+              <Users size={24} className="text-slate-500 shrink-0" />
+              <div>
+                <p className="text-sm font-bold text-white">No pending requests</p>
+                <p className="text-xs text-slate-400">Your spiritual circle is in harmony.</p>
               </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-12 text-center gap-4">
-                 <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center text-slate-700">
-                    <Users size={32} />
-                 </div>
-                 <div className="space-y-1">
-                    <p className="text-sm font-bold text-white">No pending requests</p>
-                    <p className="text-[10px] text-slate-500 max-w-xs uppercase tracking-widest font-black">Your spiritual circle is in harmony.</p>
-                 </div>
-                 <button 
-                   onClick={() => navigate('/ummah')}
-                   className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em] pt-2 hover:underline"
-                 >
-                   Explore Ummah Hub
-                 </button>
-              </div>
-            )}
-         </div>
+            </div>
+            <button
+              onClick={() => navigate('/ummah')}
+              className="text-xs font-black text-brand-primary uppercase tracking-wider hover:underline cursor-pointer w-fit"
+            >
+              Explore Ummah Hub &rarr;
+            </button>
+          </div>
+        )}
       </section>
 
       {/* ANDROID & SYSTEM NOTIFICATIONS */}
-      <section className="space-y-6">
-         <div className="flex items-center gap-3">
-            <div className="p-2 bg-amber-500/10 rounded-lg text-amber-500">
-               <Smartphone size={16} />
-            </div>
-            <h3 className="text-xs font-black text-white uppercase tracking-widest">System Notifications</h3>
-         </div>
+      <section className="space-y-4 pb-8 border-b border-white/10">
+        <div className="flex items-center gap-2.5">
+          <Smartphone size={16} className="text-amber-500" />
+          <h3 className="text-xs font-black text-white uppercase tracking-widest">System Notifications</h3>
+        </div>
 
-         <div className="bg-gradient-to-br from-brand-primary/5 to-brand-depth rounded-[2rem] border border-brand-primary/10 p-8 space-y-6">
-            <div className="space-y-2">
-               <p className="text-lg font-bold text-white">Get Notifications on Android</p>
-               <p className="text-[10px] text-slate-400 font-medium uppercase tracking-[0.1em] leading-relaxed">
-                  To receive real-time prayer alerts and hadiths on your Android device:
-               </p>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-               <div className="p-5 bg-white/5 rounded-2xl space-y-2 border border-white/5 hover:border-brand-primary/20 transition-all">
-                  <p className="text-[10px] font-black text-brand-primary uppercase">Step 1: Install PWA</p>
-                  <p className="text-xs text-slate-300">Tap the browser menu (three dots) and select <strong>'Add to Home Screen'</strong>.</p>
-               </div>
-               <div className="p-5 bg-white/5 rounded-2xl space-y-2 border border-white/5 hover:border-brand-primary/20 transition-all">
-                  <p className="text-[10px] font-black text-brand-primary uppercase">Step 2: Connect Signals</p>
-                  <p className="text-xs text-slate-300">Click the button below to sync your device with the sanctuary's notification tower.</p>
-               </div>
-            </div>
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <p className="text-lg font-bold text-white">Get Notifications on Android</p>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Receive real-time prayer alerts and daily hadiths on your device:
+            </p>
+          </div>
 
-            <button 
-              onClick={async () => {
-                const granted = await notificationService.requestPermission();
-                if (granted) {
-                  notificationService.notify('Sanctuary Connected', 'System notifications successfully enabled for this device.', 'system');
-                } else {
-                  alert('Please enable notifications in your regular browser settings.');
-                }
-              }}
-              className="w-full py-4 bg-brand-primary text-brand-depth rounded-2xl text-xs font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-3 active:scale-95 transition-all"
-            >
-               <Zap size={16} />
-               Connect System Notifications
-            </button>
-         </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-2">
+            <div className="space-y-1">
+              <p className="text-[10px] font-black text-brand-primary uppercase tracking-wider">Step 1: Install PWA</p>
+              <p className="text-xs text-slate-300">Tap the browser menu and select <strong>&apos;Add to Home Screen&apos;</strong>.</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-[10px] font-black text-brand-primary uppercase tracking-wider">Step 2: Connect Signals</p>
+              <p className="text-xs text-slate-300">Tap below to connect your device with the sanctuary notification tower.</p>
+            </div>
+          </div>
+
+          <button
+            onClick={async () => {
+              const granted = await notificationService.requestPermission();
+              if (granted) {
+                notificationService.notify('Sanctuary Connected', 'System notifications successfully enabled for this device.', 'system');
+              } else {
+                alert('Please enable notifications in your regular browser settings.');
+              }
+            }}
+            className="w-full sm:w-auto px-6 py-3.5 bg-brand-primary text-brand-depth rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2.5 active:scale-95 transition-all cursor-pointer min-h-[44px]"
+          >
+            <Zap size={16} />
+            Connect System Notifications
+          </button>
+        </div>
       </section>
 
       {/* DATA & OFFLINE */}
-      <section className="space-y-6">
-         <div className="flex items-center gap-3">
-            <div className="p-2 bg-brand-primary/10 rounded-lg text-brand-primary">
-               <Database size={16} />
-            </div>
-            <h3 className="text-xs font-black text-white uppercase tracking-widest">Data & Persistence</h3>
-         </div>
+      <section className="space-y-4 pb-8 border-b border-white/10">
+        <div className="flex items-center gap-2.5">
+          <Database size={16} className="text-brand-primary" />
+          <h3 className="text-xs font-black text-white uppercase tracking-widest">Data & Persistence</h3>
+        </div>
 
-         <div className="bg-white/5 rounded-[2rem] border border-white/5 overflow-hidden shadow-xl p-8 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-               <div className="flex items-center gap-5">
-                  <div className="w-16 h-16 bg-brand-sidebar rounded-[1.5rem] flex items-center justify-center text-brand-primary border border-white/5">
-                     <Database size={32} />
-                  </div>
-                  <div className="space-y-1">
-                     <h4 className="text-lg font-black text-white uppercase tracking-tight italic">Offline Sanctuary</h4>
-                     <p className="text-xs text-slate-500 max-w-sm leading-relaxed">Download sacred revelations to your device for study without connection.</p>
-                     {cacheSize && (
-                       <div className="flex items-center gap-2 mt-1">
-                          <CheckCircle2 size={12} className="text-brand-primary" />
-                          <span className="text-[10px] font-black text-brand-primary uppercase tracking-widest">{cacheSize} Stored</span>
-                       </div>
-                     )}
-                  </div>
-               </div>
-               <div className="flex items-center gap-4">
-                  {offlineMode && !syncProgress && (
-                    <button onClick={async () => { if(confirm('Clear cache?')){ await offlineService.clearCache(); setCacheSize(null); setOfflineMode(false); } }} className="p-3 bg-white/5 rounded-xl text-slate-500 hover:text-red-400 transition-all">
-                       <RefreshCw size={20} />
-                    </button>
-                  )}
-                  <button 
-                  onClick={toggleOfflineMode}
-                  disabled={syncProgress?.status === 'syncing'}
-                  className={`w-20 h-10 rounded-full transition-all relative ${offlineMode ? 'bg-brand-primary' : 'bg-slate-800'} ${syncProgress?.status === 'syncing' ? 'opacity-50' : ''}`}
-                >
-                  <div className={`absolute top-1.5 w-7 h-7 bg-white rounded-full transition-all ${offlineMode ? 'left-11' : 'left-1.5'} shadow-xl`} />
-                </button>
-               </div>
-            </div>
-
-            {syncProgress && (
-              <div className="space-y-3 pt-4 border-t border-white/5">
-                 <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-[0.2em] text-brand-primary">
-                    <span>Syncing Verse Data</span>
-                    <span>{Math.round((syncProgress.current / syncProgress.total) * 100)}%</span>
-                 </div>
-                 <div className="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
-                    <motion.div animate={{ width: `${(syncProgress.current / syncProgress.total) * 100}%` }} className="h-full bg-brand-primary" />
-                 </div>
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Database size={26} className="text-brand-primary shrink-0" />
+              <div className="space-y-0.5">
+                <h4 className="text-base font-black text-white uppercase tracking-tight">Offline Sanctuary</h4>
+                <p className="text-xs text-slate-400 max-w-sm leading-relaxed">Download sacred revelations for study without connection.</p>
+                {cacheSize && (
+                  <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest flex items-center gap-1.5 pt-1">
+                    <CheckCircle2 size={12} /> {cacheSize} Stored {lastSyncTime ? `· ${lastSyncTime}` : ''}
+                  </p>
+                )}
               </div>
-            )}
-         </div>
+            </div>
+            <div className="flex items-center gap-3">
+              {offlineMode && !syncProgress && (
+                <button
+                  onClick={async () => { if (confirm('Clear cache?')) { await offlineService.clearCache(); setCacheSize(null); setOfflineMode(false); } }}
+                  className="p-2 text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
+                  title="Clear cache"
+                >
+                  <RefreshCw size={18} />
+                </button>
+              )}
+              <button
+                onClick={toggleOfflineMode}
+                disabled={syncProgress?.status === 'syncing'}
+                className={`w-16 h-9 rounded-full transition-all relative cursor-pointer ${offlineMode ? 'bg-brand-primary' : 'bg-slate-800'} ${syncProgress?.status === 'syncing' ? 'opacity-50' : ''}`}
+              >
+                <div className={`absolute top-1.5 w-6 h-6 bg-white rounded-full transition-all ${offlineMode ? 'left-8' : 'left-1.5'} shadow-lg`} />
+              </button>
+            </div>
+          </div>
+
+          {syncProgress && (
+            <div className="space-y-2 pt-3 border-t border-white/10">
+              <div className="flex justify-between items-center text-[11px] font-black uppercase tracking-widest text-brand-primary tabular-nums">
+                <span>Syncing Verse Data</span>
+                <span>{Math.round((syncProgress.current / syncProgress.total) * 100)}%</span>
+              </div>
+              <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
+                <motion.div animate={{ width: `${(syncProgress.current / syncProgress.total) * 100}%` }} className="h-full bg-brand-primary" />
+              </div>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* CROPPER MODAL */}
@@ -1488,60 +1460,58 @@ export default function ProfileView({
         )}
       </AnimatePresence>
 
-      {/* STATS & INFO GRID */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="p-8 glass-panel border-white/5 rounded-[2.5rem] flex flex-col items-center text-center gap-4">
-          <div className="w-14 h-14 bg-brand-primary/10 rounded-2xl flex items-center justify-center text-brand-primary">
-            <TrendingUp size={28} />
-          </div>
+      {/* STATS & INFO ROW */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:divide-x md:divide-white/10">
+        <div className="flex items-center gap-4">
+          <TrendingUp size={24} className="text-brand-primary shrink-0" />
           <div>
-            <p className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em] mb-1">Total Hasanat</p>
-            <p className="text-3xl font-black text-white tracking-tighter">{userData.hasanat || 0}</p>
+            <p className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em]">Total Hasanat</p>
+            <p className="text-3xl font-black text-white tracking-tighter tabular-nums">{userData.hasanat || 0}</p>
           </div>
         </div>
 
-        <div className="p-8 glass-panel border-white/5 rounded-[2.5rem] space-y-5">
-           <div className="flex items-center gap-4">
-              <Calendar size={18} className="text-brand-primary/60" />
-              <div className="text-left">
-                 <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Established</p>
-                 <p className="text-xs font-bold text-white">{creationDate}</p>
-              </div>
-           </div>
-           <div className="flex items-center gap-4">
-              <Clock size={18} className="text-brand-primary/60" />
-              <div className="text-left">
-                 <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Last Presence</p>
-                 <p className="text-xs font-bold text-white uppercase">{lastSeenDate}</p>
-              </div>
-           </div>
+        <div className="md:pl-8 space-y-3">
+          <div className="flex items-center gap-3">
+            <Calendar size={16} className="text-brand-primary/70" />
+            <div>
+              <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Established</p>
+              <p className="text-xs font-bold text-white">{creationDate}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Clock size={16} className="text-brand-primary/70" />
+            <div>
+              <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Last Presence</p>
+              <p className="text-xs font-bold text-white uppercase">{lastSeenDate}</p>
+            </div>
+          </div>
         </div>
 
-        <div className="p-8 glass-panel bg-red-500/5 border-red-500/10 rounded-[2.5rem] flex flex-col justify-center gap-4">
-           <button 
+        <div className="md:pl-8 flex flex-col justify-center gap-3">
+          <button
             onClick={onLogout}
-            className="w-full flex items-center justify-between p-4 bg-white/5 hover:bg-white/10 rounded-2xl transition-all group border border-white/5"
-           >
-              <div className="flex items-center gap-4">
-                 <LogOut size={20} className="text-slate-400" />
-                 <span className="text-xs font-black text-white uppercase tracking-widest">Sign Out</span>
-              </div>
-              <ArrowRight size={16} className="text-slate-400 opacity-0 group-hover:opacity-100 group-hover:translate-x-2 transition-all" />
-           </button>
+            className="w-full flex items-center justify-between py-3 px-1 border-b border-white/10 hover:border-white/30 transition-all group cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <LogOut size={18} className="text-slate-400" />
+              <span className="text-xs font-black text-white uppercase tracking-widest">Sign Out</span>
+            </div>
+            <ArrowRight size={15} className="text-slate-400 group-hover:translate-x-1 transition-transform" />
+          </button>
 
-           <button 
+          <button
             onClick={handleDeleteAccount}
             disabled={isDeletingAccount}
-            className="w-full flex items-center justify-between p-4 bg-red-500/10 hover:bg-red-500/20 rounded-2xl transition-all group border border-red-500/20"
-           >
-              <div className="flex items-center gap-4">
-                 <XCircle size={20} className="text-red-500" />
-                 <span className="text-xs font-black text-white uppercase tracking-widest">
-                   {isDeletingAccount ? 'Erasing...' : 'Delete Account'}
-                 </span>
-              </div>
-              <AlertCircle size={16} className="text-red-500 opacity-50 group-hover:opacity-100 transition-all" />
-           </button>
+            className="w-full flex items-center justify-between py-3 px-1 text-red-400 hover:text-red-300 transition-all group cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <XCircle size={18} className="text-red-500" />
+              <span className="text-xs font-black uppercase tracking-widest">
+                {isDeletingAccount ? 'Erasing...' : 'Delete Account'}
+              </span>
+            </div>
+            <AlertCircle size={15} className="text-red-500 opacity-70 group-hover:opacity-100 transition-opacity" />
+          </button>
         </div>
       </div>
 

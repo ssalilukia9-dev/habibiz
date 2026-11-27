@@ -364,34 +364,33 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
         <p className="text-brand-primary font-medium tracking-wide">Personalize your digital sanctuary</p>
       </header>
 
-      {/* Quick Stats Grid */}
-      <div className="grid grid-cols-2 gap-4">
-         <div className="glass-panel p-6 rounded-3xl border-white/5 space-y-2">
-            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Active Alerts</p>
-            <div className="flex items-center gap-2">
-               <Bell size={16} className="text-brand-primary" />
-               <span className="text-xl font-bold text-white">{Object.values(reminders).filter(Boolean).length}</span>
-            </div>
-         </div>
-         <motion.button 
-           whileTap={{ scale: 0.95 }}
-           onClick={() => {
-             notificationService.notify('Test Signal', 'Testing notification sound and vibration...', 'system');
-           }}
-           className="glass-panel p-6 rounded-3xl border-white/5 space-y-2 text-left hover:border-brand-primary/30 transition-all group"
-         >
-            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Test Audio</p>
-            <div className="flex items-center gap-2 text-brand-primary group-hover:gap-4 transition-all">
-               <Zap size={16} />
-               <span className="text-xs font-bold uppercase tracking-widest italic">Signal Sound</span>
-            </div>
-         </motion.button>
+      {/* Quick Stats Row */}
+      <div className="grid grid-cols-2 divide-x divide-white/10 border-y border-white/10 py-4">
+        <div className="pr-4 space-y-1">
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Alerts</p>
+          <div className="flex items-center gap-2">
+            <Bell size={16} className="text-brand-primary" />
+            <span className="text-2xl font-black text-white tabular-nums">{Object.values(reminders).filter(Boolean).length}</span>
+          </div>
+        </div>
+        <button
+          onClick={() => {
+            notificationService.notify('Test Signal', 'Testing notification sound and vibration...', 'system');
+          }}
+          className="pl-6 space-y-1 text-left group cursor-pointer"
+        >
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Test Audio</p>
+          <div className="flex items-center gap-2 text-brand-primary group-hover:translate-x-1 transition-transform">
+            <Zap size={16} />
+            <span className="text-xs font-black uppercase tracking-widest italic">Signal Sound</span>
+          </div>
+        </button>
       </div>
 
       {/* Appearance & Theme Previewer Section */}
-      <section className="space-y-6">
+      <section className="space-y-6 pb-8 border-b border-white/10">
         <div className="flex items-center justify-between">
-          <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-brand-primary/60 flex items-center gap-3">
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
             <Moon size={14} /> Global Appearance & Spiritual Atmosphere
           </h3>
           <button
@@ -399,70 +398,58 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
             onClick={() => navigate('/settings/theme')}
             className="text-xs font-bold text-brand-primary hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <span>Open Advanced Studio</span>
+            <span>Advanced Studio</span>
             <ChevronRight size={14} />
           </button>
         </div>
 
-        {/* Dedicated Spiritual Studio Launch Banner */}
-        <div 
+        {/* Open Spiritual Studio Launch Strip */}
+        <div
           onClick={() => navigate('/settings/theme')}
-          className="glass-panel p-6 sm:p-7 rounded-[2.5rem] border border-brand-primary/30 bg-gradient-to-r from-brand-sidebar via-brand-primary/10 to-brand-depth hover:border-brand-primary/60 transition-all cursor-pointer group shadow-2xl relative overflow-hidden"
+          className="py-4 border-y border-white/10 cursor-pointer group flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
-          <div className="absolute top-0 right-0 w-64 h-64 bg-brand-primary/15 rounded-full blur-3xl group-hover:scale-110 transition-transform pointer-events-none" />
-
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-brand-primary text-black flex items-center justify-center font-black shadow-lg shadow-brand-primary/30 shrink-0 group-hover:scale-105 transition-transform">
-                <Palette size={22} />
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-brand-primary/20 text-brand-primary text-[9px] font-black uppercase tracking-widest border border-brand-primary/30">
-                    Spiritual Mood & Aesthetics
-                  </span>
-                </div>
-                <h4 className="text-lg font-black text-white group-hover:text-brand-primary transition-colors">
-                  Customize Sanctuary Theme Colors
-                </h4>
-                <p className="text-xs text-slate-300 max-w-lg leading-relaxed">
-                  Tailor primary brand colors, midnight depth tones, ambient spiritual glow, and match colors to your heart's mood (Peace, Tahajjud, Fajr, Dua).
-                </p>
-              </div>
+          <div className="flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-full bg-brand-primary text-black flex items-center justify-center shrink-0">
+              <Palette size={19} />
             </div>
-
-            <button
-              type="button"
-              className="px-5 py-3 bg-brand-primary text-black font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-brand-primary/30 flex items-center justify-center gap-2 group-hover:gap-3 transition-all shrink-0 cursor-pointer"
-            >
-              <Sliders size={14} />
-              <span>Customize Colors</span>
-              <ArrowRight size={14} />
-            </button>
+            <div className="space-y-0.5">
+              <h4 className="text-base font-black text-white group-hover:text-brand-primary transition-colors">
+                Customize Sanctuary Theme Colors
+              </h4>
+              <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
+                Tailor primary brand colors, midnight depth tones, ambient glow, and match colors to your mood.
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            className="px-4 py-2.5 bg-brand-primary text-black font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 shrink-0 cursor-pointer min-h-[40px]"
+          >
+            <Sliders size={14} />
+            <span>Customize Colors</span>
+            <ArrowRight size={14} />
+          </button>
         </div>
 
-        <div className="bg-white/5 rounded-[2.5rem] border border-white/5 overflow-hidden shadow-2xl space-y-px">
-          {/* Theme Selector with Swatches & Live Preview Card */}
-          <div className="p-8 border-b border-white/5 space-y-6">
+        <div className="space-y-6">
+          {/* Theme Selector with Swatches */}
+          <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-4">
-                 <div className="w-1.5 h-5 bg-brand-primary rounded-full" />
-                 <div>
-                   <p className="text-[10px] font-black text-brand-primary uppercase tracking-[0.3em]">Sanctuary Essence</p>
-                   <h4 className="text-lg font-black text-white">Quick Color Palette Swatches</h4>
-                 </div>
+              <div>
+                <p className="text-[10px] font-black text-brand-primary uppercase tracking-[0.25em]">Sanctuary Essence</p>
+                <h4 className="text-lg font-black text-white">Quick Color Palette Swatches</h4>
               </div>
               <button
                 onClick={() => navigate('/settings/theme')}
-                className="text-[10px] font-mono text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20 px-3 py-1.5 rounded-full border border-brand-primary/30 w-fit flex items-center gap-1 cursor-pointer transition-colors"
+                className="text-[11px] font-mono text-brand-primary hover:underline w-fit flex items-center gap-1 cursor-pointer"
               >
-                <Sliders size={10} /> Full Theme Customizer Page
+                <Sliders size={11} /> Full Theme Customizer
               </button>
             </div>
 
-            {/* Interactive Color Swatches Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {/* Interactive Color Swatches Grid (Circular Medallions, no outer boxes) */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-2">
               {CURATED_THEMES.slice(0, 8).map((t) => {
                 const isSelected = theme === t.id;
                 return (
@@ -472,135 +459,97 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                       setTheme(t.id);
                       ThemeService.applyTheme(t.id);
                     }}
-                    className={`p-4 rounded-3xl border transition-all flex flex-col items-center text-center gap-2.5 relative overflow-hidden group cursor-pointer ${
-                      isSelected 
-                        ? 'bg-white/10 border-brand-primary shadow-xl ring-2 ring-brand-primary/40' 
-                        : 'bg-white/5 border-white/5 hover:border-white/20 hover:bg-white/[0.08]'
+                    className={`py-2 flex flex-col items-center text-center gap-2 group cursor-pointer transition-opacity ${
+                      isSelected ? 'opacity-100' : 'opacity-80 hover:opacity-100'
                     }`}
                   >
-                    {/* Color Swatch Circle */}
-                    <div 
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center text-black shadow-lg group-hover:scale-110 group-active:scale-95 transition-transform relative"
+                    <div
+                      className={`w-12 h-12 rounded-full flex items-center justify-center text-black transition-transform group-hover:scale-110 relative ${
+                        isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-transparent' : ''
+                      }`}
                       style={{ backgroundColor: t.colors.primary }}
                     >
                       <Sparkles size={18} />
                       {isSelected && (
-                        <div className="absolute -top-1 -right-1 w-4 h-4 bg-white text-black rounded-full flex items-center justify-center shadow-md">
-                          <CheckCircle2 size={12} className="text-black" />
+                        <div className="absolute -top-1 -right-1 w-4 h-4 bg-white text-black rounded-full flex items-center justify-center">
+                          <CheckCircle2 size={12} />
                         </div>
                       )}
                     </div>
                     <div>
                       <p className="font-black text-white text-xs whitespace-nowrap">{t.name}</p>
-                      <p className="text-[8px] text-brand-primary font-bold uppercase tracking-widest mt-0.5">{t.mood}</p>
+                      <p className="text-[10px] text-brand-primary font-bold uppercase tracking-wider">{t.mood}</p>
                     </div>
-                    {/* Swatch hex badge */}
-                    <span className="text-[8px] font-mono text-slate-400 px-2 py-0.5 rounded-md bg-black/40 border border-white/5">
-                      {t.colors.primary}
-                    </span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Live Interactive Mini-App Previewer Component */}
-            <div className="mt-4 p-6 rounded-3xl bg-black/40 border border-white/10 space-y-4">
+            {/* Live Theme Canvas Preview Strip */}
+            <div className="py-4 border-y border-white/10 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-brand-primary flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-primary flex items-center gap-1.5">
                   <Sparkles size={12} /> Live Theme Canvas Preview
                 </span>
-                <span className="text-[9px] font-mono text-slate-400 capitalize">
-                  Active Theme: <span className="text-white font-bold">{theme}</span>
+                <span className="text-[11px] font-mono text-slate-400 capitalize">
+                  Active: <span className="text-white font-bold">{theme}</span>
                 </span>
               </div>
 
-              {/* Mock App Interface Preview Card */}
-              <div className="p-5 rounded-2xl bg-brand-sidebar border border-brand-primary/30 shadow-2xl space-y-4 relative overflow-hidden">
-                <div className="flex items-center justify-between border-b border-white/5 pb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-brand-primary text-brand-depth flex items-center justify-center font-black text-xs shadow-md">
-                      ✦
-                    </div>
-                    <div>
-                      <h5 className="text-xs font-black text-white">Sanctuary OS Preview</h5>
-                      <p className="text-[8px] text-slate-400">All UI surfaces reflect selected palette</p>
-                    </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+                <div className="py-2 sm:pr-6 space-y-0.5">
+                  <div className="flex items-center justify-between text-brand-primary text-[10px] font-black uppercase">
+                    <span>Next Prayer: Maghrib</span>
+                    <Sun size={12} />
                   </div>
-                  <span className="px-2.5 py-1 bg-brand-primary/20 text-brand-primary rounded-lg text-[9px] font-black uppercase tracking-wider border border-brand-primary/30">
-                    Live Active
-                  </span>
+                  <p className="text-lg font-black text-white font-mono tabular-nums">06:42 PM</p>
+                  <p className="text-[10px] text-slate-400">Time remaining: 42 mins</p>
                 </div>
 
-                {/* Mock Prayer Time & Verse Widget */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-xl bg-brand-primary/10 border border-brand-primary/20 space-y-1">
-                    <div className="flex items-center justify-between text-brand-primary text-[9px] font-black uppercase">
-                      <span>Next Prayer: Maghrib</span>
-                      <Sun size={12} />
-                    </div>
-                    <p className="text-lg font-black text-white font-mono">06:42 PM</p>
-                    <p className="text-[8px] text-slate-400">Time remaining: 42 mins</p>
+                <div className="py-2 sm:pl-6 space-y-0.5">
+                  <div className="flex items-center justify-between text-amber-400 text-[10px] font-black uppercase">
+                    <span>Daily Hasanat</span>
+                    <Sparkles size={12} />
                   </div>
-
-                  <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-1">
-                    <div className="flex items-center justify-between text-amber-400 text-[9px] font-black uppercase">
-                      <span>Daily Hasanat</span>
-                      <Sparkles size={12} />
-                    </div>
-                    <p className="text-lg font-black text-amber-300 font-mono">+1,250 Barakah</p>
-                    <p className="text-[8px] text-slate-400">Level 4 • Seeker of Light</p>
-                  </div>
-                </div>
-
-                {/* Mock Action Buttons with Theme Glow */}
-                <div className="flex gap-2 pt-1">
-                  <button className="flex-1 py-2.5 bg-brand-primary text-brand-depth rounded-xl text-[10px] font-black uppercase tracking-wider shadow-lg shadow-brand-primary/20">
-                    Primary Action
-                  </button>
-                  <button className="px-4 py-2.5 bg-white/10 text-white rounded-xl text-[10px] font-black uppercase tracking-wider border border-white/10 hover:bg-white/15">
-                    Explore Quran
-                  </button>
+                  <p className="text-lg font-black text-amber-300 font-mono tabular-nums">+1,250 Barakah</p>
+                  <p className="text-[10px] text-slate-400">Level 4 · Seeker of Light</p>
                 </div>
               </div>
             </div>
           </div>
-          
-          <div className="p-6 flex items-center justify-between">
-            <div className="flex items-center gap-5">
-              <div className="p-3 bg-white/5 rounded-2xl text-brand-primary border border-white/5">
-                 <Globe size={22} />
-              </div>
+
+          <div className="py-3 border-b border-white/10 flex items-center justify-between">
+            <div className="flex items-center gap-3.5">
+              <Globe size={20} className="text-brand-primary" />
               <div>
                 <p className="font-bold text-slate-200">Primary Translation</p>
-                <p className="text-xs text-slate-500">Language for meaning and context</p>
+                <p className="text-xs text-slate-400">Language for meaning and context</p>
               </div>
             </div>
-            <select 
+            <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
-              className="bg-brand-depth border border-white/10 rounded-xl text-xs font-bold uppercase tracking-widest p-2.5 outline-none text-brand-primary focus:border-brand-primary/50 transition-all cursor-pointer"
+              className="bg-transparent border-b border-white/20 text-xs font-bold uppercase tracking-widest py-2 px-2 outline-none text-brand-primary focus:border-brand-primary cursor-pointer"
             >
               {LANGUAGES.map(lang => (
-                <option key={lang.code} value={lang.code}>{lang.name}</option>
+                <option key={lang.code} value={lang.code} className="bg-slate-900 text-white">{lang.name}</option>
               ))}
             </select>
           </div>
 
-          <hr className="border-white/5" />
-
-          <div className="p-6 flex items-center justify-between">
-            <div className="flex items-center gap-5">
-              <div className="p-3 bg-amber-500/10 rounded-2xl text-amber-400 border border-amber-500/10">
-                 <Moon size={22} className="fill-amber-400/10" />
-              </div>
+          <div className="py-3 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <Moon size={20} className="text-amber-400" />
               <div>
                 <p className="font-bold text-slate-200">Simulate Ramadan Mode</p>
-                <p className="text-xs text-slate-500">Enable fasting dashboard, countdowns, and active tracking instantly</p>
+                <p className="text-xs text-slate-400">Enable fasting dashboard, countdowns, and tracking instantly</p>
               </div>
             </div>
-            <button 
+            <button
               onClick={toggleForceRamadan}
-              className={`px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${forceRamadan ? 'bg-amber-500 text-brand-depth hover:bg-amber-600 shadow-lg shadow-amber-500/15' : 'bg-white/5 text-slate-400 border border-white/10 hover:bg-white/10'}`}
+              className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer min-h-[38px] ${
+                forceRamadan ? 'bg-amber-500 text-brand-depth' : 'border border-white/15 text-slate-300 hover:text-white'
+              }`}
             >
               {forceRamadan ? 'Active' : 'Disabled'}
             </button>
@@ -609,17 +558,17 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       </section>
 
       {/* Typography & Font Aesthetics Section */}
-      <section className="space-y-6">
+      <section className="space-y-6 pb-8 border-b border-white/10">
         <div className="flex items-center justify-between">
-          <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-brand-primary/60 flex items-center gap-3">
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
             <Type size={14} /> Typography & Script Aesthetics
           </h3>
-          <span className="text-[10px] font-mono text-slate-400 bg-white/5 px-3 py-1 rounded-full border border-white/5">
+          <span className="text-[11px] font-mono text-slate-400">
             Active: <span className="text-brand-primary font-bold">{FONT_STYLE_PRESETS.find(f => f.id === fontStyle)?.name || 'Modern Sanctum'}</span>
           </span>
         </div>
 
-        <div className="bg-white/5 rounded-[2.5rem] border border-white/5 overflow-hidden shadow-2xl p-6 sm:p-8 space-y-8">
+        <div className="space-y-8">
           
           {/* Section 1: English & Global App Font Styles */}
           <div className="space-y-4">
@@ -751,61 +700,46 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       </section>
 
       {/* Sacred Supplications (Dua) Audio Studio Section */}
-      <section className="space-y-6">
+      <section className="space-y-6 pb-8 border-b border-white/10">
         <div className="flex items-center justify-between">
-          <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-400 flex items-center gap-3">
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400 flex items-center gap-2.5">
             <Radio size={14} /> Sacred Supplications (Dua) Audio Studio
           </h3>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono text-slate-400 bg-white/5 px-3 py-1 rounded-full border border-white/5">
-              Reciter: <span className="text-amber-400 font-bold">{DUA_RECITERS.find(r => r.id === duaReciter)?.name.split(' ')[1] || 'Alafasy'}</span>
-            </span>
-          </div>
+          <span className="text-[11px] font-mono text-slate-400">
+            Reciter: <span className="text-amber-400 font-bold">{DUA_RECITERS.find(r => r.id === duaReciter)?.name.split(' ')[1] || 'Alafasy'}</span>
+          </span>
         </div>
 
-        <div className="bg-white/5 rounded-[2.5rem] border border-amber-500/20 overflow-hidden shadow-2xl p-6 sm:p-8 space-y-8 relative">
-          
-          {/* Subtle Ambient Glow */}
-          <div className="absolute top-0 right-0 w-80 h-80 bg-amber-500/5 rounded-full blur-[100px] pointer-events-none" />
-
-          {/* Section Header & Live Soundcheck Banner */}
-          <div className="relative z-10 p-6 rounded-3xl bg-gradient-to-r from-amber-500/15 via-black/40 to-transparent border border-amber-500/30 flex flex-col md:flex-row md:items-center justify-between gap-5">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-400 text-brand-depth flex items-center justify-center font-black shadow-lg shadow-amber-400/20 shrink-0">
-                <Volume2 size={22} />
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-black uppercase tracking-widest border border-amber-500/30">
-                    Sacred Adhkar & Dua Library
-                  </span>
-                </div>
-                <h4 className="text-lg font-black text-white">
+        <div className="space-y-8">
+          <div className="py-4 border-y border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <Volume2 size={22} className="text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <h4 className="text-base font-black text-white">
                   Voice Recitation & Ambient Soundscape Engine
                 </h4>
-                <p className="text-xs text-slate-300 max-w-xl leading-relaxed">
-                  Toggle your preferred master Qari for supplications and mix soothing background soundscapes (Makkah rain, Madinah dawn breeze, or 432Hz harmonic peace) into your prayer moments.
+                <p className="text-xs text-slate-400 max-w-xl leading-relaxed">
+                  Select your preferred Qari and mix soothing background soundscapes into your prayer moments.
                 </p>
               </div>
             </div>
 
-            {/* Test Audio Preview Button */}
             <button
               onClick={toggleDuaPreview}
-              className={`px-6 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all shadow-xl shrink-0 cursor-pointer active:scale-95 ${
-                isPlayingDuaPreview 
-                  ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/30 ring-2 ring-red-400' 
-                  : 'bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth shadow-amber-400/25'
+              className={`px-5 py-3 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shrink-0 cursor-pointer min-h-[44px] ${
+                isPlayingDuaPreview
+                  ? 'bg-red-500 hover:bg-red-600 text-white'
+                  : 'bg-gradient-to-r from-amber-400 to-amber-500 text-brand-depth'
               }`}
             >
               {isPlayingDuaPreview ? (
                 <>
-                  <Pause size={16} className="fill-current animate-pulse" />
+                  <Pause size={15} className="fill-current" />
                   <span>Stop Soundcheck</span>
                 </>
               ) : (
                 <>
-                  <Play size={16} className="fill-current" />
+                  <Play size={15} className="fill-current" />
                   <span>Test Voice & Ambience</span>
                 </>
               )}
@@ -956,437 +890,356 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       </section>
 
       {/* Notifications Section */}
-      <section className="space-y-6">
-        <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-brand-primary/60 flex items-center gap-3">
+      <section className="space-y-4 pb-8 border-b border-white/10">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
           <Bell size={14} /> Notification Preferences
         </h3>
-        <div className="bg-white/5 rounded-[2rem] border border-white/5 overflow-hidden shadow-2xl space-y-px">
-           {/* Permission Grant Block - CRITICAL FOR MOBILE */}
-           <div className="p-6 bg-brand-primary/5 border-b border-white/5">
-              <div className="flex flex-col md:flex-row items-center gap-6">
-                 <div className="w-16 h-16 bg-brand-primary rounded-3xl flex items-center justify-center text-brand-depth shadow-2xl shadow-brand-primary/20 shrink-0">
-                    <Bell size={28} />
-                 </div>
-                 <div className="flex-1 text-center md:text-left space-y-1">
-                    <h4 className="text-lg font-black text-white italic uppercase tracking-tight">Stay Connected</h4>
-                    <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                       Mobile devices require a manual signal to receive Adhan and Community updates. Grant access to your digital sanctuary.
-                    </p>
-                 </div>
-                 <button 
-                    onClick={() => {
-                       if ('Notification' in window) {
-                          Notification.requestPermission().then(permission => {
-                             if (permission === 'granted') {
-                                notificationService.notify('Access Granted', 'Your sanctuary is now connected to your device.', 'system');
-                             } else if (permission === 'denied') {
-                                alert("Signals are blocked. Please enable notifications in your browser settings to receive alerts.");
-                             }
-                          });
-                       } else {
-                          alert("Notifications are not supported on this device/browser.");
-                       }
-                    }}
-                    className="w-full md:w-auto bg-brand-primary text-brand-depth px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all shadow-xl active:scale-95"
-                 >
-                    Grant Permission
-                 </button>
+        <div className="divide-y divide-white/10 border-t border-white/10">
+          <div className="py-5 flex flex-col md:flex-row items-center gap-4">
+            <Bell size={24} className="text-brand-primary shrink-0" />
+            <div className="flex-1 text-center md:text-left space-y-0.5">
+              <h4 className="text-base font-black text-white uppercase tracking-tight">Stay Connected</h4>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Grant notification access to receive Adhan and Community updates on mobile.
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                if ('Notification' in window) {
+                  Notification.requestPermission().then(permission => {
+                    if (permission === 'granted') {
+                      notificationService.notify('Access Granted', 'Your sanctuary is now connected to your device.', 'system');
+                    } else if (permission === 'denied') {
+                      alert("Signals are blocked. Please enable notifications in your browser settings to receive alerts.");
+                    }
+                  });
+                } else {
+                  alert("Notifications are not supported on this device/browser.");
+                }
+              }}
+              className="w-full md:w-auto bg-brand-primary text-brand-depth px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all cursor-pointer min-h-[44px]"
+            >
+              Grant Permission
+            </button>
+          </div>
+
+          {/* Prayer Notifications */}
+          <div>
+            <div className="flex items-center justify-between py-4 cursor-pointer" onClick={() => setIsRemindersExpanded(!isRemindersExpanded)}>
+              <div className="flex items-center gap-4">
+                <Bell size={20} className="text-slate-400" />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="font-bold text-slate-200">Prayer Alerts</p>
+                    <ChevronRight size={14} className={`text-slate-400 transition-transform ${isRemindersExpanded ? 'rotate-90' : ''}`} />
+                  </div>
+                  <p className="text-xs text-slate-400">Adhan & Iqamah reminders</p>
+                </div>
               </div>
-           </div>
-
-           {/* Prayer Notifications */}
-           <div className="border-b border-white/5">
-             <div className="flex items-center justify-between p-6 hover:bg-white/5 transition-all group cursor-pointer" onClick={() => setIsRemindersExpanded(!isRemindersExpanded)}>
-               <div className="flex items-center gap-5">
-                  <div className="p-3 bg-white/5 rounded-2xl text-slate-400 group-hover:text-brand-primary transition-colors border border-white/5">
-                    <Bell size={22} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-bold text-slate-200">Prayer Alerts</p>
-                      <motion.div 
-                        animate={{ rotate: isRemindersExpanded ? 180 : 0 }}
-                        className="text-slate-500"
-                      >
-                        <ChevronRight size={14} />
-                      </motion.div>
-                    </div>
-                    <p className="text-xs text-slate-500">Adhan & Iqamah reminders</p>
-                  </div>
-               </div>
-               <button 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleGlobalReminders();
-                  }}
-                  className={`w-16 h-9 rounded-full transition-all relative ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-800'}`}
-                >
-                  <div className={`absolute top-1.5 w-6 h-6 bg-white rounded-full transition-all ${reminders.Global ? 'left-8' : 'left-1.5'} shadow-lg`} />
-                </button>
-             </div>
-
-             <AnimatePresence>
-               {isRemindersExpanded && (
-                 <motion.div 
-                   initial={{ height: 0, opacity: 0 }}
-                   animate={{ height: 'auto', opacity: 1 }}
-                   exit={{ height: 0, opacity: 0 }}
-                   className="overflow-hidden bg-black/20"
-                 >
-                   <div className="p-6 space-y-6">
-                      {/* Adhan Sound Toggle */}
-                      <div className="flex items-center justify-between">
-                         <div>
-                            <p className="text-sm font-bold text-slate-300">Adhan Audio</p>
-                            <p className="text-[10px] text-slate-500">Play full audio call to prayer</p>
-                         </div>
-                         <button 
-                            onClick={() => toggleIndividualReminder('Adhan')}
-                            className={`w-12 h-7 rounded-full transition-all relative ${reminders.Adhan ? 'bg-brand-primary/60' : 'bg-slate-800'}`}
-                          >
-                            <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${reminders.Adhan ? 'left-6' : 'left-1'} shadow-md`} />
-                          </button>
-                      </div>
-
-                      <div className="h-[1px] bg-white/5" />
-
-                      {/* Individual Prayer Toggles */}
-                      <div className="grid grid-cols-1 gap-4">
-                        {['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((prayer) => (
-                          <div key={prayer} className="flex items-center justify-between">
-                            <p className="text-sm font-medium text-slate-400">{prayer}</p>
-                            <button 
-                              onClick={() => toggleIndividualReminder(prayer)}
-                              className={`w-10 h-6 rounded-full transition-all relative ${reminders[prayer] ? 'bg-brand-primary/40' : 'bg-slate-800'}`}
-                            >
-                              <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${reminders[prayer] ? 'left-5' : 'left-1'} shadow-sm`} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                   </div>
-                 </motion.div>
-               )}
-             </AnimatePresence>
-           </div>
-
-           {/* Tahajjud (Night Vigil) Alarms */}
-           <div className="border-b border-white/5 p-6 hover:bg-white/5 transition-all">
-             <div className="flex items-center justify-between">
-               <div className="flex items-center gap-5">
-                  <div className="p-3 bg-purple-500/10 rounded-2xl text-purple-400 border border-purple-500/20">
-                    <Moon size={22} />
-                  </div>
-                  <div>
-                    <p className="font-bold text-slate-200">Tahajjud & Qiyam Al-Layl Alarm</p>
-                    <p className="text-xs text-slate-500">Wake up for the blessed Last Third of the Night</p>
-                  </div>
-               </div>
-               <button 
-                  onClick={() => toggleTahajjudSetting(!tahajjudSettings.enabled)}
-                  className={`w-16 h-9 rounded-full transition-all relative ${tahajjudSettings.enabled ? 'bg-purple-500' : 'bg-slate-800'}`}
-                >
-                  <div className={`absolute top-1.5 w-6 h-6 bg-white rounded-full transition-all ${tahajjudSettings.enabled ? 'left-8' : 'left-1.5'} shadow-lg`} />
-                </button>
-             </div>
-
-             {tahajjudSettings.enabled && (
-               <div className="mt-4 pl-16 space-y-2">
-                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Alarm Offset</p>
-                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                   {[
-                     { id: 'last_third', label: 'Last 1/3 Start' },
-                     { id: '60_min_before_fajr', label: '60m before Fajr' },
-                     { id: '45_min_before_fajr', label: '45m before Fajr' },
-                     { id: '30_min_before_fajr', label: '30m before Fajr' }
-                   ].map((opt) => (
-                     <button
-                       key={opt.id}
-                       onClick={() => setTahajjudOffsetSetting(opt.id)}
-                       className={`py-2 px-2.5 rounded-xl text-[10px] font-bold text-center transition-all border ${
-                         tahajjudSettings.offset === opt.id
-                           ? 'bg-purple-500/20 text-purple-200 border-purple-400/50'
-                           : 'bg-white/5 text-slate-400 border-white/5 hover:text-white'
-                       }`}
-                     >
-                       {opt.label}
-                     </button>
-                   ))}
-                 </div>
-               </div>
-             )}
-           </div>
-
-           {/* White Days (Ayyam al-Beed) Fasting Alarms */}
-           <div className="border-b border-white/5 p-6 hover:bg-white/5 transition-all">
-             <div className="flex items-center justify-between">
-               <div className="flex items-center gap-5">
-                  <div className="p-3 bg-amber-500/10 rounded-2xl text-amber-400 border border-amber-500/20">
-                    <Flame size={22} />
-                  </div>
-                  <div>
-                    <p className="font-bold text-slate-200">White Days (Ayyam al-Beed) Alarms</p>
-                    <p className="text-xs text-slate-500">Sunnah fasting reminders on 13th, 14th, 15th of lunar month</p>
-                  </div>
-               </div>
-               <button 
-                  onClick={() => toggleWhiteDaysSetting(!whiteDaysSettings.enabled)}
-                  className={`w-16 h-9 rounded-full transition-all relative ${whiteDaysSettings.enabled ? 'bg-amber-500' : 'bg-slate-800'}`}
-                >
-                  <div className={`absolute top-1.5 w-6 h-6 bg-white rounded-full transition-all ${whiteDaysSettings.enabled ? 'left-8' : 'left-1.5'} shadow-lg`} />
-                </button>
-             </div>
-           </div>
-
-           {/* Community Notifications */}
-           <div className="flex items-center justify-between p-6 border-b border-white/5 hover:bg-white/5 transition-all group">
-             <div className="flex items-center gap-5">
-                <div className="p-3 bg-white/5 rounded-2xl text-slate-400 group-hover:text-brand-primary transition-colors border border-white/5">
-                  <MessageSquare size={22} />
-                </div>
-                <div>
-                  <p className="font-bold text-slate-200">Community & Chat</p>
-                  <p className="text-xs text-slate-500">Mentions, new messages, and social updates</p>
-                </div>
-             </div>
-             <button 
-                onClick={() => toggleCommunity(!communityNotifs)}
-                className={`w-16 h-9 rounded-full transition-all relative ${communityNotifs ? 'bg-brand-primary' : 'bg-slate-800'}`}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleGlobalReminders();
+                }}
+                className={`w-14 h-8 rounded-full transition-all relative cursor-pointer ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-800'}`}
               >
-                <div className={`absolute top-1.5 w-6 h-6 bg-white rounded-full transition-all ${communityNotifs ? 'left-8' : 'left-1.5'} shadow-lg`} />
+                <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${reminders.Global ? 'left-7' : 'left-1'} shadow-md`} />
               </button>
-           </div>
+            </div>
 
-           {/* Daily Inspiration */}
-           <div className="flex items-center justify-between p-6 hover:bg-white/5 transition-all group">
-             <div className="flex items-center gap-5">
-                <div className="p-3 bg-white/5 rounded-2xl text-slate-400 group-hover:text-brand-primary transition-colors border border-white/5">
-                  <Sparkles size={22} />
-                </div>
+            <AnimatePresence>
+              {isRemindersExpanded && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="pb-5 pl-9 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-bold text-slate-300">Adhan Audio</p>
+                        <p className="text-[11px] text-slate-400">Play full audio call to prayer</p>
+                      </div>
+                      <button
+                        onClick={() => toggleIndividualReminder('Adhan')}
+                        className={`w-12 h-7 rounded-full transition-all relative cursor-pointer ${reminders.Adhan ? 'bg-brand-primary/60' : 'bg-slate-800'}`}
+                      >
+                        <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${reminders.Adhan ? 'left-6' : 'left-1'} shadow-md`} />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 border-t border-white/10 pt-3">
+                      {['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((prayer) => (
+                        <div key={prayer} className="flex items-center justify-between">
+                          <p className="text-sm font-medium text-slate-300">{prayer}</p>
+                          <button
+                            onClick={() => toggleIndividualReminder(prayer)}
+                            className={`w-10 h-6 rounded-full transition-all relative cursor-pointer ${reminders[prayer] ? 'bg-brand-primary/50' : 'bg-slate-800'}`}
+                          >
+                            <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${reminders[prayer] ? 'left-5' : 'left-1'}`} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Tahajjud (Night Vigil) Alarms */}
+          <div className="py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <Moon size={20} className="text-purple-400" />
                 <div>
-                  <p className="font-bold text-slate-200">Daily Hadith & Verses</p>
-                  <p className="text-xs text-slate-500">Receive one spiritual gem every morning</p>
+                  <p className="font-bold text-slate-200">Tahajjud & Qiyam Al-Layl Alarm</p>
+                  <p className="text-xs text-slate-400">Wake up for the blessed Last Third of the Night</p>
                 </div>
-             </div>
-             <div className="flex items-center gap-2 px-3 py-1 bg-brand-primary/10 rounded-lg text-[10px] font-black text-brand-primary uppercase">
-                Active
-             </div>
-           </div>
+              </div>
+              <button
+                onClick={() => toggleTahajjudSetting(!tahajjudSettings.enabled)}
+                className={`w-14 h-8 rounded-full transition-all relative cursor-pointer ${tahajjudSettings.enabled ? 'bg-purple-500' : 'bg-slate-800'}`}
+              >
+                <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${tahajjudSettings.enabled ? 'left-7' : 'left-1'} shadow-md`} />
+              </button>
+            </div>
+
+            {tahajjudSettings.enabled && (
+              <div className="mt-4 pl-9 space-y-2">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Alarm Offset</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { id: 'last_third', label: 'Last 1/3 Start' },
+                    { id: '60_min_before_fajr', label: '60m pre-Fajr' },
+                    { id: '45_min_before_fajr', label: '45m pre-Fajr' },
+                    { id: '30_min_before_fajr', label: '30m pre-Fajr' }
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      onClick={() => setTahajjudOffsetSetting(opt.id)}
+                      className={`py-2 px-2 text-[11px] font-bold text-center transition-all border-b-2 cursor-pointer ${
+                        tahajjudSettings.offset === opt.id
+                          ? 'border-purple-400 text-purple-200'
+                          : 'border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* White Days */}
+          <div className="flex items-center justify-between py-4">
+            <div className="flex items-center gap-4">
+              <Flame size={20} className="text-amber-400" />
+              <div>
+                <p className="font-bold text-slate-200">White Days (Ayyam al-Beed) Alarms</p>
+                <p className="text-xs text-slate-400">Sunnah fasting reminders on 13th, 14th, 15th</p>
+              </div>
+            </div>
+            <button
+              onClick={() => toggleWhiteDaysSetting(!whiteDaysSettings.enabled)}
+              className={`w-14 h-8 rounded-full transition-all relative cursor-pointer ${whiteDaysSettings.enabled ? 'bg-amber-500' : 'bg-slate-800'}`}
+            >
+              <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${whiteDaysSettings.enabled ? 'left-7' : 'left-1'} shadow-md`} />
+            </button>
+          </div>
+
+          {/* Community Notifications */}
+          <div className="flex items-center justify-between py-4">
+            <div className="flex items-center gap-4">
+              <MessageSquare size={20} className="text-slate-400" />
+              <div>
+                <p className="font-bold text-slate-200">Community & Chat</p>
+                <p className="text-xs text-slate-400">Mentions, new messages, and social updates</p>
+              </div>
+            </div>
+            <button
+              onClick={() => toggleCommunity(!communityNotifs)}
+              className={`w-14 h-8 rounded-full transition-all relative cursor-pointer ${communityNotifs ? 'bg-brand-primary' : 'bg-slate-800'}`}
+            >
+              <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${communityNotifs ? 'left-7' : 'left-1'} shadow-md`} />
+            </button>
+          </div>
+
+          {/* Daily Inspiration */}
+          <div className="flex items-center justify-between py-4">
+            <div className="flex items-center gap-4">
+              <Sparkles size={20} className="text-brand-primary" />
+              <div>
+                <p className="font-bold text-slate-200">Daily Hadith & Verses</p>
+                <p className="text-xs text-slate-400">Receive one spiritual gem every morning</p>
+              </div>
+            </div>
+            <span className="text-[11px] font-black text-brand-primary uppercase tracking-wider">Active</span>
+          </div>
         </div>
       </section>
 
-      {/* Preferences Section */}
-      <section className="space-y-6">
-        <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-brand-primary/60 flex items-center gap-3">
+      {/* Data & Reliability */}
+      <section className="space-y-4 pb-8 border-b border-white/10">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
           <Shield size={14} /> Data & Reliability
         </h3>
-        <div className="bg-white/5 rounded-[2rem] border border-white/5 overflow-hidden shadow-2xl">
-
-           {/* Offline Sanctuary */}
-           <div className="flex flex-col p-6 border-b border-white/5 hover:bg-white/5 transition-all group">
-             <div className="flex items-center justify-between">
-               <div className="flex items-center gap-5">
-                  <div className="p-3 bg-white/5 rounded-2xl text-slate-400 group-hover:text-brand-primary transition-colors border border-white/5">
-                    <Database size={22} />
-                  </div>
-                  <div>
-                    <p className="font-bold text-slate-200">Offline Sanctuary</p>
-                    <p className="text-xs text-slate-500">Cache revelations for disconnected study</p>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
-                      {cacheSize && (
-                        <div className="flex items-center gap-1.5">
-                          <CheckCircle2 size={10} className="text-brand-primary" />
-                          <p className="text-[10px] text-brand-primary font-black uppercase tracking-widest">
-                            Stored: {cacheSize}
-                          </p>
-                        </div>
-                      )}
-                      {lastSyncTime && (
-                        <div className="flex items-center gap-1.5">
-                          <RefreshCw size={10} className="text-slate-500" />
-                          <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest">
-                            Synced: {lastSyncTime}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-               </div>
-               <div className="flex items-center gap-4">
-                 {offlineMode && !syncProgress && (
-                   <>
-                     <button 
-                       onClick={() => setIsOfflineManagerExpanded(!isOfflineManagerExpanded)}
-                       className={`p-2 transition-all ${isOfflineManagerExpanded ? 'text-brand-primary bg-brand-primary/10 rounded-lg' : 'text-slate-500 hover:text-white'}`}
-                       title="Manage Downloads"
-                     >
-                       <Database size={18} />
-                     </button>
-                     <button 
-                       onClick={clearCacheManual}
-                       className="p-2 text-slate-500 hover:text-red-500 transition-colors"
-                       title="Clear All Cache"
-                     >
-                       <RefreshCw size={16} />
-                     </button>
-                   </>
-                 )}
-                 <button 
-                    onClick={toggleOfflineMode}
-                    disabled={syncProgress?.status === 'syncing'}
-                    className={`w-16 h-9 rounded-full transition-all relative ${offlineMode ? 'bg-brand-primary' : 'bg-slate-800'} ${syncProgress?.status === 'syncing' ? 'opacity-50 cursor-not-allowed' : ''}`}
-                  >
-                    <div className={`absolute top-1.5 w-6 h-6 bg-white rounded-full transition-all ${offlineMode ? 'left-8' : 'left-1.5'} shadow-lg`} />
-                  </button>
-               </div>
-             </div>
-
-             <AnimatePresence>
-               {syncProgress && (
-                 <motion.div 
-                   initial={{ height: 0, opacity: 0 }}
-                   animate={{ height: 'auto', opacity: 1 }}
-                   exit={{ height: 0, opacity: 0 }}
-                   className="mt-6 space-y-3 overflow-hidden text-center"
-                 >
-                   <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-widest mb-1.5">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-brand-primary/10 rounded-md border border-brand-primary/20">
-                          {syncProgress.status === 'syncing' ? (
-                            <RefreshCw size={10} className="animate-spin text-brand-primary" />
-                          ) : syncProgress.status === 'completed' ? (
-                            <CheckCircle2 size={10} className="text-emerald-500" />
-                          ) : (
-                            <AlertCircle size={10} className="text-red-500" />
-                          )}
-                          <span className={`${syncProgress.status === 'completed' ? 'text-emerald-500' : 'text-brand-primary'}`}>
-                            {syncProgress.status}
-                          </span>
-                        </div>
-                        <span className="text-slate-500">
-                          {syncProgress.current}/{syncProgress.total} Suras
-                        </span>
-                      </div>
-                      <div className="text-brand-primary text-sm font-mono drop-shadow-[0_0_8px_rgba(168,85,247,0.3)]">
-                        {Math.round((syncProgress.current / syncProgress.total) * 100)}%
-                      </div>
-                   </div>
-                   <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-white/5 p-[1px]">
-                      <motion.div 
-                        initial={{ width: 0 }}
-                        animate={{ width: `${(syncProgress.current / syncProgress.total) * 100}%` }}
-                        className="h-full bg-gradient-to-r from-brand-primary/60 to-brand-primary rounded-full shadow-[0_0_15px_rgba(168,85,247,0.4)] relative"
-                      >
-                        <div className="absolute inset-0 bg-[linear-gradient(45deg,rgba(255,255,255,0.1)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.1)_50%,rgba(255,255,255,0.1)_75%,transparent_75%,transparent)] bg-[length:1rem_1rem] animate-[shimmer_2s_linear_infinite]" />
-                      </motion.div>
-                   </div>
-                   <div className="flex justify-between items-center px-1">
-                     <p className="text-[9px] text-slate-500 font-bold uppercase tracking-tight">
-                        {syncProgress.status === 'syncing' ? `Optimizing Sura ${syncProgress.current}...` : 'Sanctuary Synchronized'}
-                     </p>
-                     {cacheSize && (
-                       <p className="text-[9px] text-brand-primary/60 font-black tracking-widest">
-                         {cacheSize} DOWNLOADED
-                       </p>
-                     )}
-                   </div>
-                 </motion.div>
-               )}
-             </AnimatePresence>
-
-             <AnimatePresence>
-                {isOfflineManagerExpanded && (
-                  <motion.div 
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    className="overflow-hidden bg-black/20"
-                  >
-                    <div className="p-6 space-y-4">
-                      <div className="flex items-center justify-between px-1">
-                        <h4 className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em]">Offline Manager</h4>
-                        <p className="text-[9px] text-slate-500 font-bold uppercase tracking-widest">{Object.keys(downloadedSuras).length} Items Cached</p>
-                      </div>
-                      
-                      <div className="space-y-2 max-h-[300px] overflow-y-auto no-scrollbar pr-1">
-                        {Object.entries(downloadedSuras).map(([key, data]) => {
-                          const [num] = key.split('_');
-                          const sura = surahList.find(s => s.number === parseInt(num));
-                          return (
-                            <div key={key} className="flex items-center justify-between p-4 bg-white/5 rounded-2xl border border-white/5 group hover:bg-white/10 transition-all">
-                              <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-xl bg-brand-primary/10 flex items-center justify-center text-brand-primary font-black text-sm">
-                                  {num}
-                                </div>
-                                <div>
-                                  <p className="text-sm font-bold text-white">{sura?.englishName || `Sura ${num}`}</p>
-                                  <div className="flex items-center gap-3">
-                                    <p className="text-[9px] text-slate-500 font-bold uppercase tracking-widest">{data.ayahCount} Ayahs</p>
-                                    <div className="w-1 h-1 bg-slate-700 rounded-full" />
-                                    <p className="text-[9px] text-brand-primary font-black uppercase tracking-widest">{new Date(data.timestamp).toLocaleDateString()}</p>
-                                  </div>
-                                </div>
-                              </div>
-                              <button 
-                                onClick={() => removeSura(key)}
-                                className="p-2 text-slate-500 hover:text-red-500 hover:bg-red-500/10 rounded-xl opacity-0 group-hover:opacity-100 transition-all"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                          );
-                        })}
-                        {Object.keys(downloadedSuras).length === 0 && (
-                          <div className="text-center py-10 space-y-3 opacity-30">
-                            <WifiOff size={40} className="mx-auto" />
-                            <p className="text-xs font-black uppercase tracking-widest">No Offline Data</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-             </AnimatePresence>
-           </div>
-
-           {/* Version Info */}
-           <div className="flex items-center justify-between p-6 group">
-             <div className="flex items-center gap-5">
-                <div className="p-3 bg-white/5 rounded-2xl text-slate-400 border border-white/5">
-                  <Info size={22} />
-                </div>
+        <div className="divide-y divide-white/10 border-t border-white/10">
+          <div className="flex flex-col py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <Database size={20} className="text-slate-400" />
                 <div>
-                  <p className="font-bold text-slate-200">Sanctuary Version</p>
-                  <p className="text-xs text-slate-500">v1.5.0-purple • Sanctuary Release</p>
+                  <p className="font-bold text-slate-200">Offline Sanctuary</p>
+                  <p className="text-xs text-slate-400">Cache revelations for disconnected study</p>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+                    {cacheSize && (
+                      <p className="text-[10px] text-brand-primary font-black uppercase tracking-widest">
+                        Stored: {cacheSize}
+                      </p>
+                    )}
+                    {lastSyncTime && (
+                      <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">
+                        Synced: {lastSyncTime}
+                      </p>
+                    )}
+                  </div>
                 </div>
-             </div>
-             <div className="px-3 py-1 bg-brand-primary/10 rounded-lg border border-brand-primary/20 text-[10px] font-black text-brand-primary uppercase tracking-widest">
-                Stable
-             </div>
-           </div>
+              </div>
+              <div className="flex items-center gap-3">
+                {offlineMode && !syncProgress && (
+                  <>
+                    <button
+                      onClick={() => setIsOfflineManagerExpanded(!isOfflineManagerExpanded)}
+                      className={`p-2 transition-all cursor-pointer ${isOfflineManagerExpanded ? 'text-brand-primary' : 'text-slate-400 hover:text-white'}`}
+                      title="Manage Downloads"
+                    >
+                      <Database size={18} />
+                    </button>
+                    <button
+                      onClick={clearCacheManual}
+                      className="p-2 text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
+                      title="Clear All Cache"
+                    >
+                      <RefreshCw size={16} />
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={toggleOfflineMode}
+                  disabled={syncProgress?.status === 'syncing'}
+                  className={`w-14 h-8 rounded-full transition-all relative cursor-pointer ${offlineMode ? 'bg-brand-primary' : 'bg-slate-800'} ${syncProgress?.status === 'syncing' ? 'opacity-50 cursor-not-allowed' : ''}`}
+                >
+                  <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${offlineMode ? 'left-7' : 'left-1'} shadow-md`} />
+                </button>
+              </div>
+            </div>
+
+            <AnimatePresence>
+              {syncProgress && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="mt-4 space-y-2 overflow-hidden"
+                >
+                  <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-widest tabular-nums">
+                    <span className="text-brand-primary">
+                      {syncProgress.status} ({syncProgress.current}/{syncProgress.total} Suras)
+                    </span>
+                    <span className="text-brand-primary font-mono">
+                      {Math.round((syncProgress.current / syncProgress.total) * 100)}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${(syncProgress.current / syncProgress.total) * 100}%` }}
+                      className="h-full bg-brand-primary rounded-full"
+                    />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {isOfflineManagerExpanded && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="overflow-hidden pt-4"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em]">Offline Manager</h4>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{Object.keys(downloadedSuras).length} Cached</p>
+                  </div>
+                  <div className="divide-y divide-white/[0.06] max-h-[260px] overflow-y-auto no-scrollbar">
+                    {Object.entries(downloadedSuras).map(([key, data]) => {
+                      const [num] = key.split('_');
+                      const sura = surahList.find(s => s.number === parseInt(num));
+                      return (
+                        <div key={key} className="flex items-center justify-between py-2.5 group">
+                          <div className="flex items-center gap-3">
+                            <span className="text-brand-primary font-black text-sm font-mono w-7">{num}</span>
+                            <div>
+                              <p className="text-sm font-bold text-white">{sura?.englishName || `Sura ${num}`}</p>
+                              <p className="text-[10px] text-slate-400">
+                                {data.ayahCount} Ayahs · {new Date(data.timestamp).toLocaleDateString()}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => removeSura(key)}
+                            className="p-2 text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                    {Object.keys(downloadedSuras).length === 0 && (
+                      <div className="text-center py-6 space-y-2 opacity-40">
+                        <WifiOff size={28} className="mx-auto" />
+                        <p className="text-xs font-black uppercase tracking-widest">No Offline Data</p>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <div className="flex items-center justify-between py-4">
+            <div className="flex items-center gap-4">
+              <Info size={20} className="text-slate-400" />
+              <div>
+                <p className="font-bold text-slate-200">Sanctuary Version</p>
+                <p className="text-xs text-slate-400">v1.5.0 · Sanctuary Release</p>
+              </div>
+            </div>
+            <span className="text-[10px] font-black text-brand-primary uppercase tracking-widest">Stable</span>
+          </div>
         </div>
       </section>
 
       {/* Sanctuary Elite Subscription & Plan Section */}
-      <section className="space-y-6">
-        <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-400/80 flex items-center gap-3">
+      <section className="space-y-3 pb-8 border-b border-white/10">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400/80 flex items-center gap-2.5">
           <Sparkles size={14} /> Sanctuary Elite & Membership
         </h3>
-        <div className="bg-gradient-to-r from-amber-500/10 via-slate-900/60 to-purple-500/10 rounded-[2rem] border border-amber-500/20 overflow-hidden shadow-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="space-y-1 text-center md:text-left">
-            <div className="flex items-center justify-center md:justify-start gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider bg-amber-400 text-brand-depth px-2 py-0.5 rounded-full">
-                Sacred Tier
-              </span>
-              <h4 className="text-base font-black text-white uppercase tracking-tight">Sanctuary Elite VIP</h4>
-            </div>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h4 className="text-base font-black text-white uppercase tracking-tight">Sanctuary Elite VIP</h4>
             <p className="text-xs text-slate-300">
               Manage your subscription, 4K Haramain Live streams, 365-day annual pass, and cancel or downgrade anytime.
             </p>
           </div>
           <button
             onClick={() => navigate('/premium')}
-            className="px-6 py-3.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-brand-depth rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg shadow-amber-500/20 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+            className="px-6 py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-brand-depth rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 active:scale-95 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
           >
             Manage Subscription <ArrowRight size={14} />
           </button>
@@ -1394,20 +1247,15 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       </section>
 
       {/* About App Creators & Mobile Hub Section */}
-      <section className="space-y-6">
-        <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-400/80 flex items-center gap-3">
+      <section className="space-y-4 pb-8 border-b border-white/10">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400/80 flex items-center gap-2.5">
           <Heart size={14} className="text-amber-400 fill-amber-400" /> Creators & Mobile Build Hub
         </h3>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* About App Creators Card */}
-          <div className="bg-white/5 hover:bg-white/10 rounded-[2rem] border border-white/10 overflow-hidden shadow-2xl p-6 flex flex-col justify-between gap-4 transition-all">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
-                  Ummah Service
-                </span>
-              </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:divide-x md:divide-white/10">
+          <div className="flex flex-col justify-between gap-3">
+            <div className="space-y-1">
+              <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">Ummah Service</span>
               <h4 className="text-base font-black text-white">About App Creators</h4>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Meet the builders, spiritual vision, and architectural pillars behind Muslim Deen Habibi.
@@ -1415,21 +1263,16 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
             </div>
             <button
               onClick={() => navigate('/about-creators')}
-              className="px-5 py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-brand-depth font-black text-xs rounded-xl flex items-center justify-between shadow-lg shadow-amber-500/10 transition-all cursor-pointer"
+              className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-brand-depth font-black text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
             >
               <span>View Creators Page</span>
               <ArrowRight size={14} />
             </button>
           </div>
 
-          {/* Android APK & AAB Compilation Card */}
-          <div className="bg-white/5 hover:bg-white/10 rounded-[2rem] border border-white/10 overflow-hidden shadow-2xl p-6 flex flex-col justify-between gap-4 transition-all">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-                  Capacitor 8.x
-                </span>
-              </div>
+          <div className="md:pl-8 flex flex-col justify-between gap-3">
+            <div className="space-y-1">
+              <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest">Capacitor 8.x</span>
               <h4 className="text-base font-black text-white">APK & AAB Mobile Studio</h4>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Compile standalone Android APKs and Google Play AAB bundles with ready scripts.
@@ -1437,7 +1280,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
             </div>
             <button
               onClick={() => navigate('/resources', { state: { initialTab: 'mobile' } })}
-              className="px-5 py-3 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl flex items-center justify-between border border-white/10 transition-all cursor-pointer"
+              className="px-5 py-2.5 border border-white/15 hover:bg-white/5 text-white font-bold text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
             >
               <span>Mobile Build Guide</span>
               <ArrowRight size={14} />
@@ -1447,18 +1290,18 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       </section>
 
       {/* Admin Command Console Section */}
-      <section className="space-y-6">
-        <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-400/80 flex items-center gap-3">
+      <section className="space-y-3 pb-8 border-b border-white/10">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400/80 flex items-center gap-2.5">
           <Shield size={14} /> Sanctuary Super Admin Console
         </h3>
-        <div className="bg-amber-500/5 rounded-[2rem] border border-amber-500/20 overflow-hidden shadow-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="space-y-1 text-center md:text-left">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
             <h4 className="text-base font-black text-white uppercase tracking-tight">Admin & Governance Hub</h4>
             <p className="text-xs text-slate-400">Manage pilgrim deeds, grant Hasanat, broadcast Ummah announcements, and inspect Firestore entities.</p>
           </div>
           <button
             onClick={() => window.dispatchEvent(new CustomEvent('app_navigate', { detail: { tab: 'admin' } }))}
-            className="px-6 py-3.5 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 shadow-lg shadow-amber-500/20 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+            className="px-6 py-3 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 active:scale-95 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
           >
             Launch Admin Hub <ArrowRight size={14} />
           </button>
@@ -1466,33 +1309,27 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       </section>
 
       {/* Logout Section */}
-      <section className="space-y-6">
-        <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-red-500/60 flex items-center gap-3">
+      <section className="space-y-3">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-red-400/80 flex items-center gap-2.5">
           <LogOut size={14} /> Critical Actions
         </h3>
-        <div className="bg-red-500/5 rounded-[2rem] border border-red-500/10 overflow-hidden shadow-2xl">
-          <button 
-            onClick={onLogout}
-            className="w-full flex items-center justify-between p-8 hover:bg-red-500/10 transition-all group"
-          >
-            <div className="flex items-center gap-5 text-left">
-              <div className="p-4 bg-red-500/10 rounded-2xl text-red-500 border border-red-500/20 group-hover:scale-110 transition-transform">
-                <LogOut size={24} />
-              </div>
-              <div>
-                <p className="font-black text-slate-200">Sign Out of Sanctuary</p>
-                <p className="text-xs text-red-500/60 font-medium">Safe departure from your digital session</p>
-              </div>
+        <button
+          onClick={onLogout}
+          className="w-full flex items-center justify-between py-4 border-b border-red-500/20 hover:border-red-500/50 transition-all group cursor-pointer"
+        >
+          <div className="flex items-center gap-4 text-left">
+            <LogOut size={22} className="text-red-400" />
+            <div>
+              <p className="font-black text-slate-100">Sign Out of Sanctuary</p>
+              <p className="text-xs text-red-400/70 font-medium">Safe departure from your digital session</p>
             </div>
-            <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center text-red-500 opacity-0 group-hover:opacity-100 transition-all">
-              <ArrowRight size={20} />
-            </div>
-          </button>
-        </div>
+          </div>
+          <ArrowRight size={18} className="text-red-400 group-hover:translate-x-1 transition-transform" />
+        </button>
       </section>
 
-      <div className="pt-16 text-center space-y-4">
-        <p className="text-sm text-slate-500 italic max-w-xs mx-auto">"Invite to the way of your Lord with wisdom and good instruction." (16:125)</p>
+      <div className="pt-12 text-center space-y-4">
+        <p className="text-sm text-slate-500 italic max-w-xs mx-auto">&quot;Invite to the way of your Lord with wisdom and good instruction.&quot; (16:125)</p>
         <div className="h-[1px] w-12 bg-brand-primary/20 mx-auto" />
         <p className="text-[10px] text-brand-primary/30 font-mono uppercase tracking-[0.4em]">Digital Sanctuary © 2026</p>
       </div>

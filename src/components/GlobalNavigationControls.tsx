@@ -12,12 +12,13 @@ export default function GlobalNavigationControls() {
   // Monitor window and document scroll
   useEffect(() => {
     const handleScroll = () => {
-      const currentScroll = window.scrollY || document.documentElement.scrollTop;
+      const currentScroll = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
       setScrollY(currentScroll);
       setIsScrolled(currentScroll > 180);
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 

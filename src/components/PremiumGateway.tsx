@@ -138,7 +138,7 @@ export default function PremiumGateway({ onActivate, onClose, currentUser }: Pre
   ];
 
   return (
-    <div className="fixed inset-0 z-[200] bg-black/85 backdrop-blur-2xl flex items-center justify-center p-3 md:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-[200] bg-black/85 backdrop-blur-2xl flex flex-col items-center justify-start sm:justify-center p-3 md:p-6 overflow-y-auto">
       <div className="z-0 absolute inset-0 islamic-pattern opacity-10 pointer-events-none" />
       
       <motion.div 

@@ -424,19 +424,15 @@ export default function FiveDailyPrayersView({
   return (
     <div className="max-w-6xl mx-auto space-y-10 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
       
-      {/* 1. TOP HERO BANNER */}
-      <div className="relative rounded-[3rem] p-8 sm:p-12 overflow-hidden border border-amber-500/30 bg-gradient-to-br from-[#061828]/95 via-[#03101C]/90 to-[#020A12]/95 shadow-2xl backdrop-blur-2xl">
-        {/* Glow Spheres */}
-        <div className="absolute -top-10 -right-10 w-96 h-96 bg-amber-500/15 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute -bottom-10 -left-10 w-80 h-80 bg-emerald-500/15 rounded-full blur-[100px] pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+      {/* 1. TOP HERO HEADER */}
+      <div className="pb-6 border-b border-white/10 space-y-6">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div className="space-y-3 max-w-3xl">
-            <div className="flex items-center gap-2.5 flex-wrap mb-2">
+            <div className="flex items-center gap-4 flex-wrap mb-2">
               {onBack && (
                 <button 
                   onClick={onBack}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 text-slate-300 hover:text-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
                 >
                   <ArrowLeft size={14} />
                   <span>Return to Sanctuary</span>
@@ -447,14 +443,14 @@ export default function FiveDailyPrayersView({
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent('app_navigate', { detail: { tab: 'prayer_times' } }));
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-sm active:scale-95"
+                className="inline-flex items-center gap-2 text-emerald-300 hover:text-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer active:scale-95"
               >
                 <Clock size={14} className="text-amber-400" />
                 <span>Live Prayer Times & Athan &rarr;</span>
               </button>
             </div>
 
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-black uppercase tracking-[0.25em]">
+            <div className="flex items-center gap-2 text-amber-300 text-xs font-black uppercase tracking-[0.25em]">
               <Sparkles size={14} />
               <span>The Second Pillar of Islam</span>
             </div>
@@ -471,10 +467,9 @@ export default function FiveDailyPrayersView({
             </p>
           </div>
 
-          {/* Quick Summary Pill Badge */}
           <div className="flex flex-col gap-3 shrink-0 w-full sm:w-auto">
-            <div className="p-5 rounded-3xl bg-white/5 border border-white/10 text-center space-y-1">
-              <span className="text-3xl font-black text-amber-300 font-mono">17</span>
+            <div className="pb-3 border-b border-white/10 text-center space-y-1">
+              <span className="text-3xl font-black text-amber-300 font-mono tabular-nums">17</span>
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Fard Rak’at Daily</p>
             </div>
             <button
@@ -486,7 +481,7 @@ export default function FiveDailyPrayersView({
                   url: window.location.href
                 });
               }}
-              className="px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+              className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
             >
               <Share2 size={16} />
               <span>Share Master Guide</span>
@@ -495,7 +490,7 @@ export default function FiveDailyPrayersView({
         </div>
 
         {/* 2. SECTION NAVIGATION TABS */}
-        <div className="flex items-center gap-2 mt-8 overflow-x-auto pb-2 scrollbar-hide border-t border-white/10 pt-6">
+        <div className="flex items-center gap-6 overflow-x-auto scrollbar-hide border-t border-white/10 pt-5">
           {[
             { id: 'overview', label: '5 Prayers Overview', icon: Clock },
             { id: 'prayers', label: 'Detailed Breakdown', icon: Layers },
@@ -510,13 +505,13 @@ export default function FiveDailyPrayersView({
               <button
                 key={tab.id}
                 onClick={() => setActiveSection(tab.id as any)}
-                className={`px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2.5 transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                className={`pb-2.5 text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer shrink-0 border-b-2 ${
                   isActive 
-                    ? 'bg-amber-400 text-brand-depth shadow-xl shadow-amber-400/20 scale-105' 
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white border border-white/5'
+                    ? 'border-amber-400 text-amber-300' 
+                    : 'border-transparent text-slate-400 hover:text-white'
                 }`}
               >
-                <Icon size={16} />
+                <Icon size={15} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -541,12 +536,12 @@ export default function FiveDailyPrayersView({
                 <h2 className="text-2xl font-black text-white tracking-tight">Daily Prayer Matrix</h2>
                 <p className="text-slate-400 text-xs">The five mandatory stations of spiritual connection each day</p>
               </div>
-              <span className="text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3.5 py-1.5 rounded-full">
+              <span className="text-xs font-bold text-amber-300">
                 5 Daily Stations
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2 divide-y md:divide-y-0 divide-white/10">
               {PRAYERS_DATA.map((prayer) => {
                 const Icon = prayer.icon;
                 return (
@@ -556,11 +551,11 @@ export default function FiveDailyPrayersView({
                       setSelectedPrayerId(prayer.id);
                       setActiveSection('prayers');
                     }}
-                    className={`p-7 rounded-[2.5rem] bg-gradient-to-br ${prayer.accentBg} border ${prayer.borderColor} relative overflow-hidden transition-all duration-300 hover:scale-[1.02] cursor-pointer group shadow-xl space-y-5`}
+                    className="py-6 border-b border-white/10 transition-all duration-300 cursor-pointer group space-y-4"
                   >
                     <div className="flex items-start justify-between">
-                      <div className={`w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center ${prayer.color} shadow-inner border border-white/10 group-hover:scale-110 transition-transform`}>
-                        <Icon size={28} />
+                      <div className={`w-12 h-12 rounded-full bg-white/5 flex items-center justify-center ${prayer.color} group-hover:scale-110 transition-transform`}>
+                        <Icon size={24} />
                       </div>
                       <div className="text-right">
                         <span className="text-2xl font-arabic font-bold text-white block">{prayer.arabicName}</span>
@@ -573,11 +568,10 @@ export default function FiveDailyPrayersView({
                       <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">{prayer.summary}</p>
                     </div>
 
-                    {/* Breakdown Pill */}
-                    <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                    <div className="pt-3 border-t border-white/5 space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-400 font-semibold">Obligatory (Fard):</span>
-                        <span className="font-mono font-black text-white">{prayer.fardRakats} Rak’at</span>
+                        <span className="font-mono font-black text-white tabular-nums">{prayer.fardRakats} Rak’at</span>
                       </div>
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-400 font-semibold">Recitation Style:</span>
@@ -585,7 +579,7 @@ export default function FiveDailyPrayersView({
                       </div>
                     </div>
 
-                    <div className="pt-2 flex items-center justify-between text-xs font-black uppercase tracking-wider text-amber-300 group-hover:translate-x-1 transition-transform">
+                    <div className="pt-1 flex items-center justify-between text-xs font-black uppercase tracking-wider text-amber-300 group-hover:translate-x-1 transition-transform">
                       <span>Explore Detailed Guidance</span>
                       <ChevronRight size={16} />
                     </div>
@@ -593,11 +587,11 @@ export default function FiveDailyPrayersView({
                 );
               })}
 
-              {/* Bonus Card: Salāt al-Jumu'ah (Friday Prayer) */}
-              <div className="p-7 rounded-[2.5rem] bg-gradient-to-br from-emerald-950/40 via-teal-950/30 to-slate-900/80 border border-emerald-500/30 relative overflow-hidden shadow-xl space-y-5">
+              {/* Friday Jumu'ah Prayer */}
+              <div className="py-6 border-b border-white/10 space-y-4">
                 <div className="flex items-start justify-between">
-                  <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-inner border border-emerald-500/20">
-                    <Calendar size={28} />
+                  <div className="w-12 h-12 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                    <Calendar size={24} />
                   </div>
                   <div className="text-right">
                     <span className="text-2xl font-arabic font-bold text-emerald-300 block">صَلَاةُ الْجُمُعَةِ</span>
@@ -612,7 +606,7 @@ export default function FiveDailyPrayersView({
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                <div className="pt-3 border-t border-white/5 space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-400 font-semibold">Format:</span>
                     <span className="font-mono font-black text-emerald-300">2 Khutbahs + 2 Fard</span>
@@ -653,9 +647,8 @@ export default function FiveDailyPrayersView({
               ))}
             </div>
 
-            {/* Selected Prayer Deep Dive Container */}
-            <div className={`p-8 sm:p-12 rounded-[3rem] bg-gradient-to-br ${selectedPrayer.accentBg} border ${selectedPrayer.borderColor} shadow-2xl space-y-8`}>
-              
+            {/* Selected Prayer Deep Dive */}
+            <div className="space-y-8">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
                 <div className="space-y-1">
                   <div className="flex items-center gap-3">
@@ -665,36 +658,36 @@ export default function FiveDailyPrayersView({
                   <p className="text-xs sm:text-sm text-slate-300">{selectedPrayer.meaning} &bull; {selectedPrayer.timeWindow}</p>
                 </div>
 
-                <div className="flex items-center gap-3 flex-wrap">
-                  <div className="px-4 py-2 rounded-2xl bg-black/50 border border-white/15 text-center">
-                    <span className="text-lg font-black text-amber-300 font-mono">{selectedPrayer.fardRakats}</span>
+                <div className="flex items-center gap-6 divide-x divide-white/10">
+                  <div className="text-center">
+                    <span className="text-lg font-black text-amber-300 font-mono tabular-nums">{selectedPrayer.fardRakats}</span>
                     <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Fard Rak’at</span>
                   </div>
-                  <div className="px-4 py-2 rounded-2xl bg-black/50 border border-white/15 text-center">
-                    <span className="text-lg font-black text-emerald-300 font-mono">{selectedPrayer.sunnahBefore + selectedPrayer.sunnahAfter}</span>
+                  <div className="pl-6 text-center">
+                    <span className="text-lg font-black text-emerald-300 font-mono tabular-nums">{selectedPrayer.sunnahBefore + selectedPrayer.sunnahAfter}</span>
                     <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Sunnah Rak’at</span>
                   </div>
                 </div>
               </div>
 
               {/* Rak’at Breakdown Matrix */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-5 rounded-2xl bg-black/40 border border-white/10 space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10 border-b border-white/10 pb-6">
+                <div className="py-3 sm:pr-6 space-y-1">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Before Fard</span>
                   <p className="text-base font-black text-white">{selectedPrayer.sunnahBefore > 0 ? `${selectedPrayer.sunnahBefore} Sunnah Rak’at` : 'No Sunnah Before'}</p>
                 </div>
-                <div className="p-5 rounded-2xl bg-amber-500/15 border border-amber-400/30 space-y-1">
+                <div className="py-3 sm:px-6 space-y-1">
                   <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">Obligatory Core</span>
                   <p className="text-base font-black text-amber-100">{selectedPrayer.fardRakats} Fard ({selectedPrayer.recitationStyle})</p>
                 </div>
-                <div className="p-5 rounded-2xl bg-black/40 border border-white/10 space-y-1">
+                <div className="py-3 sm:pl-6 space-y-1">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">After Fard</span>
                   <p className="text-base font-black text-white">{selectedPrayer.sunnahAfter > 0 ? `${selectedPrayer.sunnahAfter} Sunnah Rak’at` : 'No Sunnah After'}</p>
                 </div>
               </div>
 
-              {/* Authentic Hadith Banner */}
-              <div className="p-6 sm:p-8 rounded-3xl bg-black/60 border border-amber-400/20 space-y-4">
+              {/* Authentic Hadith */}
+              <div className="pb-6 border-b border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black uppercase tracking-[0.25em] text-amber-300 flex items-center gap-2">
                     <BookOpen size={14} /> Authentic Hadith
@@ -715,9 +708,9 @@ export default function FiveDailyPrayersView({
                   <Sparkles size={16} className="text-amber-400" />
                   <span>Key Virtues & Divine Spiritual Rewards</span>
                 </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 divide-y divide-white/5">
                   {selectedPrayer.virtues.map((v, i) => (
-                    <div key={i} className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
+                    <div key={i} className="py-3 flex items-start gap-3">
                       <CheckCircle2 size={18} className="text-emerald-400 shrink-0 mt-0.5" />
                       <p className="text-xs text-slate-200 leading-relaxed">{v}</p>
                     </div>
@@ -786,13 +779,12 @@ export default function FiveDailyPrayersView({
               ))}
             </div>
 
-            {/* Active Step Showcase Card */}
-            <div className="p-8 sm:p-12 rounded-[3rem] bg-gradient-to-br from-[#071F36] via-[#041324] to-[#020A12] border border-amber-500/30 shadow-2xl space-y-8">
-              
+            {/* Active Step Showcase */}
+            <div className="space-y-8">
               <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-white/10">
                 <div className="space-y-2">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-black uppercase tracking-wider">
-                    <span>Posture #{activeStep.stepNumber}</span>
+                  <div className="text-amber-300 text-xs font-black uppercase tracking-wider">
+                    Posture #{activeStep.stepNumber}
                   </div>
                   <h3 className="text-2xl sm:text-3xl font-black text-white">{activeStep.title}</h3>
                   <span className="text-xl font-arabic text-amber-300 block">{activeStep.arabicName}</span>
@@ -981,12 +973,11 @@ export default function FiveDailyPrayersView({
               <p className="text-slate-400 text-xs">Spiritual, psychological, physical, and eternal rewards promised by Allah</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 divide-y md:divide-y-0 divide-white/10">
               {/* 1. Spiritual Washing */}
-              <div className="p-8 rounded-[2.5rem] bg-gradient-to-br from-blue-950/40 via-slate-900/60 to-black/80 border border-blue-500/30 space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-blue-500/20 flex items-center justify-center text-blue-400">
-                  <Sparkles size={24} />
+              <div className="py-5 border-b border-white/10 space-y-3">
+                <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400">
+                  <Sparkles size={20} />
                 </div>
                 <h3 className="text-xl font-black text-white">Daily Purification of Sins</h3>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -995,9 +986,9 @@ export default function FiveDailyPrayersView({
               </div>
 
               {/* 2. Mental Peace & Antidote to Anxiety */}
-              <div className="p-8 rounded-[2.5rem] bg-gradient-to-br from-emerald-950/40 via-slate-900/60 to-black/80 border border-emerald-500/30 space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-emerald-400">
-                  <Heart size={24} />
+              <div className="py-5 border-b border-white/10 space-y-3">
+                <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400">
+                  <Heart size={20} />
                 </div>
                 <h3 className="text-xl font-black text-white">Mental Serenity & Anxiety Relief</h3>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -1006,9 +997,9 @@ export default function FiveDailyPrayersView({
               </div>
 
               {/* 3. Shield against Immorality & Sin */}
-              <div className="p-8 rounded-[2.5rem] bg-gradient-to-br from-amber-950/40 via-slate-900/60 to-black/80 border border-amber-500/30 space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/20 flex items-center justify-center text-amber-400">
-                  <ShieldCheck size={24} />
+              <div className="py-5 border-b border-white/10 space-y-3">
+                <div className="w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400">
+                  <ShieldCheck size={20} />
                 </div>
                 <h3 className="text-xl font-black text-white">Restraint from Immorality & Evil</h3>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -1017,9 +1008,9 @@ export default function FiveDailyPrayersView({
               </div>
 
               {/* 4. Physical Vitality & Circulation */}
-              <div className="p-8 rounded-[2.5rem] bg-gradient-to-br from-purple-950/40 via-slate-900/60 to-black/80 border border-purple-500/30 space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-purple-500/20 flex items-center justify-center text-purple-400">
-                  <Flame size={24} />
+              <div className="py-5 border-b border-white/10 space-y-3">
+                <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400">
+                  <Flame size={20} />
                 </div>
                 <h3 className="text-xl font-black text-white">Physical Health & Alignment</h3>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -1039,9 +1030,9 @@ export default function FiveDailyPrayersView({
             exit={{ opacity: 0, y: -15 }}
             className="space-y-8"
           >
-            <div className="p-6 rounded-3xl bg-red-500/10 border border-red-500/30 flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-red-500/20 flex items-center justify-center text-red-400 shrink-0">
-                <ShieldAlert size={32} />
+            <div className="pb-5 border-b border-red-500/25 flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center text-red-400 shrink-0">
+                <ShieldAlert size={26} />
               </div>
               <div className="space-y-1">
                 <h2 className="text-xl font-black text-white uppercase tracking-tight">The Gravity of Abandoning Prayer (Tark as-Salah)</h2>
@@ -1058,10 +1049,8 @@ export default function FiveDailyPrayersView({
                 <span>Explicit Quranic Verses on Abandoning / Delaying Prayer</span>
               </h3>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                
-                {/* 1. Surah Al-Muddaththir */}
-                <div className="p-7 rounded-[2.5rem] bg-black/60 border border-red-500/30 space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-red-500/20 border-y border-red-500/20 py-4">
+                <div className="p-5 space-y-3">
                   <span className="text-[10px] font-black uppercase tracking-wider text-red-400">Surah Al-Muddaththir 74:42-43</span>
                   <p className="text-lg font-arabic text-red-200 text-right leading-loose">
                     مَا سَلَكَكُمْ فِي سَقَرَ • قَالُوا لَمْ نَكُ مِنَ الْمُصَلِّينَ
@@ -1071,8 +1060,7 @@ export default function FiveDailyPrayersView({
                   </p>
                 </div>
 
-                {/* 2. Surah Maryam */}
-                <div className="p-7 rounded-[2.5rem] bg-black/60 border border-red-500/30 space-y-3">
+                <div className="p-5 space-y-3">
                   <span className="text-[10px] font-black uppercase tracking-wider text-red-400">Surah Maryam 19:59</span>
                   <p className="text-lg font-arabic text-red-200 text-right leading-loose">
                     فَخَلَفَ مِن بَعْدِهِمْ خَلْفٌ أَضَاعُوا الصَّلَاةَ وَاتَّبَعُوا الشَّهَوَاتِ ۖ فَسَوْفَ يَلْقَوْنَ غَيًّا
@@ -1082,8 +1070,7 @@ export default function FiveDailyPrayersView({
                   </p>
                 </div>
 
-                {/* 3. Surah Al-Ma'un */}
-                <div className="p-7 rounded-[2.5rem] bg-black/60 border border-red-500/30 space-y-3">
+                <div className="p-5 space-y-3">
                   <span className="text-[10px] font-black uppercase tracking-wider text-red-400">Surah Al-Ma’un 107:4-5</span>
                   <p className="text-lg font-arabic text-red-200 text-right leading-loose">
                     فَوَيْلٌ لِّلْمُصَلِّينَ • الَّذِينَ هُمْ عَن صَلَاتِهِمْ سَاهُونَ
@@ -1096,28 +1083,28 @@ export default function FiveDailyPrayersView({
             </div>
 
             {/* Prophetic Warnings */}
-            <div className="p-8 sm:p-10 rounded-[3rem] bg-gradient-to-br from-red-950/40 via-black/80 to-slate-900 border border-red-500/40 space-y-6">
+            <div className="pb-6 border-b border-red-500/25 space-y-6">
               <h3 className="text-lg font-black text-white flex items-center gap-3">
                 <AlertTriangle size={20} className="text-red-400" />
                 <span>Authentic Prophetic Declarations</span>
               </h3>
 
-              <div className="space-y-4">
-                <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+              <div className="divide-y divide-white/10">
+                <div className="py-4 space-y-1.5">
                   <p className="text-sm font-black text-red-300">1. The Covenant of Faith</p>
                   <p className="text-xs sm:text-sm text-slate-200 italic">
                     "The covenant between us and them is prayer; whoever abandons it has committed disbelief." (Jami` at-Tirmidhi 2621, authentic)
                   </p>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                <div className="py-4 space-y-1.5">
                   <p className="text-sm font-black text-red-300">2. The First Audit on the Day of Judgment</p>
                   <p className="text-xs sm:text-sm text-slate-200 italic">
                     "The very first matter that the servant will be brought to account for on the Day of Judgment is his prayer. If it is sound, he has triumphed and succeeded; but if it is corrupt, he has failed and lost." (Sunan an-Nasa’i 465)
                   </p>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                <div className="py-4 space-y-1.5">
                   <p className="text-sm font-black text-red-300">3. Darkened State in the Grave</p>
                   <p className="text-xs sm:text-sm text-slate-200 italic">
                     Whoever does not guard prayer will have neither light, proof, nor salvation on the Day of Resurrection, and will be resurrected alongside Pharaoh, Haman, and Qarun. (Musnad Ahmad)
@@ -1126,7 +1113,7 @@ export default function FiveDailyPrayersView({
               </div>
 
               {/* The Gateway of Hope & Tawbah */}
-              <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
+              <div className="pt-4 border-t border-emerald-500/25 space-y-2">
                 <span className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-2">
                   <ShieldCheck size={16} /> The Door of Sincere Repentance (Tawbah) is Wide Open
                 </span>
@@ -1152,21 +1139,20 @@ export default function FiveDailyPrayersView({
               <p className="text-slate-400 text-xs">Calculate estimated unperformed prayers and build a steady repayment habit</p>
             </div>
 
-            <div className="p-8 sm:p-12 rounded-[3rem] bg-gradient-to-br from-[#061828]/95 via-brand-sidebar to-black/80 border border-amber-500/30 shadow-2xl space-y-8">
-              
+            <div className="space-y-8">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 pb-6 border-b border-white/10">
                 <div className="space-y-1">
                   <h3 className="text-xl font-black text-white">Daily Qadha Counter</h3>
                   <p className="text-xs text-slate-300">Rule: Pray one missed prayer with every current obligatory prayer (e.g. 1 Fajr Qadha with today’s Fajr).</p>
                 </div>
                 <div className="text-right">
-                  <span className="text-3xl font-black text-amber-300 font-mono">{totalMissed}</span>
+                  <span className="text-3xl font-black text-amber-300 font-mono tabular-nums">{totalMissed}</span>
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Total Pending Missed</span>
                 </div>
               </div>
 
               {/* 5 Counter Rows */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-white/10 border-b border-white/10 pb-6">
                 {[
                   { name: 'Fajr', val: missedFajr, set: (n: number) => { setMissedFajr(n); saveQadha(n, missedDhuhr, missedAsr, missedMaghrib, missedIsha, repaidCount); } },
                   { name: 'Dhuhr', val: missedDhuhr, set: (n: number) => { setMissedDhuhr(n); saveQadha(missedFajr, n, missedAsr, missedMaghrib, missedIsha, repaidCount); } },
@@ -1174,19 +1160,19 @@ export default function FiveDailyPrayersView({
                   { name: 'Maghrib', val: missedMaghrib, set: (n: number) => { setMissedMaghrib(n); saveQadha(missedFajr, missedDhuhr, missedAsr, n, missedIsha, repaidCount); } },
                   { name: 'Isha', val: missedIsha, set: (n: number) => { setMissedIsha(n); saveQadha(missedFajr, missedDhuhr, missedAsr, missedMaghrib, n, repaidCount); } }
                 ].map((item) => (
-                  <div key={item.name} className="p-5 rounded-2xl bg-black/50 border border-white/10 text-center space-y-3">
+                  <div key={item.name} className="py-4 px-4 text-center space-y-3">
                     <span className="text-xs font-black uppercase tracking-wider text-slate-300">{item.name}</span>
-                    <p className="text-2xl font-black text-amber-300 font-mono">{item.val}</p>
+                    <p className="text-2xl font-black text-amber-300 font-mono tabular-nums">{item.val}</p>
                     <div className="flex items-center justify-center gap-2">
                       <button
                         onClick={() => item.set(Math.max(0, item.val - 1))}
-                        className="px-3 py-1 bg-white/5 hover:bg-white/10 text-white rounded-lg text-xs font-bold"
+                        className="px-3 py-1 bg-white/5 hover:bg-white/10 text-white rounded-lg text-xs font-bold cursor-pointer"
                       >
                         -1
                       </button>
                       <button
                         onClick={() => item.set(item.val + 5)}
-                        className="px-3 py-1 bg-white/5 hover:bg-white/10 text-white rounded-lg text-xs font-bold"
+                        className="px-3 py-1 bg-white/5 hover:bg-white/10 text-white rounded-lg text-xs font-bold cursor-pointer"
                       >
                         +5
                       </button>
@@ -1195,8 +1181,8 @@ export default function FiveDailyPrayersView({
                 ))}
               </div>
 
-              {/* Repay Action Button */}
-              <div className="p-6 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+              {/* Repay Action */}
+              <div className="py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="space-y-1 text-center sm:text-left">
                   <span className="text-sm font-black text-white">Completed a Qadha Set Today?</span>
                   <p className="text-xs text-emerald-300">Tap below to log completed prayers and claim +25 Hasanat.</p>
@@ -1218,7 +1204,7 @@ export default function FiveDailyPrayersView({
                     saveQadha(newF, newD, newA, newM, newI, newR);
                     if (addHasanat) addHasanat(25);
                   }}
-                  className="px-8 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all shadow-lg shadow-emerald-500/20 active:scale-95 cursor-pointer"
+                  className="px-8 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all active:scale-95 cursor-pointer"
                 >
                   Log 1 Full Day Completed (+25)
                 </button>

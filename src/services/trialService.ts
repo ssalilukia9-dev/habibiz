@@ -2,16 +2,41 @@ import { doc, getDoc, updateDoc, serverTimestamp, setDoc } from 'firebase/firest
 import { db } from '../lib/firebase.ts';
 import { gatePassService } from './gatePassService.ts';
 
+export type SubscriptionLifecyclePhase =
+  | 'lifetime'
+  | 'active'
+  | 'half_used'
+  | 'soon_done'
+  | 'expired';
+
 export interface TrialStatus {
   isPremium: boolean;
   isTrialActive: boolean;
   isTrialExpired: boolean;
   trialStartMs: number;
   trialExpiresAtMs: number;
+  premiumExpiresAtMs: number | null;
+  totalDays: number;
+  percentUsed: number;
+  isHalfUsed: boolean;
+  isExpiringSoon: boolean;
+  lifecyclePhase: SubscriptionLifecyclePhase;
   daysRemaining: number;
   hoursRemaining: number;
   minutesRemaining: number;
   tier: string;
+}
+
+export interface SubscriptionLifecycleMessage {
+  phase: SubscriptionLifecyclePhase;
+  badge: string;
+  headline: string;
+  message: string;
+  shortPillText: string;
+  ctaLabel: string;
+  tone: 'amber' | 'orange' | 'rose' | 'emerald';
+  percentUsed: number;
+  remainingLabel: string;
 }
 
 export interface PromoCodeResult {
@@ -63,6 +88,7 @@ const STORAGE_PROMO_REDEEMED_KEY = 'sanctuary_promo_redeemed_list';
 const STORAGE_PREMIUM_KEY = 'sanctuary_is_premium';
 const STORAGE_PREMIUM_TIER_KEY = 'sanctuary_premium_tier';
 const STORAGE_PREMIUM_EXPIRES_KEY = 'sanctuary_premium_expires_at';
+const STORAGE_PREMIUM_STARTED_KEY = 'sanctuary_premium_started_at';
 
 // Team inserted promo & VIP activation codes
 const SYSTEM_PROMO_CODES: Record<string, { tier: string; days: number; desc: string }> = {
@@ -102,42 +128,120 @@ class TrialService {
   }
 
   /**
-   * Computes the current trial and premium status
+   * Computes the current trial and premium status including lifecycle phase
    */
   public getStatus(currentUser?: any): TrialStatus {
     const trialStartMs = this.getTrialStartTime();
     const trialExpiresAtMs = trialStartMs + TRIAL_DURATION_MS;
     const now = Date.now();
 
-    // Check if user is premium via currentUser prop or local storage
     const isLocalPremium = localStorage.getItem(STORAGE_PREMIUM_KEY) === 'true';
     const localTier = localStorage.getItem(STORAGE_PREMIUM_TIER_KEY) || 'free';
     const localExpires = localStorage.getItem(STORAGE_PREMIUM_EXPIRES_KEY);
+    const rawUserExpires = currentUser?.premiumExpiresAt;
+    const effectiveExpiresIso = localExpires || (typeof rawUserExpires === 'string' ? rawUserExpires : null);
 
     let isPremium = isLocalPremium || (currentUser && currentUser.isPremium === true);
-    let tier = (currentUser && currentUser.subscriptionTier) || localTier;
+    let tier = (currentUser && currentUser.subscriptionTier) || localTier || 'free';
+    const lowerTier = String(tier).toLowerCase();
+    const isLifetimeTier =
+      lowerTier.includes('lifetime') ||
+      lowerTier.includes('barakah') ||
+      lowerTier.includes('special');
+
+    let premiumExpiresAtMs: number | null = effectiveExpiresIso ? new Date(effectiveExpiresIso).getTime() : null;
+    if (premiumExpiresAtMs !== null && Number.isNaN(premiumExpiresAtMs)) {
+      premiumExpiresAtMs = null;
+    }
 
     // Check expiration if premium is date-bound
-    if (localExpires) {
-      const expDate = new Date(localExpires).getTime();
-      if (expDate < now && !tier.includes('lifetime')) {
-        isPremium = false;
-        tier = 'free';
-        localStorage.removeItem(STORAGE_PREMIUM_KEY);
-      }
+    if (premiumExpiresAtMs !== null && premiumExpiresAtMs < now && !isLifetimeTier) {
+      isPremium = false;
+      tier = 'free';
+      localStorage.removeItem(STORAGE_PREMIUM_KEY);
     }
 
     if (isPremium) {
+      if (isLifetimeTier || (premiumExpiresAtMs && premiumExpiresAtMs - now > 730 * 86400000)) {
+        return {
+          isPremium: true,
+          isTrialActive: false,
+          isTrialExpired: false,
+          trialStartMs,
+          trialExpiresAtMs,
+          premiumExpiresAtMs,
+          totalDays: 3650,
+          percentUsed: 0,
+          isHalfUsed: false,
+          isExpiringSoon: false,
+          lifecyclePhase: 'lifetime',
+          daysRemaining: 999,
+          hoursRemaining: 23,
+          minutesRemaining: 59,
+          tier: tier || 'lifetime'
+        };
+      }
+
+      const inferredDays =
+        lowerTier.includes('annual') ||
+        lowerTier.includes('yearly') ||
+        lowerTier.includes('365') ||
+        lowerTier.includes('vip')
+          ? 365
+          : 30;
+      const totalMs = inferredDays * 86400000;
+      const storedStarted = localStorage.getItem(STORAGE_PREMIUM_STARTED_KEY);
+      const rawAct = currentUser?.premiumActivatedAt?.toDate
+        ? currentUser.premiumActivatedAt.toDate().getTime()
+        : currentUser?.premiumActivatedAt
+        ? new Date(currentUser.premiumActivatedAt).getTime()
+        : storedStarted
+        ? parseInt(storedStarted, 10)
+        : NaN;
+
+      const resolvedExpiresAtMs =
+        premiumExpiresAtMs ??
+        (!Number.isNaN(rawAct) ? rawAct + totalMs : now + totalMs);
+      const resolvedStartMs = !Number.isNaN(rawAct)
+        ? rawAct
+        : resolvedExpiresAtMs - totalMs;
+      const durationMs = Math.max(86400000, resolvedExpiresAtMs - resolvedStartMs);
+      const remainingMs = Math.max(0, resolvedExpiresAtMs - now);
+      const elapsedMs = Math.max(0, durationMs - remainingMs);
+      const percentUsed = Math.min(100, Math.max(0, Math.round((elapsedMs / durationMs) * 100)));
+
+      const daysRemaining = Math.max(0, Math.floor(remainingMs / 86400000));
+      const hoursRemaining = Math.max(0, Math.floor((remainingMs % 86400000) / 3600000));
+      const minutesRemaining = Math.max(0, Math.floor((remainingMs % 3600000) / 60000));
+
+      const soonThresholdMs = inferredDays >= 365 ? 14 * 86400000 : 5 * 86400000;
+      const isExpiringSoon = remainingMs > 0 && remainingMs <= soonThresholdMs;
+      const isHalfUsed = percentUsed >= 50 && remainingMs > 0;
+      const lifecyclePhase: SubscriptionLifecyclePhase =
+        remainingMs <= 0
+          ? 'expired'
+          : isExpiringSoon
+          ? 'soon_done'
+          : isHalfUsed
+          ? 'half_used'
+          : 'active';
+
       return {
         isPremium: true,
         isTrialActive: false,
         isTrialExpired: false,
         trialStartMs,
         trialExpiresAtMs,
-        daysRemaining: 999,
-        hoursRemaining: 999,
-        minutesRemaining: 999,
-        tier: tier || 'lifetime'
+        premiumExpiresAtMs: resolvedExpiresAtMs,
+        totalDays: Math.max(1, Math.round(durationMs / 86400000)),
+        percentUsed,
+        isHalfUsed,
+        isExpiringSoon,
+        lifecyclePhase,
+        daysRemaining,
+        hoursRemaining,
+        minutesRemaining,
+        tier: tier || (inferredDays >= 365 ? 'annual' : 'monthly')
       };
     }
 
@@ -149,16 +253,131 @@ class TrialService {
     const hoursRemaining = Math.max(0, Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)));
     const minutesRemaining = Math.max(0, Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60)));
 
+    const elapsedMs = Math.min(TRIAL_DURATION_MS, Math.max(0, now - trialStartMs));
+    const percentUsed = isTrialExpired
+      ? 100
+      : Math.min(99, Math.max(0, Math.round((elapsedMs / TRIAL_DURATION_MS) * 100)));
+    const isExpiringSoon = isTrialActive && diffMs <= 24 * 60 * 60 * 1000;
+    const isHalfUsed = isTrialActive && percentUsed >= 50;
+    const lifecyclePhase: SubscriptionLifecyclePhase = isTrialExpired
+      ? 'expired'
+      : isExpiringSoon
+      ? 'soon_done'
+      : isHalfUsed
+      ? 'half_used'
+      : 'active';
+
     return {
       isPremium: false,
       isTrialActive,
       isTrialExpired,
       trialStartMs,
       trialExpiresAtMs,
+      premiumExpiresAtMs: null,
+      totalDays: TRIAL_DURATION_DAYS,
+      percentUsed,
+      isHalfUsed,
+      isExpiringSoon,
+      lifecyclePhase,
       daysRemaining,
       hoursRemaining,
       minutesRemaining,
       tier: 'free_trial'
+    };
+  }
+
+  /**
+   * Returns user-facing lifecycle messaging (Pay Premium, Soon Getting Done, Use Half of Subscription)
+   */
+  public getLifecycleMessage(currentUser?: any): SubscriptionLifecycleMessage {
+    const status = this.getStatus(currentUser);
+    const remainingLabel =
+      status.lifecyclePhase === 'lifetime'
+        ? 'Unlimited'
+        : status.daysRemaining > 0
+        ? `${status.daysRemaining}d ${status.hoursRemaining}h left`
+        : status.hoursRemaining > 0 || status.minutesRemaining > 0
+        ? `${status.hoursRemaining}h ${status.minutesRemaining}m left`
+        : 'Ended';
+
+    if (status.lifecyclePhase === 'lifetime') {
+      return {
+        phase: 'lifetime',
+        badge: 'Master VIP',
+        headline: 'Permanent Sanctuary VIP Active',
+        message: 'Your lifetime Sanctuary pass is active across Quran audio, Aliyah AI, Khatam Journey, and all sacred tools.',
+        shortPillText: 'Master VIP Active',
+        ctaLabel: 'View Pass',
+        tone: 'amber',
+        percentUsed: 0,
+        remainingLabel
+      };
+    }
+
+    if (status.lifecyclePhase === 'expired') {
+      return {
+        phase: 'expired',
+        badge: 'Pay Premium',
+        headline: 'Pay Premium to Unlock All Sanctuary Features',
+        message: 'Your free trial is finished. Pay Premium now ($3.00 or $21.00 USD) to restore Aliyah AI, Khatam Journey, Hifz Studio, and VIP streams.',
+        shortPillText: 'Pay Premium • Trial Ended',
+        ctaLabel: 'Pay Premium',
+        tone: 'rose',
+        percentUsed: 100,
+        remainingLabel: '0d left'
+      };
+    }
+
+    if (status.lifecyclePhase === 'soon_done') {
+      return {
+        phase: 'soon_done',
+        badge: 'Soon Getting Done',
+        headline: status.isPremium
+          ? 'Your Subscription Is Soon Getting Done'
+          : 'Your Free Trial Is Soon Getting Done',
+        message: `Only ${remainingLabel} (${status.percentUsed}% used). Pay Premium now so your Khatam tracking, Aliyah AI, and VIP streams stay active without interruption.`,
+        shortPillText: `Soon Getting Done • ${remainingLabel}`,
+        ctaLabel: 'Pay Premium',
+        tone: 'orange',
+        percentUsed: status.percentUsed,
+        remainingLabel
+      };
+    }
+
+    if (status.lifecyclePhase === 'half_used') {
+      return {
+        phase: 'half_used',
+        badge: 'Half Used',
+        headline: status.isPremium
+          ? `You've Used Half of Your Subscription (${status.percentUsed}%)`
+          : `You've Used Half of Your Free Trial (${status.percentUsed}%)`,
+        message: status.isPremium
+          ? `You are halfway through your ${status.totalDays}-day Sanctuary subscription (${remainingLabel}). Make full use of Khatam, Hifz & Aliyah AI, or extend anytime.`
+          : `Half of your 3-day free trial is used (${remainingLabel}). Enjoy every sacred tool now or Pay Premium early for a full 365-day VIP pass.`,
+        shortPillText: `Half Used (${status.percentUsed}%) • ${remainingLabel}`,
+        ctaLabel: status.isPremium ? 'Extend Pass' : 'Pay Premium',
+        tone: 'amber',
+        percentUsed: status.percentUsed,
+        remainingLabel
+      };
+    }
+
+    return {
+      phase: 'active',
+      badge: status.isPremium ? 'Premium Active' : 'Trial Active',
+      headline: status.isPremium
+        ? `Sanctuary Subscription Active (${remainingLabel})`
+        : `3-Day Free Trial Active (${remainingLabel})`,
+      message: status.isPremium
+        ? `Your ${status.totalDays}-day pass is active (${status.percentUsed}% used). All VIP Quran, AI & Khatam features are unlocked.`
+        : `All Sanctuary tools are open during your trial (${status.percentUsed}% used). Pay Premium anytime to lock in 365-day access.`,
+      shortPillText: status.isPremium
+        ? `Premium • ${remainingLabel}`
+        : `Trial • ${remainingLabel}`,
+      ctaLabel: status.isPremium ? 'Manage Pass' : 'Pay Premium',
+      tone: 'emerald',
+      percentUsed: status.percentUsed,
+      remainingLabel
     };
   }
 
@@ -244,10 +463,12 @@ class TrialService {
    * Applies premium status locally and dispatches global event
    */
   public applyPremium(tier: string = 'lifetime', days: number = 3650): void {
-    const expiresDate = new Date(Date.now() + days * 86400000).toISOString();
+    const now = Date.now();
+    const expiresDate = new Date(now + days * 86400000).toISOString();
     localStorage.setItem(STORAGE_PREMIUM_KEY, 'true');
     localStorage.setItem(STORAGE_PREMIUM_TIER_KEY, tier);
     localStorage.setItem(STORAGE_PREMIUM_EXPIRES_KEY, expiresDate);
+    localStorage.setItem(STORAGE_PREMIUM_STARTED_KEY, now.toString());
 
     // Dispatch global event for immediate reactivity
     window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
@@ -272,6 +493,7 @@ class TrialService {
     localStorage.removeItem(STORAGE_PREMIUM_KEY);
     localStorage.removeItem(STORAGE_PREMIUM_TIER_KEY);
     localStorage.removeItem(STORAGE_PREMIUM_EXPIRES_KEY);
+    localStorage.removeItem(STORAGE_PREMIUM_STARTED_KEY);
     localStorage.setItem(STORAGE_TRIAL_START_KEY, Date.now().toString());
     window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
       detail: { isPremium: false }
@@ -285,6 +507,7 @@ class TrialService {
     localStorage.removeItem(STORAGE_PREMIUM_KEY);
     localStorage.removeItem(STORAGE_PREMIUM_TIER_KEY);
     localStorage.removeItem(STORAGE_PREMIUM_EXPIRES_KEY);
+    localStorage.removeItem(STORAGE_PREMIUM_STARTED_KEY);
     // Set trial start to 4 days ago
     const past = Date.now() - (4 * 24 * 60 * 60 * 1000);
     localStorage.setItem(STORAGE_TRIAL_START_KEY, past.toString());

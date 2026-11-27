@@ -80,7 +80,8 @@ export default function BabyNamesView({ onBack, addHasanat }: BabyNamesViewProps
         item.name.toLowerCase().includes(q) ||
         item.arabic.includes(q) ||
         item.meaning.toLowerCase().includes(q) ||
-        item.origin.toLowerCase().includes(q);
+        item.origin.toLowerCase().includes(q) ||
+        item.pronunciation.toLowerCase().includes(q);
 
       return matchesGender && matchesQuranic && matchesLetter && matchesQuery;
     });
@@ -99,9 +100,9 @@ export default function BabyNamesView({ onBack, addHasanat }: BabyNamesViewProps
               <Baby size={32} />
             </div>
             <div>
-              <div className="flex items-center gap-2 mb-1">
+              <div className="flex flex-wrap items-center gap-2 mb-1">
                 <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-widest">
-                  200+ Verified Islamic Names
+                  {ISLAMIC_BABY_NAMES.length} Verified Islamic Names
                 </span>
                 <span className="px-3 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-black uppercase tracking-widest">
                   Boys ({boyCount}) • Girls ({girlCount})
@@ -157,8 +158,8 @@ export default function BabyNamesView({ onBack, addHasanat }: BabyNamesViewProps
         <div className="flex flex-wrap items-center gap-2 relative z-10">
           {[
             { id: 'all', label: `All Names (${ISLAMIC_BABY_NAMES.length})` },
-            { id: 'boy', label: `Boys (${boyCount}) 👦` },
-            { id: 'girl', label: `Girls (${girlCount}) 👧` }
+            { id: 'boy', label: `Boys (${boyCount})` },
+            { id: 'girl', label: `Girls (${girlCount})` }
           ].map((tab) => (
             <button
               key={tab.id}
@@ -254,14 +255,20 @@ export default function BabyNamesView({ onBack, addHasanat }: BabyNamesViewProps
 
                 {/* Meaning & Details */}
                 <div className="space-y-1.5">
-                  <p className="text-xs font-bold text-slate-200">
+                  <p className="text-xs font-bold text-slate-200 leading-relaxed">
                     <span className="text-slate-400 font-medium">Meaning: </span>
                     {item.meaning}
                   </p>
-                  <p className="text-[11px] text-slate-400 font-medium line-clamp-2">
+                  <p className="text-[11px] text-slate-400 font-medium">
                     <span className="text-slate-500">Origin: </span>
                     {item.origin}
                   </p>
+                  {item.virtue && (
+                    <p className="text-[11px] text-emerald-300/90 font-medium">
+                      <span className="text-emerald-400/80">Virtue: </span>
+                      {item.virtue}
+                    </p>
+                  )}
                 </div>
 
                 {/* Bottom Actions */}
