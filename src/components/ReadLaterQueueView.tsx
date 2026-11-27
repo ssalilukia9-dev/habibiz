@@ -163,11 +163,11 @@ export default function ReadLaterQueueView({ onNavigate }: ReadLaterQueueViewPro
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-black uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-amber-300 text-xs font-black uppercase tracking-wider">
               <Clock size={13} className="text-amber-400" />
               <span>Offline-First Queue</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-              <span className="text-[10px] text-amber-300/80 font-normal lowercase">distinct from permanent bookmarks</span>
+              <span aria-hidden="true" className="text-slate-500">·</span>
+              <span className="text-[11px] text-amber-300/80 font-medium normal-case">distinct from permanent bookmarks</span>
             </div>
 
             <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight flex items-center gap-3">
@@ -382,23 +382,24 @@ export default function ReadLaterQueueView({ onNavigate }: ReadLaterQueueViewPro
             exit={{ opacity: 0, scale: 0.95 }}
             className={`group relative rounded-3xl border transition-all duration-300 overflow-hidden ${
               item.isRead 
-                ? 'bg-brand-sidebar/40 border-white/5 opacity-80 hover:opacity-100' 
-                : 'bg-brand-sidebar border-brand-border/80 hover:border-brand-primary/40 shadow-xl'
+                ? 'bg-gradient-to-br from-brand-sidebar/45 via-[#081b28]/40 to-brand-depth/55 border-white/5 opacity-80 hover:opacity-100' 
+                : 'bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border-white/10 hover:border-brand-primary/40 shadow-xl'
             }`}
           >
             <div className="p-5 md:p-6 space-y-4">
               {/* Header Bar of Card */}
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  {/* Type Badge */}
-                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
+                  {/* Type Label */}
+                  <span className={`text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
                     item.type === 'ayah'
-                      ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400'
-                      : 'bg-sky-500/15 border border-sky-500/30 text-sky-400'
+                      ? 'text-emerald-400'
+                      : 'text-sky-400'
                   }`}>
-                    {item.type === 'ayah' ? <BookOpen size={11} /> : <Scroll size={11} />}
+                    {item.type === 'ayah' ? <BookOpen size={12} /> : <Scroll size={12} />}
                     <span>{item.type === 'ayah' ? 'Ayah' : 'Hadith'}</span>
                   </span>
+                  <span aria-hidden="true" className="text-slate-600">·</span>
 
                   {/* Title & Source */}
                   <span className="text-sm md:text-base font-black text-white tracking-tight">
@@ -406,14 +407,14 @@ export default function ReadLaterQueueView({ onNavigate }: ReadLaterQueueViewPro
                   </span>
 
                   {/* Read Time Estimate */}
-                  <span className="text-[10px] text-slate-400 flex items-center gap-1 font-mono">
+                  <span className="text-[11px] text-slate-400 flex items-center gap-1 font-mono tabular-nums">
                     <Clock size={11} />
                     <span>~{item.estimatedReadTimeSeconds || 30}s read</span>
                   </span>
 
-                  {/* Offline Cache Confirmed Tag */}
-                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/5 text-slate-400 text-[10px] font-medium border border-white/5">
-                    <HardDrive size={10} className="text-emerald-400" />
+                  {/* Offline Cache Status */}
+                  <span className="hidden sm:inline-flex items-center gap-1 text-slate-400 text-[11px] font-medium">
+                    <HardDrive size={11} className="text-emerald-400" />
                     <span>Saved Offline</span>
                   </span>
                 </div>
@@ -450,7 +451,7 @@ export default function ReadLaterQueueView({ onNavigate }: ReadLaterQueueViewPro
                     onClick={() => handlePlayAudio(item)}
                     className={`p-2 rounded-xl border transition-all cursor-pointer ${
                       playingId === item.id
-                        ? 'bg-brand-primary text-black border-brand-primary animate-pulse shadow-lg shadow-brand-primary/20'
+                        ? 'bg-brand-primary text-black border-brand-primary shadow-lg shadow-brand-primary/20'
                         : 'bg-white/5 border-white/10 text-slate-400 hover:text-white hover:bg-white/10'
                     }`}
                     title={playingId === item.id ? "Stop voice audio" : "Listen with voice audio"}

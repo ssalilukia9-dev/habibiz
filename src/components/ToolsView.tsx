@@ -657,7 +657,7 @@ export default function ToolsView({
               key="mosques"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="space-y-6"
+              className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl space-y-6"
             >
                <div className="pb-4 border-b border-white/10">
                   <h3 className="text-2xl font-black text-white mb-1">Nearby Mosques</h3>
@@ -670,11 +670,13 @@ export default function ToolsView({
                      <p className="text-slate-400 font-semibold text-xs">Searching for sanctuaries...</p>
                   </div>
                ) : mosques.length > 0 ? (
-                 <div className="divide-y divide-white/10 border-b border-white/10">
+                 <div className="space-y-3">
                    {mosques.map((mosque, idx) => (
-                     <div key={idx} className="py-4 flex items-center justify-between gap-4 group">
+                     <div key={idx} className="p-4 rounded-2xl bg-black/25 border border-white/10 hover:border-brand-primary/35 flex items-center justify-between gap-4 group transition-all">
                         <div className="flex gap-3.5 items-center min-w-0">
-                           <MapPin size={18} className="text-brand-primary shrink-0" />
+                           <div className="w-10 h-10 rounded-xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center shrink-0">
+                             <MapPin size={18} className="text-brand-primary" />
+                           </div>
                            <div className="min-w-0">
                               <p className="font-bold text-white text-sm truncate">{mosque.name}</p>
                               <p className="text-xs text-slate-400 tabular-nums flex items-center gap-1.5 mt-0.5">
@@ -686,7 +688,7 @@ export default function ToolsView({
                           href={`https://www.google.com/maps/search/?api=1&query=${mosque.lat},${mosque.lon}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-brand-primary transition-colors shrink-0"
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-brand-primary/15 text-slate-400 hover:text-brand-primary transition-colors shrink-0"
                           title="Open in Maps"
                         >
                            <ExternalLink size={18} />
@@ -707,35 +709,33 @@ export default function ToolsView({
               key="reminders"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="space-y-8"
+              className="space-y-6"
             >
-               <div className="pb-4 border-b border-white/10">
-                  <h3 className="text-2xl font-black text-white mb-1">Sanctuary Alerts</h3>
-                  <p className="text-slate-400 text-xs font-medium">Customize your spiritual schedule and prayer notifications.</p>
-               </div>
-
-               {/* Master Toggle */}
-               <div className="pb-6 border-b border-white/10 flex items-center justify-between gap-4">
-                  <div className="flex gap-4 items-center">
-                     <Bell size={22} className={reminders.Global ? 'text-brand-primary' : 'text-slate-400'} />
-                     <div>
-                        <p className="font-black text-white text-base">Push Notifications</p>
-                        <p className="text-xs text-slate-400">Android · iOS · Web</p>
-                     </div>
+               <div className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                     <h3 className="text-2xl font-black text-white mb-1">Sanctuary Alerts</h3>
+                     <p className="text-slate-400 text-xs font-medium">Customize your spiritual schedule and prayer notifications.</p>
                   </div>
-                  <button 
-                    onClick={reminders.Global ? () => toggleReminder('Global') : requestNotificationPermission}
-                    className={`w-14 h-7 rounded-full relative transition-colors cursor-pointer shrink-0 ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-700'}`}
-                  >
-                     <motion.div 
-                       animate={{ x: reminders.Global ? 30 : 4 }}
-                       className="absolute top-1 w-5 h-5 bg-white rounded-full shadow"
-                     />
-                  </button>
+                  <div className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-black/30 border border-white/10">
+                     <Bell size={20} className={reminders.Global ? 'text-brand-primary' : 'text-slate-400'} />
+                     <div>
+                        <p className="font-black text-white text-sm">Push Notifications</p>
+                        <p className="text-[11px] text-slate-400">Android · iOS · Web</p>
+                     </div>
+                     <button 
+                       onClick={reminders.Global ? () => toggleReminder('Global') : requestNotificationPermission}
+                       className={`w-14 h-7 rounded-full relative transition-colors cursor-pointer shrink-0 ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-700'}`}
+                     >
+                        <motion.div 
+                          animate={{ x: reminders.Global ? 30 : 4 }}
+                          className="absolute top-1 w-5 h-5 bg-white rounded-full shadow"
+                        />
+                     </button>
+                  </div>
                </div>
 
                {/* Calculation Method */}
-               <div className="pb-6 border-b border-white/10 space-y-3">
+               <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-3">
                   <div className="flex items-center gap-3">
                      <Settings2 size={18} className="text-brand-primary" />
                      <div>
@@ -746,7 +746,7 @@ export default function ToolsView({
                   <select 
                     value={calculationMethod}
                     onChange={(e) => setCalculationMethod(e.target.value)}
-                    className="w-full bg-transparent border-b border-white/20 py-2.5 text-sm font-bold text-slate-200 focus:outline-none focus:border-brand-primary cursor-pointer"
+                    className="w-full bg-black/30 border border-white/15 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-200 focus:outline-none focus:border-brand-primary cursor-pointer"
                   >
                      {CALCULATION_METHODS.map(method => (
                        <option key={method.id} value={method.id} className="bg-brand-sidebar">{method.name}</option>
@@ -755,9 +755,9 @@ export default function ToolsView({
                </div>
 
                {/* Detail Settings (Audio & Interface) */}
-               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pb-6 border-b border-white/10">
+               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Adhan Sound Selection */}
-                  <div className="space-y-4">
+                  <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-4">
                      <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                            <Volume2 size={18} className="text-brand-primary" />
@@ -839,7 +839,7 @@ export default function ToolsView({
                   </div>
 
                   {/* Notification Style Settings */}
-                  <div className="space-y-4">
+                  <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-4">
                      <div className="flex items-center gap-3">
                         <Settings2 size={18} className="text-brand-primary" />
                         <div>
@@ -865,7 +865,7 @@ export default function ToolsView({
 
                      <div className="pt-2 space-y-1.5">
                         <p className="text-xs font-bold text-brand-primary">Alert Preview</p>
-                        <div className="flex items-center gap-3 py-2">
+                        <div className="flex items-center gap-3 p-3 rounded-xl bg-black/25">
                            <Bell size={16} className="text-brand-primary shrink-0" />
                            <div>
                               <p className="text-xs font-bold text-white">New Sanctuary Message</p>
@@ -877,12 +877,12 @@ export default function ToolsView({
                </div>
 
                {/* Offset & Prayer Matrix */}
-               <div className="space-y-3">
+               <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-3">
                   <div className="flex items-center justify-between">
                      <span className="text-xs font-bold text-slate-300">Time Adjustments (minutes)</span>
                      <Settings2 size={14} className="text-slate-500" />
                   </div>
-                  <div className="divide-y divide-white/10 border-y border-white/10">
+                  <div className="divide-y divide-white/10">
                      {['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map(prayer => {
                        const key = prayer.toLowerCase();
                        return (
@@ -933,14 +933,14 @@ export default function ToolsView({
               key="calendar"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="space-y-6"
+              className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl space-y-6"
             >
                <div className="text-center pb-4 border-b border-white/10">
                   <h3 className="text-2xl font-black text-white mb-1">Hijri Calendar</h3>
                   <p className="text-brand-primary text-xs font-semibold tabular-nums">{moment().format('iD iMMMM iYYYY')} AH</p>
                </div>
 
-               <div className="py-4 border-b border-white/10 space-y-6">
+               <div className="py-2 space-y-6">
                   <div className="grid grid-cols-7 gap-3 text-center">
                      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, idx) => (
                        <div key={`${d}-${idx}`} className="text-xs font-bold text-slate-500">{d}</div>
@@ -948,7 +948,7 @@ export default function ToolsView({
                      {Array.from({ length: 30 }).map((_, i) => {
                        const currentDay = moment().iDate();
                        return (
-                        <div key={i} className={`h-11 flex items-center justify-center text-sm font-bold tabular-nums rounded-xl transition-all ${i + 1 === currentDay ? 'bg-brand-primary text-brand-depth scale-105' : 'text-slate-300 hover:bg-white/5'}`}>
+                        <div key={i} className={`h-11 flex items-center justify-center text-sm font-bold tabular-nums rounded-xl transition-all ${i + 1 === currentDay ? 'bg-brand-primary text-brand-depth scale-105 shadow-lg shadow-brand-primary/25' : 'bg-black/25 border border-white/5 text-slate-300 hover:bg-white/5'}`}>
                            {i + 1}
                         </div>
                        );

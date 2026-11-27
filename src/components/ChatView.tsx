@@ -1675,13 +1675,13 @@ export default function ChatView({
   if (!myUser) return null;
 
   return (
-    <div className="flex h-[calc(100vh-140px)] min-h-[520px] md:h-[700px] bg-brand-depth rounded-2xl border border-white/10 overflow-hidden relative font-sans w-full max-w-full min-w-0">
+    <div className="flex h-[calc(100vh-140px)] min-h-[520px] md:h-[700px] relative font-sans w-full max-w-full min-w-0">
       
-      {/* 1. Left Sidebar Panel (WhatsApp Left Chats Panel) */}
-      <div className={`w-full md:w-80 lg:w-84 border-r border-white/10 flex flex-col transition-all duration-300 bg-brand-sidebar shrink-0 ${mobileViewState === 'chat' ? 'hidden md:flex' : 'flex'}`}>
+      {/* 1. Left Sidebar Panel (Container-Free Open Panel) */}
+      <div className={`w-full md:w-80 lg:w-84 md:border-r border-white/10 flex flex-col transition-all duration-300 shrink-0 ${mobileViewState === 'chat' ? 'hidden md:flex' : 'flex'}`}>
         
         {/* Habibi Chat Sidebar Header */}
-        <div className="p-3.5 bg-brand-depth/60 flex items-center justify-between shrink-0 border-b border-white/10">
+        <div className="py-3.5 px-1 sm:px-3 flex items-center justify-between shrink-0 border-b border-white/10">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-brand-primary/20 border border-brand-primary/40 flex items-center justify-center text-brand-primary font-bold text-sm overflow-hidden">
               {myUser.photoURL ? (
@@ -1714,8 +1714,8 @@ export default function ChatView({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="p-2.5 bg-brand-sidebar/80 border-b border-white/10">
-          <div className="flex p-1 bg-white/5 rounded-xl border border-white/5">
+        <div className="py-2.5 px-1 sm:px-3 border-b border-white/10">
+          <div className="flex border-b border-white/5 gap-1">
             {[
               { id: 'messages', label: 'Chats', icon: MessageCircle },
               { id: 'ummah', label: 'Explore', icon: Globe },
@@ -1869,7 +1869,7 @@ export default function ChatView({
                     <p className="text-xs">Loading real Sanctuary members...</p>
                   </div>
                 ) : communityMembers.length === 0 ? (
-                  <div className="p-6 bg-white/5 rounded-2xl border border-white/10 text-center text-xs text-app-text-muted space-y-2">
+                  <div className="py-6 border-y border-white/10 text-center text-xs text-app-text-muted space-y-2">
                     <Users size={28} className="mx-auto text-brand-primary opacity-60" />
                     <p className="font-bold text-app-text">No other signed-in users yet</p>
                     <p className="text-[11px] text-app-text-muted leading-relaxed">
@@ -1890,7 +1890,7 @@ export default function ChatView({
                       const isSent = sentRequests.includes(member.id);
 
                       return (
-                        <div key={member.id} className="p-3 bg-white/5 rounded-2xl border border-white/10 text-xs text-app-text-muted space-y-2.5 transition-all hover:border-brand-primary/40">
+                        <div key={member.id} className="py-3.5 border-b border-white/10 text-xs text-app-text-muted space-y-2.5 transition-colors hover:border-brand-primary/40">
                           <div className="flex items-start gap-2.5">
                             <div className="relative">
                               <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${member.avatarBg}`}>
@@ -1974,9 +1974,9 @@ export default function ChatView({
                 </div>
 
                 {pendingRequests.length > 0 ? (
-                  <div className="space-y-2">
+                  <div className="divide-y divide-white/10">
                     {pendingRequests.map(req => (
-                      <div key={req.id} className="p-3 bg-white/5 rounded-2xl border border-brand-primary/30 space-y-2.5 text-xs text-app-text">
+                      <div key={req.id} className="py-3.5 space-y-2.5 text-xs text-app-text">
                         <div className="flex items-center gap-2.5">
                           <div className="w-10 h-10 rounded-full bg-brand-primary/20 border border-brand-primary/40 text-brand-primary flex items-center justify-center font-bold text-sm">
                             {req.fromName?.[0] || 'H'}
@@ -1987,7 +1987,7 @@ export default function ChatView({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 pt-1 border-t border-white/5">
+                        <div className="flex items-center gap-2 pt-1">
                           <button
                             onClick={() => handleAcceptRequest(req)}
                             className="flex-1 py-1.5 bg-brand-primary hover:bg-brand-secondary text-brand-depth font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1 shadow-sm"
@@ -2006,7 +2006,7 @@ export default function ChatView({
                     ))}
                   </div>
                 ) : (
-                  <div className="p-4 bg-white/5 rounded-2xl border border-white/10 text-center text-app-text-dim text-xs">
+                  <div className="py-4 border-y border-white/10 text-center text-app-text-dim text-xs">
                     <Inbox size={24} className="mx-auto mb-1 opacity-40 text-brand-primary" />
                     <p className="font-medium text-app-text">No pending incoming requests</p>
                     <p className="text-[10px] mt-0.5 opacity-80">Explore community members to connect</p>
@@ -2034,7 +2034,7 @@ export default function ChatView({
                       };
 
                       return (
-                        <div key={sentId} className="p-2.5 bg-white/5 rounded-xl border border-white/10 flex items-center justify-between gap-2 text-xs">
+                        <div key={sentId} className="py-2.5 border-b border-white/10 flex items-center justify-between gap-2 text-xs">
                           <div className="flex items-center gap-2 min-w-0">
                             <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-xs shrink-0">
                               {member.initial || 'H'}
@@ -2069,7 +2069,7 @@ export default function ChatView({
                   <span className="text-[9px] text-brand-primary font-semibold">Connected</span>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="divide-y divide-white/10">
                   {friends.map(friendId => {
                     const member = communityMembers.find(m => m.id === friendId) || {
                       id: friendId,
@@ -2080,7 +2080,7 @@ export default function ChatView({
                     };
 
                     return (
-                      <div key={friendId} className="p-2.5 bg-white/5 rounded-xl border border-white/10 flex items-center justify-between gap-2">
+                      <div key={friendId} className="py-2.5 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${member.avatarBg || 'bg-brand-primary/20 text-brand-primary'}`}>
                             {member.initial || 'H'}
@@ -2108,12 +2108,12 @@ export default function ChatView({
         </div>
       </div>
 
-      {/* 2. Chat Window Area (WhatsApp Authentic Chat Room) */}
-      <div className={`flex-1 min-w-0 w-full flex flex-col relative transition-all duration-300 bg-brand-depth overflow-hidden ${mobileViewState === 'list' ? 'hidden md:flex' : 'flex'}`}>
+      {/* 2. Chat Window Area (Container-Free Open Chat Area) */}
+      <div className={`flex-1 min-w-0 w-full flex flex-col relative transition-all duration-300 overflow-hidden ${mobileViewState === 'list' ? 'hidden md:flex' : 'flex'}`}>
         {activeRoom ? (
           <>
-            {/* WhatsApp Chat Room Top Header Bar */}
-            <div className="p-3 px-4 bg-brand-sidebar/95 border-b border-white/10 flex items-center justify-between shrink-0 sticky top-0 z-20 shadow-md backdrop-blur-md">
+            {/* Chat Room Top Header Bar */}
+            <div className="p-3 px-4 border-b border-white/10 flex items-center justify-between shrink-0 sticky top-0 z-20 backdrop-blur-md">
               <div className="flex items-center gap-3 min-w-0">
                 <button 
                   onClick={() => {
@@ -2315,14 +2315,10 @@ export default function ChatView({
               </div>
             )}
 
-            {/* WhatsApp Chat Wallpaper & Messages Feed */}
+            {/* Open Messages Feed */}
             <div 
               ref={scrollRef} 
-              className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 space-y-3 no-scrollbar relative bg-brand-depth"
-              style={{
-                backgroundImage: `radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)`,
-                backgroundSize: '24px 24px'
-              }}
+              className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 space-y-3 no-scrollbar relative"
             >
               {/* WhatsApp Security & Ephemeral Notice Pill */}
               <div className="flex justify-center my-2">
@@ -2663,8 +2659,8 @@ export default function ChatView({
               )}
             </div>
 
-            {/* WhatsApp Chat Input Bar */}
-            <div className="p-2.5 sm:p-3 bg-brand-sidebar/95 border-t border-white/10 space-y-2 shrink-0 backdrop-blur-md">
+            {/* Chat Input Bar */}
+            <div className="p-2.5 sm:p-3 border-t border-white/10 space-y-2 shrink-0 backdrop-blur-md">
               {/* Replying Banner */}
               <AnimatePresence>
                 {replyingTo && (
@@ -2857,8 +2853,8 @@ export default function ChatView({
             </div>
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-10 space-y-4 bg-brand-depth">
-            <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-brand-primary shadow-xl">
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-10 space-y-4">
+            <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-brand-primary">
               <MessageCircle size={32} />
             </div>
             <div>

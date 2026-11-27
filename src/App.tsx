@@ -12,7 +12,6 @@ import {
   Menu, 
   X,
   Moon,
-  Sun,
   LayoutGrid,
   List,
   Home,
@@ -163,47 +162,68 @@ export default function App() {
   const [userJoinedAt, setUserJoinedAt] = useState<Date | null>(null);
   const [trialState, setTrialState] = useState<TrialStatus>(() => trialService.getStatus());
   const [ramadanStatus, setRamadanStatus] = useState<RamadanStatus>(() => getRamadanStatus());
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const [gmpQuotaDismissed, setGmpQuotaDismissed] = useState(false);
+
+  useEffect(() => {
+    const handleQuota = () => {
+      setGmpQuotaExceeded(true);
+      setGmpQuotaDismissed(false);
+    };
+    window.addEventListener('gmp-quota-exceeded', handleQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
+  }, []);
 
   // Reactive listener for trial & premium updates
   useEffect(() => {
     const update = () => {
       const status = trialService.getStatus(currentUser);
       setTrialState(status);
-      const isPrem = status.isPremium || localStorage.getItem('sanctuary_is_premium') === 'true' || (currentUser && currentUser.isPremium === true);
-      if (isPrem !== isPremium) {
-        setIsPremium(isPrem);
+      if (currentUser?.isPremium && !status.isPremium) {
+        void trialService.syncExpiration(currentUser);
       }
-      const storedTier = localStorage.getItem('sanctuary_premium_tier') || currentUser?.subscriptionTier || 'monthly';
-      setSubscriptionTier(storedTier);
+      if (status.isPremium !== isPremium) {
+        setIsPremium(status.isPremium);
+      }
 
-      const storedExp = localStorage.getItem('sanctuary_premium_expires_at') || currentUser?.premiumExpiresAt;
-      if (storedExp) {
-        setPremiumExpiresAt(new Date(storedExp));
+      if (status.isPremium) {
+        const storedTier = localStorage.getItem('sanctuary_premium_tier') || currentUser?.subscriptionTier || status.tier || 'monthly';
+        setSubscriptionTier(storedTier);
+        const storedExp = localStorage.getItem('sanctuary_premium_expires_at') || currentUser?.premiumExpiresAt;
+        if (storedExp) {
+          setPremiumExpiresAt(new Date(storedExp));
+        } else if (status.premiumExpiresAtMs) {
+          setPremiumExpiresAt(new Date(status.premiumExpiresAtMs));
+        }
+      } else {
+        setSubscriptionTier('free');
+        setPremiumExpiresAt(null);
       }
     };
     update();
     const interval = setInterval(update, 30000);
     const handleUserUpdated = (e: any) => {
+      if (e.detail?.subscriptionTier && e.detail?.isPremium) {
+        setSubscriptionTier(e.detail.subscriptionTier);
+      }
+      if (e.detail?.premiumExpiresAt && e.detail?.isPremium) {
+        setPremiumExpiresAt(new Date(e.detail.premiumExpiresAt));
+      }
       update();
-      if (e.detail?.subscriptionTier) setSubscriptionTier(e.detail.subscriptionTier);
-      if (e.detail?.premiumExpiresAt) setPremiumExpiresAt(new Date(e.detail.premiumExpiresAt));
-      if (e.detail?.isPremium !== undefined) {
-        setIsPremium(!!e.detail.isPremium);
-        if (e.detail.isPremium) setShowTrial(true);
+      if (e.detail?.isPremium) {
+        const checked = trialService.getStatus({ ...currentUser, ...e.detail }).isPremium;
+        if (checked) setShowTrial(true);
       }
     };
     const handlePremiumActivated = (e: any) => {
       update();
       if (e.detail?.tier) setSubscriptionTier(e.detail.tier);
       if (e.detail?.expiresAt) setPremiumExpiresAt(new Date(e.detail.expiresAt));
-      setIsPremium(true);
       setPremiumActivatedAt(new Date());
       setShowTrial(true);
     };
     const handleGatePassRedeemed = () => {
       update();
-      setIsPremium(true);
-      setSubscriptionTier('yearly');
       setShowTrial(true);
     };
     window.addEventListener('sanctuary_user_updated', handleUserUpdated);
@@ -231,7 +251,7 @@ export default function App() {
     };
   }, []);
 
-  const trialExpired = trialState.isTrialExpired && !isPremium;
+  const trialExpired = (trialState.isTrialExpired || trialState.subscriptionExpired) && !isPremium;
   const isRamadanActive = ramadanStatus.isRamadanActive;
   const lifecycleMsg = useMemo(
     () => trialService.getLifecycleMessage(currentUser),
@@ -747,11 +767,25 @@ export default function App() {
           if (data.streak !== undefined) setStreak(Number(data.streak) || 0);
           if (data.versesRead !== undefined) setVersesRead(Number(data.versesRead) || 0);
           if (data.duaCount !== undefined) setDuaCount(Number(data.duaCount) || 0);
-          if (data.isPremium !== undefined) setIsPremium(!!data.isPremium);
-          if (data.subscriptionTier) setSubscriptionTier(data.subscriptionTier);
-          if (data.premiumExpiresAt) setPremiumExpiresAt(new Date(data.premiumExpiresAt));
-          if (data.premiumActivatedAt) {
-            setPremiumActivatedAt(data.premiumActivatedAt.toDate ? data.premiumActivatedAt.toDate() : new Date(data.premiumActivatedAt));
+          if (data.isPremium !== undefined || data.premiumExpiresAt || data.premiumActivatedAt) {
+            const snapStatus = trialService.getStatus({ ...currentUser, ...data, uid: currentUser.uid });
+            if (data.isPremium && !snapStatus.isPremium) {
+              trialService.clearExpiredLocalPremium(currentUser.uid);
+              updateDoc(userRef, { isPremium: false, subscriptionTier: 'free' }).catch((err) => {
+                console.warn('Firestore snapshot auto-expire warning:', err);
+              });
+              setIsPremium(false);
+              setSubscriptionTier('free');
+              setPremiumExpiresAt(null);
+              setPremiumActivatedAt(null);
+            } else {
+              setIsPremium(snapStatus.isPremium);
+              setSubscriptionTier(data.subscriptionTier || snapStatus.tier || 'free');
+              if (data.premiumExpiresAt) setPremiumExpiresAt(new Date(data.premiumExpiresAt));
+              if (data.premiumActivatedAt) {
+                setPremiumActivatedAt(data.premiumActivatedAt.toDate ? data.premiumActivatedAt.toDate() : new Date(data.premiumActivatedAt));
+              }
+            }
           }
           if (data.rank) setRank(data.rank);
 
@@ -779,8 +813,17 @@ export default function App() {
         if (newV !== undefined) setVersesRead(newV);
         if (newD !== undefined) setDuaCount(newD);
         if (newP !== undefined) {
-          setIsPremium(newP);
-          if (newP) setShowTrial(true);
+          const validPremium = newP
+            ? trialService.getStatus({
+                ...currentUser,
+                isPremium: newP,
+                subscriptionTier: newTier || subscriptionTier,
+                premiumExpiresAt: newExp || premiumExpiresAt,
+                premiumActivatedAt: newAct || premiumActivatedAt
+              }).isPremium
+            : false;
+          setIsPremium(validPremium);
+          if (validPremium) setShowTrial(true);
         }
         if (newR !== undefined) setRank(newR);
         if (newTier) setSubscriptionTier(newTier);
@@ -1492,41 +1535,53 @@ export default function App() {
 
               let finalPremium = rawPremium;
               const tier = data.subscriptionTier || migratedLocalData?.subscriptionTier || (localStorage.getItem('sanctuary_premium_tier') || 'monthly');
-              setSubscriptionTier(tier);
-              if (data.premiumExpiresAt) {
-                setPremiumExpiresAt(new Date(data.premiumExpiresAt));
-              } else if (migratedLocalData?.premiumExpiresAt) {
-                setPremiumExpiresAt(new Date(migratedLocalData.premiumExpiresAt));
-              }
+              const resolvedExpiresRaw = data.premiumExpiresAt || migratedLocalData?.premiumExpiresAt || null;
+              const resolvedExpiresDate = resolvedExpiresRaw ? new Date(resolvedExpiresRaw) : null;
 
-              if (rawPremium && rawActivatedAt && tier !== 'lifetime') {
+              const authCheckStatus = trialService.getStatus({
+                uid: user.uid,
+                ...data,
+                isPremium: rawPremium,
+                subscriptionTier: tier,
+                premiumActivatedAt: rawActivatedAt,
+                premiumExpiresAt: resolvedExpiresRaw
+              });
+
+              const isExpiredByDate = resolvedExpiresDate !== null && !Number.isNaN(resolvedExpiresDate.getTime()) && Date.now() >= resolvedExpiresDate.getTime();
+              let isExpiredByDuration = false;
+              if (rawPremium && rawActivatedAt && !String(tier).toLowerCase().includes('lifetime') && !data.unlimitedVip) {
                 const elapsed = Date.now() - rawActivatedAt.getTime();
-                const planDuration = (tier === 'annual' || tier === 'yearly' || tier.includes('365') || tier.includes('vip'))
-                  ? 365 * 24 * 60 * 60 * 1000 // 1 Full Year for Yearly plan
-                  : 30 * 24 * 60 * 60 * 1000;  // 30 Days for Monthly plan
-
-                if (elapsed >= planDuration) {
-                  finalPremium = false;
-                  if (!user.uid.startsWith('local_')) {
-                    try {
-                      updateDoc(userRef, { isPremium: false, subscriptionTier: 'free' });
-                    } catch (err) {
-                      console.warn("Failed to auto-expire premium on Firestore", err);
-                    }
-                  } else {
-                    const key = `sanctuary_profile_${user.uid}`;
-                    const localDataRaw = localStorage.getItem(key);
-                    if (localDataRaw) {
-                      const localData = JSON.parse(localDataRaw);
-                      localData.isPremium = false;
-                      localData.subscriptionTier = 'free';
-                      localStorage.setItem(key, JSON.stringify(localData));
-                    }
-                  }
-                  notificationService.notify('Plan Expired', 'Your Sanctuary Elite plan has ended. You can renew anytime.', 'system');
-                }
+                const lowerTier = String(tier).toLowerCase();
+                const planDuration = (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365') || lowerTier.includes('vip'))
+                  ? 365 * 24 * 60 * 60 * 1000
+                  : 30 * 24 * 60 * 60 * 1000;
+                isExpiredByDuration = elapsed >= planDuration;
               }
 
+              if (rawPremium && (!authCheckStatus.isPremium || isExpiredByDate || isExpiredByDuration)) {
+                finalPremium = false;
+                trialService.clearExpiredLocalPremium(user.uid);
+                if (!user.uid.startsWith('local_')) {
+                  try {
+                    updateDoc(userRef, { isPremium: false, subscriptionTier: 'free' });
+                  } catch (err) {
+                    console.warn("Failed to auto-expire premium on Firestore", err);
+                  }
+                } else {
+                  const key = `sanctuary_profile_${user.uid}`;
+                  const localDataRaw = localStorage.getItem(key);
+                  if (localDataRaw) {
+                    const localData = JSON.parse(localDataRaw);
+                    localData.isPremium = false;
+                    localData.subscriptionTier = 'free';
+                    localStorage.setItem(key, JSON.stringify(localData));
+                  }
+                }
+                notificationService.notify('Plan Expired', 'Your subscription period has ended and premium plans are now locked. You can renew anytime.', 'system');
+              }
+
+              setSubscriptionTier(finalPremium ? tier : 'free');
+              setPremiumExpiresAt(finalPremium && resolvedExpiresDate ? resolvedExpiresDate : null);
               setIsPremium(finalPremium);
               setPremiumActivatedAt(finalPremium ? rawActivatedAt : null);
               setUserJoinedAt(data.createdAt ? (data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt)) : new Date());
@@ -2256,7 +2311,7 @@ export default function App() {
 
         {/* Mobile Top Header (Optimized for All Phone Screens 320px–430px+) */}
         <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-brand-sidebar/95 backdrop-blur-2xl border-b border-white/10 px-3 sm:px-4 flex items-center justify-between gap-2 z-40">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button 
               id="tour-mobile-drawer-toggle"
               onClick={() => setIsSidebarOpen(true)}
@@ -2265,11 +2320,11 @@ export default function App() {
             >
               <Menu size={20} className="text-brand-primary" />
             </button>
-            <div className="flex items-center gap-1.5 sm:gap-2 cursor-pointer shrink-0" onClick={() => navigate('/home')}>
-              <div className="w-7 h-7 bg-brand-primary/20 border border-brand-primary/30 rounded-lg flex items-center justify-center text-brand-primary">
+            <div className="flex items-center gap-1.5 sm:gap-2 cursor-pointer min-w-0" onClick={() => navigate('/home')}>
+              <div className="w-7 h-7 bg-brand-primary/20 border border-brand-primary/30 rounded-lg flex items-center justify-center text-brand-primary shrink-0">
                 <Moon size={14} className="fill-brand-primary/30 text-brand-primary" />
               </div>
-              <span className="text-sm font-black text-white uppercase tracking-tight">HABIBI</span>
+              <span className="text-sm font-black text-white uppercase tracking-tight truncate">HABIBI</span>
             </div>
           </div>
 
@@ -2281,20 +2336,11 @@ export default function App() {
             <button 
               id="tour-mobile-guide-btn"
               onClick={() => setShowTour(true)}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-full bg-brand-primary/15 border border-brand-primary/30 flex items-center gap-1.5 text-brand-primary hover:bg-brand-primary hover:text-brand-depth font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 shadow-md shadow-brand-primary/10 cursor-pointer"
+              className="min-h-[36px] px-2.5 py-1.5 rounded-full bg-brand-primary/15 border border-brand-primary/30 flex items-center gap-1.5 text-brand-primary hover:bg-brand-primary hover:text-brand-depth font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 shadow-md shadow-brand-primary/10 cursor-pointer shrink-0"
               title="Launch In-App Guided Tour"
             >
               <HelpCircle size={14} className="animate-pulse shrink-0" />
               <span className="hidden min-[380px]:inline">Tour</span>
-            </button>
-
-            {/* Dark Mode Toggle */}
-            <button 
-              onClick={() => setDarkMode(!darkMode)}
-              className="w-9 h-9 rounded-full border border-white/10 bg-white/5 flex items-center justify-center text-slate-300 active:scale-95 transition-all shrink-0"
-              title="Toggle Theme Mode"
-            >
-              {darkMode ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-indigo-400" />}
             </button>
 
             {/* Hasanat Badge */}
@@ -2348,12 +2394,6 @@ export default function App() {
                 <Mic size={18} className="group-hover:animate-pulse" />
              </button>
              <button 
-                onClick={() => setDarkMode(!darkMode)}
-                className="w-10 h-10 rounded-full border border-brand-border bg-white/5 flex items-center justify-center hover:bg-white/10 transition-colors shadow-lg shadow-brand-primary/5"
-             >
-                {darkMode ? <Sun size={18} className="text-brand-primary" /> : <Moon size={18} className="text-brand-primary" />}
-             </button>
-             <button 
                 onClick={() => setShowTour(true)}
                 className="w-10 h-10 rounded-full border border-brand-border bg-white/5 flex items-center justify-center hover:bg-white/10 text-slate-400 hover:text-brand-primary transition-colors shadow-lg shadow-brand-primary/5"
                 title="Spiritual Tour & Guide"
@@ -2372,6 +2412,30 @@ export default function App() {
 
       {/* Content Scroll Area */}
         <div className="flex-1 min-w-0 pt-16 md:pt-0 pb-36 md:pb-12">
+          {gmpQuotaExceeded && !gmpQuotaDismissed && (
+            <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-16 md:top-20 z-50 shadow-sm flex items-center justify-center gap-3">
+              <span>
+                Google Maps Platform quota reached. If you are the app owner, visit{' '}
+                <a
+                  href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-semibold text-amber-950 hover:text-amber-800"
+                >
+                  maps developer site
+                </a>{' '}
+                for instructions to update your account.
+              </span>
+              <button
+                type="button"
+                onClick={() => setGmpQuotaDismissed(true)}
+                aria-label="Dismiss quota warning"
+                className="p-1 rounded-md hover:bg-amber-200/70 text-amber-950 shrink-0 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
           <div className="max-w-6xl mx-auto px-3 py-3 sm:px-6 sm:py-6 md:p-10">
             {currentUser && (
               <AnimatePresence mode="wait">

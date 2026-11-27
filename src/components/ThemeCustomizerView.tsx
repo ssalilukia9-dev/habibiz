@@ -38,6 +38,7 @@ import {
   CustomThemeConfig,
   SpiritualMoodOption
 } from '../services/themeService.ts';
+import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
 
 interface ThemeCustomizerViewProps {
   theme: string;
@@ -231,13 +232,19 @@ export default function ThemeCustomizerView({
       </AnimatePresence>
 
       {/* 1. HERO HEADER: SANCTUARY THEME & SPIRITUAL ATMOSPHERE STUDIO */}
-      <div className="pb-6 border-b border-white/10 space-y-5">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-8 shadow-2xl space-y-5">
+        <img
+          src={islamicGeometryBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none select-none"
+        />
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             {onBack && (
               <button
                 onClick={onBack}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300 hover:text-white border-b border-white/20 hover:border-brand-primary transition-all cursor-pointer shrink-0"
+                className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-300 hover:text-white bg-black/30 border border-white/15 hover:border-brand-primary transition-all cursor-pointer shrink-0"
                 title="Return to Previous Screen"
               >
                 <ArrowLeft size={18} />
@@ -260,10 +267,10 @@ export default function ThemeCustomizerView({
             </div>
           </div>
 
-          <div className="flex items-center gap-4 w-full md:w-auto shrink-0 flex-wrap">
+          <div className="flex items-center gap-3 w-full md:w-auto shrink-0 flex-wrap">
             <button
               onClick={copyThemeShareCode}
-              className="flex-1 md:flex-initial py-2.5 px-4 border-b border-white/20 hover:border-brand-primary text-slate-200 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
+              className="flex-1 md:flex-initial py-2.5 px-4 rounded-xl bg-black/30 border border-white/15 hover:border-brand-primary text-slate-200 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
               title="Copy Theme Configuration JSON"
             >
               {copiedCode ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
@@ -272,7 +279,7 @@ export default function ThemeCustomizerView({
 
             <button
               onClick={() => handleApplyCuratedTheme('aloha')}
-              className="flex-1 md:flex-initial py-2.5 px-4 border-b border-white/20 hover:border-brand-primary text-slate-300 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
+              className="flex-1 md:flex-initial py-2.5 px-4 rounded-xl bg-black/30 border border-white/15 hover:border-brand-primary text-slate-300 hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
               title="Reset to Aloha Oceanic Gold default"
             >
               <RefreshCw size={14} />
@@ -282,7 +289,7 @@ export default function ThemeCustomizerView({
         </div>
 
         {/* Sacred Quote Callout */}
-        <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400 font-serif italic">
+        <div className="relative z-10 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-300 font-serif italic">
           <span>«إِنَّ اللَّهَ جَمِيلٌ يُحِبُّ الْجَمَالَ» — «Indeed, Allah is Beautiful and He loves beauty.» (Sahih Muslim)</span>
           <span className="text-xs font-sans text-brand-primary not-italic font-medium">Instant Live Re-skinning</span>
         </div>
@@ -350,17 +357,17 @@ export default function ThemeCustomizerView({
           </div>
 
           {/* Curated Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2 divide-y divide-white/10 md:divide-y-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredCuratedThemes.map((item) => {
               const isSelected = theme === item.id;
               return (
                 <div
                   key={item.id}
                   onClick={() => handleApplyCuratedTheme(item.id)}
-                  className={`py-5 border-b transition-all flex flex-col justify-between gap-4 group cursor-pointer ${
+                  className={`p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border transition-all flex flex-col justify-between gap-4 group cursor-pointer shadow-xl ${
                     isSelected
-                      ? 'border-brand-primary'
-                      : 'border-white/10 hover:border-white/30'
+                      ? 'border-brand-primary ring-1 ring-brand-primary/35'
+                      : 'border-white/10 hover:border-brand-primary/35'
                   }`}
                 >
                   <div className="space-y-2.5">
@@ -452,7 +459,7 @@ export default function ThemeCustomizerView({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {SPIRITUAL_MOODS.map((mood) => {
               const isMoodSelected = selectedMood?.id === mood.id;
               const matchingTheme = CURATED_THEMES.find(t => t.id === mood.recommendedThemeId);
@@ -461,10 +468,10 @@ export default function ThemeCustomizerView({
                 <div
                   key={mood.id}
                   onClick={() => handleApplyMoodTheme(mood)}
-                  className={`py-5 border-b transition-all flex flex-col justify-between gap-4 cursor-pointer ${
+                  className={`p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border transition-all flex flex-col justify-between gap-4 cursor-pointer shadow-xl ${
                     isMoodSelected
-                      ? 'border-brand-primary'
-                      : 'border-white/10 hover:border-white/30'
+                      ? 'border-brand-primary ring-1 ring-brand-primary/35'
+                      : 'border-white/10 hover:border-brand-primary/35'
                   }`}
                 >
                   <div className="flex items-start gap-4">
@@ -519,7 +526,7 @@ export default function ThemeCustomizerView({
       {activeStudioTab === 'builder' && (
         <div className="space-y-8 animate-in fade-in duration-300">
           
-          <div className="py-4 border-b border-white/10 space-y-6">
+          <div className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-8 shadow-2xl space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h3 className="text-lg font-black text-white flex items-center gap-2">
@@ -773,7 +780,7 @@ export default function ThemeCustomizerView({
       {activeStudioTab === 'saved' && (
         <div className="space-y-6 animate-in fade-in duration-300">
           {savedThemes.length === 0 ? (
-            <div className="py-12 border-b border-white/10 text-center space-y-4">
+            <div className="rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 p-12 text-center space-y-4">
               <Palette size={28} className="text-brand-primary mx-auto opacity-80" />
               <h3 className="text-lg font-black text-white">No Custom Themes Saved Yet</h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto">
@@ -788,17 +795,17 @@ export default function ThemeCustomizerView({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {savedThemes.map((st) => {
                 const isActive = theme === 'custom' && activeCustomConfig?.id === st.id;
                 return (
                   <div
                     key={st.id}
                     onClick={() => handleApplySavedCustom(st)}
-                    className={`py-5 border-b transition-all flex flex-col justify-between gap-4 cursor-pointer group ${
+                    className={`p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border transition-all flex flex-col justify-between gap-4 cursor-pointer group shadow-xl ${
                       isActive
-                        ? 'border-brand-primary'
-                        : 'border-white/10 hover:border-white/30'
+                        ? 'border-brand-primary ring-1 ring-brand-primary/35'
+                        : 'border-white/10 hover:border-brand-primary/35'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -870,7 +877,7 @@ export default function ThemeCustomizerView({
         </div>
 
         {/* Mock Interface Canvas */}
-        <div className="py-5 px-4 sm:px-6 border-y border-brand-primary/30 bg-brand-depth/60 space-y-5">
+        <div className="p-5 sm:p-6 rounded-3xl border border-brand-primary/30 bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 shadow-2xl space-y-5">
           
           {/* Mock Top Navigation */}
           <div className="flex items-center justify-between border-b border-white/10 pb-3">

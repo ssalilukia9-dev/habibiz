@@ -420,9 +420,9 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
   const currentStage = guide.animationDetails.stages[activeStageIdx] || guide.animationDetails.stages[0];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* 1. TOP VIDEO SEARCH & QUICK SEARCH CHIPS */}
-      <div className="pb-6 border-b border-white/10 space-y-4">
+      <div className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest">
@@ -603,10 +603,10 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
       )}
 
       {/* 3. MAIN VIDEO PLAYER + INTERACTIVE CHAPTERS & KINETIC ANIMATOR */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* COLUMN 1: EMBEDDED INLINE VIDEO PLAYER & CHAPTERS (7 cols) */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-6">
           <div className="space-y-6">
             
             {/* Active Video Header */}
@@ -718,8 +718,8 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
         </div>
 
         {/* COLUMN 2: KINETIC ANIMATION CANVAS (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="lg:pl-6 lg:border-l lg:border-white/10 space-y-6 relative">
+        <div className="lg:col-span-5 p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-6">
+          <div className="space-y-6 relative">
 
             {/* Animation Title & Control Bar */}
             <div className="relative z-10 flex items-center justify-between gap-4 border-b border-white/10 pb-4">

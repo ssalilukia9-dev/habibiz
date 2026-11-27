@@ -33,6 +33,7 @@ import { handleFirestoreError, OperationType } from '../lib/utils.ts';
 import { VoiceService, VoicePlaybackState } from '../services/voiceService.ts';
 import { ALL_NAMES_OF_ALLAH, NameOfAllah } from '../data/namesOfAllahData.ts';
 import { DuaAudioService, DUA_RECITERS, DUA_AMBIENT_SOUNDS } from '../services/duaAudioService.ts';
+import duaTasbihBg from '../assets/images/resource_dua_tasbih_1795771956284.jpg';
 
 const NAMES_OF_ALLAH = ALL_NAMES_OF_ALLAH;
 
@@ -275,7 +276,14 @@ export default function AdhkarView({
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300 pb-20">
       
       {/* Top Banner & Spiritual Tracker */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand-depth via-brand-primary/10 to-brand-depth border border-brand-primary/20 p-5 sm:p-7 shadow-xl">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-sidebar/95 via-[#081b28]/90 to-brand-depth/95 border border-brand-primary/25 p-5 sm:p-7 shadow-2xl">
+        <img
+          src={duaTasbihBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/95 via-brand-depth/70 to-transparent pointer-events-none" />
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative z-10">
           
           <div className="space-y-1.5">
@@ -482,22 +490,20 @@ export default function AdhkarView({
                         <motion.div
                           key={`${cat.id}-${dhikr.id}`}
                           layout
-                          className={`relative p-5 sm:p-6 rounded-3xl border text-left transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-lg ${
+                          className={`relative p-5 sm:p-6 rounded-3xl border text-left transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-xl ${
                             isComplete 
-                              ? 'bg-emerald-500/[0.04] border-emerald-500/30 shadow-emerald-500/5' 
+                              ? 'bg-gradient-to-br from-emerald-950/60 via-[#081b28]/85 to-brand-depth/95 border-emerald-500/35' 
                               : isThisPlaying 
-                                ? 'bg-brand-primary/10 border-brand-primary/40 ring-1 ring-brand-primary/30' 
-                                : 'bg-white/5 hover:bg-white/[0.08] border-white/10 hover:border-brand-primary/20'
+                                ? 'bg-gradient-to-br from-amber-950/50 via-[#081b28]/85 to-brand-depth/95 border-brand-primary/45 ring-1 ring-brand-primary/30' 
+                                : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-brand-primary/35'
                           }`}
                         >
                           {/* Arabic Text & Recitation */}
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-3">
-                              <div className="flex items-center gap-2">
-                                <span className="px-2.5 py-0.5 rounded-full bg-brand-primary/10 border border-brand-primary/20 text-brand-accent text-[10px] font-bold uppercase tracking-wider">
-                                  {dhikr.benefit.split('(')[0].trim()}
-                                </span>
-                              </div>
+                              <span className="text-brand-accent text-[10px] font-bold uppercase tracking-wider">
+                                {dhikr.benefit.split('(')[0].trim()}
+                              </span>
 
                               <button
                                 onClick={() => toggleComplete(dhikr.id)}
@@ -612,10 +618,10 @@ export default function AdhkarView({
               return (
                 <motion.div 
                   key={name.id}
-                  className={`p-6 rounded-3xl border text-center transition-all flex flex-col justify-between space-y-4 shadow-lg ${
+                  className={`p-6 rounded-3xl border text-center transition-all flex flex-col justify-between space-y-4 shadow-xl ${
                     isPlayingName 
-                      ? 'bg-brand-primary/15 border-brand-primary/50 shadow-brand-primary/20' 
-                      : 'bg-white/5 hover:bg-white/10 border-white/10'
+                      ? 'bg-gradient-to-br from-amber-950/55 via-[#081b28]/85 to-brand-depth/95 border-brand-primary/50 shadow-brand-primary/20' 
+                      : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 hover:border-brand-primary/35 border-white/10'
                   }`}
                 >
                   <span className="w-7 h-7 rounded-full bg-white/5 text-[11px] font-mono text-slate-400 flex items-center justify-center mx-auto">

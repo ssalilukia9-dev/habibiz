@@ -13,6 +13,7 @@ export interface TrialStatus {
   isPremium: boolean;
   isTrialActive: boolean;
   isTrialExpired: boolean;
+  subscriptionExpired: boolean;
   trialStartMs: number;
   trialExpiresAtMs: number;
   premiumExpiresAtMs: number | null;
@@ -89,6 +90,28 @@ const STORAGE_PREMIUM_KEY = 'sanctuary_is_premium';
 const STORAGE_PREMIUM_TIER_KEY = 'sanctuary_premium_tier';
 const STORAGE_PREMIUM_EXPIRES_KEY = 'sanctuary_premium_expires_at';
 const STORAGE_PREMIUM_STARTED_KEY = 'sanctuary_premium_started_at';
+const STORAGE_SUBSCRIPTION_EXPIRED_KEY = 'sanctuary_subscription_expired';
+
+function parseTimestampMs(raw: unknown): number | null {
+  if (!raw) return null;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (raw instanceof Date) {
+    const t = raw.getTime();
+    return Number.isFinite(t) ? t : null;
+  }
+  if (typeof (raw as any)?.toDate === 'function') {
+    const t = (raw as any).toDate().getTime();
+    return Number.isFinite(t) ? t : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const asNum = Number(trimmed);
+    const t = Number.isFinite(asNum) && /^\d+$/.test(trimmed) ? asNum : new Date(trimmed).getTime();
+    return Number.isFinite(t) ? t : null;
+  }
+  return null;
+}
 
 // Team inserted promo & VIP activation codes
 const SYSTEM_PROMO_CODES: Record<string, { tier: string; days: number; desc: string }> = {
@@ -128,6 +151,35 @@ class TrialService {
   }
 
   /**
+   * Clears cached local premium flags whenever a subscription period expires.
+   */
+  public clearExpiredLocalPremium(uid?: string): void {
+    try {
+      localStorage.removeItem(STORAGE_PREMIUM_KEY);
+      localStorage.removeItem(STORAGE_PREMIUM_TIER_KEY);
+      localStorage.removeItem(STORAGE_PREMIUM_EXPIRES_KEY);
+      localStorage.removeItem(STORAGE_PREMIUM_STARTED_KEY);
+      localStorage.setItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, 'true');
+
+      const updateCachedProfile = (key: string) => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.isPremium) {
+          parsed.isPremium = false;
+          parsed.subscriptionTier = 'free';
+          localStorage.setItem(key, JSON.stringify(parsed));
+        }
+      };
+
+      updateCachedProfile('sanctuary_local_user');
+      if (uid) updateCachedProfile(`sanctuary_profile_${uid}`);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  /**
    * Computes the current trial and premium status including lifecycle phase
    */
   public getStatus(currentUser?: any): TrialStatus {
@@ -137,28 +189,53 @@ class TrialService {
 
     const isLocalPremium = localStorage.getItem(STORAGE_PREMIUM_KEY) === 'true';
     const localTier = localStorage.getItem(STORAGE_PREMIUM_TIER_KEY) || 'free';
-    const localExpires = localStorage.getItem(STORAGE_PREMIUM_EXPIRES_KEY);
-    const rawUserExpires = currentUser?.premiumExpiresAt;
-    const effectiveExpiresIso = localExpires || (typeof rawUserExpires === 'string' ? rawUserExpires : null);
+    const localExpiresMs = parseTimestampMs(localStorage.getItem(STORAGE_PREMIUM_EXPIRES_KEY));
+    const userExpiresMs = parseTimestampMs(currentUser?.premiumExpiresAt);
 
     let isPremium = isLocalPremium || (currentUser && currentUser.isPremium === true);
     let tier = (currentUser && currentUser.subscriptionTier) || localTier || 'free';
     const lowerTier = String(tier).toLowerCase();
     const isLifetimeTier =
+      lowerTier === 'lifetime' ||
       lowerTier.includes('lifetime') ||
       lowerTier.includes('barakah') ||
-      lowerTier.includes('special');
+      lowerTier.includes('special') ||
+      currentUser?.unlimitedVip === true;
 
-    let premiumExpiresAtMs: number | null = effectiveExpiresIso ? new Date(effectiveExpiresIso).getTime() : null;
-    if (premiumExpiresAtMs !== null && Number.isNaN(premiumExpiresAtMs)) {
-      premiumExpiresAtMs = null;
+    const inferredDays =
+      lowerTier.includes('annual') ||
+      lowerTier.includes('yearly') ||
+      lowerTier.includes('365') ||
+      lowerTier.includes('vip')
+        ? 365
+        : 30;
+    const totalMs = inferredDays * 86400000;
+
+    const storedStartedMs = parseTimestampMs(localStorage.getItem(STORAGE_PREMIUM_STARTED_KEY));
+    const userActivatedMs = parseTimestampMs(currentUser?.premiumActivatedAt);
+    const resolvedStartedMs = userActivatedMs ?? storedStartedMs;
+
+    // Prefer explicit expiry timestamp; fallback to activation timestamp + plan duration for date-bound plans
+    let premiumExpiresAtMs: number | null = userExpiresMs ?? localExpiresMs;
+    if (premiumExpiresAtMs === null && isPremium && !isLifetimeTier && resolvedStartedMs !== null) {
+      premiumExpiresAtMs = resolvedStartedMs + totalMs;
     }
 
-    // Check expiration if premium is date-bound
-    if (premiumExpiresAtMs !== null && premiumExpiresAtMs < now && !isLifetimeTier) {
+    let subscriptionExpired = false;
+    try {
+      subscriptionExpired = localStorage.getItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY) === 'true';
+    } catch {
+      subscriptionExpired = false;
+    }
+
+    // Strict expiration lock: once the given plan period has elapsed, lock immediately
+    if (isPremium && !isLifetimeTier && premiumExpiresAtMs !== null && now >= premiumExpiresAtMs) {
       isPremium = false;
       tier = 'free';
-      localStorage.removeItem(STORAGE_PREMIUM_KEY);
+      subscriptionExpired = true;
+      this.clearExpiredLocalPremium(currentUser?.uid);
+    } else if (!isPremium && premiumExpiresAtMs !== null && now >= premiumExpiresAtMs && !isLifetimeTier) {
+      subscriptionExpired = true;
     }
 
     if (isPremium) {
@@ -167,6 +244,7 @@ class TrialService {
           isPremium: true,
           isTrialActive: false,
           isTrialExpired: false,
+          subscriptionExpired: false,
           trialStartMs,
           trialExpiresAtMs,
           premiumExpiresAtMs,
@@ -182,30 +260,11 @@ class TrialService {
         };
       }
 
-      const inferredDays =
-        lowerTier.includes('annual') ||
-        lowerTier.includes('yearly') ||
-        lowerTier.includes('365') ||
-        lowerTier.includes('vip')
-          ? 365
-          : 30;
-      const totalMs = inferredDays * 86400000;
-      const storedStarted = localStorage.getItem(STORAGE_PREMIUM_STARTED_KEY);
-      const rawAct = currentUser?.premiumActivatedAt?.toDate
-        ? currentUser.premiumActivatedAt.toDate().getTime()
-        : currentUser?.premiumActivatedAt
-        ? new Date(currentUser.premiumActivatedAt).getTime()
-        : storedStarted
-        ? parseInt(storedStarted, 10)
-        : NaN;
-
       const resolvedExpiresAtMs =
         premiumExpiresAtMs ??
-        (!Number.isNaN(rawAct) ? rawAct + totalMs : now + totalMs);
-      const resolvedStartMs = !Number.isNaN(rawAct)
-        ? rawAct
-        : resolvedExpiresAtMs - totalMs;
-      const durationMs = Math.max(86400000, resolvedExpiresAtMs - resolvedStartMs);
+        (resolvedStartedMs !== null ? resolvedStartedMs + totalMs : now + totalMs);
+      const resolvedStartMs = resolvedStartedMs ?? (resolvedExpiresAtMs - totalMs);
+      const durationMs = Math.max(60000, resolvedExpiresAtMs - resolvedStartMs);
       const remainingMs = Math.max(0, resolvedExpiresAtMs - now);
       const elapsedMs = Math.max(0, durationMs - remainingMs);
       const percentUsed = Math.min(100, Math.max(0, Math.round((elapsedMs / durationMs) * 100)));
@@ -227,9 +286,10 @@ class TrialService {
           : 'active';
 
       return {
-        isPremium: true,
+        isPremium: remainingMs > 0,
         isTrialActive: false,
-        isTrialExpired: false,
+        isTrialExpired: remainingMs <= 0,
+        subscriptionExpired: remainingMs <= 0,
         trialStartMs,
         trialExpiresAtMs,
         premiumExpiresAtMs: resolvedExpiresAtMs,
@@ -246,14 +306,14 @@ class TrialService {
     }
 
     const diffMs = trialExpiresAtMs - now;
-    const isTrialActive = diffMs > 0;
-    const isTrialExpired = diffMs <= 0;
+    const isTrialActive = !subscriptionExpired && diffMs > 0;
+    const isTrialExpired = subscriptionExpired || diffMs <= 0;
 
-    const daysRemaining = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
-    const hoursRemaining = Math.max(0, Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)));
-    const minutesRemaining = Math.max(0, Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60)));
+    const daysRemaining = isTrialExpired ? 0 : Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+    const hoursRemaining = isTrialExpired ? 0 : Math.max(0, Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)));
+    const minutesRemaining = isTrialExpired ? 0 : Math.max(0, Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60)));
 
-    const elapsedMs = Math.min(TRIAL_DURATION_MS, Math.max(0, now - trialStartMs));
+    const elapsedMs = isTrialExpired ? TRIAL_DURATION_MS : Math.min(TRIAL_DURATION_MS, Math.max(0, now - trialStartMs));
     const percentUsed = isTrialExpired
       ? 100
       : Math.min(99, Math.max(0, Math.round((elapsedMs / TRIAL_DURATION_MS) * 100)));
@@ -271,9 +331,10 @@ class TrialService {
       isPremium: false,
       isTrialActive,
       isTrialExpired,
+      subscriptionExpired,
       trialStartMs,
       trialExpiresAtMs,
-      premiumExpiresAtMs: null,
+      premiumExpiresAtMs,
       totalDays: TRIAL_DURATION_DAYS,
       percentUsed,
       isHalfUsed,
@@ -284,6 +345,37 @@ class TrialService {
       minutesRemaining,
       tier: 'free_trial'
     };
+  }
+
+  /**
+   * Synchronizes expired subscription lock back to Firestore and dispatches UI refresh if needed.
+   */
+  public async syncExpiration(currentUser?: any): Promise<TrialStatus> {
+    const hadRemotePremium = Boolean(currentUser?.isPremium);
+    const status = this.getStatus(currentUser);
+
+    if (hadRemotePremium && !status.isPremium) {
+      this.clearExpiredLocalPremium(currentUser?.uid);
+      if (currentUser?.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
+        try {
+          await updateDoc(doc(db, 'users', currentUser.uid), {
+            isPremium: false,
+            subscriptionTier: 'free'
+          });
+        } catch (err) {
+          console.warn('Firestore auto-expiration sync warning:', err);
+        }
+      }
+      window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
+        detail: {
+          uid: currentUser?.uid,
+          isPremium: false,
+          subscriptionTier: 'free'
+        }
+      }));
+    }
+
+    return status;
   }
 
   /**
@@ -315,6 +407,19 @@ class TrialService {
     }
 
     if (status.lifecyclePhase === 'expired') {
+      if (status.subscriptionExpired) {
+        return {
+          phase: 'expired',
+          badge: 'Plan Expired',
+          headline: 'Your Subscription Period Has Ended',
+          message: 'Your subscription period has ended and premium plans are now locked. Renew ($3.00 or $21.00 USD) or redeem a valid pass to unlock VIP access again.',
+          shortPillText: 'Plan Expired • Renew',
+          ctaLabel: 'Renew Premium',
+          tone: 'rose',
+          percentUsed: 100,
+          remainingLabel: '0d left'
+        };
+      }
       return {
         phase: 'expired',
         badge: 'Pay Premium',
@@ -464,24 +569,43 @@ class TrialService {
    */
   public applyPremium(tier: string = 'lifetime', days: number = 3650): void {
     const now = Date.now();
+    const startedIso = new Date(now).toISOString();
     const expiresDate = new Date(now + days * 86400000).toISOString();
+    localStorage.removeItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY);
     localStorage.setItem(STORAGE_PREMIUM_KEY, 'true');
     localStorage.setItem(STORAGE_PREMIUM_TIER_KEY, tier);
     localStorage.setItem(STORAGE_PREMIUM_EXPIRES_KEY, expiresDate);
     localStorage.setItem(STORAGE_PREMIUM_STARTED_KEY, now.toString());
 
+    try {
+      const localRaw = localStorage.getItem('sanctuary_local_user');
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw);
+        parsed.isPremium = true;
+        parsed.subscriptionTier = tier;
+        parsed.premiumActivatedAt = startedIso;
+        parsed.premiumExpiresAt = expiresDate;
+        localStorage.setItem('sanctuary_local_user', JSON.stringify(parsed));
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     // Dispatch global event for immediate reactivity
     window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
       detail: {
         isPremium: true,
-        subscriptionTier: tier
+        subscriptionTier: tier,
+        premiumActivatedAt: startedIso,
+        premiumExpiresAt: expiresDate
       }
     }));
 
     window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
       detail: {
         tier,
-        days
+        days,
+        expiresAt: expiresDate
       }
     }));
   }
@@ -490,13 +614,14 @@ class TrialService {
    * Helper to reset trial for testing or demonstration
    */
   public resetTrialForTesting(): void {
+    localStorage.removeItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY);
     localStorage.removeItem(STORAGE_PREMIUM_KEY);
     localStorage.removeItem(STORAGE_PREMIUM_TIER_KEY);
     localStorage.removeItem(STORAGE_PREMIUM_EXPIRES_KEY);
     localStorage.removeItem(STORAGE_PREMIUM_STARTED_KEY);
     localStorage.setItem(STORAGE_TRIAL_START_KEY, Date.now().toString());
     window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
-      detail: { isPremium: false }
+      detail: { isPremium: false, subscriptionTier: 'free' }
     }));
   }
 
@@ -504,15 +629,12 @@ class TrialService {
    * Helper to force expire trial for testing paywall lock screen
    */
   public forceExpireTrialForTesting(): void {
-    localStorage.removeItem(STORAGE_PREMIUM_KEY);
-    localStorage.removeItem(STORAGE_PREMIUM_TIER_KEY);
-    localStorage.removeItem(STORAGE_PREMIUM_EXPIRES_KEY);
-    localStorage.removeItem(STORAGE_PREMIUM_STARTED_KEY);
+    this.clearExpiredLocalPremium();
     // Set trial start to 4 days ago
     const past = Date.now() - (4 * 24 * 60 * 60 * 1000);
     localStorage.setItem(STORAGE_TRIAL_START_KEY, past.toString());
     window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
-      detail: { isPremium: false }
+      detail: { isPremium: false, subscriptionTier: 'free' }
     }));
   }
 }

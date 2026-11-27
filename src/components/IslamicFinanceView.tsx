@@ -20,6 +20,7 @@ import {
   Lock
 } from 'lucide-react';
 import ZakatCalculator from './ZakatCalculator';
+import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
 
 type Section = 'overview' | 'zakat' | 'investment' | 'halal-standards' | 'banking';
 
@@ -68,13 +69,19 @@ export default function IslamicFinanceView({ isPremium = false, onShowPremium }:
 
   return (
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      {/* Header logic */}
-      <div className="flex items-center justify-between border-b border-white/10 pb-6">
-        <div className="flex items-center gap-4">
+      {/* Header Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950/60 via-[#081b28]/90 to-brand-depth/95 border border-emerald-500/20 p-6 sm:p-8 shadow-2xl">
+        <img
+          src={islamicGeometryBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+        />
+        <div className="relative z-10 flex items-center gap-4">
           {activeSection !== 'overview' && (
             <button 
               onClick={() => setActiveSection('overview')}
-              className="w-11 h-11 text-white rounded-xl flex items-center justify-center hover:bg-white/5 transition-all cursor-pointer"
+              className="w-11 h-11 bg-black/30 border border-white/10 text-white rounded-xl flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer"
             >
               <ArrowLeft size={22} />
             </button>
@@ -83,20 +90,20 @@ export default function IslamicFinanceView({ isPremium = false, onShowPremium }:
             <h2 className="text-3xl font-black text-white tracking-tight uppercase">
               {activeSection === 'overview' ? 'Islamic Finance' : activeSection.replace('-', ' ')}
             </h2>
-            <p className="text-slate-400 font-medium text-sm">Managing wealth with spiritual integrity</p>
+            <p className="text-slate-300 font-medium text-sm">Managing wealth with spiritual integrity</p>
           </div>
         </div>
       </div>
 
-      {/* Open Hairline-Divided Principles Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 border-b border-white/10 pb-8 lg:divide-x lg:divide-white/10">
+      {/* Principles Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: 'Halal (Permissible)', icon: ShieldCheck, color: 'text-emerald-400', desc: 'Ethical assets only' },
           { label: 'Riba-Free', icon: Ban, color: 'text-red-400', desc: 'No interest exploitation' },
           { label: 'Asset-Backed', icon: Coins, color: 'text-amber-400', desc: 'Real tangible value' },
           { label: 'Social Justice', icon: Scale, color: 'text-blue-400', desc: 'Circulation of wealth' }
         ].map((p, i) => (
-          <div key={i} className="lg:px-5 first:lg:pl-0 last:lg:pr-0 flex items-center gap-3.5 group">
+          <div key={i} className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-lg flex items-center gap-3.5 group">
             <p.icon size={24} className={`${p.color} shrink-0`} />
             <div>
               <span className="text-xs font-black uppercase tracking-widest text-white group-hover:text-brand-primary transition-colors block">{p.label}</span>
@@ -113,9 +120,9 @@ export default function IslamicFinanceView({ isPremium = false, onShowPremium }:
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -16 }}
-            className="space-y-10"
+            className="space-y-8"
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 border-b border-white/10">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {financeGuides.map((guide) => (
                 <button
                   key={guide.id}
@@ -127,11 +134,13 @@ export default function IslamicFinanceView({ isPremium = false, onShowPremium }:
                       setActiveSection(guide.id as Section);
                     }
                   }}
-                  className="group py-8 border-b border-white/10 text-left flex flex-col justify-between gap-6 cursor-pointer hover:border-brand-primary/50 transition-colors"
+                  className="group p-6 sm:p-7 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 hover:border-brand-primary/45 shadow-xl text-left flex flex-col justify-between gap-6 cursor-pointer transition-all"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <guide.icon size={28} className="text-brand-primary" />
+                      <div className="w-12 h-12 rounded-2xl bg-brand-primary/15 border border-brand-primary/25 flex items-center justify-center">
+                        <guide.icon size={24} className="text-brand-primary" />
+                      </div>
                       {guide.isVip && (
                         <span className="text-amber-400 text-[10px] font-black uppercase flex items-center gap-1">
                           {!isPremium ? <Lock size={11} /> : <Crown size={11} />} VIP ELITE
@@ -151,8 +160,8 @@ export default function IslamicFinanceView({ isPremium = false, onShowPremium }:
               ))}
             </div>
 
-            {/* Open Market Tip Strip */}
-            <div className="py-6 flex flex-col md:flex-row items-center justify-between gap-6">
+            {/* Market Tip Strip */}
+            <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
                <div className="flex items-center gap-5">
                   <Globe size={34} className="text-brand-primary shrink-0" />
                   <div className="space-y-1 text-center md:text-left">
@@ -176,7 +185,7 @@ export default function IslamicFinanceView({ isPremium = false, onShowPremium }:
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            className="py-12 border-y border-amber-500/20 text-center max-w-2xl mx-auto space-y-6"
+            className="p-8 sm:p-12 rounded-3xl bg-gradient-to-br from-amber-950/50 via-[#081b28]/90 to-brand-depth/95 border border-amber-500/30 text-center max-w-2xl mx-auto space-y-6 shadow-2xl"
           >
             <Lock size={34} className="text-amber-400 mx-auto" />
             <div className="space-y-2">
@@ -212,11 +221,11 @@ export default function IslamicFinanceView({ isPremium = false, onShowPremium }:
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
           >
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               <div className="lg:col-span-2">
                 <ZakatCalculator />
               </div>
-              <div className="space-y-8 lg:border-l lg:border-white/10 lg:pl-8">
+              <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl space-y-6 h-fit">
                 <div className="space-y-3 border-b border-white/10 pb-6">
                   <Leaf size={24} className="text-emerald-400" />
                   <h4 className="text-lg font-black text-white uppercase tracking-tight">Wealth Purification</h4>
@@ -248,10 +257,10 @@ export default function IslamicFinanceView({ isPremium = false, onShowPremium }:
              key="coming-soon"
              initial={{ opacity: 0 }}
              animate={{ opacity: 1 }}
-             className="py-8 space-y-10"
+             className="py-4 space-y-8"
           >
-             <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10">
-                <div className="space-y-5">
+             <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl space-y-5">
                    <div className="flex items-center gap-3">
                       <span className="text-brand-primary italic font-black text-xl">؟</span>
                       <h3 className="text-xl font-black text-white uppercase tracking-tight">Core Financial Ethics</h3>
@@ -274,7 +283,7 @@ export default function IslamicFinanceView({ isPremium = false, onShowPremium }:
                    </div>
                 </div>
 
-                <div className="flex flex-col items-center justify-center text-center space-y-5 md:border-l md:border-white/10 md:pl-10">
+                <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl flex flex-col items-center justify-center text-center space-y-5">
                    <Zap size={32} className="text-brand-primary" />
                    <div className="space-y-2">
                       <h3 className="text-2xl font-black text-white uppercase tracking-tight">Financial Expansion</h3>

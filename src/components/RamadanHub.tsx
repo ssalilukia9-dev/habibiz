@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { PrayerTimeData } from '../services/prayerService.ts';
 import { calculateFastingProgress, calculateTahajjudTimings } from '../services/islamicScheduleService.ts';
+import splashLanternBg from '../assets/images/splash_lantern_bg_1786900537610.jpg';
 
 interface RamadanHubProps {
   currentTime: Date;
@@ -646,11 +647,19 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
         </div>
       </div>
 
-      {/* ROW 2: Open Fasting Countdown & Night Metrics */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-8 border-b border-white/10">
-        {/* Main Fasting Clock */}
-        <div className="lg:col-span-8 flex flex-col justify-between space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* ROW 2: Atmospheric Fasting Clock & Night Metrics */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Main Fasting Clock Container */}
+        <div className="lg:col-span-8 relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-950/60 via-[#081b28]/85 to-brand-depth/95 border border-amber-400/25 shadow-2xl flex flex-col justify-between space-y-6">
+          <img
+            src={splashLanternBg}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/90 via-brand-depth/70 to-transparent pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-amber-400">
                 Realtime Fasting Clock · {fastingProgress.isFasting ? 'Sawm Active' : 'Eating Permitted'}
@@ -666,7 +675,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
             )}
           </div>
 
-          <div className="space-y-3">
+          <div className="relative z-10 space-y-3">
             <p className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
               <Clock size={14} className="text-amber-400" />
               {fastingProgress.isFasting ? 'Time Remaining Until Iftar (Maghrib)' : 'Time Remaining Until Fajr (Imsak)'}
@@ -695,7 +704,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
           </div>
 
           {/* Visual Fasting Progress Bar */}
-          <div className="space-y-2.5">
+          <div className="relative z-10 space-y-2.5">
             <div className="flex flex-wrap justify-between items-center gap-2 text-xs font-mono tabular-nums">
               <span className="text-amber-300 font-bold flex items-center gap-1.5">
                 <Sun size={13} className="text-amber-400" />
@@ -727,8 +736,8 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
           </div>
         </div>
 
-        {/* Right Side Open Summary Column */}
-        <div className="lg:col-span-4 lg:border-l lg:border-white/10 lg:pl-8 flex flex-col justify-between divide-y divide-white/10">
+        {/* Right Side Night Summary Container */}
+        <div className="lg:col-span-4 p-6 rounded-3xl bg-gradient-to-br from-purple-950/50 via-[#081b28]/85 to-brand-depth/95 border border-purple-400/20 shadow-2xl flex flex-col justify-between divide-y divide-white/10">
           {isTonightOddNight && (
             <div className="pb-4 flex items-start gap-3">
               <Sparkles className="text-amber-300 shrink-0 mt-0.5" size={18} />
@@ -762,7 +771,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
             </div>
             <button
               onClick={() => setActiveTab('quran_khatam')}
-              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-xs cursor-pointer transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/25 text-emerald-300 font-bold text-xs cursor-pointer transition-colors"
             >
               View Tracker
             </button>
@@ -806,8 +815,8 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
 
       {/* TAB 1: DAILY DEEDS & REFLECTION */}
       {activeTab === 'tracker' && (
-        <div className="space-y-8">
-          <div className="pb-6 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="space-y-6">
+          <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-amber-400/20 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2 max-w-3xl">
               <p className="text-xs font-semibold text-amber-400">
                 Day {ramadanDay} Reflection · {currentReflection.title}
@@ -822,7 +831,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
             </div>
             <button
               onClick={() => handleSpeak(currentReflection.ayah, 'ar')}
-              className="px-4 py-2.5 border border-amber-500/30 hover:bg-amber-500/15 rounded-xl text-amber-300 flex items-center gap-2 font-bold text-xs shrink-0 self-start md:self-auto cursor-pointer transition-colors"
+              className="px-4 py-2.5 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 rounded-xl text-amber-300 flex items-center gap-2 font-bold text-xs shrink-0 self-start md:self-auto cursor-pointer transition-colors"
             >
               <Volume2 size={16} /> Listen Recitation
             </button>
@@ -833,7 +842,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
               <Star size={16} className="text-amber-400" />
               Day {ramadanDay} Sunnah Deeds & Worship Log
             </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 border-y border-white/10">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[
                 { key: 'suhoor' as const, label: 'Blessed Suhoor Meal', desc: 'Ate pre-dawn meal with barakah' },
                 { key: 'fasting' as const, label: 'Observed Daily Fast (Sawm)', desc: 'Guarded tongue, eyes & heart' },
@@ -849,8 +858,10 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
                   <div
                     key={item.key}
                     onClick={() => toggleLog(item.key)}
-                    className={`py-4 md:px-4 border-b border-white/10 transition-colors cursor-pointer flex items-start gap-3 select-none hover:bg-white/[0.02] ${
-                      isChecked ? 'text-white' : 'text-slate-400'
+                    className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 select-none ${
+                      isChecked
+                        ? 'bg-gradient-to-br from-amber-950/50 via-[#081b28]/80 to-brand-depth/95 border-amber-400/35 text-white shadow-lg'
+                        : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-white/25 text-slate-400'
                     }`}
                   >
                     <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 border ${
@@ -875,7 +886,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
       {/* TAB 2: 30-DAY QURAN KHATAM PLANNER */}
       {activeTab === 'quran_khatam' && (
         <div className="space-y-6">
-          <div className="pb-5 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-emerald-500/20 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-lg font-black text-white flex items-center gap-2">
                 <BookOpen size={18} className="text-emerald-400" />
@@ -914,7 +925,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 gap-x-6 border-b border-white/10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {RAMADAN_30_JUZ.map((item) => {
               const isCompleted = !!completedJuzMap[item.juz];
               const isTodayTarget = item.juz === ramadanDay;
@@ -922,7 +933,13 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
                 <div
                   key={item.juz}
                   onClick={() => toggleJuzComplete(item.juz)}
-                  className="py-3.5 border-b border-white/10 transition-colors cursor-pointer select-none flex flex-col justify-between gap-2 hover:bg-white/[0.02]"
+                  className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex flex-col justify-between gap-2 ${
+                    isCompleted
+                      ? 'bg-gradient-to-br from-emerald-950/60 via-[#081b28]/80 to-brand-depth/95 border-emerald-400/35 shadow-lg'
+                      : isTodayTarget
+                      ? 'bg-gradient-to-br from-amber-950/50 via-[#081b28]/80 to-brand-depth/95 border-amber-400/35 shadow-lg'
+                      : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-white/25'
+                  }`}
                 >
                   <div>
                     <div className="flex items-center justify-between">
@@ -938,7 +955,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
                     <p className="text-sm font-bold text-white mt-1 truncate">{item.name}</p>
                     <p className="text-xs text-slate-400 truncate mt-0.5">{item.surahs}</p>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
+                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400 pt-2 border-t border-white/10">
                     <span>{item.pages} pages</span>
                     <span className={isCompleted ? 'text-emerald-300 font-bold' : isTodayTarget ? 'text-amber-300' : ''}>
                       {isCompleted ? 'Completed' : 'Mark Read'}
@@ -1273,38 +1290,42 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
             ))}
           </div>
 
-          <div className="divide-y divide-white/10 border-b border-white/10">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {filteredDuas.map((dua) => (
-              <div key={dua.id} className="py-6 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-amber-400">
-                      {dua.categoryLabel} · <span className="text-slate-400 font-mono">{dua.source}</span>
-                    </p>
-                    <h4 className="text-base font-black text-white mt-0.5">{dua.title}</h4>
+              <div key={dua.id} className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-3 flex flex-col justify-between">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-amber-400">
+                        {dua.categoryLabel} · <span className="text-slate-400 font-mono">{dua.source}</span>
+                      </p>
+                      <h4 className="text-base font-black text-white mt-0.5">{dua.title}</h4>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleSpeak(dua.arabic, 'ar')}
+                        className="p-2 rounded-lg border border-white/10 hover:bg-white/10 text-amber-300 cursor-pointer"
+                        title="Listen Audio"
+                      >
+                        <Volume2 size={15} />
+                      </button>
+                      <button
+                        onClick={() => handleCopyDua(dua)}
+                        className="p-2 rounded-lg border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
+                        title="Copy Dua"
+                      >
+                        {copiedDuaId === dua.id ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleSpeak(dua.arabic, 'ar')}
-                      className="p-2 rounded-lg border border-white/10 hover:bg-white/10 text-amber-300 cursor-pointer"
-                      title="Listen Audio"
-                    >
-                      <Volume2 size={15} />
-                    </button>
-                    <button
-                      onClick={() => handleCopyDua(dua)}
-                      className="p-2 rounded-lg border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
-                      title="Copy Dua"
-                    >
-                      {copiedDuaId === dua.id ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
-                    </button>
-                  </div>
+                  <p className="arabic-text text-xl md:text-2xl text-amber-200 text-right leading-relaxed pt-1">
+                    {dua.arabic}
+                  </p>
                 </div>
-                <p className="arabic-text text-xl md:text-2xl text-amber-200 text-right leading-relaxed pt-1">
-                  {dua.arabic}
-                </p>
-                <p className="text-xs text-slate-300 italic font-mono">{dua.transliteration}</p>
-                <p className="text-sm text-slate-200">"{dua.english}"</p>
+                <div className="space-y-1.5 pt-2 border-t border-white/10">
+                  <p className="text-xs text-slate-300 italic font-mono">{dua.transliteration}</p>
+                  <p className="text-sm text-slate-200">"{dua.english}"</p>
+                </div>
               </div>
             ))}
           </div>
@@ -1465,7 +1486,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
             </p>
           </div>
 
-          <div className="divide-y divide-white/10 border-b border-white/10">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {[
               {
                 name: "Ajwa & Medjool Dates",
@@ -1510,8 +1531,8 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
                 tag: "Vitality Fortress"
               }
             ].map((food, fIdx) => (
-              <div key={fIdx} className="py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1.5 max-w-3xl">
+              <div key={fIdx} className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl flex flex-col justify-between gap-4">
+                <div className="space-y-1.5">
                   <p className="text-xs font-semibold text-amber-400">
                     {food.timing} · <span className="text-emerald-300">{food.tag}</span>
                   </p>
@@ -1524,7 +1545,7 @@ export default function RamadanHub({ currentTime, prayerData, addHasanat, onExit
                     if (addHasanat) addHasanat(5);
                     playLocalChime('deed');
                   }}
-                  className="px-4 py-2 rounded-xl border border-white/10 hover:border-emerald-400/40 text-slate-200 hover:text-emerald-300 font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 self-start md:self-auto"
+                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:border-emerald-400/40 text-slate-200 hover:text-emerald-300 font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 self-start"
                 >
                   <CheckCircle2 size={14} />
                   <span>Log Meal (+5 Hasanat)</span>

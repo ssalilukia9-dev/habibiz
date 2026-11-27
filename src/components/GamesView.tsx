@@ -217,7 +217,7 @@ export default function GamesView({ addHasanat }: { addHasanat: (amount: number)
                  else setLives(lives - 1);
                }
              }}
-             className="p-6 sm:p-8 rounded-2xl border border-white/15 hover:border-brand-primary hover:bg-white/[0.03] text-2xl font-black transition-all"
+             className="p-6 sm:p-8 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/15 hover:border-brand-primary/50 text-2xl font-black transition-all shadow-lg cursor-pointer"
            >
               <span className="arabic-text text-3xl mb-2 block">{n.name}</span>
            </button>
@@ -273,14 +273,14 @@ export default function GamesView({ addHasanat }: { addHasanat: (amount: number)
              </div>
            ))}
         </div>
-        <div className="grid grid-cols-2 gap-6 border-t border-white/10 pt-6 divide-x divide-white/10">
-           <div className="pr-4">
+        <div className="grid grid-cols-2 gap-4 pt-2">
+           <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 to-brand-depth/90 border border-white/10">
               <h4 className="text-[10px] font-black uppercase text-center mb-4 text-brand-primary">Islam</h4>
-              <div className="space-y-2">{islam.map(i => <div key={i} className="text-xs text-center font-bold text-white/70">{i}</div>)}</div>
+              <div className="space-y-2">{islam.map(i => <div key={i} className="text-xs text-center font-bold text-white/80">{i}</div>)}</div>
            </div>
-           <div className="pl-4">
+           <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 to-brand-depth/90 border border-white/10">
               <h4 className="text-[10px] font-black uppercase text-center mb-4 text-blue-400">Iman</h4>
-              <div className="space-y-2">{iman.map(i => <div key={i} className="text-xs text-center font-bold text-white/70">{i}</div>)}</div>
+              <div className="space-y-2">{iman.map(i => <div key={i} className="text-xs text-center font-bold text-white/80">{i}</div>)}</div>
            </div>
         </div>
       </div>
@@ -289,8 +289,8 @@ export default function GamesView({ addHasanat }: { addHasanat: (amount: number)
 
   if (gameState === 'playing') {
     return (
-      <div className="py-6 border-y border-white/10 min-h-[460px]">
-         <div className="flex justify-between items-center pb-6 mb-10 border-b border-white/10">
+      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl min-h-[460px]">
+         <div className="flex justify-between items-center pb-5 mb-8 border-b border-white/10">
             <h3 className="text-2xl font-black text-white">{GAMES.find(g => g.id === selectedGame)?.title}</h3>
             <button onClick={() => setGameState('lobby')} className="p-2 text-slate-400 hover:text-white cursor-pointer"><XCircle size={26} /></button>
          </div>
@@ -306,7 +306,7 @@ export default function GamesView({ addHasanat }: { addHasanat: (amount: number)
 
   if (gameState === 'result') {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-center space-y-8 border-y border-white/10">
+      <div className="flex flex-col items-center justify-center p-10 sm:p-16 text-center space-y-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl">
         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className={`w-28 h-28 rounded-full flex items-center justify-center border-2 ${score > 0 ? 'border-brand-primary text-brand-primary' : 'border-rose-500 text-rose-500'}`}>
            {score > 0 ? <Trophy size={54} /> : <XCircle size={54} />}
         </motion.div>
@@ -320,12 +320,14 @@ export default function GamesView({ addHasanat }: { addHasanat: (amount: number)
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-10 border-t border-white/10">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       {GAMES.map((game) => (
-        <div key={game.id} className="group py-8 border-b border-white/10 flex flex-col justify-between gap-6">
+        <div key={game.id} className={`group p-6 sm:p-7 rounded-3xl bg-gradient-to-br ${game.color} via-[#081b28]/85 to-brand-depth/95 border border-white/10 hover:border-brand-primary/40 shadow-xl flex flex-col justify-between gap-6 transition-all`}>
           <div className="space-y-5">
             <div className="flex justify-between items-start">
-               <game.icon className="w-8 h-8 text-brand-primary group-hover:scale-110 transition-transform" />
+               <div className="w-14 h-14 rounded-2xl bg-black/30 border border-white/10 flex items-center justify-center">
+                 <game.icon className="w-7 h-7 text-brand-primary group-hover:scale-110 transition-transform" />
+               </div>
                <div className="text-right tabular-nums space-y-1">
                   <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">{game.difficulty}</div>
                   <div className="flex items-center justify-end gap-1 text-brand-primary text-[11px] font-black"><Sparkles size={11} /> {game.reward} pts</div>
@@ -333,7 +335,7 @@ export default function GamesView({ addHasanat }: { addHasanat: (amount: number)
             </div>
             <div className="space-y-1.5">
                <h3 className="text-2xl font-black text-white group-hover:text-brand-primary transition-colors">{game.title}</h3>
-               <p className="text-sm text-slate-400 font-medium">{game.desc}</p>
+               <p className="text-sm text-slate-300 font-medium">{game.desc}</p>
             </div>
           </div>
           <button

@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { shareService } from '../services/shareService';
 import PillarsMediaGallery from './PillarsMediaGallery';
+import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
 
 export interface PillarData {
   id: string;
@@ -677,8 +678,16 @@ export default function FivePillarsView({
     <div className="max-w-6xl mx-auto space-y-10 pb-24 animate-in fade-in slide-in-from-bottom-4 duration-700">
       
       {/* 1. HERO HEADER */}
-      <div className="pb-8 border-b border-white/10 space-y-6">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+      <div className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-amber-400/20 shadow-2xl space-y-6">
+        <img
+          src={islamicGeometryBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/95 via-brand-depth/75 to-transparent pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div className="space-y-3 max-w-3xl">
             {onBack && (
               <button 
@@ -722,7 +731,7 @@ export default function FivePillarsView({
                   url: window.location.href
                 });
               }}
-              className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+              className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 shadow-lg"
             >
               <Share2 size={16} />
               <span>Share Master Guide</span>
@@ -731,7 +740,7 @@ export default function FivePillarsView({
         </div>
 
         {/* Famous Jibril Hadith Banner */}
-        <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-300">
+        <div className="relative z-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-300">
           <div className="flex items-center gap-2">
             <BookOpen size={16} className="text-amber-400 shrink-0" />
             <span className="italic">
@@ -745,7 +754,7 @@ export default function FivePillarsView({
       </div>
 
       {/* 2. THE 5 PILLARS SELECTOR STRIP */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-white/10 border-b border-white/10">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         {FIVE_PILLARS_DATA.map((pillar) => {
           const PIcon = pillar.icon;
           const isSelected = pillar.id === selectedPillarId;
@@ -756,10 +765,10 @@ export default function FivePillarsView({
                 setSelectedPillarId(pillar.id);
                 if (addHasanat) addHasanat(5);
               }}
-              className={`py-5 px-4 transition-all duration-300 flex flex-col items-center text-center space-y-2.5 cursor-pointer group relative ${
+              className={`p-5 rounded-2xl border transition-all duration-300 flex flex-col items-center text-center space-y-2.5 cursor-pointer group relative ${
                 isSelected 
-                  ? 'bg-amber-400/[0.04]' 
-                  : 'hover:bg-white/[0.02]'
+                  ? `bg-gradient-to-br ${pillar.accentBg} ${pillar.borderColor} shadow-xl` 
+                  : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-white/25'
               }`}
             >
               <div className="text-[10px] font-mono font-bold text-slate-500 tabular-nums">
@@ -834,7 +843,7 @@ export default function FivePillarsView({
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            className="space-y-8"
+            className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-8"
           >
             {/* Header Title */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
@@ -849,14 +858,14 @@ export default function FivePillarsView({
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setActiveSubTab('media')}
-                  className="px-5 py-2.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/25 text-amber-300 text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
                 >
                   <Video size={16} />
                   <span>Watch Video Guide</span>
                 </button>
                 <button
                   onClick={() => handleSpeak(`${activePillar.name}. ${activePillar.shortSummary}`)}
-                  className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
                 >
                   {isPlayingAudio ? <VolumeX size={16} className="text-amber-400" /> : <Volume2 size={16} className="text-amber-400" />}
                   <span>{isPlayingAudio ? 'Stop Audio' : 'Listen Guide'}</span>
@@ -905,7 +914,7 @@ export default function FivePillarsView({
             </div>
 
             {/* Core Action Callout */}
-            <div className="py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="py-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-widest text-amber-300 block mb-1">Fundamental Practical Directive</span>
                 <p className="text-sm font-bold text-white">{activePillar.whatToDo.coreAction}</p>
@@ -940,11 +949,11 @@ export default function FivePillarsView({
               </span>
             </div>
 
-            <div className="divide-y divide-white/10">
+            <div className="space-y-4">
               {activePillar.howToDoIt.steps.map((step) => (
                 <div
                   key={step.stepNumber}
-                  className="py-6 transition-all space-y-3 relative"
+                  className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl transition-all space-y-3 relative"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
@@ -1008,10 +1017,10 @@ export default function FivePillarsView({
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            className="space-y-8"
+            className="space-y-6"
           >
             {/* Quran Citation */}
-            <div className="pb-6 border-b border-emerald-500/25 space-y-4">
+            <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-emerald-950/60 via-[#081b28]/80 to-brand-depth/95 border border-emerald-500/25 shadow-2xl space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300 flex items-center gap-2">
                   <BookOpen size={14} /> Divine Quranic Ordinance
@@ -1029,10 +1038,10 @@ export default function FivePillarsView({
             </div>
 
             {/* Dual Matrix: Spiritual & Worldly Benefits */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-6 border-b border-white/10">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Spiritual Virtues */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-4">
+                <div className="flex items-center gap-3 pb-3 border-b border-white/10">
                   <Sparkles size={20} className="text-amber-300" />
                   <div>
                     <h4 className="text-base font-black text-white">Spiritual & Afterlife Virtues</h4>
@@ -1051,8 +1060,8 @@ export default function FivePillarsView({
               </div>
 
               {/* Worldly Benefits */}
-              <div className="space-y-4 md:border-l md:border-white/10 md:pl-8">
-                <div className="flex items-center gap-3">
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-4">
+                <div className="flex items-center gap-3 pb-3 border-b border-white/10">
                   <ShieldCheck size={20} className="text-emerald-400" />
                   <div>
                     <h4 className="text-base font-black text-white">Worldly & Social Benefits</h4>
@@ -1072,7 +1081,7 @@ export default function FivePillarsView({
             </div>
 
             {/* Authentic Hadith Banner */}
-            <div className="pb-6 border-b border-white/10 space-y-3">
+            <div className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-amber-400/20 shadow-xl space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase tracking-[0.25em] text-amber-300">
                   Authentic Prophetic Promise
@@ -1096,10 +1105,10 @@ export default function FivePillarsView({
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            className="space-y-8"
+            className="space-y-6"
           >
             {/* Severe Warning Section */}
-            <div className="pb-6 border-b border-red-500/25 space-y-6">
+            <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-red-950/60 via-[#081b28]/85 to-brand-depth/95 border border-red-500/25 shadow-2xl space-y-6">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
                   <ShieldAlert size={26} className="text-red-400" />
@@ -1143,9 +1152,9 @@ export default function FivePillarsView({
             </div>
 
             {/* Detailed Warnings Matrix */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 text-red-400">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-4">
+                <div className="flex items-center gap-2 text-red-400 pb-3 border-b border-white/10">
                   <Flame size={20} />
                   <h4 className="text-sm font-black uppercase tracking-wider">Specific Transgressions & Losses</h4>
                 </div>
@@ -1159,8 +1168,8 @@ export default function FivePillarsView({
                 </ul>
               </div>
 
-              <div className="space-y-4 md:border-l md:border-white/10 md:pl-8">
-                <div className="flex items-center gap-2 text-amber-400">
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-4">
+                <div className="flex items-center gap-2 text-amber-400 pb-3 border-b border-white/10">
                   <BookOpen size={20} />
                   <h4 className="text-sm font-black uppercase tracking-wider">Scholarly Consensus & Juristic Ruling</h4>
                 </div>
@@ -1188,11 +1197,11 @@ export default function FivePillarsView({
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            className="space-y-8"
+            className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-8"
           >
             {/* 1. SHAHADAH INTERACTIVE DECLARATION */}
             {activePillar.id === 'shahada' && (
-              <div className="py-6 space-y-8 text-center">
+              <div className="py-4 space-y-8 text-center">
                 <div className="max-w-2xl mx-auto space-y-3">
                   <div className="w-14 h-14 rounded-full bg-amber-400 text-brand-depth flex items-center justify-center mx-auto">
                     <Landmark size={28} />

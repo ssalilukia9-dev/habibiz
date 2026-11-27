@@ -2166,8 +2166,8 @@ export default function FeedView({
       </motion.button>
 
       {/* Left Sidebar - Topics & Circles */}
-      <div className="hidden lg:block lg:col-span-3 space-y-6 sticky top-24 h-fit">
-        <div className="pb-6 border-b border-white/10 space-y-5">
+      <div className="hidden lg:block lg:col-span-3 space-y-5 sticky top-24 h-fit">
+        <div className="p-5 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl space-y-5">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2.5">
               <Compass className="text-noor-gold" size={18} />
@@ -2267,7 +2267,7 @@ export default function FeedView({
           </div>
         </div>
 
-        <div className="space-y-2 pb-4 border-b border-white/10">
+        <div className="p-5 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-2">
            <div className="flex items-center gap-2.5">
               <ShieldCheck className="text-noor-emerald" size={16} />
               <h3 className="text-xs font-black text-white uppercase tracking-wider">Sanctuary Ethics</h3>
@@ -2282,11 +2282,11 @@ export default function FeedView({
       <div className="lg:col-span-6 space-y-5">
         
         {/* Top Control Bar: View Mode Switcher + Create Post Trigger */}
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div className="px-5 py-3.5 rounded-2xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-lg flex items-center justify-between gap-3">
           <div className="flex items-center gap-4">
             <button
               onClick={() => setFeedViewMode('stream')}
-              className={`pb-2 text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border-b-2 -mb-[13px] ${
+              className={`py-1.5 text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border-b-2 ${
                 feedViewMode === 'stream'
                   ? 'border-noor-emerald text-noor-emerald'
                   : 'border-transparent text-slate-400 hover:text-white'
@@ -2297,7 +2297,7 @@ export default function FeedView({
             </button>
             <button
               onClick={() => setFeedViewMode('reels')}
-              className={`pb-2 text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border-b-2 -mb-[13px] ${
+              className={`py-1.5 text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border-b-2 ${
                 feedViewMode === 'reels'
                   ? 'border-purple-400 text-purple-300'
                   : 'border-transparent text-slate-400 hover:text-white'
@@ -2322,7 +2322,7 @@ export default function FeedView({
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="border-b border-emerald-500/25 pb-5 space-y-5 overflow-hidden relative"
+            className="p-5 rounded-3xl bg-gradient-to-br from-emerald-950/50 via-[#081b28]/90 to-brand-depth/95 border border-emerald-500/25 shadow-xl space-y-5 overflow-hidden relative"
           >
             {/* Header / Studio Toggle */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
@@ -2697,9 +2697,9 @@ export default function FeedView({
           onLikeStory={handleLikeStory}
         />
 
-        {/* Quick Compose Row */}
+        {/* Quick Compose Card */}
         <div
-          className="border-b border-white/10 pb-5 cursor-pointer group"
+          className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 hover:border-noor-emerald/35 shadow-xl cursor-pointer group transition-colors"
           onClick={() => setIsCreateModalOpen(true)}
         >
           <div className="flex items-center gap-3.5">
@@ -2801,7 +2801,7 @@ export default function FeedView({
         </div>
 
         {/* 🌟 Trending Islamic Hashtags Section */}
-        <div className="border-b border-white/10 pb-4 space-y-3">
+        <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-lg space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
               <Flame size={14} className="text-amber-400 fill-amber-400" />
@@ -3125,7 +3125,7 @@ export default function FeedView({
 
         {/* 🌟 2. STANDARD FEED STREAM WITH ANIMATED TRANSITIONS & SWIPE PHYSICS */}
         {feedViewMode === 'stream' && (
-          <div className="divide-y divide-white/10">
+          <div className="space-y-5">
             <AnimatePresence mode="popLayout">
               {filteredPosts.length === 0 && !loading ? (
                 <motion.div
@@ -3249,8 +3249,8 @@ export default function FeedView({
                           setTimeout(() => setDragActionNotice(null), 1500);
                         }
                       }}
-                      className={`post-card-container relative group transition-all duration-300 ${
-                        post.isFlagged ? 'bg-red-500/[0.03]' : ''
+                      className={`post-card-container relative group transition-all duration-300 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border p-5 sm:p-6 shadow-xl ${
+                        post.isFlagged ? 'border-red-500/35' : 'border-white/10 hover:border-white/20'
                       }`}
                     >
                       {/* Swipe Visual Feedback Indicator */}
@@ -3277,7 +3277,7 @@ export default function FeedView({
                         )}
                       </AnimatePresence>
 
-                      <div className="py-6 space-y-4">
+                      <div className="space-y-4">
                         {/* Header: User, Privacy Badge, Timestamp & Top-Right Report Flag */}
                         <div className="flex items-center justify-between relative">
                           <div className="flex items-center gap-3.5">
@@ -3308,8 +3308,8 @@ export default function FeedView({
                                   {post.user}
                                 </button>
                                 {post.isScholar && (
-                                  <span className="px-2 py-0.5 bg-noor-gold/20 text-noor-gold rounded-full text-[8px] font-black uppercase tracking-widest">
-                                    Scholar
+                                  <span className="text-noor-gold text-[9px] font-black uppercase tracking-widest">
+                                    · Scholar
                                   </span>
                                 )}
                                 {post.isVerified && <CheckCircle2 size={14} className="text-noor-emerald" />}
@@ -3321,10 +3321,10 @@ export default function FeedView({
                                       e.stopPropagation();
                                       handleToggleFollow(post.userId || post.user, post.user, post.isScholar);
                                     }}
-                                    className={`px-2.5 py-0.5 rounded-full text-[9px] font-black transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
+                                    className={`px-2.5 py-0.5 rounded-lg text-[9px] font-black transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
                                       followedUserIds.has(post.userId || '') || followedUserIds.has(post.user)
-                                        ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/40 hover:bg-rose-500/20 hover:text-rose-300'
-                                        : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-white border border-white/15'
+                                        ? 'bg-noor-emerald/20 text-noor-emerald hover:bg-rose-500/20 hover:text-rose-300'
+                                        : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-white'
                                     }`}
                                     title={followedUserIds.has(post.userId || '') || followedUserIds.has(post.user) ? 'Click to unfollow' : 'Follow to receive new post notifications'}
                                   >
@@ -3342,13 +3342,13 @@ export default function FeedView({
                                   </button>
                                 )}
                                 
-                                {/* Privacy Badge */}
+                                {/* Privacy label */}
                                 {post.privacy === 'friends' ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25 text-[8px] font-black uppercase flex items-center gap-1">
+                                  <span className="text-amber-300/90 text-[9px] font-black uppercase flex items-center gap-1">
                                     <Users size={10} className="text-amber-400" /> Friends
                                   </span>
                                 ) : (
-                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 text-[8px] font-black uppercase flex items-center gap-1">
+                                  <span className="text-emerald-300/80 text-[9px] font-black uppercase flex items-center gap-1">
                                     <Globe size={10} className="text-emerald-400" /> Public
                                   </span>
                                 )}
@@ -4461,8 +4461,8 @@ export default function FeedView({
       </div>
 
       {/* Right Sidebar - Trending Duas & Scholars */}
-      <div className="hidden lg:block lg:col-span-3 space-y-6 sticky top-24 h-fit">
-         <div className="pb-6 border-b border-white/10 space-y-6">
+      <div className="hidden lg:block lg:col-span-3 space-y-5 sticky top-24 h-fit">
+         <div className="p-5 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl space-y-6">
             <div className="flex items-center gap-2.5">
                <TrendingUp className="text-noor-gold" size={18} />
                <h3 className="text-xs font-black text-white uppercase tracking-wider">Trending Noor</h3>
@@ -4532,7 +4532,7 @@ export default function FeedView({
          </div>
 
          {/* Ummah Scholarship */}
-         <div className="space-y-3 pb-4 border-b border-white/10">
+         <div className="p-5 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-3">
             <div className="flex items-center gap-2">
               <BookOpen size={16} className="text-noor-emerald" />
               <h4 className="text-xs font-black text-white">Join Scholar Circle</h4>

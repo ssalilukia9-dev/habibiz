@@ -18,9 +18,9 @@ export default function ZakatCalculator() {
   const zakatDue = netAssets >= nisabValue ? netAssets * 0.025 : 0;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-8 py-4">
+    <div className="max-w-3xl mx-auto p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-8">
       <div className="flex flex-col sm:flex-row items-center gap-4 pb-6 border-b border-white/10 text-center sm:text-left">
-        <div className="w-12 h-12 bg-brand-primary/15 rounded-xl flex items-center justify-center text-brand-primary shrink-0">
+        <div className="w-12 h-12 bg-brand-primary/15 border border-brand-primary/25 rounded-2xl flex items-center justify-center text-brand-primary shrink-0">
           <Calculator className="w-6 h-6" />
         </div>
         <div>
@@ -36,7 +36,7 @@ export default function ZakatCalculator() {
             type="number" 
             value={cash || ''} 
             onChange={(e) => setCash(Number(e.target.value))}
-            className="w-full bg-white/[0.04] border border-white/10 rounded-xl py-3 px-4 text-white text-lg md:text-xl font-bold outline-none focus:border-brand-primary/50 transition-all tabular-nums"
+            className="w-full bg-black/30 border border-white/10 rounded-xl py-3 px-4 text-white text-lg md:text-xl font-bold outline-none focus:border-brand-primary/50 transition-all tabular-nums"
             placeholder="0.00"
           />
         </div>
@@ -46,7 +46,7 @@ export default function ZakatCalculator() {
             type="number" 
             value={gold || ''} 
             onChange={(e) => setGold(Number(e.target.value))}
-            className="w-full bg-white/[0.04] border border-white/10 rounded-xl py-3 px-4 text-white text-lg md:text-xl font-bold outline-none focus:border-brand-primary/50 transition-all tabular-nums"
+            className="w-full bg-black/30 border border-white/10 rounded-xl py-3 px-4 text-white text-lg md:text-xl font-bold outline-none focus:border-brand-primary/50 transition-all tabular-nums"
             placeholder="0"
           />
         </div>
@@ -56,7 +56,7 @@ export default function ZakatCalculator() {
             type="number" 
             value={investments || ''} 
             onChange={(e) => setInvestments(Number(e.target.value))}
-            className="w-full bg-white/[0.04] border border-white/10 rounded-xl py-3 px-4 text-white text-lg md:text-xl font-bold outline-none focus:border-brand-primary/50 transition-all tabular-nums"
+            className="w-full bg-black/30 border border-white/10 rounded-xl py-3 px-4 text-white text-lg md:text-xl font-bold outline-none focus:border-brand-primary/50 transition-all tabular-nums"
             placeholder="0.00"
           />
         </div>
@@ -66,7 +66,7 @@ export default function ZakatCalculator() {
             type="number" 
             value={debts || ''} 
             onChange={(e) => setDebts(Number(e.target.value))}
-            className="w-full bg-white/[0.04] border border-white/10 rounded-xl py-3 px-4 text-white text-lg md:text-xl font-bold outline-none focus:border-brand-primary/50 transition-all tabular-nums"
+            className="w-full bg-black/30 border border-white/10 rounded-xl py-3 px-4 text-white text-lg md:text-xl font-bold outline-none focus:border-brand-primary/50 transition-all tabular-nums"
             placeholder="0.00"
           />
         </div>
@@ -87,7 +87,7 @@ export default function ZakatCalculator() {
               <p className="text-brand-primary text-[10px] md:text-xs font-black uppercase tracking-widest mb-1">Zakat Amount Due (2.5%)</p>
               <h2 className="text-4xl md:text-5xl font-black text-white tabular-nums">${zakatDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</h2>
            </div>
-           {zakatDue > 0 && <div className="text-brand-primary">
+           {zakatDue > 0 && <div className="w-12 h-12 rounded-2xl bg-brand-primary/15 border border-brand-primary/30 flex items-center justify-center text-brand-primary">
               <DollarSign className="w-7 h-7" />
            </div>}
         </div>

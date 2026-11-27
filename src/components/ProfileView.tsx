@@ -52,6 +52,7 @@ import { apiFetch } from '../lib/api';
 import { restDbClient } from '../lib/restDbClient.ts';
 import ProfilePictureLightboxModal from './ProfilePictureLightboxModal';
 import SubscriptionStatusCard from './SubscriptionStatusCard';
+import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
 
 interface ProfileImageProps {
   src: string | null;
@@ -682,9 +683,16 @@ export default function ProfileView({
     : 'N/A';
 
   return (
-    <div className="space-y-12 pb-20">
+    <div className="space-y-8 pb-20">
       {/* HEADER / PROFILE HERO */}
-      <div className="relative pb-8 border-b border-white/10">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-8 shadow-2xl">
+        <img
+          src={islamicGeometryBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/90 via-[#081b28]/80 to-brand-depth/95 pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-6 sm:gap-8 md:gap-12">
           <div
             className="relative cursor-pointer group/avatar"
@@ -830,7 +838,7 @@ export default function ProfileView({
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="pb-8 border-b border-white/10 space-y-6"
+            className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-brand-primary/30 shadow-2xl space-y-6"
           >
             <h3 className="text-xs font-black text-brand-primary uppercase tracking-[0.3em]">Modification Chamber</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -934,7 +942,7 @@ export default function ProfileView({
       />
 
       {/* VIP GATE PASS REDEMPTION (MH-VIP SYSTEM - 365 DAYS COUNTDOWN) */}
-      <div className="pb-8 border-b border-white/10 space-y-5">
+      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-500/10 via-[#081b28]/90 to-brand-depth/95 border border-amber-500/25 shadow-xl space-y-5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Ticket size={22} className="text-amber-400 shrink-0" />
@@ -1042,9 +1050,9 @@ export default function ProfileView({
         </form>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-10 pb-8 border-b border-white/10">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* SETTINGS SECTION 1: APPEARANCE */}
-        <section className="space-y-6">
+        <section className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-6">
           <div className="flex items-center gap-2.5">
             <Sparkles size={16} className="text-brand-primary" />
             <h3 className="text-xs font-black text-white uppercase tracking-widest">Aura & Themes</h3>
@@ -1063,10 +1071,10 @@ export default function ProfileView({
                   <button
                     key={t.id}
                     onClick={() => setTheme(t.id)}
-                    className={`py-3 px-2 border-b-2 flex items-center gap-3 transition-all cursor-pointer min-h-[48px] ${
+                    className={`p-3 rounded-xl flex items-center gap-3 transition-all cursor-pointer min-h-[48px] ${
                       theme === t.id
-                        ? 'border-brand-primary text-white'
-                        : 'border-white/10 text-slate-400 hover:border-white/30'
+                        ? 'bg-brand-primary/15 text-white ring-1 ring-brand-primary/50'
+                        : 'bg-black/25 text-slate-400 hover:bg-white/5 hover:text-white'
                     }`}
                   >
                     <div className={`w-8 h-8 rounded-full ${t.color} flex items-center justify-center text-white shrink-0`}>
@@ -1092,7 +1100,7 @@ export default function ProfileView({
                 <select
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="bg-transparent border-b border-white/20 text-[11px] font-black uppercase tracking-widest py-1.5 px-2 outline-none text-brand-primary cursor-pointer"
+                  className="bg-black/35 rounded-lg border border-white/10 text-[11px] font-black uppercase tracking-widest py-1.5 px-3 outline-none text-brand-primary cursor-pointer"
                 >
                   {LANGUAGES.map(lang => (
                     <option key={lang.code} value={lang.code} className="bg-slate-900 text-white">{lang.name}</option>
@@ -1103,7 +1111,7 @@ export default function ProfileView({
         </section>
 
         {/* SETTINGS SECTION 2: NOTIFICATIONS */}
-        <section className="space-y-6">
+        <section className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-6">
           <div className="flex items-center gap-2.5">
             <Bell size={16} className="text-brand-primary" />
             <h3 className="text-xs font-black text-white uppercase tracking-widest">Divine Signals</h3>
@@ -1223,7 +1231,7 @@ export default function ProfileView({
       </div>
 
       {/* SOCIAL CONNECTIVITY */}
-      <section className="space-y-4 pb-8 border-b border-white/10">
+      <section className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-4">
         <div className="flex items-center gap-2.5">
           <UserPlus size={16} className="text-brand-primary" />
           <h3 className="text-xs font-black text-white uppercase tracking-widest">Ummah Connections</h3>
@@ -1286,7 +1294,7 @@ export default function ProfileView({
       </section>
 
       {/* ANDROID & SYSTEM NOTIFICATIONS */}
-      <section className="space-y-4 pb-8 border-b border-white/10">
+      <section className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-4">
         <div className="flex items-center gap-2.5">
           <Smartphone size={16} className="text-amber-500" />
           <h3 className="text-xs font-black text-white uppercase tracking-widest">System Notifications</h3>
@@ -1329,7 +1337,7 @@ export default function ProfileView({
       </section>
 
       {/* DATA & OFFLINE */}
-      <section className="space-y-4 pb-8 border-b border-white/10">
+      <section className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-4">
         <div className="flex items-center gap-2.5">
           <Database size={16} className="text-brand-primary" />
           <h3 className="text-xs font-black text-white uppercase tracking-widest">Data & Persistence</h3>
@@ -1461,8 +1469,8 @@ export default function ProfileView({
       </AnimatePresence>
 
       {/* STATS & INFO ROW */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:divide-x md:divide-white/10">
-        <div className="flex items-center gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl flex items-center gap-4">
           <TrendingUp size={24} className="text-brand-primary shrink-0" />
           <div>
             <p className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em]">Total Hasanat</p>
@@ -1470,7 +1478,7 @@ export default function ProfileView({
           </div>
         </div>
 
-        <div className="md:pl-8 space-y-3">
+        <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-3">
           <div className="flex items-center gap-3">
             <Calendar size={16} className="text-brand-primary/70" />
             <div>
@@ -1487,7 +1495,7 @@ export default function ProfileView({
           </div>
         </div>
 
-        <div className="md:pl-8 flex flex-col justify-center gap-3">
+        <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl flex flex-col justify-center gap-3">
           <button
             onClick={onLogout}
             className="w-full flex items-center justify-between py-3 px-1 border-b border-white/10 hover:border-white/30 transition-all group cursor-pointer"

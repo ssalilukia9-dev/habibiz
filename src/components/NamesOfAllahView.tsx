@@ -224,8 +224,8 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
   return (
     <div className="space-y-8 animate-in fade-in duration-300 pb-28">
       
-      {/* Open Editorial Header & Memorization Progress */}
-      <div className="border-b border-white/10 pb-8">
+      {/* Header & Memorization Progress Container */}
+      <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081c28]/80 to-brand-depth/95 border border-white/10 shadow-2xl">
         <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="flex items-center gap-2 text-brand-primary text-xs font-black uppercase tracking-[0.25em]">
@@ -258,7 +258,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
             </div>
           </div>
 
-          {/* Open Progress Strip */}
+          {/* Progress Strip */}
           <div className="min-w-[240px] space-y-2 border-l border-white/10 md:pl-6">
             <div className="flex items-center justify-between text-xs tabular-nums">
               <span className="font-bold text-slate-400">Names Learned</span>
@@ -278,8 +278,8 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
         </div>
       </div>
 
-      {/* CONTINUOUS 99 NAMES AUDIO STRIP & REAL-TIME SYNCHRONIZER */}
-      <div className="border-b border-white/10 pb-6 space-y-5">
+      {/* CONTINUOUS 99 NAMES AUDIO CONSOLE */}
+      <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/80 via-[#0a1b27]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
@@ -532,7 +532,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
           </button>
         </div>
       ) : (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredNames.map((n) => {
           const isLearned = !!learnedMap[n.id];
           const isCurrentActiveInGlobal = ytState.activeNameId === n.id;
@@ -544,16 +544,16 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
               key={n.id}
               ref={(el) => { cardRefs.current[n.id] = el; }}
               onClick={(e) => handlePlaySingleName(n, e)}
-              className={`py-7 border-b transition-colors duration-300 flex flex-col justify-between group cursor-pointer ${
+              className={`p-5 rounded-2xl border transition-all duration-300 flex flex-col justify-between group cursor-pointer shadow-lg ${
                 isGlobalPlayingThis
-                  ? 'border-amber-400 bg-amber-400/[0.05] px-3'
+                  ? 'border-amber-400 bg-gradient-to-br from-amber-500/15 via-brand-sidebar/90 to-brand-depth/95 shadow-amber-500/15'
                   : isSinglePlayingThis
-                  ? 'border-emerald-400 bg-emerald-400/[0.05] px-3'
+                  ? 'border-emerald-400 bg-gradient-to-br from-emerald-500/15 via-brand-sidebar/90 to-brand-depth/95 shadow-emerald-500/15'
                   : isCurrentActiveInGlobal
-                  ? 'border-amber-400/50'
+                  ? 'border-amber-400/50 bg-brand-sidebar/80'
                   : isLearned
-                  ? 'border-emerald-500/30'
-                  : 'border-white/10 hover:border-brand-primary/40'
+                  ? 'border-emerald-500/35 bg-gradient-to-br from-emerald-950/35 via-brand-sidebar/75 to-brand-depth/90'
+                  : 'border-white/10 bg-gradient-to-br from-brand-sidebar/75 via-[#071a26]/70 to-brand-depth/90 hover:border-brand-primary/40'
               }`}
             >
               {/* Top Row: Number, Active Indicator, Actions */}

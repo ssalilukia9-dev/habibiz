@@ -709,7 +709,7 @@ export default function CompanionView({
   };
 
   return (
-    <div className="flex h-[calc(100dvh-132px)] sm:h-[calc(100vh-140px)] min-h-[460px] md:h-[700px] max-w-6xl mx-auto rounded-2xl sm:rounded-3xl overflow-hidden border border-white/10 bg-[#0d1117]/95 shadow-2xl relative">
+    <div className="flex h-[calc(100dvh-132px)] sm:h-[calc(100vh-140px)] min-h-[460px] md:h-[700px] max-w-6xl mx-auto relative">
       
       {/* Sidebar - ChatGPT Style Past Conversations Drawer */}
       <AnimatePresence mode="wait">
@@ -796,11 +796,11 @@ export default function CompanionView({
         )}
       </AnimatePresence>
 
-      {/* Main ChatGPT-Style Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col relative overflow-hidden bg-[#111722]">
+      {/* Main ChatGPT-Style Workspace (Open Container-Free Canvas) */}
+      <div className="flex-1 min-w-0 flex flex-col relative overflow-hidden">
         
         {/* Clean Single-Row ChatGPT Header */}
-        <header className="h-13 sm:h-14 px-2.5 sm:px-4 border-b border-white/10 flex items-center justify-between gap-2 bg-[#111722]/95 backdrop-blur-md shrink-0 z-30">
+        <header className="h-13 sm:h-14 px-2.5 sm:px-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0 z-30">
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <button 
               onClick={() => setShowSidebar(prev => !prev)} 
@@ -900,13 +900,13 @@ export default function CompanionView({
                     </p>
                   </div>
 
-                  {/* Compact Starter Prompt Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+                  {/* Open Starter Prompt Links (Container-Free) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 w-full">
                     {CONVERSATION_STARTERS.slice(0, 4).map((s, idx) => (
                       <button
                         key={idx}
                         onClick={() => sendToAliyah(s.prompt, [], false)}
-                        className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 hover:border-white/25 hover:bg-white/[0.08] text-left transition-all cursor-pointer group"
+                        className="py-3 px-1 border-b border-white/10 hover:border-emerald-400/50 text-left transition-colors cursor-pointer group"
                       >
                         <span className="text-[10px] font-bold text-emerald-400 block">{s.topic}</span>
                         <span className="text-xs font-medium text-slate-200 group-hover:text-white line-clamp-1">{s.title}</span>
@@ -1004,8 +1004,8 @@ export default function CompanionView({
               </div>
             </div>
 
-            {/* Bottom ChatGPT Pill Composer */}
-            <div className="px-2.5 sm:px-6 pb-2.5 sm:pb-4 pt-2 bg-[#111722] border-t border-white/5 shrink-0">
+            {/* Bottom ChatGPT Composer */}
+            <div className="px-2.5 sm:px-6 pb-2.5 sm:pb-4 pt-2 border-t border-white/10 shrink-0">
               <div className="max-w-3xl mx-auto space-y-2">
                 <AnimatePresence>
                   {attachments.length > 0 && (
@@ -1181,7 +1181,7 @@ export default function CompanionView({
                 ))}
               </div>
 
-              <div className="w-full min-h-[60px] flex items-center justify-center p-3.5 rounded-2xl bg-black/30 border border-white/10 text-center">
+              <div className="w-full min-h-[60px] flex items-center justify-center py-3 border-y border-white/10 text-center">
                 {liveTranscript ? (
                   <p className="text-xs sm:text-sm text-slate-200 italic font-medium">
                     "{liveTranscript}"

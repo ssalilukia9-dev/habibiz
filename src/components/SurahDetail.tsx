@@ -474,7 +474,7 @@ export default function SurahDetail({
     return (
       <div className="space-y-12 pb-32 animate-pulse">
         {/* Skeleton Header */}
-        <div className="py-4 md:py-6 border-b border-white/10 flex items-center justify-between sticky top-0 z-40">
+        <div className="py-3 flex items-center justify-between relative z-40">
           <div className="flex items-center gap-6">
             <div className="w-12 h-12 bg-white/5 rounded-2xl" />
             <div className="space-y-2">
@@ -516,25 +516,25 @@ export default function SurahDetail({
 
   return (
     <div className="space-y-10 pb-32">
-      {/* Surah Header */}
-      <div className="bg-brand-depth/90 backdrop-blur-xl py-4 border-b border-white/10 flex items-center justify-between sticky top-0 z-40">
+      {/* Surah Header (Unboxed, directly over sanctuary canvas) */}
+      <div className="py-2 pb-4 flex items-center justify-between relative z-40">
         <div className="flex items-center gap-3 md:gap-5">
-          <button onClick={onBack} className="w-10 h-10 md:w-11 md:h-11 rounded-xl flex items-center justify-center text-brand-primary hover:bg-white/5 transition-all cursor-pointer">
+          <button onClick={onBack} className="w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center text-brand-primary hover:bg-white/5 transition-all cursor-pointer">
             <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" />
           </button>
           <div>
-            <h2 className="text-lg md:text-2xl font-bold text-white tracking-tight">{surah.englishName}</h2>
+            <h2 className="text-lg md:text-2xl font-bold text-white tracking-tight drop-shadow-sm">{surah.englishName}</h2>
             <div className="flex items-center flex-wrap gap-2">
                <span className="text-[11px] sm:text-xs text-brand-primary font-bold uppercase tracking-wider">{surah.revelationType} • {surah.numberOfAyahs} Ayahs</span>
-               <span className="text-white/20">·</span>
+               <span className="text-white/25">·</span>
                <span className="text-[11px] sm:text-xs text-emerald-400 font-bold uppercase tracking-wider tabular-nums">
                  {scrollPercentage}% Read
                </span>
-               <span className="text-white/20">·</span>
+               <span className="text-white/25">·</span>
                <button 
                  onClick={downloadFullSurah}
                  disabled={isDownloadingAll}
-                 className={`min-h-[32px] py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-colors ${isDownloadingAll ? 'text-brand-primary' : 'text-slate-300 hover:text-brand-primary'}`}
+                 className={`min-h-[32px] py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-colors ${isDownloadingAll ? 'text-brand-primary' : 'text-slate-200 hover:text-brand-primary'}`}
                >
                  {isDownloadingAll ? (
                    <>
@@ -546,23 +546,23 @@ export default function SurahDetail({
                    </>
                  )}
                </button>
-               <div className="w-1 h-1 bg-slate-700 rounded-full" />
+               <div className="w-1 h-1 bg-slate-600 rounded-full" />
                <button 
                  onClick={() => setShowReciters(!showReciters)}
-                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-300 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"
+                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-200 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"
                >
                  <Volume2 className="w-3.5 h-3.5" /> {RECITERS.find(r => r.id === selectedReciter)?.name.split(' ').pop()}
                </button>
-               <div className="w-1 h-1 bg-slate-700 rounded-full" />
+               <div className="w-1 h-1 bg-slate-600 rounded-full" />
                <button 
                  onClick={() => setShowTranslations(!showTranslations)}
-                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-300 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"
+                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-200 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"
                >
                  <Languages className="w-3.5 h-3.5" /> {TRANSLATIONS.find(t => t.id === selectedTranslation)?.name}
                </button>
                {localStorage.getItem('offline-mode') === 'true' && (
                  <>
-                   <div className="w-1 h-1 bg-slate-700 rounded-full" />
+                   <div className="w-1 h-1 bg-slate-600 rounded-full" />
                    <div className="flex items-center gap-1 text-[11px] sm:text-xs text-emerald-500 font-bold uppercase tracking-wider">
                      <WifiOff size={12} /> Offline Sanctuary
                    </div>
@@ -580,7 +580,7 @@ export default function SurahDetail({
 
         {/* Global Download Progress Bar */}
         {isDownloadingAll && (
-          <div className="absolute bottom-0 left-0 w-full h-1 bg-brand-primary/10 overflow-hidden">
+          <div className="absolute bottom-0 left-0 w-full h-[2px] bg-brand-primary/10 overflow-hidden">
             <motion.div 
               initial={{ width: 0 }}
               animate={{ width: `${downloadProgress}%` }}
@@ -591,7 +591,7 @@ export default function SurahDetail({
 
         {/* Scroll Progress Bar */}
         {!isDownloadingAll && (
-          <div className="absolute bottom-0 left-0 w-full h-1 bg-white/5 overflow-hidden">
+          <div className="absolute bottom-0 left-0 w-full h-[2px] bg-white/5 overflow-hidden">
             <motion.div 
               initial={{ width: 0 }}
               animate={{ width: `${scrollPercentage}%` }}
@@ -710,7 +710,7 @@ export default function SurahDetail({
       )}
 
       {/* Verses */}
-      <div className="divide-y divide-white/10">
+      <div className="divide-y divide-white/[0.07]">
         {ayahs.map((ayah) => (
           <motion.div 
             key={ayah.number}
@@ -718,7 +718,7 @@ export default function SurahDetail({
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: '-100px' }}
-            className={`group relative py-8 sm:py-10 px-2 sm:px-4 transition-colors duration-500 ${playingAyah === ayah.number ? 'bg-brand-primary/[0.06] border-y border-brand-primary/40' : ''}`}
+            className="group relative py-8 sm:py-10 px-1 sm:px-2 transition-colors duration-500"
           >
             {/* Verse Number & Actions */}
             <div className="flex items-center gap-3 md:gap-4 mb-6 md:mb-8 relative z-10">

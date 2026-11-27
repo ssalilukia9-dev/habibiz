@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ALL_ADHKAR_CATEGORIES, DhikrItem } from '../data/adhkarData.ts';
 import { VoiceService, VoicePlaybackState } from '../services/voiceService.ts';
+import duaTasbihBg from '../assets/images/resource_dua_tasbih_1795771956284.jpg';
 
 interface MarriageDuasCategoryViewProps {
   addHasanat: (amount: number) => void;
@@ -160,35 +161,44 @@ export default function MarriageDuasCategoryView({
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300 pb-20">
-      {/* Editorial Hero */}
-      <div className="border-b border-white/10 pb-6 space-y-4">
-        <p className="text-[11px] font-black uppercase tracking-[0.2em] text-pink-300 flex items-center gap-2">
-          <Heart size={13} className="fill-pink-400/40 text-pink-400" />
-          <span>Sacred Marital Bond &bull; Hadith & Quranic Supplications</span>
-        </p>
+      {/* Atmospheric Hero */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-rose-950/60 via-[#081b28]/90 to-brand-depth/95 border border-rose-500/20 p-6 sm:p-8 shadow-2xl space-y-4">
+        <img
+          src={duaTasbihBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/95 via-brand-depth/75 to-transparent pointer-events-none" />
+        <div className="relative z-10 space-y-4">
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-pink-300 flex items-center gap-2">
+            <Heart size={13} className="fill-pink-400/40 text-pink-400" />
+            <span>Sacred Marital Bond &bull; Hadith &amp; Quranic Supplications</span>
+          </p>
 
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
-          <div className="space-y-2">
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              Duas for <span className="text-brand-primary">Marriage & Spousal Harmony</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl font-light leading-relaxed">
-              Authentic prayers from the Noble Quran and established Hadith collections (Bukhari, Muslim, Tirmidhi, Abu Dawud) for those seeking a righteous spouse, easing marital arrangements, and nurturing enduring love, affection (Mawaddah), and tranquility (Sakinah) in the home.
-            </p>
-          </div>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+            <div className="space-y-2">
+              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+                Duas for <span className="text-brand-primary">Marriage &amp; Spousal Harmony</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl font-light leading-relaxed">
+                Authentic prayers from the Noble Quran and established Hadith collections (Bukhari, Muslim, Tirmidhi, Abu Dawud) for those seeking a righteous spouse, easing marital arrangements, and nurturing enduring love, affection (Mawaddah), and tranquility (Sakinah) in the home.
+              </p>
+            </div>
 
-          <div className="flex items-center gap-3 shrink-0 md:border-l md:border-white/10 md:pl-6">
-            <Users size={20} className="text-pink-400 shrink-0" />
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Authentic Duas</p>
-              <p className="text-lg font-black text-white tabular-nums">{allDuas.length} Supplications</p>
+            <div className="flex items-center gap-3 shrink-0 px-4 py-3 rounded-2xl bg-black/35 border border-rose-400/20">
+              <Users size={20} className="text-pink-400 shrink-0" />
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Authentic Duas</p>
+                <p className="text-lg font-black text-white tabular-nums">{allDuas.length} Supplications</p>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Subcategory Underline Tabs & Search Controls */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+      {/* Subcategory Tabs & Search Controls */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-lg">
         {/* Underline Tabs */}
         <div className="flex gap-6 overflow-x-auto scrollbar-hide">
           {[
@@ -254,8 +264,8 @@ export default function MarriageDuasCategoryView({
         </div>
       </div>
 
-      {/* Duas Editorial Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2">
+      {/* Duas Atmospheric Card Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <AnimatePresence>
           {filteredDuas.map((dua, index) => {
             const count = counterMap[dua.id] || 0;
@@ -269,7 +279,11 @@ export default function MarriageDuasCategoryView({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2, delay: index * 0.03 }}
-                className="py-7 border-b border-white/10 flex flex-col justify-between group"
+                className={`p-5 sm:p-6 rounded-2xl border flex flex-col justify-between group shadow-xl transition-all ${
+                  isCompleted
+                    ? 'bg-gradient-to-br from-emerald-950/60 via-[#081b28]/85 to-brand-depth/95 border-emerald-500/35'
+                    : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-rose-400/35'
+                }`}
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-3">
@@ -382,7 +396,7 @@ export default function MarriageDuasCategoryView({
       </div>
 
       {filteredDuas.length === 0 && (
-        <div className="text-center py-16 border-y border-white/10 space-y-3">
+        <div className="text-center py-16 rounded-3xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 space-y-3 shadow-xl">
           <Heart size={36} className="mx-auto text-slate-600" />
           <p className="text-base font-bold text-white">No marriage supplications matched your search</p>
           <p className="text-xs text-slate-500">Try clearing your search query or selecting "All Marriage Duas"</p>

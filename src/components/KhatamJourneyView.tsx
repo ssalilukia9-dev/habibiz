@@ -47,6 +47,7 @@ import { FULL_JUZ_LIST } from '../data/juzData.ts';
 import { AdminConfigService } from '../services/adminConfigService.ts';
 import { shareService } from '../services/shareService.ts';
 import EditKhatamVideoModal from './EditKhatamVideoModal.tsx';
+import quranMushafBg from '../assets/images/resource_quran_mushaf_1795771954829.jpg';
 
 interface KhatamJourneyViewProps {
   onBack?: () => void;
@@ -625,7 +626,7 @@ export default function KhatamJourneyView({
           <div className="space-y-8">
             {/* ADMIN STUDIO: Direct YouTube Broadcast Posting Panel */}
             {isAdmin && (
-              <div className="py-5 border-y border-red-500/25 space-y-5">
+              <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-red-950/40 via-[#081b28]/85 to-brand-depth/95 border border-red-500/25 shadow-xl space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <Video size={20} className="text-red-400 shrink-0" />
@@ -818,7 +819,7 @@ export default function KhatamJourneyView({
 
             {/* LIVE ANNOUNCEMENTS FROM FIRESTORE */}
             {announcements && announcements.length > 0 && (
-              <div className="py-5 border-y border-amber-500/20 space-y-4">
+              <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-amber-950/40 via-[#081b28]/85 to-brand-depth/95 border border-amber-500/25 shadow-xl space-y-4">
                 <div className="flex items-center gap-2.5">
                   <Radio size={16} className="text-amber-300 shrink-0" />
                   <div>
@@ -831,7 +832,7 @@ export default function KhatamJourneyView({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10 border-t border-white/10 pt-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
                   {announcements.slice(0, 3).map((ann: any) => {
                     const hasMedia = ann.mediaUrl || ann.youtubeUrl || ann.thumbnailUrl;
                     return (
@@ -857,7 +858,7 @@ export default function KhatamJourneyView({
                           }
                           showToast(`Loaded broadcast: ${ann.title}`);
                         }}
-                        className="py-3 md:px-4 hover:bg-white/[0.02] transition-colors cursor-pointer group flex items-start gap-3"
+                        className="p-3 rounded-2xl bg-black/25 hover:bg-black/40 border border-white/10 hover:border-amber-400/30 transition-all cursor-pointer group flex items-start gap-3"
                       >
                         {hasMedia && (() => {
                           const thumbSrc = ann.thumbnailUrl || (ann.mediaUrl || ann.youtubeUrl ? YoutubeBroadcastService.parseVideoUrl(ann.mediaUrl || ann.youtubeUrl || '').thumbnailUrl : undefined);
@@ -940,7 +941,7 @@ export default function KhatamJourneyView({
 
             {/* LIST VIEW (Primary) */}
             {viewMode === 'list' ? (
-              <div className="divide-y divide-white/10 border-y border-white/10">
+              <div className="space-y-4">
                 {filteredVideos.map((video) => {
                   const isSelected = activeVideo?.id === video.id;
                   const isWatched = watchedVideoIds.includes(video.id);
@@ -950,8 +951,10 @@ export default function KhatamJourneyView({
                       key={video.id}
                       layout
                       onClick={() => setActiveVideo(video)}
-                      className={`py-5 transition-colors cursor-pointer group flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 ${
-                        isSelected ? 'bg-amber-500/[0.06]' : 'hover:bg-white/[0.02]'
+                      className={`p-4 sm:p-5 rounded-3xl border transition-all cursor-pointer group flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 shadow-xl ${
+                        isSelected
+                          ? 'bg-gradient-to-br from-amber-950/50 via-[#081b28]/85 to-brand-depth/95 border-amber-400/50'
+                          : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-amber-400/30'
                       }`}
                     >
                       {/* Left: Thumbnail & Badges */}
@@ -1177,7 +1180,7 @@ export default function KhatamJourneyView({
               </div>
             ) : (
               /* GRID VIEW */
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredVideos.map((video) => {
                   const isSelected = activeVideo?.id === video.id;
                   const isWatched = watchedVideoIds.includes(video.id);
@@ -1187,13 +1190,13 @@ export default function KhatamJourneyView({
                       key={video.id}
                       whileHover={{ y: -2 }}
                       onClick={() => setActiveVideo(video)}
-                      className={`pb-5 border-b transition-colors cursor-pointer group flex flex-col justify-between relative ${
+                      className={`p-4 sm:p-5 rounded-3xl border transition-all cursor-pointer group flex flex-col justify-between relative shadow-xl ${
                         isSelected
-                          ? 'border-amber-400'
-                          : 'border-white/10 hover:border-white/25'
+                          ? 'bg-gradient-to-br from-amber-950/50 via-[#081b28]/85 to-brand-depth/95 border-amber-400'
+                          : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-amber-400/35'
                       }`}
                     >
-                      <div className="relative aspect-video w-full bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950/60 overflow-hidden flex items-center justify-center">
+                      <div className="relative aspect-video w-full rounded-2xl bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950/60 overflow-hidden flex items-center justify-center">
                         {video.thumbnailUrl ? (
                           <img
                             src={video.thumbnailUrl}
@@ -1320,7 +1323,14 @@ export default function KhatamJourneyView({
         {/* TAB 2: 30-DAY KHATAM TRACKER & JUZ CHECKLIST */}
         {activeTab === 'tracker' && (
           <div className="space-y-8">
-            <div className="pb-6 border-b border-white/10 space-y-6">
+            <div className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-emerald-950/60 via-[#081b28]/90 to-brand-depth/95 border border-emerald-500/20 shadow-2xl space-y-6">
+              <img
+                src={quranMushafBg}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none select-none"
+              />
+              <div className="relative z-10 space-y-6">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
@@ -1374,6 +1384,7 @@ export default function KhatamJourneyView({
                   <p className="text-xl font-black text-cyan-400 tabular-nums">+1,500</p>
                   <p className="text-xs text-slate-400">Khatam Certificate</p>
                 </div>
+              </div>
               </div>
             </div>
 
@@ -1440,7 +1451,14 @@ export default function KhatamJourneyView({
 
         {/* TAB 3: DUA AL-KHATAM */}
         {activeTab === 'dua' && (
-          <div className="space-y-8 max-w-4xl mx-auto text-center py-4">
+          <div className="relative overflow-hidden p-6 sm:p-10 rounded-3xl bg-gradient-to-br from-amber-950/50 via-[#081b28]/90 to-brand-depth/95 border border-amber-400/25 shadow-2xl space-y-8 max-w-4xl mx-auto text-center">
+            <img
+              src={quranMushafBg}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none select-none"
+            />
+            <div className="relative z-10 space-y-8">
             <div className="space-y-3 pb-6 border-b border-white/10">
               <p className="text-xs font-bold text-amber-400">Sacred Completion Supplication</p>
               <h2 className="text-2xl sm:text-4xl font-black text-white">
@@ -1506,6 +1524,7 @@ export default function KhatamJourneyView({
                 <Share2 size={16} />
                 <span>Share Dua</span>
               </button>
+            </div>
             </div>
           </div>
         )}

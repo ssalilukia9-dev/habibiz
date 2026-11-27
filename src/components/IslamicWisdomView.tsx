@@ -29,6 +29,7 @@ import {
   IslamicTeachingItem, 
   DEFAULT_ISLAMIC_TEACHINGS 
 } from '../services/islamicWisdomService.ts';
+import quranMushafBg from '../assets/images/resource_quran_mushaf_1795771954829.jpg';
 
 interface IslamicWisdomViewProps {
   onBack?: () => void;
@@ -191,8 +192,16 @@ export default function IslamicWisdomView({
       </AnimatePresence>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-10">
-        {/* Header Editorial Section */}
-        <div className="pb-6 border-b border-white/10 space-y-6">
+        {/* Atmospheric Hero Section */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950/60 via-[#081b28]/90 to-brand-depth/95 border border-emerald-500/20 p-6 sm:p-8 shadow-2xl space-y-6">
+          <img
+            src={quranMushafBg}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/95 via-brand-depth/75 to-transparent pointer-events-none" />
+          <div className="relative z-10 space-y-6">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
               <div className="flex items-center gap-2.5 flex-wrap text-[10px] font-black uppercase tracking-widest">
@@ -270,21 +279,22 @@ export default function IslamicWisdomView({
               )}
             </div>
           </div>
+          </div>
         </div>
 
         {/* Featured Wisdom Spotlight */}
         {filteredTeachings.some(t => t.featured) && (
-          <div className="space-y-4 pb-8 border-b border-white/10">
+          <div className="space-y-4">
             <div className="flex items-center gap-2">
               <Sparkles size={16} className="text-amber-400" />
               <h2 className="text-xs font-black uppercase tracking-widest text-slate-400">Featured Teachings of the Week</h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {filteredTeachings.filter(t => t.featured).slice(0, 2).map((item) => (
                 <div
                   key={item.id}
-                  className="space-y-4 flex flex-col justify-between group pb-6 border-b border-white/10 md:border-b-0"
+                  className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-amber-400/20 hover:border-amber-400/40 shadow-xl space-y-4 flex flex-col justify-between group transition-all"
                 >
                   {item.imageUrl ? (
                     <div className="relative h-52 w-full rounded-2xl overflow-hidden bg-slate-900 cursor-pointer" onClick={() => setSelectedImageModal(item.imageUrl)}>
@@ -402,7 +412,7 @@ export default function IslamicWisdomView({
           </div>
 
           {filteredTeachings.length === 0 ? (
-            <div className="py-12 border-y border-white/10 text-center space-y-4">
+            <div className="p-12 rounded-3xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 text-center space-y-4 shadow-xl">
               <GraduationCap size={40} className="text-slate-500 mx-auto" />
               <h3 className="text-base font-black text-white">No teachings found</h3>
               <p className="text-xs text-slate-400">Try adjusting your search terms or filter category.</p>
@@ -416,7 +426,7 @@ export default function IslamicWisdomView({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredTeachings.map((item) => {
                 const isRead = readTeachingIds.includes(item.id);
                 const isLiked = likedTeachingIds.includes(item.id);
@@ -424,7 +434,7 @@ export default function IslamicWisdomView({
                 return (
                   <div
                     key={item.id}
-                    className="pb-6 border-b border-white/10 flex flex-col justify-between group space-y-4"
+                    className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 hover:border-emerald-400/35 shadow-xl flex flex-col justify-between group space-y-4 transition-all"
                   >
                     {item.imageUrl && (
                       <div 

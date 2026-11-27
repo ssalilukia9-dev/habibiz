@@ -1609,9 +1609,9 @@ export default function MarketView({
 
   // Main Marketplace Feed View
   return (
-    <div className="space-y-4 sm:space-y-6 pb-20">
+    <div className="space-y-4 sm:space-y-5 pb-20">
       {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-2 sm:px-0">
+      <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-xl md:text-2xl font-black text-white tracking-tight italic">Suq Al-Mubaraki</h2>
@@ -1650,7 +1650,7 @@ export default function MarketView({
       </div>
 
       {/* Quick Hasanat -> Coins Conversion Strip */}
-      <div className="border-y border-white/10 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-brand-sidebar/85 to-brand-depth/95 border border-emerald-500/25 shadow-lg flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 text-slate-300">
           <Flame size={15} className="text-emerald-400 shrink-0" />
           <span>
@@ -1666,8 +1666,8 @@ export default function MarketView({
         </button>
       </div>
 
-      {/* Open Underline Search Bar & Category Filter */}
-      <div className="border-b border-white/10 pb-4 space-y-3">
+      {/* Search Bar & Category Filter */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1 w-full">
             <Search className="absolute left-1 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
@@ -1763,7 +1763,7 @@ export default function MarketView({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 whileHover={{ y: -3 }}
-                className="group rounded-2xl border border-white/10 hover:border-amber-400/35 overflow-hidden flex flex-col h-full bg-slate-900/75 cursor-pointer shadow-lg relative transition-colors"
+                className="group rounded-2xl border border-white/10 hover:border-amber-400/35 overflow-hidden flex flex-col h-full bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 cursor-pointer shadow-lg relative transition-colors"
                 onClick={() => navigate(`/market/${p.id}`)}
               >
                 {/* Compact Image Cover */}
@@ -1950,7 +1950,7 @@ export default function MarketView({
           })}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-20 px-6 text-center border-t border-white/10">
+        <div className="flex flex-col items-center justify-center py-20 px-6 text-center rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl">
           <ShoppingBag size={40} className="text-amber-400 mb-5 opacity-80" />
           <h3 className="text-xl font-black text-white mb-2 uppercase italic">No Listings Found</h3>
           <p className="text-slate-400 max-w-sm mx-auto text-xs font-medium leading-relaxed mb-6">

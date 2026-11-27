@@ -34,6 +34,7 @@ import {
   Sparkle
 } from 'lucide-react';
 import { shareService } from '../services/shareService';
+import sanctuaryClockBg from '../assets/images/sanctuary_clock_bg_1795771954680.jpg';
 
 interface PrayerDetail {
   id: string;
@@ -425,8 +426,16 @@ export default function FiveDailyPrayersView({
     <div className="max-w-6xl mx-auto space-y-10 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
       
       {/* 1. TOP HERO HEADER */}
-      <div className="pb-6 border-b border-white/10 space-y-6">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+      <div className="relative overflow-hidden p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl space-y-6">
+        <img
+          src={sanctuaryClockBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/95 via-brand-depth/75 to-transparent pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div className="space-y-3 max-w-3xl">
             <div className="flex items-center gap-4 flex-wrap mb-2">
               {onBack && (
@@ -481,7 +490,7 @@ export default function FiveDailyPrayersView({
                   url: window.location.href
                 });
               }}
-              className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+              className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 shadow-lg"
             >
               <Share2 size={16} />
               <span>Share Master Guide</span>
@@ -490,7 +499,7 @@ export default function FiveDailyPrayersView({
         </div>
 
         {/* 2. SECTION NAVIGATION TABS */}
-        <div className="flex items-center gap-6 overflow-x-auto scrollbar-hide border-t border-white/10 pt-5">
+        <div className="relative z-10 flex items-center gap-6 overflow-x-auto scrollbar-hide border-t border-white/10 pt-5">
           {[
             { id: 'overview', label: '5 Prayers Overview', icon: Clock },
             { id: 'prayers', label: 'Detailed Breakdown', icon: Layers },
@@ -541,7 +550,7 @@ export default function FiveDailyPrayersView({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2 divide-y md:divide-y-0 divide-white/10">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {PRAYERS_DATA.map((prayer) => {
                 const Icon = prayer.icon;
                 return (
@@ -551,10 +560,10 @@ export default function FiveDailyPrayersView({
                       setSelectedPrayerId(prayer.id);
                       setActiveSection('prayers');
                     }}
-                    className="py-6 border-b border-white/10 transition-all duration-300 cursor-pointer group space-y-4"
+                    className={`p-6 rounded-2xl bg-gradient-to-br ${prayer.accentBg} border ${prayer.borderColor} hover:border-amber-400/50 shadow-xl transition-all duration-300 cursor-pointer group space-y-4`}
                   >
                     <div className="flex items-start justify-between">
-                      <div className={`w-12 h-12 rounded-full bg-white/5 flex items-center justify-center ${prayer.color} group-hover:scale-110 transition-transform`}>
+                      <div className={`w-12 h-12 rounded-2xl bg-black/30 flex items-center justify-center ${prayer.color} group-hover:scale-110 transition-transform`}>
                         <Icon size={24} />
                       </div>
                       <div className="text-right">
@@ -568,7 +577,7 @@ export default function FiveDailyPrayersView({
                       <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">{prayer.summary}</p>
                     </div>
 
-                    <div className="pt-3 border-t border-white/5 space-y-1.5">
+                    <div className="pt-3 border-t border-white/10 space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-400 font-semibold">Obligatory (Fard):</span>
                         <span className="font-mono font-black text-white tabular-nums">{prayer.fardRakats} Rak’at</span>
@@ -588,9 +597,9 @@ export default function FiveDailyPrayersView({
               })}
 
               {/* Friday Jumu'ah Prayer */}
-              <div className="py-6 border-b border-white/10 space-y-4">
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-emerald-500/20 via-teal-950/30 to-slate-900/90 border border-emerald-500/30 shadow-xl space-y-4">
                 <div className="flex items-start justify-between">
-                  <div className="w-12 h-12 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 flex items-center justify-center text-emerald-400">
                     <Calendar size={24} />
                   </div>
                   <div className="text-right">
@@ -606,7 +615,7 @@ export default function FiveDailyPrayersView({
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-white/5 space-y-1.5">
+                <div className="pt-3 border-t border-white/10 space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-400 font-semibold">Format:</span>
                     <span className="font-mono font-black text-emerald-300">2 Khutbahs + 2 Fard</span>
@@ -648,7 +657,7 @@ export default function FiveDailyPrayersView({
             </div>
 
             {/* Selected Prayer Deep Dive */}
-            <div className="space-y-8">
+            <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-8">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
                 <div className="space-y-1">
                   <div className="flex items-center gap-3">
@@ -973,9 +982,9 @@ export default function FiveDailyPrayersView({
               <p className="text-slate-400 text-xs">Spiritual, psychological, physical, and eternal rewards promised by Allah</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 divide-y md:divide-y-0 divide-white/10">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* 1. Spiritual Washing */}
-              <div className="py-5 border-b border-white/10 space-y-3">
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-3">
                 <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400">
                   <Sparkles size={20} />
                 </div>
@@ -986,7 +995,7 @@ export default function FiveDailyPrayersView({
               </div>
 
               {/* 2. Mental Peace & Antidote to Anxiety */}
-              <div className="py-5 border-b border-white/10 space-y-3">
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-3">
                 <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400">
                   <Heart size={20} />
                 </div>
@@ -997,7 +1006,7 @@ export default function FiveDailyPrayersView({
               </div>
 
               {/* 3. Shield against Immorality & Sin */}
-              <div className="py-5 border-b border-white/10 space-y-3">
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-3">
                 <div className="w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400">
                   <ShieldCheck size={20} />
                 </div>
@@ -1008,7 +1017,7 @@ export default function FiveDailyPrayersView({
               </div>
 
               {/* 4. Physical Vitality & Circulation */}
-              <div className="py-5 border-b border-white/10 space-y-3">
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-3">
                 <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400">
                   <Flame size={20} />
                 </div>
@@ -1030,8 +1039,8 @@ export default function FiveDailyPrayersView({
             exit={{ opacity: 0, y: -15 }}
             className="space-y-8"
           >
-            <div className="pb-5 border-b border-red-500/25 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center text-red-400 shrink-0">
+            <div className="p-6 rounded-3xl bg-gradient-to-br from-red-950/60 via-[#081b28]/85 to-brand-depth/95 border border-red-500/25 shadow-xl flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-red-500/20 flex items-center justify-center text-red-400 shrink-0">
                 <ShieldAlert size={26} />
               </div>
               <div className="space-y-1">
@@ -1049,8 +1058,8 @@ export default function FiveDailyPrayersView({
                 <span>Explicit Quranic Verses on Abandoning / Delaying Prayer</span>
               </h3>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-red-500/20 border-y border-red-500/20 py-4">
-                <div className="p-5 space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="p-5 rounded-2xl bg-gradient-to-br from-red-950/40 via-[#081b28]/80 to-brand-depth/95 border border-red-500/20 shadow-lg space-y-3">
                   <span className="text-[10px] font-black uppercase tracking-wider text-red-400">Surah Al-Muddaththir 74:42-43</span>
                   <p className="text-lg font-arabic text-red-200 text-right leading-loose">
                     مَا سَلَكَكُمْ فِي سَقَرَ • قَالُوا لَمْ نَكُ مِنَ الْمُصَلِّينَ
@@ -1060,7 +1069,7 @@ export default function FiveDailyPrayersView({
                   </p>
                 </div>
 
-                <div className="p-5 space-y-3">
+                <div className="p-5 rounded-2xl bg-gradient-to-br from-red-950/40 via-[#081b28]/80 to-brand-depth/95 border border-red-500/20 shadow-lg space-y-3">
                   <span className="text-[10px] font-black uppercase tracking-wider text-red-400">Surah Maryam 19:59</span>
                   <p className="text-lg font-arabic text-red-200 text-right leading-loose">
                     فَخَلَفَ مِن بَعْدِهِمْ خَلْفٌ أَضَاعُوا الصَّلَاةَ وَاتَّبَعُوا الشَّهَوَاتِ ۖ فَسَوْفَ يَلْقَوْنَ غَيًّا
@@ -1070,7 +1079,7 @@ export default function FiveDailyPrayersView({
                   </p>
                 </div>
 
-                <div className="p-5 space-y-3">
+                <div className="p-5 rounded-2xl bg-gradient-to-br from-red-950/40 via-[#081b28]/80 to-brand-depth/95 border border-red-500/20 shadow-lg space-y-3">
                   <span className="text-[10px] font-black uppercase tracking-wider text-red-400">Surah Al-Ma’un 107:4-5</span>
                   <p className="text-lg font-arabic text-red-200 text-right leading-loose">
                     فَوَيْلٌ لِّلْمُصَلِّينَ • الَّذِينَ هُمْ عَن صَلَاتِهِمْ سَاهُونَ
@@ -1083,7 +1092,7 @@ export default function FiveDailyPrayersView({
             </div>
 
             {/* Prophetic Warnings */}
-            <div className="pb-6 border-b border-red-500/25 space-y-6">
+            <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-red-500/20 shadow-2xl space-y-6">
               <h3 className="text-lg font-black text-white flex items-center gap-3">
                 <AlertTriangle size={20} className="text-red-400" />
                 <span>Authentic Prophetic Declarations</span>
@@ -1139,7 +1148,7 @@ export default function FiveDailyPrayersView({
               <p className="text-slate-400 text-xs">Calculate estimated unperformed prayers and build a steady repayment habit</p>
             </div>
 
-            <div className="space-y-8">
+            <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-8">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 pb-6 border-b border-white/10">
                 <div className="space-y-1">
                   <h3 className="text-xl font-black text-white">Daily Qadha Counter</h3>
@@ -1182,7 +1191,7 @@ export default function FiveDailyPrayersView({
               </div>
 
               {/* Repay Action */}
-              <div className="py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="py-2 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="space-y-1 text-center sm:text-left">
                   <span className="text-sm font-black text-white">Completed a Qadha Set Today?</span>
                   <p className="text-xs text-emerald-300">Tap below to log completed prayers and claim +25 Hasanat.</p>

@@ -40,8 +40,7 @@ import {
   Award,
   Heart,
   Sunrise,
-  Landmark,
-  Lock
+  Landmark
 } from 'lucide-react';
 import QuranView from './QuranView.tsx';
 import HadithLibraryView from './HadithLibraryView.tsx';
@@ -75,6 +74,15 @@ import NotificationsView from './NotificationsView.tsx';
 import SanctuaryOSCore from './SanctuaryOSCore.tsx';
 import ReadLaterQueueView from './ReadLaterQueueView.tsx';
 import { SanctuaryMedallionButton } from './SanctuaryMedallionIcons.tsx';
+import sanctuaryClockBg from '../assets/images/sanctuary_clock_bg_1795771954680.jpg';
+import quranMushafBg from '../assets/images/resource_quran_mushaf_1795771954829.jpg';
+import kaabaPilgrimageBg from '../assets/images/resource_kaaba_pilgrimage_1795771955872.jpg';
+import duaTasbihBg from '../assets/images/resource_dua_tasbih_1795771956284.jpg';
+import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
+import salamSoulBg from '../assets/images/salam_soul_bg_1783445291609.jpg';
+import habibiFocusBg from '../assets/images/habibi_focus_splash_1786912886877.jpg';
+import kaabaDuaBg from '../assets/images/kaaba_dua_theme_bg_1786900551467.jpg';
+import splashLanternBg from '../assets/images/splash_lantern_bg_1786900537610.jpg';
 
 interface ResourcesViewProps {
   selectedSurah: Surah | null;
@@ -161,7 +169,6 @@ export default function ResourcesView({
     'quran',
     'hadith',
     'chat',
-    'market',
     'games',
     'babynames',
     'names',
@@ -169,8 +176,7 @@ export default function ResourcesView({
     'zakat',
     'marriage_duas',
     'hajj_umrah',
-    'hajj_game',
-    'memorise'
+    'hajj_game'
   ];
 
   useEffect(() => {
@@ -223,75 +229,81 @@ export default function ResourcesView({
       cards: [
         { 
           id: 'marriage_duas', 
-          title: 'Marriage & Spousal Duas', 
+          title: 'Marriage & Spousal Duas',
+          arabic: 'أدعية الزواج والأسرة',
+          subtitle: 'Spousal Mercy',
           icon: Heart, 
-          image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=800' 
+          image: kaabaDuaBg 
         },
         { 
           id: 'adhkar', 
-          title: 'Daily Athkar & Duas', 
+          title: 'Daily Athkar & Duas',
+          arabic: 'الأذكار والأدعية',
+          subtitle: 'Morning & Evening',
           icon: Moon, 
-          image: 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800' 
+          image: duaTasbihBg 
         },
         { 
           id: 'wisdom', 
-          title: 'Islamic Wisdom & Picture Ilm', 
+          title: 'Islamic Wisdom & Picture Ilm',
+          arabic: 'الحكمة الإسلامية',
+          subtitle: 'Visual Reflections',
           icon: GraduationCap, 
-          image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=800' 
+          image: splashLanternBg 
         },
       ]
     },
     {
       title: 'DEEN',
       cards: [
-        { id: 'five_pillars', title: '5 Pillars of Islam', icon: Landmark, image: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&q=80&w=800' },
-        { id: 'prayer_times', title: 'Prayer Times', icon: Clock, image: 'https://images.unsplash.com/photo-1565552645632-d725f8bfc19a?auto=format&fit=crop&q=80&w=800' },
-        { id: 'quran', title: 'Quran', icon: BookOpen, image: 'https://images.unsplash.com/photo-1609599006353-e629aaabfeae?auto=format&fit=crop&q=80&w=800' },
-        { id: 'tasbih', title: 'Tasbih', icon: History, image: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&q=80&w=800' },
-        { id: 'qibla', title: 'Qibla', icon: Compass, image: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&q=80&w=800' },
-        { id: 'khatam', title: 'Khatam Journey', icon: Star, image: 'https://images.unsplash.com/photo-1609599006353-e629aaabfeae?auto=format&fit=crop&q=80&w=800' },
-        { id: 'mosques', title: 'Sanctuaries Near You', icon: MapPin, image: 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800' },
-        { id: 'immerse', title: 'Immersion', icon: Eye, image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&q=80&w=800' },
-        { id: 'memorise', title: 'Aliyah Memorise', icon: Brain, image: 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?auto=format&fit=crop&q=80&w=800' },
-        { id: 'market', title: 'Halal Market', icon: ShoppingBag, image: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&q=80&w=800' },
-        { id: 'names', title: '99 Names', icon: Sparkles, image: 'https://images.unsplash.com/photo-1583000212006-7e23730e625a?auto=format&fit=crop&q=80&w=800' },
-        { id: 'zakat', title: 'Zakat Calculator', icon: Calculator, image: 'https://images.unsplash.com/photo-1611974717482-aa389182069e?auto=format&fit=crop&q=80&w=800' },
-        { id: 'babynames', title: 'Baby Names', icon: Baby, image: 'https://images.unsplash.com/photo-1519689683291-c1033ef378c5?auto=format&fit=crop&q=80&w=800' },
-        { id: 'games', title: 'Ilm Games', icon: Gamepad2, image: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=800' },
+        { id: 'five_pillars', title: '5 Pillars of Islam', arabic: 'أركان الإسلام', subtitle: 'Foundations', icon: Landmark, image: kaabaPilgrimageBg },
+        { id: 'prayer_times', title: 'Prayer Times', arabic: 'مواقيت الصلاة', subtitle: 'Live Athan', icon: Clock, image: sanctuaryClockBg },
+        { id: 'quran', title: 'Quran', arabic: 'القرآن الكريم', subtitle: '114 Surahs', icon: BookOpen, image: quranMushafBg },
+        { id: 'tasbih', title: 'Tasbih', arabic: 'المسبحة الذكية', subtitle: 'Dhikr Counter', icon: History, image: duaTasbihBg },
+        { id: 'qibla', title: 'Qibla', arabic: 'اتجاه القبلة', subtitle: '3D Compass', icon: Compass, image: kaabaDuaBg },
+        { id: 'khatam', title: 'Khatam Journey', arabic: 'رحلة الختمة', subtitle: 'Completion Plan', icon: Star, image: salamSoulBg },
+        { id: 'mosques', title: 'Sanctuaries Near You', arabic: 'المساجد القريبة', subtitle: 'Masjid Finder', icon: MapPin, image: kaabaPilgrimageBg },
+        { id: 'immerse', title: 'Immersion', arabic: 'الخلوة الروحية', subtitle: 'Sanctuary Focus', icon: Eye, image: habibiFocusBg },
+        { id: 'memorise', title: 'Aliyah Memorise', arabic: 'التحفيظ بالذكاء', subtitle: 'Tarteel Hifz', icon: Brain, image: quranMushafBg },
+        { id: 'market', title: 'Halal Market', arabic: 'السوق المبارك', subtitle: 'Suq Bazaar', icon: ShoppingBag, image: islamicGeometryBg },
+        { id: 'names', title: '99 Names', arabic: 'أسماء الله الحسنى', subtitle: 'Divine Attributes', icon: Sparkles, image: splashLanternBg },
+        { id: 'zakat', title: 'Zakat Calculator', arabic: 'حاسبة الزكاة', subtitle: 'Nisab & Charity', icon: Calculator, image: islamicGeometryBg },
+        { id: 'babynames', title: 'Baby Names', arabic: 'أسماء المواليد', subtitle: 'Islamic Origins', icon: Baby, image: salamSoulBg },
+        { id: 'games', title: 'Ilm Games', arabic: 'ألعاب العلم', subtitle: 'Faith Quests', icon: Gamepad2, image: habibiFocusBg },
       ]
     },
     {
       title: 'PILGRIMAGE',
       cards: [
-        { id: 'hajj_umrah', title: 'Hajj & Umrah', icon: MapPin, image: 'https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&q=80&w=800' },
-        { id: 'hajj_game', title: 'Pilgrimage Quest', icon: Gamepad2, image: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=800' },
-        { id: 'wisdom', title: 'Islamic Wisdom & Teachings', icon: GraduationCap, image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=800' },
+        { id: 'hajj_umrah', title: 'Hajj & Umrah', arabic: 'دليل الحج والعمرة', subtitle: 'Sacred Steps', icon: MapPin, image: kaabaPilgrimageBg },
+        { id: 'hajj_game', title: 'Pilgrimage Quest', arabic: 'رحلة الحج', subtitle: 'Interactive Map', icon: Gamepad2, image: kaabaDuaBg },
+        { id: 'wisdom', title: 'Islamic Wisdom & Teachings', arabic: 'الحكمة والتعليم', subtitle: 'Scholars & Ilm', icon: GraduationCap, image: quranMushafBg },
       ]
     },
     {
       title: 'PREMIUM',
       cards: [
-        { id: 'companion', title: 'Habibi Aliyah AI', icon: Sparkles, image: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&q=80&w=800', premium: true },
-        { id: 'finance', title: 'Islamic Finance', icon: BarChart3, image: 'https://images.unsplash.com/photo-1454165833221-d8d8b66455db?auto=format&fit=crop&q=80&w=800', premium: true },
-        { id: 'hadith', title: 'Hadith Library', icon: Library, image: 'https://images.unsplash.com/photo-1505664194779-8beaceb93744?auto=format&fit=crop&q=80&w=800', premium: true },
-        { id: 'calendar', title: 'Hijri Calendar', icon: CalendarDays, image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&q=80&w=800', premium: false },
+        { id: 'companion', title: 'Habibi Aliyah AI', arabic: 'الرفيق الذكي', subtitle: 'Talk & Journal', icon: Sparkles, image: habibiFocusBg, premium: true },
+        { id: 'finance', title: 'Islamic Finance', arabic: 'التمويل الإسلامي', subtitle: 'Halal Wealth', icon: BarChart3, image: islamicGeometryBg, premium: true },
+        { id: 'hadith', title: 'Hadith Library', arabic: 'مكتبة الحديث', subtitle: 'Authentic Sunnah', icon: Library, image: quranMushafBg, premium: true },
+        { id: 'calendar', title: 'Hijri Calendar', arabic: 'التقويم الهجري', subtitle: 'Sacred Months', icon: CalendarDays, image: sanctuaryClockBg, premium: false },
       ]
     },
     {
       title: 'COMMUNITY',
       cards: [
-        { id: 'readlater', title: 'Read Later Queue', icon: Clock, image: 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800', premium: false },
-        { id: 'creators', title: 'About App Creators', icon: Heart, image: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=600', premium: false },
-        { id: 'chat', title: 'Community Chat', icon: Users, image: 'https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&q=80&w=300', premium: false },
-        { id: 'feed', title: 'NoorTalk Feed', icon: Compass, image: 'https://images.unsplash.com/photo-1491438590914-bc09fcaaf77a?auto=format&fit=crop&q=80&w=300', premium: false },
-        { id: 'offline', title: 'Offline Sanctuary', icon: WifiOff, image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&q=80&w=300', premium: false }
+        { id: 'readlater', title: 'Read Later Queue', arabic: 'قائمة القراءة', subtitle: 'Saved Study', icon: Clock, image: salamSoulBg, premium: false },
+        { id: 'creators', title: 'About App Creators', arabic: 'عن المطورين', subtitle: 'Vision & Team', icon: Heart, image: splashLanternBg, premium: false },
+        { id: 'chat', title: 'Community Chat', arabic: 'مجتمع المحبين', subtitle: 'Live Circles', icon: Users, image: kaabaPilgrimageBg, premium: false },
+        { id: 'feed', title: 'NoorTalk Feed', arabic: 'مجتمع نور توك', subtitle: 'Reflections', icon: Compass, image: duaTasbihBg, premium: false },
+        { id: 'offline', title: 'Offline Sanctuary', arabic: 'الوضع دون إنترنت', subtitle: 'Saved Audio', icon: WifiOff, image: islamicGeometryBg, premium: false }
       ]
     },
     {
       title: 'SYSTEM ARCHITECTURE',
       cards: [
-        { id: 'activity', title: 'Activity', icon: Activity, image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800', premium: false },
-        { id: 'system', title: 'Sanctuary OS Core', icon: Terminal, image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=800', premium: false }
+        { id: 'activity', title: 'Activity', arabic: 'النشاط والتنبيهات', subtitle: 'Notifications', icon: Activity, image: sanctuaryClockBg, premium: false },
+        { id: 'system', title: 'Sanctuary OS Core', arabic: 'نواة النظام', subtitle: 'Architecture', icon: Terminal, image: islamicGeometryBg, premium: false }
       ]
     }
   ];
@@ -331,17 +343,35 @@ export default function ResourcesView({
     }
   };
 
+  const MEDALLION_DEEN_IDS = new Set([
+    'khatam',
+    'mosques',
+    'immerse',
+    'memorise',
+    'market',
+    'names',
+    'zakat',
+    'babynames',
+    'games',
+  ]);
+
   return (
-    <div className="space-y-10 min-h-screen pb-32">
-      {/* Header (Open Typography — No Outer Container) */}
+    <div className="space-y-8 min-h-screen pb-32">
+      {/* Header Container (Unboxed when browsing Quran) */}
       {!selectedSurah && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-0 sm:px-2 pt-2 sm:pt-4 pb-4 border-b border-white/10">
+        <div
+          className={
+            activeRes === 'quran'
+              ? 'py-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4'
+              : 'rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-5 sm:p-7 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4'
+          }
+        >
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-3 sm:gap-4">
               {activeRes && (
                 <button 
                   onClick={() => { setActiveRes(null); onSelectSurah(null); }}
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 bg-white/[0.04] hover:bg-white/10 text-white rounded-full flex items-center justify-center transition-all group shrink-0 cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white rounded-full flex items-center justify-center transition-all group shrink-0 cursor-pointer"
                 >
                   <ChevronLeft size={22} className="group-hover:-translate-x-0.5 transition-transform" />
                 </button>
@@ -363,7 +393,7 @@ export default function ResourcesView({
                  <input 
                    type="text" 
                    placeholder="Search library..."
-                   className="w-full min-h-[44px] bg-white/[0.04] border-b border-white/15 rounded-xl pl-10 pr-11 py-2.5 text-xs focus:outline-none focus:border-brand-primary transition-colors text-slate-200 placeholder:text-slate-500"
+                   className="w-full min-h-[44px] bg-black/30 border border-white/10 rounded-xl pl-10 pr-11 py-2.5 text-xs focus:outline-none focus:border-brand-primary transition-colors text-slate-200 placeholder:text-slate-500"
                    value={searchQuery}
                    onChange={(e) => setSearchQuery(e.target.value)}
                  />
@@ -389,8 +419,8 @@ export default function ResourcesView({
         </div>
       )}
 
-      {/* Main Content Area (Container-Free Open Canvas) */}
-      <div className="px-0 sm:px-2 min-h-[70vh]">
+      {/* Main Content Area */}
+      <div className="px-0 sm:px-1 min-h-[70vh]">
          <AnimatePresence mode="popLayout" initial={false}>
             {!activeRes ? (
               <motion.div 
@@ -407,104 +437,134 @@ export default function ResourcesView({
                   );
                   if (filteredCards.length === 0) return null;
 
-                  const featured = filteredCards[0];
-                  const FeaturedIcon = featured.icon;
-                  const isFeaturedLocked = !isPremium && !FREE_RESOURCE_IDS.includes(featured.id);
-                  const secondaryRow = filteredCards.slice(1, 5);
-                  const medallionItems = filteredCards.slice(5);
+                  const photoCards = category.title === 'DEEN'
+                    ? filteredCards.filter(c => !MEDALLION_DEEN_IDS.has(c.id))
+                    : filteredCards;
+                  const medallionCards = category.title === 'DEEN'
+                    ? filteredCards.filter(c => MEDALLION_DEEN_IDS.has(c.id))
+                    : [];
+
+                  const heroCard = photoCards[0];
+                  const secondaryCards = photoCards.slice(1);
+                  const HeroIcon = heroCard?.icon;
+                  const isHeroLocked = heroCard ? (!isPremium && !FREE_RESOURCE_IDS.includes(heroCard.id)) : false;
 
                   return (
-                  <section key={category.title} className="space-y-6 pb-8 border-b border-white/10 last:border-b-0">
-                    {/* Open Editorial Category Heading (No Pill Enclosure) */}
-                    <div className="flex items-baseline justify-between gap-4">
-                      <h3 className="text-xs font-black text-brand-primary uppercase tracking-[0.28em]">
+                  <section key={category.title} className="space-y-6">
+                    {/* Centered Pill Category Header with Horizontal Dividers (Photos 2 & 3) */}
+                    <div className="flex items-center gap-4">
+                      <div className="h-[1px] flex-1 bg-white/10" />
+                      <h3 className="px-5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-[10px] font-black text-brand-primary uppercase tracking-[0.35em] shrink-0">
                         {category.title}
                       </h3>
-                      <span className="text-[11px] text-slate-500 tabular-nums">
-                        {filteredCards.length} {filteredCards.length === 1 ? 'module' : 'modules'}
-                      </span>
+                      <div className="h-[1px] flex-1 bg-white/10" />
                     </div>
 
-                    {/* Featured Spotlight (Open Row — No Heavy Image Box Container) */}
-                    <button
-                      id={`tour-resource-${featured.id}`}
-                      type="button"
-                      onClick={() => handleCardClick(featured.id, featured.title)}
-                      className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-3 text-left group cursor-pointer border-b border-white/[0.06] hover:border-brand-primary/30 transition-colors"
-                    >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-12 h-12 rounded-full bg-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                          <FeaturedIcon size={22} />
-                        </div>
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="text-xl sm:text-2xl font-black text-white tracking-tight group-hover:text-brand-primary transition-colors">
-                              {featured.title}
-                            </h4>
-                            {isFeaturedLocked && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                                <Lock size={11} /> Premium
+                    {/* Featured Left Hero Card + Right Small Square Photo Cards (Photos 2 & 3) */}
+                    {heroCard && HeroIcon && (
+                      <div className="flex flex-col lg:flex-row gap-5 lg:gap-6 items-start">
+                        {/* Left Featured Hero Module Card */}
+                        <button
+                          id={`tour-resource-${heroCard.id}`}
+                          type="button"
+                          onClick={() => handleCardClick(heroCard.id, heroCard.title)}
+                          className={`group relative ${
+                            secondaryCards.length > 0 ? 'w-full lg:w-[58%]' : 'w-full'
+                          } min-h-[240px] sm:min-h-[290px] rounded-[28px] bg-black/70 border border-white/15 hover:border-brand-primary/50 p-7 sm:p-9 text-left transition-all duration-300 shadow-2xl cursor-pointer flex flex-col justify-between overflow-hidden`}
+                        >
+                          <img
+                            src={heroCard.image}
+                            alt={heroCard.title}
+                            referrerPolicy="no-referrer"
+                            className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-65 group-hover:opacity-80"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/35" />
+
+                          <div className="relative z-10 flex items-center justify-between gap-3 w-full">
+                            <div className="w-14 h-14 rounded-full bg-[#00D676] text-slate-950 flex items-center justify-center shadow-lg shadow-emerald-500/25 group-hover:scale-105 transition-transform">
+                              <HeroIcon size={24} strokeWidth={2.2} />
+                            </div>
+                            {isHeroLocked && (
+                              <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-400">
+                                <Star size={14} className="fill-amber-400 text-amber-400" /> Elite
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-400 font-medium">
-                            {featured.id === 'hajj_umrah' ? 'Coordinate the sacred steps' : `Explore ${featured.title.toLowerCase()}`}
-                          </p>
-                        </div>
-                      </div>
 
-                      <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-brand-primary group-hover:translate-x-1 transition-transform shrink-0">
-                        <span>{isFeaturedLocked ? 'Unlock' : 'Open'}</span>
-                        <ArrowRight size={15} />
-                      </span>
-                    </button>
+                          <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-5 pt-6">
+                            <div className="min-w-0">
+                              <h4 className="text-2xl sm:text-4xl font-black italic tracking-tight text-white leading-[1.08] group-hover:text-brand-primary transition-colors drop-shadow-sm">
+                                {heroCard.title}
+                              </h4>
+                              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] text-slate-200 mt-2">
+                                EXPLORE THE {heroCard.title.toUpperCase()}
+                              </p>
+                            </div>
 
-                    {/* Secondary Items Row (Open Editorial Links — No Card Boxes) */}
-                    {secondaryRow.length > 0 && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-2">
-                        {secondaryRow.map((card) => {
-                          const CardIcon = card.icon;
-                          const isSideCardLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
-                          return (
-                            <button
-                              id={`tour-resource-${card.id}`}
-                              key={`${category.title}-${card.id}`}
-                              type="button"
-                              onClick={() => handleCardClick(card.id, card.title)}
-                              className="min-h-[52px] flex items-center justify-between gap-3 py-2.5 border-b border-white/[0.06] hover:border-brand-primary/40 transition-colors text-left group cursor-pointer"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-9 h-9 rounded-full bg-white/[0.05] group-hover:bg-brand-primary/15 text-slate-300 group-hover:text-brand-primary flex items-center justify-center shrink-0 transition-colors">
-                                  <CardIcon size={16} />
-                                </div>
-                                <span className="text-xs sm:text-sm font-bold text-slate-100 group-hover:text-brand-accent truncate transition-colors">
-                                  {card.title}
-                                </span>
-                              </div>
-                              {isSideCardLocked ? (
-                                <Lock size={13} className="text-amber-400 shrink-0" />
-                              ) : (
-                                <ChevronRight size={14} className="text-slate-600 group-hover:text-brand-primary shrink-0 transition-colors" />
-                              )}
-                            </button>
-                          );
-                        })}
+                            <span className="inline-flex items-center gap-2.5 bg-white text-slate-950 group-hover:bg-slate-100 rounded-full px-6 py-3 text-[11px] font-black uppercase tracking-[0.18em] shadow-lg shrink-0 w-fit transition-transform group-hover:translate-x-0.5">
+                              <span>Open Module</span>
+                              <ArrowRight size={14} />
+                            </span>
+                          </div>
+                        </button>
+
+                        {/* Right Compact Square Photo-Backed Cards */}
+                        {secondaryCards.length > 0 && (
+                          <div className="w-full lg:w-[42%] grid grid-cols-2 gap-3.5 sm:gap-4">
+                            {secondaryCards.map((card, cardIdx) => {
+                              const CardIcon = card.icon;
+                              const isCardLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
+                              const showStar = Boolean((card as any).premium) || isCardLocked;
+
+                              return (
+                                <button
+                                  id={`tour-resource-${card.id}`}
+                                  key={`${category.title}-${card.id}-${cardIdx}`}
+                                  type="button"
+                                  onClick={() => handleCardClick(card.id, card.title)}
+                                  className="group relative aspect-square rounded-[22px] overflow-hidden border border-white/10 hover:border-brand-primary/50 bg-black/50 text-center transition-all duration-300 shadow-lg hover:shadow-2xl cursor-pointer flex flex-col items-center justify-center p-3.5 sm:p-4"
+                                >
+                                  <img
+                                    src={card.image}
+                                    alt={card.title}
+                                    referrerPolicy="no-referrer"
+                                    className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-70 group-hover:opacity-85"
+                                  />
+                                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/35" />
+
+                                  {showStar && (
+                                    <div className="absolute top-3 right-3 z-10 text-amber-400">
+                                      <Star size={14} className="fill-amber-400" />
+                                    </div>
+                                  )}
+
+                                  <div className="relative z-10 w-10 h-10 rounded-xl bg-white/20 backdrop-blur-md border border-white/25 text-white flex items-center justify-center mb-2.5 group-hover:bg-brand-primary group-hover:text-brand-depth group-hover:border-brand-primary transition-colors">
+                                    <CardIcon size={18} />
+                                  </div>
+
+                                  <h4 className="relative z-10 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.12em] text-white leading-snug line-clamp-2 drop-shadow-sm">
+                                    {card.title}
+                                  </h4>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     )}
 
-                    {/* Circular Medallion Icons matching HomeView (Khatam Journey through Ilm Games & beyond) */}
-                    {medallionItems.length > 0 && (
-                      <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-9 gap-x-2 gap-y-6 pt-2">
-                        {medallionItems.map((card) => {
-                          const isMedallionLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
+                    {/* Home-Matched Circular Medallion Icons (Khatam Journey through Ilm Games) */}
+                    {medallionCards.length > 0 && (
+                      <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-9 gap-x-2 gap-y-5 sm:gap-x-4 sm:gap-y-6 pt-2">
+                        {medallionCards.map((card) => {
+                          const isCardLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
                           return (
                             <SanctuaryMedallionButton
-                              key={`${category.title}-${card.id}`}
-                              id={card.id}
+                              key={`medallion-${card.id}`}
                               domId={`tour-resource-${card.id}`}
+                              id={card.id}
                               label={card.title}
-                              locked={isMedallionLocked}
-                              isPremiumStar={!!(card as any).premium}
+                              locked={isCardLocked}
                               onClick={() => handleCardClick(card.id, card.title)}
                             />
                           );
@@ -554,7 +614,7 @@ export default function ResourcesView({
                  )}
                  {(activeRes as any) === 'anatomy' && (
                     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
-                       <div className="space-y-8">
+                       <div className="bg-brand-sidebar/75 border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-8">
                           <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-6 border-b border-white/10">
                              <div className="flex flex-col md:flex-row items-center gap-5">
                                 <div className="w-12 h-12 rounded-xl flex items-center justify-center text-brand-primary">
@@ -887,7 +947,7 @@ export default function ResourcesView({
                    }} />
                  )}
                  {['coin_shop'].includes(activeRes as string) && (
-                    <div className="flex flex-col items-center justify-center py-28 text-center space-y-6 border-y border-white/10">
+                    <div className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl flex flex-col items-center justify-center py-24 px-6 text-center space-y-6">
                        <ShoppingBag size={40} className="text-brand-primary" />
                        <div className="space-y-2">
                          <h3 className="text-2xl font-black text-white">Market Room</h3>
@@ -895,14 +955,14 @@ export default function ResourcesView({
                        </div>
                        <button 
                          onClick={() => setActiveRes(null)}
-                         className="bg-brand-primary text-brand-depth px-8 py-3 rounded-xl font-black text-xs uppercase tracking-widest"
+                         className="bg-brand-primary text-brand-depth px-8 py-3 rounded-xl font-black text-xs uppercase tracking-widest cursor-pointer"
                        >
                           Back to Library
                        </button>
                     </div>
                  )}
                  {['mirror', 'immerse', 'learn', 'names_old'].includes(activeRes as string) && (
-                   <div className="flex flex-col items-center justify-center py-20 md:py-28 text-center space-y-6 border-y border-white/10 mx-auto max-w-2xl px-6">
+                   <div className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl flex flex-col items-center justify-center py-20 md:py-24 text-center space-y-6 mx-auto max-w-2xl px-6">
                       <Sparkles size={32} className="text-brand-primary" />
                       <div className="space-y-3">
                         <h3 className="text-2xl font-black text-white uppercase tracking-tighter italic">
@@ -912,7 +972,7 @@ export default function ResourcesView({
                       </div>
                       <button 
                         onClick={() => setActiveRes(null)}
-                        className="bg-brand-primary text-brand-depth px-10 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] hover:opacity-90 active:scale-95 transition-all"
+                        className="bg-brand-primary text-brand-depth px-10 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] hover:opacity-90 active:scale-95 transition-all cursor-pointer"
                       >
                          Return to Library
                       </button>

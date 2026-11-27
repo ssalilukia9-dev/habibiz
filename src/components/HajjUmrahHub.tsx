@@ -35,6 +35,7 @@ import {
 import HajjGame3D from './HajjGame3D.tsx';
 import HajjMap from './HajjMap.tsx';
 import NearbyMosquesMap from './NearbyMosquesMap.tsx';
+import kaabaPilgrimageBg from '../assets/images/resource_kaaba_pilgrimage_1795771955872.jpg';
 
 interface HajjUmrahHubProps {
   onNavigate: (view: string, subView?: string) => void;
@@ -387,9 +388,17 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
 
   return (
     <div className="max-w-6xl mx-auto space-y-10 px-2 sm:px-4 pb-28">
-      {/* Open Editorial Header */}
-      <div className="border-b border-white/10 pb-8 space-y-8">
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 sm:gap-8">
+      {/* Atmospheric Kaaba Hero Container */}
+      <div className="relative overflow-hidden rounded-3xl border border-amber-400/20 bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 shadow-2xl p-6 sm:p-8 space-y-8">
+        <img
+          src={kaabaPilgrimageBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/95 via-brand-depth/75 to-brand-depth/60 pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 sm:gap-8">
           <div className="space-y-3 sm:space-y-4 max-w-2xl">
             <div className="flex items-center gap-2.5 text-brand-primary">
               <Globe size={18} />
@@ -412,22 +421,22 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
                 setMapInitialMode('convenient');
                 setActiveTab('map');
               }}
-              className="min-h-[48px] px-6 py-3.5 bg-brand-primary text-brand-depth rounded-2xl font-black text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+              className="min-h-[48px] px-6 py-3.5 bg-brand-primary text-brand-depth rounded-2xl font-black text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-lg"
             >
               <MapPin size={17} /> Nearby Food, Hotels & Parks
             </button>
             <button
               type="button"
               onClick={() => setShowGame(true)}
-              className="min-h-[48px] px-6 py-3.5 text-white hover:text-brand-primary border-b border-white/15 font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+              className="min-h-[48px] px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white hover:text-brand-primary font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2.5 cursor-pointer"
             >
               <Gamepad2 size={17} /> Launch 3D Simulation
             </button>
           </div>
         </div>
 
-        {/* Open Hairline-Divided Metrics Strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-white/10 md:divide-x md:divide-white/10 tabular-nums">
+        {/* Hairline-Divided Metrics Strip */}
+        <div className="relative z-10 grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-white/10 md:divide-x md:divide-white/10 tabular-nums">
           <div className="md:pr-4">
             <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Umrah Rituals</p>
             <p className="text-xl font-black text-white font-mono mt-0.5">4 Core Pillars</p>
@@ -508,9 +517,9 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
             </p>
           </div>
 
-          <div className="divide-y divide-white/10 border-t border-white/10">
+          <div className="space-y-5">
             {UMRAH_STEPS.map((step) => (
-              <div key={step.step} className="py-8 md:py-10 space-y-5">
+              <div key={step.step} className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-5">
                 <div className="flex items-start gap-4">
                   <span className="font-mono text-2xl md:text-3xl font-black text-brand-primary tabular-nums shrink-0 leading-none pt-1">
                     0{step.step}
@@ -568,10 +577,10 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
             </p>
           </div>
 
-          <div className="divide-y divide-white/10 border-t border-white/10">
+          <div className="space-y-5">
             {HAJJ_DAYS.map((hajjDay, index) => (
-              <div key={index} className="py-8 md:py-10 space-y-5">
-                <div className="flex flex-col md:flex-row items-start md:items-baseline justify-between gap-2">
+              <div key={index} className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-5">
+                <div className="flex flex-col md:flex-row items-start md:items-baseline justify-between gap-2 pb-4 border-b border-white/10">
                   <div className="space-y-1">
                     <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">{hajjDay.day}</span>
                     <h3 className="text-2xl font-black text-white tracking-tight">{hajjDay.name}</h3>
@@ -581,7 +590,7 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
                   </span>
                 </div>
 
-                <div className="space-y-3 pt-2">
+                <div className="space-y-3 pt-1">
                   <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Step-by-Step Schedule of Deeds:</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
                     {hajjDay.actions.map((act, i) => (
@@ -612,17 +621,19 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 divide-y md:divide-y-0 border-t border-white/10">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {MODERN_LOGISTICS.map((item, idx) => {
               const Icon = item.icon;
               return (
                 <div 
                   key={idx}
-                  className="py-8 border-b border-white/10 space-y-4 flex flex-col justify-between"
+                  className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-4 flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
-                      <Icon size={24} className={`${item.color} shrink-0`} />
+                      <div className={`w-10 h-10 rounded-xl ${item.bg} flex items-center justify-center shrink-0`}>
+                        <Icon size={20} className={item.color} />
+                      </div>
                       <h3 className="text-xl font-black text-white tracking-tight">{item.title}</h3>
                     </div>
 
@@ -679,11 +690,11 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {filteredPlaces.map((place, idx) => (
               <div 
                 key={idx}
-                className="py-7 border-b border-white/10 space-y-4 flex flex-col justify-between"
+                className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 hover:border-brand-primary/35 shadow-lg space-y-4 flex flex-col justify-between transition-all"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-4">
@@ -710,7 +721,7 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
                   </p>
                 </div>
 
-                <div className="space-y-3 pt-3 border-t border-white/5">
+                <div className="space-y-3 pt-3 border-t border-white/10">
                   <div className="space-y-1">
                     <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">How to Visit:</p>
                     <p className="text-xs text-slate-300 leading-relaxed">{place.howToVisit}</p>
@@ -741,12 +752,12 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
             </p>
           </div>
 
-          <div className="divide-y divide-white/10 border-t border-white/10">
+          <div className="space-y-5">
             {SACRED_PRAYERS.map((dua) => {
               const isClaimed = completedDuas[dua.id];
               return (
-                <div key={dua.id} className="py-8 md:py-10 space-y-5">
-                  <div className="flex items-center justify-between gap-4">
+                <div key={dua.id} className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-5">
+                  <div className="flex items-center justify-between gap-4 pb-3 border-b border-white/10">
                     <h3 className="text-xl font-black text-white uppercase tracking-tight">{dua.title}</h3>
                     <span className="text-[10px] font-black uppercase tracking-widest text-brand-primary shrink-0">
                       Authentic Sunnah
@@ -769,7 +780,7 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
                     onClick={() => handleClaimDua(dua.id)}
                     className={`w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer ${
                       isClaimed 
-                        ? 'text-emerald-300 border border-emerald-500/30'
+                        ? 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/30'
                         : 'bg-brand-primary text-brand-depth hover:brightness-110 active:scale-95'
                     }`}
                   >
@@ -802,7 +813,7 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:divide-x md:divide-white/10 border-t border-white/10 pt-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
               {
                 category: "Physical & Gear",
@@ -844,7 +855,7 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
             ].map((section, idx) => (
               <div 
                 key={idx}
-                className="md:px-6 first:md:pl-0 last:md:pr-0 space-y-5"
+                className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-5"
               >
                 <h3 className={`text-base font-black uppercase tracking-widest border-b border-white/10 pb-3 ${section.color}`}>
                   {section.category}

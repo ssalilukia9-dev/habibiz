@@ -127,11 +127,11 @@ export default function OfflineStatusIndicator({ compact = false }: OfflineStatu
             initial={{ opacity: 0, scale: 0.9, y: -5 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: -5 }}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] md:text-xs font-black uppercase tracking-wider shadow-md shadow-emerald-500/10 cursor-default"
+            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] md:text-xs font-black uppercase tracking-wider shadow-md shadow-emerald-500/10 cursor-default shrink-0 whitespace-nowrap"
           >
-            <CheckCircle2 size={12} className="text-emerald-400" />
+            <CheckCircle2 size={12} className="text-emerald-400 shrink-0" />
             <span className={compact ? "hidden sm:inline" : ""}>Online · Synced</span>
-            {compact && <span className="sm:hidden">Online</span>}
+            {compact && <span className="hidden min-[400px]:inline sm:hidden">Online</span>}
           </motion.div>
         )}
 
@@ -143,15 +143,15 @@ export default function OfflineStatusIndicator({ compact = false }: OfflineStatu
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -4 }}
             onClick={() => setShowDetailsModal(true)}
-            className="group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-300 text-[10px] md:text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer active:scale-95"
+            className="group relative flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-300 text-[10px] md:text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
             title="App is operating in Offline-First mode. Progress is safely cached locally."
           >
-            <span className="inline-flex rounded-full h-1.5 w-1.5 bg-amber-400" />
+            <span className="inline-flex rounded-full h-1.5 w-1.5 bg-amber-400 shrink-0" />
             <WifiOff size={12} className="text-amber-400 shrink-0" />
             <span className={compact ? "hidden sm:inline" : ""}>
               Offline-First
             </span>
-            {compact && <span className="sm:hidden">Offline</span>}
+            {compact && <span className="hidden min-[400px]:inline sm:hidden">Offline</span>}
           </motion.button>
         )}
       </AnimatePresence>

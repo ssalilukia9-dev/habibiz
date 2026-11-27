@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import HajjMap from './HajjMap';
 import HajjUmrahHub from './HajjUmrahHub';
+import kaabaPilgrimageBg from '../assets/images/resource_kaaba_pilgrimage_1795771955872.jpg';
 
 const BABY_NAMES = {
   boys: ISLAMIC_BABY_NAMES.filter(n => n.gender === "boy"),
@@ -161,20 +162,28 @@ export default function IslamicGuides({
             )}
 
             {hajjView === 'guide' && (
-              <div className="max-w-4xl mx-auto space-y-10">
-                <button onClick={() => setHajjView('hub')} className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors mb-4 ml-4 md:ml-0 cursor-pointer">
+              <div className="max-w-4xl mx-auto space-y-8">
+                <button onClick={() => setHajjView('hub')} className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors mb-2 ml-4 md:ml-0 cursor-pointer">
                   <ArrowLeft size={16} /> Back to Hub
                 </button>
-                <div className="text-center space-y-3 px-4 pb-6 border-b border-white/10">
-                  <h3 className="text-2xl md:text-4xl font-black text-white tracking-tight">The Journey of a Lifetime</h3>
-                  <p className="text-sm md:text-base text-slate-400 font-medium max-w-xl mx-auto">A step-by-step spiritual guide to performing Umrah and Hajj correctly.</p>
+                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-8 text-center space-y-3 shadow-2xl">
+                  <img
+                    src={kaabaPilgrimageBg}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+                  />
+                  <div className="relative z-10 space-y-2">
+                    <h3 className="text-2xl md:text-4xl font-black text-white tracking-tight">The Journey of a Lifetime</h3>
+                    <p className="text-sm md:text-base text-slate-300 font-medium max-w-xl mx-auto">A step-by-step spiritual guide to performing Umrah and Hajj correctly.</p>
+                  </div>
                 </div>
 
-                <div className="divide-y divide-white/10 px-4 md:px-0">
+                <div className="space-y-4 px-4 md:px-0">
                   {filteredHajjSteps.map((step, idx) => (
                     <div 
                       key={idx} 
-                      className="py-6 md:py-8 flex flex-col gap-5 cursor-pointer group"
+                      className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 hover:border-brand-primary/35 shadow-xl flex flex-col gap-5 cursor-pointer group transition-all"
                       onClick={() => setExpandedStep(expandedStep === idx ? null : idx)}
                     >
                        <div className="flex gap-4 md:gap-6 items-start">
@@ -255,14 +264,14 @@ export default function IslamicGuides({
                </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2 px-4 md:px-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 px-4 md:px-0">
                {filteredBabyNames.map((n, idx) => (
-                 <div key={idx} className="py-4 border-b border-white/10 group transition-all">
-                    <div className="flex items-center justify-between mb-1">
+                 <div key={idx} className="p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 hover:border-brand-primary/35 shadow-lg group transition-all">
+                    <div className="flex items-center justify-between mb-1.5">
                        <h5 className="text-base md:text-lg font-black text-white group-hover:text-brand-primary transition-colors">{n.name}</h5>
                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Arabic</span>
                     </div>
-                    <p className="text-xs text-slate-400 font-medium">{n.meaning}</p>
+                    <p className="text-xs text-slate-300 font-medium">{n.meaning}</p>
                  </div>
                ))}
                <div className="lg:col-span-3 text-center py-8 opacity-50">

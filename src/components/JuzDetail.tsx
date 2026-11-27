@@ -372,21 +372,21 @@ export default function JuzDetail({
 
   return (
     <div className="space-y-10 pb-32">
-      {/* Juz Header */}
-      <div className="bg-brand-depth/90 backdrop-blur-xl py-4 border-b border-white/10 flex items-center justify-between sticky top-0 z-40">
+      {/* Juz Header (Unboxed, directly over sanctuary canvas) */}
+      <div className="py-2 pb-4 flex items-center justify-between relative z-40">
         <div className="flex items-center gap-3 md:gap-5">
-          <button onClick={onBack} className="w-10 h-10 md:w-11 md:h-11 rounded-xl flex items-center justify-center text-brand-primary hover:bg-white/5 transition-all cursor-pointer">
+          <button onClick={onBack} className="w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center text-brand-primary hover:bg-white/5 transition-all cursor-pointer">
             <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" />
           </button>
           <div>
-            <h2 className="text-lg md:text-2xl font-bold text-white tracking-tight">Juz {juzIndex}</h2>
+            <h2 className="text-lg md:text-2xl font-bold text-white tracking-tight drop-shadow-sm">Juz {juzIndex}</h2>
             <div className="flex items-center flex-wrap gap-2">
                <span className="text-[11px] sm:text-xs text-brand-primary font-bold uppercase tracking-wider">{ayahs.length} Ayahs</span>
-               <span className="text-white/20">·</span>
+               <span className="text-white/25">·</span>
                <button 
                  onClick={downloadJuzAudio}
                  disabled={isDownloadingAll}
-                 className={`min-h-[32px] py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-colors ${isDownloadingAll ? 'text-brand-primary' : 'text-slate-300 hover:text-brand-primary'}`}
+                 className={`min-h-[32px] py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-colors ${isDownloadingAll ? 'text-brand-primary' : 'text-slate-200 hover:text-brand-primary'}`}
                >
                  {isDownloadingAll ? (
                    <><Loader2 size={12} className="animate-spin" /> {downloadProgress}%</>
@@ -394,8 +394,8 @@ export default function JuzDetail({
                    <><Download size={12} /> Download Juz</>
                  )}
                </button>
-               <span className="text-white/20">·</span>
-               <button onClick={() => setShowReciters(!showReciters)} className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-300 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1">
+               <span className="text-white/25">·</span>
+               <button onClick={() => setShowReciters(!showReciters)} className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-200 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1">
                  <Volume2 size={12} /> {RECITERS.find(r => r.id === selectedReciter)?.name.split(' ').pop()}
                </button>
             </div>
@@ -465,7 +465,7 @@ export default function JuzDetail({
               )}
               <motion.div 
                 onClick={() => handleRead(ayah.number)}
-                className={`py-6 px-2 sm:px-4 transition-colors cursor-pointer ${playingAyah === ayah.number ? 'bg-brand-primary/[0.07] border-y border-brand-primary/40' : 'hover:bg-white/[0.02]'}`}
+                className="py-6 px-1 sm:px-2 transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between mb-6">
                   <div className="w-8 h-8 rounded-full border border-brand-primary/30 flex items-center justify-center text-[10px] font-bold text-brand-primary">

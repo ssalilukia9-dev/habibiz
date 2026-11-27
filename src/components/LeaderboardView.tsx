@@ -36,6 +36,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { handleFirestoreError, OperationType } from '../lib/utils';
 import CoinShopModal, { getStoredCoins } from './CoinShopModal';
+import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
 
 interface LeaderboardUser {
   uid: string;
@@ -116,28 +117,36 @@ export default function LeaderboardView({
 
   return (
     <div className="max-w-4xl mx-auto space-y-10 pb-32">
-      <header className="pb-8 border-b border-white/10 flex flex-col items-center text-center space-y-4">
-        <Trophy size={32} className="text-brand-primary" />
-        <h1 className="text-3xl md:text-5xl font-black text-white tracking-tight leading-none font-sans">
-          Hall of <span className="text-brand-primary">Souls</span>
-        </h1>
-        <p className="text-slate-400 text-xs sm:text-sm font-sans max-w-md">
-          Community ranking by Hasanat and Noor Coin economy
-        </p>
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-8 shadow-2xl flex flex-col items-center text-center space-y-4">
+        <img
+          src={islamicGeometryBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none select-none"
+        />
+        <div className="relative z-10 flex flex-col items-center space-y-4">
+          <Trophy size={32} className="text-brand-primary" />
+          <h1 className="text-3xl md:text-5xl font-black text-white tracking-tight leading-none font-sans">
+            Hall of <span className="text-brand-primary">Souls</span>
+          </h1>
+          <p className="text-slate-300 text-xs sm:text-sm font-sans max-w-md">
+            Community ranking by Hasanat and Noor Coin economy
+          </p>
 
-        <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
-          <button
-            onClick={() => setIsCoinShopOpen(true)}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs flex items-center gap-2 cursor-pointer"
-          >
-            <Coins size={15} />
-            <span>Open Coin Shop</span>
-            <span className="font-mono tabular-nums">({userCoins.toLocaleString()})</span>
-          </button>
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
+            <button
+              onClick={() => setIsCoinShopOpen(true)}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs flex items-center gap-2 cursor-pointer"
+            >
+              <Coins size={15} />
+              <span>Open Coin Shop</span>
+              <span className="font-mono tabular-nums">({userCoins.toLocaleString()})</span>
+            </button>
 
-          <span className="text-xs text-slate-400">
-            Exchange Hasanat to trade in Suq Al-Mubaraki
-          </span>
+            <span className="text-xs text-slate-400">
+              Exchange Hasanat to trade in Suq Al-Mubaraki
+            </span>
+          </div>
         </div>
       </header>
 
@@ -158,7 +167,7 @@ export default function LeaderboardView({
         <motion.div
           initial={{ y: 12, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="pb-10 border-b border-white/10 flex flex-col md:flex-row items-center gap-6 md:gap-10"
+          className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-brand-primary/30 p-6 sm:p-8 shadow-2xl flex flex-col md:flex-row items-center gap-6 md:gap-10"
         >
           <div className="relative shrink-0">
             <div className="w-24 h-24 md:w-32 md:h-32 rounded-full overflow-hidden border-2 border-brand-primary bg-slate-800">
@@ -185,7 +194,7 @@ export default function LeaderboardView({
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 divide-x divide-white/10 border-y border-white/10 py-3 max-w-md mx-auto md:mx-0">
+            <div className="grid grid-cols-2 divide-x divide-white/10 bg-black/30 border border-white/10 rounded-2xl px-4 py-3 max-w-md mx-auto md:mx-0">
               <div className="pr-4">
                 <p className="text-xs text-slate-400">Spirit Points</p>
                 <p className="text-xl font-black text-white tabular-nums">{habibiKing.hasanat.toLocaleString()}</p>
@@ -206,18 +215,18 @@ export default function LeaderboardView({
             <Medal size={18} className="text-brand-primary" /> The Royal List
           </h3>
           <div className="relative w-full md:w-64">
-            <Search size={16} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-500" />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               placeholder="Search seekers..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-transparent border-b border-white/15 py-2.5 pl-9 pr-4 text-sm outline-none focus:border-brand-primary transition-colors font-sans text-white placeholder:text-slate-500"
+              className="w-full bg-brand-sidebar/80 border border-white/15 rounded-xl py-2.5 pl-10 pr-4 text-sm outline-none focus:border-brand-primary transition-colors font-sans text-white placeholder:text-slate-500"
             />
           </div>
         </div>
 
-        <div className="border-y border-white/10 overflow-x-auto">
+        <div className="rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 px-4 sm:px-6 shadow-xl overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-white/10 font-sans">

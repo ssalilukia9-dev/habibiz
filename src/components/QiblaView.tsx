@@ -1,7 +1,13 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, Circle, useMap } from 'react-leaflet';
-import L from 'leaflet';
+import {
+  APIProvider,
+  Map as GoogleMap,
+  AdvancedMarker,
+  InfoWindow,
+  useMap,
+  useMapsLibrary,
+} from '@vis.gl/react-google-maps';
 import {
   Compass,
   Info,
@@ -15,17 +21,17 @@ import {
   Minus,
   ExternalLink,
   Clock,
-  Footprints
+  Footprints,
 } from 'lucide-react';
-
-// Fix Leaflet default icon issues in Vite/React
-// @ts-ignore
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png'
-});
+import {
+  DEMO_MAP_ID,
+  GMP_ATTRIBUTION_IDS,
+  GoogleMapCameraController,
+  GoogleMapCircle,
+  GoogleMapPolyline,
+  getGoogleMapsApiKey,
+  searchNearbyPlacesGoogle,
+} from '../lib/googleMaps.ts';
 
 type QiblaServiceCategory = 'all' | 'hotel' | 'restaurant' | 'park' | 'medical' | 'mosque' | 'transit';
 
@@ -42,7 +48,7 @@ interface NearbyServiceItem {
   openingHours?: string;
 }
 
-const KAABA_COORDS: [number, number] = [21.4225, 39.8262];
+const KAABA_COORDS = { lat: 21.4225, lng: 39.8262 };
 
 const SERVICE_META: Record<
   Exclude<QiblaServiceCategory, 'all'>,
@@ -53,7 +59,7 @@ const SERVICE_META: Record<
   park: { label: 'Parks', emoji: '🌳', color: '#22c55e' },
   medical: { label: 'Medical', emoji: '🏥', color: '#ef4444' },
   mosque: { label: 'Mosques', emoji: '🕌', color: '#10b981' },
-  transit: { label: 'Transit', emoji: '🚆', color: '#06b6d4' }
+  transit: { label: 'Transit', emoji: '🚆', color: '#06b6d4' },
 };
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -75,111 +81,29 @@ function formatDist(km: number): string {
   return `${km.toFixed(1)} km`;
 }
 
-const createServiceMarkerIcon = (cat: Exclude<QiblaServiceCategory, 'all'>, selected: boolean) => {
-  const meta = SERVICE_META[cat];
-  const size = selected ? 42 : 34;
-  return L.divIcon({
-    className: 'qibla-service-icon',
-    html: `
-      <div style="
-        width:${size}px;
-        height:${size}px;
-        background:${meta.color};
-        border:${selected ? '3px solid #ffffff' : '2px solid rgba(255,255,255,0.92)'};
-        border-radius:12px;
-        box-shadow:0 4px 12px rgba(0,0,0,0.45);
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        font-size:${selected ? '20px' : '16px'};
-        cursor:pointer;
-      ">${meta.emoji}</div>
-    `,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-    popupAnchor: [0, -(size / 2 + 4)]
-  });
-};
-
-const kaabaMarkerIcon = L.divIcon({
-  className: 'qibla-kaaba-icon',
-  html: `
-    <div style="
-      width:44px;
-      height:44px;
-      background:#d97706;
-      border:3px solid #fde68a;
-      border-radius:50%;
-      box-shadow:0 4px 16px rgba(217,119,6,0.55);
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      font-size:22px;
-    ">🕋</div>
-  `,
-  iconSize: [44, 44],
-  iconAnchor: [22, 22],
-  popupAnchor: [0, -24]
-});
-
-const userLocationIcon = L.divIcon({
-  className: 'qibla-user-icon',
-  html: `
-    <div style="
-      width:20px;
-      height:20px;
-      background:#3b82f6;
-      border:3px solid #ffffff;
-      border-radius:50%;
-      box-shadow:0 0 0 8px rgba(59,130,246,0.3);
-    "></div>
-  `,
-  iconSize: [20, 20],
-  iconAnchor: [10, 10]
-});
-
-function QiblaMapController({
-  center,
-  zoom,
-  flyNonce,
-  onReady
-}: {
-  center: [number, number];
-  zoom: number;
-  flyNonce: number;
-  onReady: (map: L.Map) => void;
-}) {
-  const map = useMap();
-
-  useEffect(() => {
-    onReady(map);
-    const invalidate = () => map.invalidateSize({ animate: false });
-    invalidate();
-    const t1 = setTimeout(invalidate, 150);
-    const t2 = setTimeout(invalidate, 450);
-
-    const container = map.getContainer();
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && container) {
-      ro = new ResizeObserver(() => invalidate());
-      ro.observe(container);
-    }
-    window.addEventListener('resize', invalidate);
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      if (ro) ro.disconnect();
-      window.removeEventListener('resize', invalidate);
-    };
-  }, [map, onReady]);
-
-  useEffect(() => {
-    if (flyNonce > 0) {
-      map.flyTo(center, zoom, { duration: 0.85 });
-    }
-  }, [flyNonce, center, zoom, map]);
-
+function classifyGooglePlaceType(
+  primaryType: string,
+  types: string[]
+): { category: Exclude<QiblaServiceCategory, 'all'>; subLabel: string } | null {
+  const all = [primaryType, ...types].map((t) => t.toLowerCase());
+  if (all.some((t) => t.includes('mosque') || t.includes('place_of_worship'))) {
+    return { category: 'mosque', subLabel: 'Mosque / Prayer Hall' };
+  }
+  if (all.some((t) => t.includes('hotel') || t.includes('lodging') || t.includes('guest_house'))) {
+    return { category: 'hotel', subLabel: 'Hotel & Stay' };
+  }
+  if (all.some((t) => t.includes('restaurant') || t.includes('cafe') || t.includes('bakery') || t.includes('meal'))) {
+    return { category: 'restaurant', subLabel: 'Restaurant & Dining' };
+  }
+  if (all.some((t) => t.includes('park') || t.includes('garden'))) {
+    return { category: 'park', subLabel: 'Park & Rest Area' };
+  }
+  if (all.some((t) => t.includes('hospital') || t.includes('pharmacy') || t.includes('doctor') || t.includes('clinic'))) {
+    return { category: 'medical', subLabel: all.some((t) => t.includes('pharmacy')) ? 'Pharmacy' : 'Medical Care' };
+  }
+  if (all.some((t) => t.includes('station') || t.includes('transit'))) {
+    return { category: 'transit', subLabel: 'Transit Station' };
+  }
   return null;
 }
 
@@ -201,7 +125,7 @@ function classifyServiceElement(tags: Record<string, string>): {
   if (amenity === 'restaurant' || amenity === 'fast_food' || amenity === 'cafe') {
     return {
       category: 'restaurant',
-      subLabel: amenity === 'cafe' ? 'Café' : amenity === 'fast_food' ? 'Quick Dining' : 'Restaurant'
+      subLabel: amenity === 'cafe' ? 'Café' : amenity === 'fast_food' ? 'Quick Dining' : 'Restaurant',
     };
   }
   if (leisure === 'park' || leisure === 'garden') {
@@ -210,7 +134,7 @@ function classifyServiceElement(tags: Record<string, string>): {
   if (amenity === 'hospital' || amenity === 'clinic' || amenity === 'pharmacy') {
     return {
       category: 'medical',
-      subLabel: amenity === 'pharmacy' ? 'Pharmacy' : amenity === 'clinic' ? 'Clinic' : 'Hospital'
+      subLabel: amenity === 'pharmacy' ? 'Pharmacy' : amenity === 'clinic' ? 'Clinic' : 'Hospital',
     };
   }
   if (railway === 'station' || railway === 'halt' || amenity === 'bus_station') {
@@ -219,8 +143,33 @@ function classifyServiceElement(tags: Record<string, string>): {
   return null;
 }
 
+function QiblaMapBridge({
+  onMapReady,
+  onPlacesReady,
+}: {
+  onMapReady: (map: google.maps.Map | null) => void;
+  onPlacesReady: (places: google.maps.PlacesLibrary | null) => void;
+}) {
+  const map = useMap();
+  const placesLib = useMapsLibrary('places');
+
+  useEffect(() => {
+    onMapReady(map);
+  }, [map, onMapReady]);
+
+  useEffect(() => {
+    onPlacesReady(placesLib);
+  }, [placesLib, onPlacesReady]);
+
+  return null;
+}
+
 export default function QiblaView() {
-  const mapRef = useRef<L.Map | null>(null);
+  const apiKey = getGoogleMapsApiKey();
+  const googleMapRef = useRef<google.maps.Map | null>(null);
+  const placesLibRef = useRef<google.maps.PlacesLibrary | null>(null);
+  const lastFetchedCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
+
   const [heading, setHeading] = useState(0);
   const [qiblaDirection, setQiblaDirection] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -229,15 +178,15 @@ export default function QiblaView() {
   const [hasSensorSignal, setHasSensorSignal] = useState(false);
   const [calibrationProgress, setCalibrationProgress] = useState(0);
 
-  // Interactive Qibla Map & Essential Services Overlay state
   const [activeView, setActiveView] = useState<'split' | 'map' | 'compass'>('split');
-  const [mapCenter, setMapCenter] = useState<[number, number]>(KAABA_COORDS);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number }>(KAABA_COORDS);
   const [mapZoom, setMapZoom] = useState<number>(15);
   const [flyNonce, setFlyNonce] = useState<number>(0);
-  const [tileLayerStyle, setTileLayerStyle] = useState<'voyager' | 'satellite'>('voyager');
+  const [mapTypeId, setMapTypeId] = useState<'roadmap' | 'satellite'>('roadmap');
   const [selectedServiceCat, setSelectedServiceCat] = useState<QiblaServiceCategory>('all');
   const [services, setServices] = useState<NearbyServiceItem[]>([]);
   const [selectedService, setSelectedService] = useState<NearbyServiceItem | null>(null);
+  const [infoAnchorType, setInfoAnchorType] = useState<'kaaba' | 'user' | 'service' | null>(null);
   const [loadingServices, setLoadingServices] = useState<boolean>(false);
 
   useEffect(() => {
@@ -258,8 +207,8 @@ export default function QiblaView() {
   }, [isCalibrating]);
 
   const calculateQibla = (lat: number, lng: number) => {
-    const kaabaLat = 21.4225;
-    const kaabaLng = 39.8262;
+    const kaabaLat = KAABA_COORDS.lat;
+    const kaabaLng = KAABA_COORDS.lng;
 
     const φ1 = (lat * Math.PI) / 180;
     const φ2 = (kaabaLat * Math.PI) / 180;
@@ -274,6 +223,49 @@ export default function QiblaView() {
 
   const fetchNearbyEssentialServices = useCallback(async (lat: number, lng: number) => {
     setLoadingServices(true);
+    lastFetchedCoordsRef.current = { lat, lng };
+
+    // 1. Primary: Google Maps Places API (New) Search Nearby
+    if (placesLibRef.current) {
+      try {
+        const gmpResults = await searchNearbyPlacesGoogle(placesLibRef.current, {
+          center: { lat, lng },
+          radiusMeters: 2800,
+          includedTypes: ['hotel', 'restaurant', 'cafe', 'park', 'hospital', 'pharmacy', 'mosque', 'train_station', 'bus_station'],
+          maxResultCount: 20,
+        });
+
+        if (gmpResults.length > 0) {
+          const mapped: NearbyServiceItem[] = [];
+          for (const p of gmpResults) {
+            const classified = classifyGooglePlaceType(p.primaryType, p.types);
+            if (!classified) continue;
+            const dist = haversineKm(lat, lng, p.lat, p.lng);
+            mapped.push({
+              id: p.id,
+              name: p.name,
+              category: classified.category,
+              subLabel: p.primaryTypeDisplay || classified.subLabel,
+              lat: p.lat,
+              lng: p.lng,
+              address: p.address,
+              distanceKm: dist,
+              walkingMinutes: Math.max(1, Math.round(dist * 12)),
+            });
+          }
+          if (mapped.length > 0) {
+            mapped.sort((a, b) => a.distanceKm - b.distanceKm);
+            setServices(mapped);
+            setLoadingServices(false);
+            return;
+          }
+        }
+      } catch {
+        // Fallback to Overpass below on quota/unavailable
+      }
+    }
+
+    // 2. Fallback: OpenStreetMap Overpass API
     const query = `[out:json][timeout:12];
 (
   nwr(around:2800,${lat},${lng})["tourism"~"hotel|guest_house|hostel|apartment"];
@@ -288,16 +280,15 @@ out center 90;`;
       'https://overpass-api.de/api/interpreter',
       'https://overpass.kumi.systems/api/interpreter',
       'https://lz4.overpass-api.de/api/interpreter',
-      'https://overpass.osm.ch/api/interpreter'
     ];
 
     let elements: any[] = [];
     for (const mirror of mirrors) {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 6000);
+        const timer = setTimeout(() => controller.abort(), 5500);
         const res = await fetch(`${mirror}?data=${encodeURIComponent(query)}`, {
-          signal: controller.signal
+          signal: controller.signal,
         });
         clearTimeout(timer);
         if (res.ok) {
@@ -313,7 +304,7 @@ out center 90;`;
     }
 
     const parsed: NearbyServiceItem[] = [];
-    const seen = new Set<string>();
+    const seen: Record<string, boolean> = {};
 
     for (const el of elements) {
       const tags = el.tags || {};
@@ -328,8 +319,8 @@ out center 90;`;
       if (!classified) continue;
 
       const key = `${classified.category}_${name.toLowerCase()}_${elLat.toFixed(3)}_${elLng.toFixed(3)}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (seen[key]) continue;
+      seen[key] = true;
 
       const dist = haversineKm(lat, lng, elLat, elLng);
       const addr = [tags['addr:street'], tags['addr:district'], tags['addr:city']].filter(Boolean).join(', ');
@@ -344,7 +335,7 @@ out center 90;`;
         address: addr || `${classified.subLabel} · ${formatDist(dist)} away`,
         distanceKm: dist,
         walkingMinutes: Math.max(1, Math.round(dist * 12)),
-        openingHours: tags.opening_hours
+        openingHours: tags.opening_hours,
       });
     }
 
@@ -356,9 +347,9 @@ out center 90;`;
   const detectGpsLocation = useCallback(() => {
     if (!navigator.geolocation) {
       setError('Geolocation is not supported by your browser. Showing Holy Kaaba area services.');
-      setLocation({ lat: KAABA_COORDS[0], lng: KAABA_COORDS[1] });
-      setQiblaDirection(calculateQibla(KAABA_COORDS[0], KAABA_COORDS[1]));
-      fetchNearbyEssentialServices(KAABA_COORDS[0], KAABA_COORDS[1]);
+      setLocation(KAABA_COORDS);
+      setQiblaDirection(calculateQibla(KAABA_COORDS.lat, KAABA_COORDS.lng));
+      fetchNearbyEssentialServices(KAABA_COORDS.lat, KAABA_COORDS.lng);
       return;
     }
 
@@ -368,19 +359,19 @@ out center 90;`;
         setError(null);
         setLocation({ lat: latitude, lng: longitude });
         setQiblaDirection(calculateQibla(latitude, longitude));
-        setMapCenter([latitude, longitude]);
+        setMapCenter({ lat: latitude, lng: longitude });
         setMapZoom(15);
         setFlyNonce((n) => n + 1);
         fetchNearbyEssentialServices(latitude, longitude);
       },
       () => {
         setError('Location access declined. Displaying Qibla & nearby services around Masjid Al-Haram.');
-        setLocation({ lat: KAABA_COORDS[0], lng: KAABA_COORDS[1] });
+        setLocation(KAABA_COORDS);
         setQiblaDirection(0);
         setMapCenter(KAABA_COORDS);
         setMapZoom(15);
         setFlyNonce((n) => n + 1);
-        fetchNearbyEssentialServices(KAABA_COORDS[0], KAABA_COORDS[1]);
+        fetchNearbyEssentialServices(KAABA_COORDS.lat, KAABA_COORDS.lng);
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
@@ -426,17 +417,20 @@ out center 90;`;
     return counts;
   }, [services]);
 
-  const qiblaBearingLine: [number, number][] | null = useMemo(() => {
-    if (!location) return null;
-    if (Math.abs(location.lat - KAABA_COORDS[0]) < 0.0005 && Math.abs(location.lng - KAABA_COORDS[1]) < 0.0005) {
-      return null;
+  const qiblaBearingPath = useMemo(() => {
+    if (!location) return [];
+    if (
+      Math.abs(location.lat - KAABA_COORDS.lat) < 0.0005 &&
+      Math.abs(location.lng - KAABA_COORDS.lng) < 0.0005
+    ) {
+      return [];
     }
-    return [[location.lat, location.lng], KAABA_COORDS];
+    return [location, KAABA_COORDS];
   }, [location]);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 py-6 px-2 sm:px-4">
-      <header className="text-center space-y-3">
+    <div className="max-w-5xl mx-auto space-y-6 py-4 px-2 sm:px-4">
+      <header className="text-center space-y-3 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-8 shadow-2xl">
         <div className="flex justify-center">
           <div
             className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all ${
@@ -452,16 +446,15 @@ out center 90;`;
           Qibla <span className="text-brand-primary">Finder & Map</span>
         </h1>
         <p className="text-slate-300 text-xs sm:text-sm max-w-md mx-auto font-medium">
-          Align towards the Holy Kaaba and explore clickable nearby hotels, restaurants, parks, mosques, and clinics.
+          Align towards the Holy Kaaba and explore clickable nearby hotels, restaurants, parks, mosques, and clinics powered by Google Maps.
         </p>
 
-        {/* View Mode Switcher */}
         <div className="inline-flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-xl">
           {(
             [
               { id: 'split', label: 'Compass + Map' },
               { id: 'map', label: 'Interactive Map' },
-              { id: 'compass', label: 'Compass Only' }
+              { id: 'compass', label: 'Compass Only' },
             ] as const
           ).map((tab) => (
             <button
@@ -469,9 +462,7 @@ out center 90;`;
               type="button"
               onClick={() => setActiveView(tab.id)}
               className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                activeView === tab.id
-                  ? 'bg-brand-primary text-brand-depth'
-                  : 'text-slate-300 hover:text-white'
+                activeView === tab.id ? 'bg-brand-primary text-brand-depth' : 'text-slate-300 hover:text-white'
               }`}
             >
               {tab.label}
@@ -480,127 +471,191 @@ out center 90;`;
         </div>
       </header>
 
-      {/* INTERACTIVE QIBLA MAP WITH ESSENTIAL SERVICES OVERLAY */}
+      {/* INTERACTIVE GOOGLE QIBLA MAP WITH ESSENTIAL SERVICES OVERLAY */}
       {(activeView === 'split' || activeView === 'map') && (
         <section className="space-y-4">
           <div className="relative h-[430px] sm:h-[500px] rounded-3xl overflow-hidden border border-brand-border shadow-2xl bg-slate-900">
-            <MapContainer
-              center={mapCenter}
-              zoom={mapZoom}
-              style={{ height: '100%', width: '100%', background: '#0f172a' }}
-              zoomControl={false}
-              scrollWheelZoom={false}
-            >
-              <TileLayer
-                key={tileLayerStyle}
-                attribution={
-                  tileLayerStyle === 'satellite'
-                    ? 'Tiles &copy; Esri'
-                    : '&copy; OpenStreetMap &copy; CARTO'
-                }
-                url={
-                  tileLayerStyle === 'satellite'
-                    ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-                    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
-                }
-              />
-
-              <QiblaMapController
-                center={mapCenter}
-                zoom={mapZoom}
-                flyNonce={flyNonce}
-                onReady={(map) => {
-                  mapRef.current = map;
-                }}
-              />
-
-              {/* Qibla Bearing Polyline from User Location to Kaaba */}
-              {qiblaBearingLine && (
-                <Polyline
-                  positions={qiblaBearingLine}
-                  pathOptions={{
-                    color: '#d4af37',
-                    weight: 3,
-                    dashArray: '8, 8',
-                    opacity: 0.9
-                  }}
-                />
-              )}
-
-              {/* Kaaba Marker */}
-              <Marker position={KAABA_COORDS} icon={kaabaMarkerIcon}>
-                <Popup>
-                  <div className="p-1.5 space-y-1">
-                    <p className="font-bold text-xs text-slate-900">Holy Kaaba · Masjid Al-Haram</p>
-                    <p className="text-[11px] text-slate-600">Qibla Destination (21.4225° N, 39.8262° E)</p>
-                  </div>
-                </Popup>
-              </Marker>
-
-              {/* User Location Marker */}
-              {location && (
-                <>
-                  <Marker position={[location.lat, location.lng]} icon={userLocationIcon}>
-                    <Popup>
-                      <div className="p-1.5">
-                        <p className="font-bold text-xs text-slate-900">Your Active Location</p>
-                        <p className="text-[11px] text-slate-600">Qibla Angle: {Math.round(qiblaDirection)}° N</p>
-                      </div>
-                    </Popup>
-                  </Marker>
-                  <Circle
-                    center={[location.lat, location.lng]}
-                    radius={2800}
-                    pathOptions={{ color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.05, weight: 1.5 }}
-                  />
-                </>
-              )}
-
-              {/* Clickable Nearby Essential Service Icons */}
-              {filteredServices.map((svc) => (
-                <Marker
-                  key={svc.id}
-                  position={[svc.lat, svc.lng]}
-                  icon={createServiceMarkerIcon(svc.category, selectedService?.id === svc.id)}
-                  eventHandlers={{
-                    click: () => {
-                      setSelectedService(svc);
-                      setMapCenter([svc.lat, svc.lng]);
-                      setMapZoom(16);
-                      setFlyNonce((n) => n + 1);
-                    }
-                  }}
+            {apiKey ? (
+              <APIProvider apiKey={apiKey} language="en">
+                <GoogleMap
+                  defaultCenter={mapCenter}
+                  defaultZoom={mapZoom}
+                  mapId={DEMO_MAP_ID}
+                  mapTypeId={mapTypeId}
+                  gestureHandling="greedy"
+                  disableDefaultUI
+                  clickableIcons={false}
+                  internalUsageAttributionIds={GMP_ATTRIBUTION_IDS}
+                  style={{ width: '100%', height: '100%' }}
+                  onClick={() => setInfoAnchorType(null)}
                 >
-                  <Popup>
-                    <div className="p-2 max-w-[230px] space-y-1.5">
-                      <p className="text-[10px] font-bold uppercase text-slate-600">
-                        {SERVICE_META[svc.category].emoji} {svc.subLabel}
-                      </p>
-                      <h4 className="font-bold text-sm text-slate-900 leading-snug">{svc.name}</h4>
-                      <p className="text-[11px] text-slate-600">{svc.address}</p>
-                      <p className="text-xs font-bold text-emerald-700">
-                        {formatDist(svc.distanceKm)} · ~{svc.walkingMinutes} min walk
-                      </p>
-                      {svc.openingHours && (
-                        <p className="text-[10px] text-slate-500">Hours: {svc.openingHours}</p>
-                      )}
-                      <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${svc.lat},${svc.lng}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 w-full bg-slate-900 text-white font-bold py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 text-[11px] no-underline"
-                      >
-                        <Navigation size={12} />
-                        Directions
-                      </a>
-                    </div>
-                  </Popup>
-                </Marker>
-              ))}
-            </MapContainer>
+                  <QiblaMapBridge
+                    onMapReady={(m) => {
+                      googleMapRef.current = m;
+                    }}
+                    onPlacesReady={(lib) => {
+                      const wasNull = !placesLibRef.current;
+                      placesLibRef.current = lib;
+                      if (wasNull && lib && lastFetchedCoordsRef.current) {
+                        fetchNearbyEssentialServices(
+                          lastFetchedCoordsRef.current.lat,
+                          lastFetchedCoordsRef.current.lng
+                        );
+                      }
+                    }}
+                  />
+                  <GoogleMapCameraController center={mapCenter} zoom={mapZoom} flyNonce={flyNonce} />
 
-            {/* Interactive Map Overlay: Top Filter Icons Strip */}
-            <div className="absolute top-3 left-3 right-3 z-[450] flex items-center justify-between gap-2 pointer-events-none">
+                  {qiblaBearingPath.length === 2 && (
+                    <GoogleMapPolyline path={qiblaBearingPath} strokeColor="#d4af37" strokeWeight={3} dashed />
+                  )}
+
+                  {/* Kaaba Marker */}
+                  <AdvancedMarker
+                    position={KAABA_COORDS}
+                    title="Holy Kaaba · Masjid Al-Haram"
+                    zIndex={900}
+                    onClick={() => setInfoAnchorType('kaaba')}
+                  >
+                    <div
+                      style={{
+                        width: 44,
+                        height: 44,
+                        background: '#d97706',
+                        border: '3px solid #fde68a',
+                        borderRadius: '50%',
+                        boxShadow: '0 4px 16px rgba(217,119,6,0.55)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '22px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🕋
+                    </div>
+                  </AdvancedMarker>
+
+                  {infoAnchorType === 'kaaba' && (
+                    <InfoWindow
+                      position={KAABA_COORDS}
+                      pixelOffset={[0, -26]}
+                      onCloseClick={() => setInfoAnchorType(null)}
+                    >
+                      <div className="p-1.5 space-y-1 text-slate-900">
+                        <p className="font-bold text-xs">Holy Kaaba · Masjid Al-Haram</p>
+                        <p className="text-[11px] text-slate-600">Qibla Destination (21.4225° N, 39.8262° E)</p>
+                      </div>
+                    </InfoWindow>
+                  )}
+
+                  {/* User Location Marker */}
+                  {location && (
+                    <>
+                      <AdvancedMarker
+                        position={location}
+                        title="Your Active Location"
+                        zIndex={850}
+                        onClick={() => setInfoAnchorType('user')}
+                      >
+                        <div
+                          style={{
+                            width: 20,
+                            height: 20,
+                            background: '#3b82f6',
+                            border: '3px solid #ffffff',
+                            borderRadius: '50%',
+                            boxShadow: '0 0 0 8px rgba(59,130,246,0.3)',
+                          }}
+                        />
+                      </AdvancedMarker>
+                      <GoogleMapCircle center={location} radiusMeters={2800} fillOpacity={0.05} />
+                      {infoAnchorType === 'user' && (
+                        <InfoWindow
+                          position={location}
+                          pixelOffset={[0, -14]}
+                          onCloseClick={() => setInfoAnchorType(null)}
+                        >
+                          <div className="p-1.5 text-slate-900">
+                            <p className="font-bold text-xs">Your Active Location</p>
+                            <p className="text-[11px] text-slate-600">Qibla Angle: {Math.round(qiblaDirection)}° N</p>
+                          </div>
+                        </InfoWindow>
+                      )}
+                    </>
+                  )}
+
+                  {/* Clickable Nearby Essential Service Icons */}
+                  {filteredServices.map((svc) => {
+                    const meta = SERVICE_META[svc.category];
+                    const isSelected = selectedService?.id === svc.id;
+                    const size = isSelected ? 42 : 34;
+                    return (
+                      <AdvancedMarker
+                        key={svc.id}
+                        position={{ lat: svc.lat, lng: svc.lng }}
+                        title={svc.name}
+                        zIndex={isSelected ? 1000 : 20}
+                        onClick={() => {
+                          setSelectedService(svc);
+                          setInfoAnchorType('service');
+                          setMapCenter({ lat: svc.lat, lng: svc.lng });
+                          setMapZoom(16);
+                          setFlyNonce((n) => n + 1);
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: size,
+                            height: size,
+                            background: meta.color,
+                            border: isSelected ? '3px solid #ffffff' : '2px solid rgba(255,255,255,0.92)',
+                            borderRadius: 12,
+                            boxShadow: '0 4px 12px rgba(0,0,0,0.45)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: isSelected ? '20px' : '16px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {meta.emoji}
+                        </div>
+                      </AdvancedMarker>
+                    );
+                  })}
+
+                  {infoAnchorType === 'service' && selectedService && (
+                    <InfoWindow
+                      position={{ lat: selectedService.lat, lng: selectedService.lng }}
+                      pixelOffset={[0, -24]}
+                      onCloseClick={() => setInfoAnchorType(null)}
+                    >
+                      <div className="p-1.5 max-w-[230px] space-y-1 text-slate-900">
+                        <p className="text-[10px] font-bold uppercase text-slate-600">
+                          {SERVICE_META[selectedService.category].emoji} {selectedService.subLabel}
+                        </p>
+                        <h4 className="font-bold text-sm leading-snug">{selectedService.name}</h4>
+                        <p className="text-[11px] text-slate-600">{selectedService.address}</p>
+                        <p className="text-xs font-bold text-emerald-700 tabular-nums">
+                          {formatDist(selectedService.distanceKm)} · ~{selectedService.walkingMinutes} min walk
+                        </p>
+                      </div>
+                    </InfoWindow>
+                  )}
+                </GoogleMap>
+              </APIProvider>
+            ) : (
+              <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center space-y-2 bg-slate-950/90">
+                <p className="text-sm font-bold text-white">Google Maps Key Required</p>
+                <p className="text-xs text-slate-400 max-w-xs">
+                  Set <code className="text-amber-300">VITE_GOOGLE_MAPS_API_KEY</code> to display the interactive Qibla Google Map.
+                </p>
+              </div>
+            )}
+
+            {/* Top Filter Icons Strip */}
+            <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide p-1.5 rounded-2xl bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-xl pointer-events-auto max-w-full">
                 <button
                   type="button"
@@ -622,9 +677,7 @@ out center 90;`;
                       type="button"
                       onClick={() => setSelectedServiceCat(cat)}
                       className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'bg-brand-primary text-brand-depth'
-                          : 'text-slate-200 hover:bg-white/10'
+                        active ? 'bg-brand-primary text-brand-depth' : 'text-slate-200 hover:bg-white/10'
                       }`}
                     >
                       <span>{meta.emoji}</span>
@@ -636,19 +689,22 @@ out center 90;`;
               </div>
             </div>
 
-            {/* Interactive Map Overlay: Bottom-Right Map Controls */}
-            <div className="absolute bottom-4 right-3 z-[450] flex flex-col gap-1.5">
+            {/* Bottom-Right Map Controls */}
+            <div className="absolute bottom-4 right-3 z-10 flex flex-col gap-1.5">
               <button
                 type="button"
-                onClick={() => setTileLayerStyle((s) => (s === 'voyager' ? 'satellite' : 'voyager'))}
+                onClick={() => setMapTypeId((s) => (s === 'roadmap' ? 'satellite' : 'roadmap'))}
                 className="min-h-[40px] px-3 rounded-xl bg-slate-950/90 border border-white/15 text-[11px] font-bold text-white shadow-lg cursor-pointer"
               >
-                {tileLayerStyle === 'voyager' ? 'Satellite' : 'Map'}
+                {mapTypeId === 'roadmap' ? 'Satellite' : 'Map'}
               </button>
               <button
                 type="button"
                 aria-label="Zoom in"
-                onClick={() => mapRef.current?.zoomIn()}
+                onClick={() => {
+                  const m = googleMapRef.current;
+                  if (m) m.setZoom((m.getZoom() ?? mapZoom) + 1);
+                }}
                 className="w-10 h-10 self-end rounded-xl bg-slate-950/90 border border-white/15 text-white flex items-center justify-center shadow-lg cursor-pointer"
               >
                 <Plus size={16} />
@@ -656,7 +712,10 @@ out center 90;`;
               <button
                 type="button"
                 aria-label="Zoom out"
-                onClick={() => mapRef.current?.zoomOut()}
+                onClick={() => {
+                  const m = googleMapRef.current;
+                  if (m) m.setZoom(Math.max(3, (m.getZoom() ?? mapZoom) - 1));
+                }}
                 className="w-10 h-10 self-end rounded-xl bg-slate-950/90 border border-white/15 text-white flex items-center justify-center shadow-lg cursor-pointer"
               >
                 <Minus size={16} />
@@ -671,9 +730,9 @@ out center 90;`;
               </button>
             </div>
 
-            {/* Interactive Map Overlay: Selected Service Floating Card */}
+            {/* Selected Service Floating Card */}
             {selectedService && (
-              <div className="absolute bottom-4 left-3 right-16 sm:right-auto sm:w-80 z-[450] p-4 rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-brand-primary/40 shadow-2xl space-y-2.5">
+              <div className="absolute bottom-4 left-3 right-16 sm:right-auto sm:w-80 z-10 p-4 rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-brand-primary/40 shadow-2xl space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold text-brand-primary flex items-center gap-1">
@@ -733,8 +792,8 @@ out center 90;`;
 
       {/* QIBLA COMPASS SECTION */}
       {(activeView === 'split' || activeView === 'compass') && (
-        <div className="max-w-xl mx-auto space-y-8 pt-2">
-          <div className="relative flex justify-center py-12">
+        <div className="max-w-xl mx-auto space-y-6 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl">
+          <div className="relative flex justify-center py-8">
             <div className="w-64 h-64 md:w-72 md:h-72 rounded-full border border-white/10 bg-white/[0.02] flex items-center justify-center relative">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div
@@ -746,7 +805,6 @@ out center 90;`;
                 </div>
               ))}
 
-              {/* Qibla Indicator */}
               <motion.div
                 className="absolute z-20 flex flex-col items-center"
                 animate={{ rotate: relativeQibla }}
@@ -833,7 +891,6 @@ out center 90;`;
         </div>
       )}
 
-      {/* Visual Calibration Overlay */}
       <AnimatePresence>
         {isCalibrating && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-depth/90 backdrop-blur-md">

@@ -298,19 +298,19 @@ export default function QuranView({
       {/* Header with Mode Toggles and Reciter Selection */}
       <div className="flex flex-col md:flex-row items-center justify-between gap-4">
         {/* View Toggle */}
-        <div className="flex items-center gap-1.5 md:gap-2 bg-white/5 p-1.5 rounded-2xl w-full sm:w-fit border border-white/5">
+        <div className="flex items-center gap-1.5 md:gap-2 p-1 rounded-full w-full sm:w-fit border border-white/10">
           <button 
             onClick={() => setViewMode('surah')}
-            className={`flex-1 sm:flex-none px-4 md:px-6 py-2.5 rounded-xl text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer ${
-              viewMode === 'surah' ? 'bg-brand-primary text-brand-depth shadow-lg shadow-brand-primary/20' : 'text-slate-400 hover:text-white'
+            className={`flex-1 sm:flex-none px-4 md:px-6 py-2 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer ${
+              viewMode === 'surah' ? 'bg-brand-primary text-brand-depth shadow-lg shadow-brand-primary/20' : 'text-slate-300 hover:text-white'
             }`}
           >
             By Surah
           </button>
           <button 
             onClick={() => setViewMode('juz')}
-            className={`flex-1 sm:flex-none px-4 md:px-6 py-2.5 rounded-xl text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer ${
-              viewMode === 'juz' ? 'bg-brand-primary text-brand-depth shadow-lg shadow-brand-primary/20' : 'text-slate-400 hover:text-white'
+            className={`flex-1 sm:flex-none px-4 md:px-6 py-2 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer ${
+              viewMode === 'juz' ? 'bg-brand-primary text-brand-depth shadow-lg shadow-brand-primary/20' : 'text-slate-300 hover:text-white'
             }`}
           >
             By Juz (30)
@@ -324,18 +324,18 @@ export default function QuranView({
               setShowReciterList(!showReciterList);
               if (!showReciterList) setReciterSearchTerm('');
             }}
-            className="w-full md:w-80 flex items-center justify-between gap-4 bg-brand-sidebar border border-white/10 p-3.5 rounded-2xl hover:border-brand-primary/30 transition-all group cursor-pointer"
+            className="w-full md:w-80 flex items-center justify-between gap-4 border-b border-white/15 py-2.5 px-1 hover:border-brand-primary/50 transition-all group cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-brand-primary/10 flex items-center justify-center text-brand-primary group-hover:bg-brand-primary/20 transition-all">
+              <div className="w-9 h-9 rounded-full bg-brand-primary/15 flex items-center justify-center text-brand-primary group-hover:bg-brand-primary/25 transition-all">
                 <Volume2 size={18} />
               </div>
               <div className="text-left">
-                <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Active Reciter</p>
-                <p className="text-xs font-bold text-slate-200 truncate max-w-[160px]">{activeReciter?.name}</p>
+                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Active Reciter</p>
+                <p className="text-xs font-bold text-slate-100 truncate max-w-[160px]">{activeReciter?.name}</p>
               </div>
             </div>
-            <ChevronDown size={16} className={`text-slate-500 transition-transform ${showReciterList ? 'rotate-180' : ''}`} />
+            <ChevronDown size={16} className={`text-slate-400 transition-transform ${showReciterList ? 'rotate-180' : ''}`} />
           </button>
 
           <AnimatePresence>
@@ -400,12 +400,12 @@ export default function QuranView({
       {/* VIEW 1: SURAH LIST */}
       {viewMode === 'surah' && (
         <div className="space-y-6">
-          {/* Open Surah Search & Quick Filter Strip */}
-          <div className="py-3 border-b border-white/10 space-y-3">
+          {/* Surah Search & Quick Filter (Unboxed) */}
+          <div className="py-2 space-y-3.5">
             <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
               {/* Surah Search Input with Voice Search */}
               <div className="relative flex-1">
-                <div className="absolute inset-y-0 left-0 pl-1 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none text-slate-400">
                   <Search size={17} className="text-amber-400" />
                 </div>
                 <input
@@ -413,9 +413,9 @@ export default function QuranView({
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search Surah, Arabic (الكهف), # number (18), or speak 'Ibn Bashiir'..."
-                  className="w-full bg-transparent border-b border-white/10 focus:border-amber-400 py-2.5 pl-8 pr-28 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
+                  className="w-full bg-transparent border-b border-white/15 focus:border-amber-400 py-2.5 pl-9 pr-28 text-xs sm:text-sm text-white placeholder:text-slate-400 outline-none transition-colors"
                 />
-                <div className="absolute inset-y-0 right-0 flex items-center gap-1.5">
+                <div className="absolute inset-y-0 right-1.5 flex items-center gap-1.5">
                   {searchTerm && (
                     <button
                       type="button"
@@ -433,7 +433,7 @@ export default function QuranView({
                     className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold ${
                       isListening
                         ? 'bg-red-500 text-white'
-                        : 'bg-white/[0.04] hover:bg-amber-400/15 text-slate-300 hover:text-amber-300'
+                        : 'bg-white/[0.06] hover:bg-amber-400/15 text-slate-300 hover:text-amber-300'
                     }`}
                   >
                     {isListening ? <MicOff size={13} /> : <Mic size={13} className="text-amber-400" />}
@@ -527,20 +527,20 @@ export default function QuranView({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 divide-y divide-white/[0.06] sm:divide-y-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1">
               {filteredSurahs.map((surah) => (
                 <button
                   type="button"
                   key={surah.number}
                   onClick={() => onSelectSurah(surah)}
-                  className="group py-3.5 px-2 border-b border-white/[0.06] hover:bg-white/[0.03] transition-colors text-left flex items-center justify-between cursor-pointer min-h-[60px]"
+                  className="group py-3.5 px-1 border-b border-white/[0.08] hover:border-brand-primary/50 transition-all text-left flex items-center justify-between cursor-pointer min-h-[72px]"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-white/[0.05] group-hover:bg-brand-primary flex items-center justify-center text-brand-primary group-hover:text-brand-depth font-bold text-xs tabular-nums shrink-0 transition-colors">
+                    <div className="w-9 h-9 rounded-full border border-brand-primary/35 group-hover:bg-brand-primary flex items-center justify-center text-brand-primary group-hover:text-brand-depth font-bold text-xs tabular-nums shrink-0 transition-colors">
                       {surah.number}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-semibold text-slate-100 text-sm sm:text-base group-hover:text-brand-primary transition-colors truncate">
+                      <h3 className="font-bold text-slate-100 text-sm sm:text-base group-hover:text-brand-primary transition-colors truncate">
                         {surah.englishName}
                       </h3>
                       <div className="flex items-center gap-2 text-[11px] text-slate-400">
@@ -579,16 +579,16 @@ export default function QuranView({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2">
             {filteredJuzList.map((juz) => (
               <div
                 key={juz.index}
-                className="py-4 border-b border-white/[0.08] flex flex-col justify-between gap-4 group"
+                className="py-5 px-1 border-b border-white/10 hover:border-brand-primary/40 transition-all flex flex-col justify-between gap-4 group"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-brand-primary/15 flex items-center justify-center text-brand-primary font-bold text-xs tabular-nums shrink-0 group-hover:bg-brand-primary group-hover:text-brand-depth transition-colors">
+                      <div className="w-10 h-10 rounded-full border border-brand-primary/35 flex items-center justify-center text-brand-primary font-bold text-xs tabular-nums shrink-0 group-hover:bg-brand-primary group-hover:text-brand-depth transition-colors">
                         #{juz.index}
                       </div>
                       <div>
@@ -620,7 +620,7 @@ export default function QuranView({
                             const found = SURAH_LIST.find(sl => sl.number === s.surahNumber);
                             if (found) onSelectSurah(found);
                           }}
-                          className="px-2 py-1 bg-white/[0.04] hover:bg-brand-primary/15 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white transition-colors flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-1 hover:bg-brand-primary/15 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white transition-colors flex items-center gap-1 cursor-pointer border border-white/10"
                           title={`Read Surah ${s.surahEnglishName} (Ayahs ${s.startAyah} - ${s.endAyah})`}
                         >
                           <span className="text-brand-primary font-bold tabular-nums">{s.surahNumber}.</span>
@@ -632,7 +632,7 @@ export default function QuranView({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center justify-between pt-2">
                   <span className="text-[11px] text-slate-400 flex items-center gap-1.5 tabular-nums">
                     <FileText size={12} className="text-brand-primary" /> Pages {juz.startPage}–{juz.endPage}
                   </span>
@@ -640,7 +640,7 @@ export default function QuranView({
                   <button
                     type="button"
                     onClick={() => setSelectedJuz(juz.index)}
-                    className="min-h-[36px] px-4 py-1.5 bg-brand-primary text-brand-depth font-bold text-xs rounded-lg hover:opacity-95 transition-opacity flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[36px] px-4 py-1.5 bg-brand-primary text-brand-depth font-bold text-xs rounded-full hover:opacity-95 transition-opacity flex items-center gap-1.5 cursor-pointer"
                   >
                     <span>Read Entire Juz</span>
                     <ArrowRight size={12} />

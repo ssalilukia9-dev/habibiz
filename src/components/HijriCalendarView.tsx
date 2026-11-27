@@ -19,6 +19,7 @@ import {
   Bell
 } from 'lucide-react';
 import { getPrayerTimes, formatTime } from '../services/prayerService.ts';
+import sanctuaryClockBg from '../assets/images/sanctuary_clock_bg_1795771954680.jpg';
 
 interface HijriEvent {
   title: string;
@@ -270,9 +271,17 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
   return (
     <div className="space-y-10 animate-in fade-in duration-300 pb-20 max-w-7xl mx-auto">
       
-      {/* Open Editorial Header */}
-      <div className="border-b border-white/10 pb-8 space-y-8">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      {/* Atmospheric Header & Moon Phase Console */}
+      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 shadow-2xl p-6 sm:p-8 space-y-8">
+        <img
+          src={sanctuaryClockBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/90 via-brand-depth/70 to-transparent pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-brand-primary text-xs font-black uppercase tracking-[0.25em]">
               <CalendarIcon size={16} />
@@ -289,7 +298,7 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
           <div className="flex items-center gap-3">
             <button
               onClick={resetToToday}
-              className="min-h-[42px] px-4 py-2 text-white hover:text-brand-primary border-b border-white/20 text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white hover:text-brand-primary text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
             >
               <RefreshCw size={14} />
               <span>Jump to Today</span>
@@ -297,8 +306,8 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
           </div>
         </div>
 
-        {/* Open Hairline-Divided Moon Phase & Date Strip */}
-        <div className="pt-6 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:divide-x sm:divide-white/10 tabular-nums">
+        {/* Hairline-Divided Moon Phase & Date Strip */}
+        <div className="relative z-10 pt-6 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:divide-x sm:divide-white/10 tabular-nums">
           <div className="flex items-center gap-4 sm:pr-4">
             <span className="text-3xl">{moonPhase.iconEmoji}</span>
             <div>
@@ -329,14 +338,14 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
       </div>
 
       {/* Main Calendar View Grid & Side Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 border-b border-white/10 pb-10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         
-        {/* Left 8 Cols: Open Hijri Month Calendar Grid */}
-        <div className="lg:col-span-8 space-y-6">
+        {/* Left 8 Cols: Hijri Month Calendar Grid Container */}
+        <div className="lg:col-span-8 p-5 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-6">
           <div className="flex items-center justify-between">
             <button
               onClick={prevHijriMonth}
-              className="min-h-[40px] px-3 py-2 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+              className="min-h-[40px] px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
             >
               <ChevronLeft size={16} />
               <span>Previous</span>
@@ -353,7 +362,7 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
 
             <button
               onClick={nextHijriMonth}
-              className="min-h-[40px] px-3 py-2 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+              className="min-h-[40px] px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
             >
               <span>Next</span>
               <ChevronRight size={16} />
@@ -384,14 +393,14 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
                   type="button"
                   key={dayItem.hijriDay}
                   onClick={() => setSelectedDayObj(dayItem)}
-                  className={`min-h-[74px] md:min-h-[88px] p-2 md:p-2.5 text-left border-b transition-all cursor-pointer flex flex-col justify-between ${
+                  className={`min-h-[74px] md:min-h-[88px] p-2 md:p-2.5 text-left rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
                     dayItem.isToday
-                      ? 'border-b-2 border-amber-400 bg-amber-400/10'
+                      ? 'border-amber-400/70 bg-amber-400/15'
                       : isSelected
-                      ? 'border-b-2 border-brand-primary bg-brand-primary/15'
+                      ? 'border-brand-primary bg-brand-primary/20'
                       : dayItem.event
-                      ? 'border-purple-400/50 bg-purple-500/[0.06]'
-                      : 'border-white/10 hover:bg-white/[0.04]'
+                      ? 'border-purple-400/40 bg-purple-500/[0.08]'
+                      : 'border-white/5 bg-white/[0.02] hover:bg-white/[0.06] hover:border-white/15'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full tabular-nums">
@@ -448,9 +457,9 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
         </div>
 
         {/* Right 4 Cols: Selected Day Inspector & Date Converter */}
-        <div className="lg:col-span-4 space-y-8 lg:border-l lg:border-white/10 lg:pl-8">
+        <div className="lg:col-span-4 space-y-6">
           
-          <div className="space-y-4 border-b border-white/10 pb-6">
+          <div className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-4">
             <h4 className="text-xs font-black text-brand-primary uppercase tracking-widest flex items-center gap-2">
               <Sparkles size={14} />
               <span>Day Inspection</span>
@@ -501,7 +510,7 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
           </div>
 
           {/* Quick Date Converter */}
-          <div className="space-y-4">
+          <div className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-4">
             <h4 className="text-xs font-black text-brand-primary uppercase tracking-widest flex items-center gap-2">
               <Clock size={14} />
               <span>Date Converter</span>
@@ -514,7 +523,7 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
                   type="date"
                   value={gregInput}
                   onChange={(e) => setGregInput(e.target.value)}
-                  className="flex-1 py-2 border-b border-white/15 bg-transparent text-white text-xs outline-none focus:border-brand-primary"
+                  className="flex-1 px-3 py-2 rounded-xl border border-white/15 bg-black/30 text-white text-xs outline-none focus:border-brand-primary"
                 />
                 <button
                   onClick={handleConvertGregToHijri}
@@ -548,11 +557,11 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {ISLAMIC_EVENTS.map((ev, idx) => (
             <div 
               key={idx}
-              className="py-6 border-b border-white/10 space-y-2.5 flex flex-col justify-between"
+              className="p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 hover:border-brand-primary/35 shadow-lg space-y-2.5 flex flex-col justify-between transition-all"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider tabular-nums">
@@ -569,7 +578,7 @@ export default function HijriCalendarView({ onNavigate }: { onNavigate?: (tab: s
                 <p className="text-xs text-slate-300 leading-relaxed font-light">{ev.description}</p>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 border-t border-white/10">
                 <p className="text-[11px] text-emerald-400 font-medium">{ev.virtue}</p>
               </div>
             </div>

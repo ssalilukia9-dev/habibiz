@@ -36,6 +36,7 @@ import { GLOBAL_ADHAN_LIST } from '../constants.ts';
 import WaveformVisualizer from './WaveformVisualizer.tsx';
 import { calculateTahajjudTimings, getUpcomingWhiteDays, TahajjudTiming, WhiteDayInfo } from '../services/islamicScheduleService.ts';
 import { TahajjudAlarmService, TahajjudAlarmSettings } from '../services/tahajjudAlarmService.ts';
+import sanctuaryClockBg from '../assets/images/sanctuary_clock_bg_1795771954680.jpg';
 
 interface PrayerTime {
   name: string;
@@ -583,7 +584,7 @@ export default function PrayerTimesView() {
 
       {/* Jummah Special Section */}
       {new Date().getDay() === 5 && (
-        <section className="pb-10 border-b border-white/10 animate-in fade-in duration-700">
+        <section className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-emerald-950/70 via-brand-sidebar/90 to-brand-depth/95 border border-emerald-400/25 shadow-2xl animate-in fade-in duration-700">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
             <div className="space-y-6">
               <div className="flex items-center gap-3">
@@ -642,8 +643,15 @@ export default function PrayerTimesView() {
         </section>
       )}
 
-      {/* Open Hero Stage with Dynamic Circular Progress Ring */}
-      <section className="relative py-4 sm:py-6 flex flex-col items-center justify-center text-center space-y-5">
+      {/* Hero Stage with Sanctuary Celestial Backdrop & Circular Progress Ring */}
+      <section className="relative rounded-3xl overflow-hidden border border-amber-400/25 shadow-2xl py-8 sm:py-10 px-4 flex flex-col items-center justify-center text-center space-y-5">
+        <img
+          src={sanctuaryClockBg}
+          alt="Prayer sanctuary backdrop"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#05101b]/85 via-[#071828]/75 to-[#0b2019]/85 backdrop-blur-[1px]" />
+        <div className="relative z-10 flex flex-col items-center justify-center space-y-5 w-full">
         <div className="relative flex items-center justify-center">
           <svg className="w-60 h-60 sm:w-72 sm:h-72 -rotate-90 transform" viewBox="0 0 300 300">
             <defs>
@@ -718,14 +726,15 @@ export default function PrayerTimesView() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-slate-400 font-bold uppercase tracking-widest text-[11px]">
+        <div className="flex items-center gap-2 text-slate-200 font-bold uppercase tracking-widest text-[11px]">
           <MapPin size={14} className="text-emerald-400 shrink-0" />
           <span>{location}</span>
-          {timeLeft && <span className="text-slate-600 hidden sm:inline">· {timeLeft} remaining</span>}
+          {timeLeft && <span className="text-amber-300/80 hidden sm:inline">· {timeLeft} remaining</span>}
+        </div>
         </div>
       </section>
 
-      {/* Open Horizontal Divided Daily Schedule */}
+      {/* Daily Schedule Cards */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-lg sm:text-xl font-black text-white flex items-center gap-2.5">
@@ -737,10 +746,10 @@ export default function PrayerTimesView() {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 border-y border-white/10 divide-y sm:divide-y-0 md:divide-x divide-white/10">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
           {loading ? (
             Array(6).fill(0).map((_, i) => (
-              <div key={i} className="h-24 bg-white/[0.02] px-4 py-5" />
+              <div key={i} className="h-24 rounded-2xl bg-brand-sidebar/60 border border-white/10 px-4 py-5" />
             ))
           ) : (
             prayerData.map((prayer) => {
@@ -748,8 +757,10 @@ export default function PrayerTimesView() {
               return (
                 <div
                   key={prayer.id}
-                  className={`py-5 px-3 text-center transition-colors ${
-                    isNext ? 'border-b-2 border-b-amber-400 md:border-b-2' : ''
+                  className={`py-5 px-3 rounded-2xl border text-center transition-all shadow-lg ${
+                    isNext
+                      ? 'bg-gradient-to-br from-amber-500/20 via-brand-sidebar/90 to-brand-depth/95 border-amber-400/50'
+                      : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10'
                   }`}
                 >
                   <p className={`text-[11px] font-black uppercase tracking-widest mb-1.5 ${
@@ -776,8 +787,8 @@ export default function PrayerTimesView() {
         </div>
       </section>
 
-      {/* Closed-App Athan Calls (Open Editorial Section) */}
-      <section className="py-8 border-b border-white/10 space-y-6">
+      {/* Closed-App Athan Calls Container */}
+      <section className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#071926]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -908,9 +919,9 @@ export default function PrayerTimesView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:divide-x lg:divide-white/10">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Column 1: Tahajjud (Night Vigil & Last Third of Night) */}
-              <div id="tour-tahajjud-hub" className="space-y-6">
+              <div id="tour-tahajjud-hub" className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-purple-950/60 via-brand-sidebar/85 to-brand-depth/95 border border-purple-400/25 shadow-2xl space-y-6">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <Moon size={22} className="text-purple-300 shrink-0" />
@@ -1142,7 +1153,7 @@ export default function PrayerTimesView() {
               </div>
 
               {/* Column 2: White Days (Ayyam al-Beed) Sunnah Fasting Hub */}
-              <div className="space-y-6 lg:pl-10">
+              <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-amber-950/45 via-brand-sidebar/85 to-brand-depth/95 border border-amber-400/25 shadow-2xl space-y-6">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <Flame size={22} className="text-amber-400 shrink-0" />
@@ -1367,9 +1378,9 @@ export default function PrayerTimesView() {
 
       {/* Precision Location Sync & Test Center */}
       <section className="pt-2">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:divide-x lg:divide-white/10">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Location Configuration Panel */}
-          <div className="space-y-6">
+          <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#071926]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-6">
             <div className="flex items-center gap-3">
               <MapPin size={22} className="text-brand-primary shrink-0" />
               <div>
@@ -1473,7 +1484,7 @@ export default function PrayerTimesView() {
           </div>
 
           {/* Adhan Voice Alert Testing Center */}
-          <div className="space-y-6 border-t lg:border-t-0 pt-8 lg:pt-0 lg:pl-10 flex flex-col justify-between">
+          <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#071926]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-6 flex flex-col justify-between">
             <div className="space-y-3">
               <div className="flex items-center gap-3">
                 <BellRing size={22} className="text-brand-primary shrink-0" />

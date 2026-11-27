@@ -117,16 +117,16 @@ export default function DownloadAppView() {
 
   return (
     <div className="space-y-12 pb-24 relative max-w-5xl mx-auto px-4">
-      <header className="text-center space-y-4 pt-4">
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-10 shadow-2xl text-center space-y-4">
         <div className="flex justify-center">
           <div className="w-16 h-16 bg-brand-primary/10 border border-brand-primary/30 rounded-2xl flex items-center justify-center text-brand-primary shadow-lg shadow-brand-primary/20">
             <Smartphone size={32} />
           </div>
         </div>
-        <h1 className="text-4xl sm:text-5xl font-black text-white tracking-tight uppercase">
+        <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase">
           Compile to <span className="text-brand-primary">Mobile App</span>
         </h1>
-        <p className="text-slate-400 max-w-xl mx-auto text-sm font-medium">
+        <p className="text-slate-300 max-w-xl mx-auto text-sm font-medium">
           Compile into native <strong>Android (APK/AAB)</strong>, <strong>iOS (Xcode)</strong>, or install immediately as an offline <strong>PWA</strong>.
         </p>
 
@@ -143,11 +143,11 @@ export default function DownloadAppView() {
       </header>
 
       {/* Main Download & Build Options Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:divide-x divide-white/10 pb-10 border-b border-white/10">
-        {downloadOptions.map((opt, idx) => (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {downloadOptions.map((opt) => (
           <div 
             key={opt.id}
-            className={`space-y-5 flex flex-col justify-between ${idx > 0 ? 'md:pl-6 pt-6 md:pt-0 border-t md:border-t-0 border-white/10' : 'md:pr-2'}`}
+            className="rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 hover:border-brand-primary/35 p-6 shadow-xl space-y-5 flex flex-col justify-between transition-colors"
           >
             <div className="space-y-4">
               <div className="flex justify-between items-center">
@@ -196,8 +196,8 @@ export default function DownloadAppView() {
       </div>
 
       {/* Quick 3-Command Compilation Terminal Section */}
-      <section className="space-y-6 pb-10 border-b border-white/10">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-7 shadow-2xl space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
           <div className="flex items-center gap-3">
             <Terminal size={20} className="text-brand-primary" />
             <div>
@@ -210,15 +210,15 @@ export default function DownloadAppView() {
           </span>
         </div>
 
-        <div className="divide-y divide-white/10 font-mono text-xs">
+        <div className="space-y-3 font-mono text-xs">
           {[
             { id: "cmd1", label: "1. Install packages", cmd: "npm install" },
             { id: "cmd2", label: "2. Build web bundle & sync with Android/iOS", cmd: "npm run cap:build" },
             { id: "cmd3", label: "3. Open in Android Studio to export APK/AAB", cmd: "npm run cap:open" }
           ].map((item) => (
-            <div key={item.id} className="py-4 flex items-center justify-between gap-4 group">
+            <div key={item.id} className="p-4 rounded-xl bg-black/35 flex items-center justify-between gap-4 group">
               <div className="space-y-1 min-w-0">
-                <p className="text-[10px] text-slate-500 font-sans font-bold uppercase tracking-wider">{item.label}</p>
+                <p className="text-[10px] text-slate-400 font-sans font-bold uppercase tracking-wider">{item.label}</p>
                 <p className="text-brand-primary font-bold truncate select-all">{item.cmd}</p>
               </div>
               <button
@@ -369,13 +369,13 @@ export default function DownloadAppView() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:divide-x divide-white/10">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
           {[
             { step: "01", title: "Local Notifications", desc: "Native local notifications configured for all 5 daily prayers and Adhan." },
             { step: "02", title: "Offline Holy Quran", desc: "Cached Quran text, Arabic fonts, and translations for offline access." },
             { step: "03", title: "Instant Sync", desc: "Automatic Firestore cloud synchronization of Hasanat, Duas, and memorisation progress." }
           ].map((item, i) => (
-            <div key={i} className={`space-y-2 ${i > 0 ? 'sm:pl-6' : ''}`}>
+            <div key={i} className="p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 space-y-2 shadow-xl">
               <span className="text-2xl font-black text-brand-primary/40 font-mono tabular-nums">{item.step}</span>
               <h4 className="text-sm font-black text-white uppercase tracking-tight">{item.title}</h4>
               <p className="text-[11px] text-slate-400 leading-relaxed font-medium">{item.desc}</p>

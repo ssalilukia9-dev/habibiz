@@ -181,7 +181,7 @@ export default function NotificationsView() {
   return (
     <div className="max-w-4xl mx-auto space-y-5 pb-24 px-2 sm:px-4">
       {/* Compact Header & Bulk Actions */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+      <header className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-5 sm:p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Notifications
@@ -289,7 +289,7 @@ export default function NotificationsView() {
       {/* Scrollable Clean Notification List */}
       <section
         aria-label="Notifications history"
-        className="bg-brand-sidebar/80 border border-brand-border rounded-2xl overflow-hidden shadow-xl"
+        className="bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 rounded-3xl overflow-hidden shadow-2xl"
       >
         {filteredNotifications.length === 0 ? (
           <div className="py-16 px-6 text-center space-y-3">

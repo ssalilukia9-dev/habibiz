@@ -580,17 +580,17 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {FONT_STYLE_PRESETS.map((preset) => {
                 const isSelected = fontStyle === preset.id;
                 return (
                   <button
                     key={preset.id}
                     onClick={() => handleFontStyleChange(preset.id)}
-                    className={`p-4 sm:p-5 rounded-2xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
+                    className={`py-4 px-2 border-b text-left transition-all relative group cursor-pointer ${
                       isSelected
-                        ? 'bg-brand-primary/10 border-brand-primary ring-1 ring-brand-primary/40 shadow-xl'
-                        : 'bg-black/30 border-white/5 hover:border-white/20 hover:bg-black/50'
+                        ? 'border-brand-primary'
+                        : 'border-white/10 hover:border-white/30'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
@@ -605,12 +605,12 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-slate-300 leading-relaxed mb-3">
+                    <p className="text-[11px] text-slate-300 leading-relaxed mb-2.5">
                       {preset.description}
                     </p>
 
                     {/* Interactive Font Preview Snippet */}
-                    <div className="p-3 rounded-xl bg-black/50 border border-white/5 space-y-1">
+                    <div className="pt-2 border-t border-white/10 space-y-1">
                       <p className="text-xs font-semibold text-slate-200" style={{ fontFamily: preset.fontSans }}>
                         "{preset.sampleEn}"
                       </p>
@@ -636,17 +636,17 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {ARABIC_FONT_OPTIONS.map((arOption) => {
                 const isSelected = arabicFont === arOption.id;
                 return (
                   <button
                     key={arOption.id}
                     onClick={() => handleArabicFontChange(arOption.id)}
-                    className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                    className={`py-3 px-1 border-b text-left transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-amber-500/15 border-amber-400 ring-1 ring-amber-400/30'
-                        : 'bg-black/30 border-white/5 hover:border-white/20'
+                        ? 'border-amber-400'
+                        : 'border-white/10 hover:border-white/30'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
@@ -681,14 +681,14 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                   <button
                     key={sizeOpt.id}
                     onClick={() => handleFontSizeChange(sizeOpt.id)}
-                    className={`p-3.5 rounded-2xl border text-center transition-all cursor-pointer ${
+                    className={`py-3 px-2 border-b-2 text-center transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-sky-500/20 border-sky-400 text-white font-black shadow-lg'
-                        : 'bg-black/30 border-white/5 text-slate-300 hover:text-white hover:bg-black/50'
+                        ? 'border-sky-400 text-white font-black'
+                        : 'border-white/10 text-slate-300 hover:text-white'
                     }`}
                   >
                     <p className="text-sm font-black">{sizeOpt.label}</p>
-                    <p className="text-[10px] text-sky-300 font-mono mt-0.5">{sizeOpt.scale}</p>
+                    <p className="text-[10px] text-sky-300 font-mono mt-0.5 tabular-nums">{sizeOpt.scale}</p>
                     <p className="text-[9px] text-slate-400 mt-1">{sizeOpt.description}</p>
                   </button>
                 );
@@ -758,20 +758,20 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {DUA_RECITERS.map((rec) => {
                 const isSelected = duaReciter === rec.id;
                 return (
                   <button
                     key={rec.id}
                     onClick={() => handleSelectDuaReciter(rec.id)}
-                    className={`p-4 sm:p-5 rounded-2xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
+                    className={`py-4 px-1 border-b text-left transition-all relative group cursor-pointer ${
                       isSelected
-                        ? 'bg-amber-500/15 border-amber-400 ring-1 ring-amber-400/40 shadow-xl'
-                        : 'bg-black/30 border-white/5 hover:border-white/20 hover:bg-black/50'
+                        ? 'border-amber-400'
+                        : 'border-white/10 hover:border-white/30'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex items-start justify-between gap-2 mb-1.5">
                       <div>
                         <span className="text-xs font-black text-white block">{rec.name}</span>
                         <span className="text-xs font-arabic text-amber-300 font-bold block mt-0.5">{rec.arabicName}</span>
@@ -783,7 +783,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                       </div>
                     </div>
 
-                    <span className="inline-block text-[9px] px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 font-bold uppercase tracking-wider mb-2">
+                    <span className="inline-block text-[9px] text-amber-300 font-bold uppercase tracking-wider mb-1.5">
                       {rec.style}
                     </span>
 
@@ -810,32 +810,32 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
               </div>
 
               {/* Ambient On/Off Toggle */}
-              <div className="flex items-center gap-3 bg-black/40 px-4 py-2 rounded-2xl border border-white/10 w-fit">
+              <div className="flex items-center gap-3 w-fit">
                 <span className="text-xs font-bold text-slate-300">Enable Ambient Sound</span>
                 <button
                   onClick={handleToggleDuaAmbientEnabled}
-                  className={`w-12 h-6 rounded-full transition-all relative ${duaAmbientEnabled ? 'bg-emerald-500' : 'bg-slate-800'}`}
+                  className={`w-12 h-6 rounded-full transition-all relative cursor-pointer ${duaAmbientEnabled ? 'bg-emerald-500' : 'bg-slate-800'}`}
                 >
                   <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${duaAmbientEnabled ? 'left-7' : 'left-1'} shadow-md`} />
                 </button>
               </div>
             </div>
 
-            {/* Ambient Sound Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {/* Ambient Sound List */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {DUA_AMBIENT_SOUNDS.map((snd) => {
                 const isSelected = duaAmbient === snd.id;
                 return (
                   <button
                     key={snd.id}
                     onClick={() => handleSelectDuaAmbient(snd.id)}
-                    className={`p-4 sm:p-5 rounded-2xl border text-left transition-all relative overflow-hidden group cursor-pointer ${
+                    className={`py-4 px-1 border-b text-left transition-all relative group cursor-pointer ${
                       isSelected
-                        ? 'bg-emerald-500/15 border-emerald-400 ring-1 ring-emerald-400/40 shadow-xl'
-                        : 'bg-black/30 border-white/5 hover:border-white/20 hover:bg-black/50'
+                        ? 'border-emerald-400'
+                        : 'border-white/10 hover:border-white/30'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex items-start justify-between gap-2 mb-1.5">
                       <div>
                         <span className="text-xs font-black text-white block">{snd.name}</span>
                         <span className="text-xs font-arabic text-emerald-300 font-bold block mt-0.5">{snd.arabicName}</span>
@@ -857,7 +857,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
 
             {/* Volume Control Slider */}
             {duaAmbientEnabled && duaAmbient !== 'none' && (
-              <div className="p-4 rounded-2xl bg-black/40 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="py-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <Waves size={18} className="text-emerald-400 shrink-0" />
                   <div>
@@ -878,7 +878,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                     className="w-full accent-emerald-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
                   />
                   <Volume2 size={14} className="text-emerald-400" />
-                  <span className="text-xs font-mono font-bold text-emerald-400 w-10 text-right">
+                  <span className="text-xs font-mono font-bold text-emerald-400 w-10 text-right tabular-nums">
                     {Math.round(duaAmbientVol * 100)}%
                   </span>
                 </div>

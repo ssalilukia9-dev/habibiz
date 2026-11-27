@@ -93,7 +93,7 @@ export default function BabyNamesView({ onBack, addHasanat }: BabyNamesViewProps
   return (
     <div className="space-y-8 max-w-7xl mx-auto px-2 sm:px-4 pb-20">
       {/* Header Section */}
-      <div className="border-b border-white/10 pb-6 space-y-6">
+      <div className="p-5 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081a28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4">
             <div className="w-12 h-12 rounded-2xl bg-brand-primary/15 flex items-center justify-center text-brand-primary shrink-0">
@@ -202,8 +202,8 @@ export default function BabyNamesView({ onBack, addHasanat }: BabyNamesViewProps
         </div>
       </div>
 
-      {/* Editorial Grid of Baby Names */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2">
+      {/* Grid of Baby Names */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <AnimatePresence>
           {filteredNames.map((item) => {
             const isFav = favorites.includes(item.id);
@@ -217,7 +217,11 @@ export default function BabyNamesView({ onBack, addHasanat }: BabyNamesViewProps
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className="py-5 border-b border-white/10 flex flex-col justify-between space-y-3 group"
+                className={`p-5 rounded-2xl border flex flex-col justify-between space-y-3 group shadow-lg transition-colors ${
+                  isBoy
+                    ? 'bg-gradient-to-br from-[#0b1d2e]/85 via-brand-sidebar/75 to-brand-depth/90 border-sky-400/20 hover:border-sky-400/45'
+                    : 'bg-gradient-to-br from-[#231224]/75 via-brand-sidebar/75 to-brand-depth/90 border-pink-400/20 hover:border-pink-400/45'
+                }`}
               >
                 <div className="space-y-3">
                   {/* Top Row: Transliteration + Arabic Typography */}

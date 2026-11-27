@@ -175,21 +175,21 @@ export default function OfflineManagerView({ selectedReciter, currentUser }: Off
   return (
     <div className="space-y-8 pb-20">
       {/* Header */}
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
+      <header className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-7 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-1.5">
           <div className="flex items-center gap-3">
              <HardDrive size={20} className="text-brand-primary" />
              <h2 className="text-2xl font-black text-white tracking-tight">Storage &amp; Offline</h2>
           </div>
-          <p className="text-slate-400 text-sm font-medium">Manage your sacred downloads and offline access.</p>
+          <p className="text-slate-300 text-sm font-medium">Manage your sacred downloads and offline access.</p>
         </div>
 
         <button 
           onClick={toggleOfflineMode}
-          className={`flex items-center gap-3 py-2.5 px-4 border-b-2 transition-all cursor-pointer whitespace-nowrap self-start md:self-auto ${
+          className={`flex items-center gap-3 py-2.5 px-4 rounded-xl border transition-all cursor-pointer whitespace-nowrap self-start md:self-auto ${
             offlineMode 
-            ? 'border-emerald-400 text-emerald-400' 
-            : 'border-white/20 text-slate-300 hover:text-white'
+            ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300' 
+            : 'bg-black/30 border-white/15 text-slate-300 hover:text-white'
           }`}
         >
           <div className="flex flex-col items-end">
@@ -200,9 +200,9 @@ export default function OfflineManagerView({ selectedReciter, currentUser }: Off
         </button>
       </header>
 
-      {/* Sync Status Columns */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:divide-x divide-white/10 pb-8 border-b border-white/10">
-        <div className="space-y-5 md:pr-6">
+      {/* Sync Status Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 p-6 shadow-xl space-y-5 flex flex-col justify-between">
            <div className="space-y-1">
              <h3 className="text-lg font-bold text-white tracking-tight">Full Quran Sync</h3>
              <p className="text-xs text-slate-400 font-medium">Download text and basic metadata for all 114 Surahs.</p>
@@ -255,7 +255,7 @@ export default function OfflineManagerView({ selectedReciter, currentUser }: Off
            </div>
         </div>
 
-        <div className="space-y-5 flex flex-col justify-between md:px-6">
+        <div className="rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 p-6 shadow-xl space-y-5 flex flex-col justify-between">
            <div className="space-y-4">
               <div className="flex justify-between items-start">
                  <div className="space-y-1">
@@ -285,7 +285,7 @@ export default function OfflineManagerView({ selectedReciter, currentUser }: Off
         </div>
 
         {/* CLOUD COLUMN */}
-        <div className="space-y-5 flex flex-col justify-between md:pl-6">
+        <div className="rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 p-6 shadow-xl space-y-5 flex flex-col justify-between">
           <div className="space-y-4">
             <div className="flex justify-between items-start">
               <div className="space-y-1">
@@ -337,25 +337,25 @@ export default function OfflineManagerView({ selectedReciter, currentUser }: Off
       </div>
 
       {/* Downloaded Surahs List */}
-      <section className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-white/10">
+      <section className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 shadow-2xl space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
            <div className="flex items-center gap-2.5">
               <CheckCircle2 size={18} className="text-brand-primary" />
               <h2 className="text-lg font-black text-white tracking-tight">Content Management</h2>
            </div>
            
-           <div className="flex flex-wrap items-center gap-4">
+           <div className="flex flex-wrap items-center gap-3">
               <input 
                 type="text"
                 placeholder="Search Surah #..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent border-b border-white/20 px-2 py-1.5 text-xs text-white focus:border-brand-primary outline-none w-36"
+                className="bg-black/35 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:border-brand-primary outline-none w-36"
               />
               <select 
                 value={activeReciterId}
                 onChange={(e) => setActiveReciterId(e.target.value === 'default' ? 'default' : Number(e.target.value))}
-                className="bg-transparent border-b border-white/20 px-2 py-1.5 text-xs text-brand-primary font-bold focus:border-brand-primary outline-none cursor-pointer"
+                className="bg-black/35 border border-white/15 rounded-xl px-3 py-2 text-xs text-brand-primary font-bold focus:border-brand-primary outline-none cursor-pointer"
               >
                 <option value="default" className="bg-brand-sidebar">All Sources</option>
                 <option value="text" className="bg-brand-sidebar">Text Core</option>
@@ -367,19 +367,19 @@ export default function OfflineManagerView({ selectedReciter, currentUser }: Off
         </div>
 
         {filteredSurahs.length === 0 ? (
-          <div className="py-12 text-center border-b border-white/10">
+          <div className="py-12 text-center">
              <Download size={28} className="mx-auto mb-3 text-slate-500 opacity-50" />
              <p className="text-slate-400 text-sm font-medium">No surahs match your criteria.</p>
           </div>
         ) : (
-          <div className="divide-y divide-white/10 border-b border-white/10">
+          <div className="divide-y divide-white/10">
             {filteredSurahs.map(([key, meta]: [string, any]) => {
               const [surahNum, recId] = key.split('_');
               const reciter = RECITERS.find(r => r.id === (recId === 'default' ? selectedReciter : Number(recId)));
               const isTextOnly = recId === 'default' && !meta.isFullyCached;
               
               return (
-                <div key={key} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div key={key} className="py-4 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                    <div className="flex items-center gap-4 min-w-0">
                       <span className="font-mono tabular-nums text-sm font-black text-brand-primary w-8 shrink-0">
                          {surahNum}

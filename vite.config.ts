@@ -5,8 +5,17 @@ import {defineConfig, loadEnv} from 'vite';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
+  const mapsKeyFallback =
+    env.VITE_GOOGLE_MAPS_API_KEY ||
+    process.env.VITE_GOOGLE_MAPS_API_KEY ||
+    env.GOOGLE_MAPS_API_KEY ||
+    process.env.GOOGLE_MAPS_API_KEY ||
+    '';
   return {
     base: './',
+    define: {
+      __SANCTUARY_GOOGLE_MAPS_KEY__: JSON.stringify(mapsKeyFallback),
+    },
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

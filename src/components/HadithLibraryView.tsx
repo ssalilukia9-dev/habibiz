@@ -288,16 +288,16 @@ export default function HadithLibraryView({
             exit={{ opacity: 0 }}
             className="space-y-6"
           >
-            {/* Open Search & Collection Tabs */}
-            <div className="space-y-4 pb-4 border-b border-white/10">
+            {/* Search & Collection Container */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#071924]/80 to-brand-depth/90 border border-white/10 shadow-xl space-y-4">
               <div className="relative w-full group">
-                <Search className="absolute left-1 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={18} />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={18} />
                 <input
                   type="text"
                   placeholder="Search wisdom by keyword, narrator, or topic..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-transparent border-b border-white/15 py-3 pl-8 pr-24 outline-none focus:border-brand-primary transition-colors text-sm sm:text-base text-app-text placeholder:text-slate-500"
+                  className="w-full bg-black/30 border border-white/10 rounded-xl py-3 pl-10 pr-24 outline-none focus:border-brand-primary transition-colors text-sm sm:text-base text-app-text placeholder:text-slate-500"
                 />
                 <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
                   <button
@@ -445,8 +445,8 @@ export default function HadithLibraryView({
               </div>
             </div>
 
-            {/* Open Hadith Editorial List */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2">
+            {/* Hadith Cards Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredHadith.map((h) => {
                 const isThisPlaying = playbackState.isPlaying && playbackState.activeId === h.id;
                 const isBookmarked = bookmarkedIds.includes(h.id);
@@ -455,8 +455,10 @@ export default function HadithLibraryView({
                   <article
                     key={h.id}
                     onClick={() => handleSelectHadith(h)}
-                    className={`py-5 border-b border-white/[0.08] text-left cursor-pointer transition-colors flex flex-col justify-between gap-3 ${
-                      isThisPlaying ? 'bg-brand-primary/[0.04]' : 'hover:bg-white/[0.02]'
+                    className={`p-5 rounded-2xl border text-left cursor-pointer transition-all flex flex-col justify-between gap-3.5 shadow-lg ${
+                      isThisPlaying
+                        ? 'bg-gradient-to-br from-brand-primary/15 via-brand-sidebar/90 to-brand-depth/95 border-brand-primary/50'
+                        : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-brand-primary/35'
                     }`}
                   >
                     <div>
@@ -602,7 +604,7 @@ export default function HadithLibraryView({
               Back to Hadith Library
             </button>
 
-            <div className="space-y-7">
+            <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#071926]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-7">
               <div className="flex items-center justify-between flex-wrap gap-4 border-b border-white/10 pb-5">
                 <div className="flex items-center gap-3">
                   <Book className="w-6 h-6 text-brand-primary shrink-0" />

@@ -78,7 +78,7 @@ export default function SubscriptionStatusCard({
   return (
     <section
       aria-label="Subscription and Trial Status"
-      className={`border-y border-white/10 ${compact ? 'py-4' : 'py-5'} space-y-3`}
+      className={`rounded-2xl bg-gradient-to-br ${toneStyles.surface} border ${toneStyles.border} ${compact ? 'p-4' : 'p-5'} shadow-xl space-y-3`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">

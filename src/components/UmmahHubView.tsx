@@ -36,6 +36,7 @@ import {
 import { db, auth } from '../lib/firebase.ts';
 import { handleFirestoreError, OperationType } from '../lib/utils.ts';
 import { notificationService } from '../services/notificationService.ts';
+import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
 
 interface UmmahUser {
   uid: string;
@@ -372,9 +373,16 @@ export default function UmmahHubView({
 
   return (
     <div className="space-y-10 pb-28">
-      {/* Open Editorial Header Section */}
-      <section className="pb-8 border-b border-white/10 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6">
-        <div className="space-y-2">
+      {/* Atmospheric Header Card */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-8 shadow-2xl flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6">
+        <img
+          src={islamicGeometryBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/85 via-brand-depth/50 to-transparent pointer-events-none" />
+        <div className="relative z-10 space-y-2">
           <p className="text-xs font-bold text-brand-primary">Global Community</p>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-none">
             Ummah <span className="text-brand-primary">Hub</span>
@@ -384,13 +392,13 @@ export default function UmmahHubView({
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+        <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
           <div className="relative group flex-1 lg:w-80">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={18} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={18} />
             <input
               type="text"
               placeholder="Search for a member..."
-              className="w-full min-h-[44px] bg-transparent border-b border-white/15 pl-9 pr-10 py-2.5 text-sm focus:outline-none focus:border-brand-primary transition-colors text-slate-100 placeholder:text-slate-500"
+              className="w-full min-h-[44px] bg-black/35 border border-white/15 rounded-xl pl-10 pr-10 py-2.5 text-sm focus:outline-none focus:border-brand-primary transition-colors text-slate-100 placeholder:text-slate-500"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -402,13 +410,13 @@ export default function UmmahHubView({
               <Mic size={18} />
             </button>
           </div>
-          <div className="flex items-center gap-4 border-b border-white/10 sm:border-b-0">
+          <div className="flex items-center gap-2 bg-black/30 border border-white/10 rounded-xl p-1">
             {['all', 'premium'].map((f) => (
               <button
                 key={f}
                 onClick={() => setFilter(f as any)}
-                className={`pb-2 sm:py-2 text-xs font-bold capitalize border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-                  filter === f ? 'border-brand-primary text-brand-primary' : 'border-transparent text-slate-400 hover:text-white'
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold capitalize transition-colors cursor-pointer whitespace-nowrap ${
+                  filter === f ? 'bg-brand-primary text-brand-depth' : 'text-slate-300 hover:text-white'
                 }`}
               >
                 {f === 'all' ? 'All Members' : 'Premium'}
@@ -423,7 +431,7 @@ export default function UmmahHubView({
         <motion.section
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="pb-8 border-b border-brand-primary/25 space-y-4"
+          className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-brand-primary/25 p-5 sm:p-6 shadow-xl space-y-4"
         >
           <div className="flex items-center gap-3">
             <BellRing size={18} className="text-brand-primary shrink-0" />
@@ -437,11 +445,11 @@ export default function UmmahHubView({
             </div>
           </div>
 
-          <div className="divide-y divide-white/10 border-y border-white/10">
+          <div className="divide-y divide-white/10">
             {incomingRequests.map((req) => (
               <div
                 key={req.id}
-                className="py-3.5 flex items-center justify-between gap-4"
+                className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-full overflow-hidden bg-brand-depth border border-white/10 shrink-0">
@@ -489,13 +497,13 @@ export default function UmmahHubView({
         </div>
 
         {loading ? (
-          <div className="divide-y divide-white/10 border-y border-white/10">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1, 2, 3, 4, 5, 6].map(i => (
-              <div key={i} className="py-5 h-20 bg-white/[0.02]" />
+              <div key={i} className="h-36 rounded-2xl bg-brand-sidebar/60 border border-white/10" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 divide-y md:divide-y-0 border-t border-white/10">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <AnimatePresence mode="popLayout">
               {filteredUsers.map((user, idx) => {
                 const reqStatus = sentRequests[user.uid];
@@ -509,7 +517,7 @@ export default function UmmahHubView({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ delay: idx * 0.02 }}
-                    className="group py-5 border-b border-white/10 flex flex-col justify-between gap-4"
+                    className="group p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 hover:border-brand-primary/35 shadow-xl flex flex-col justify-between gap-4 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3.5 min-w-0">
@@ -614,8 +622,8 @@ export default function UmmahHubView({
         )}
 
         {!loading && filteredUsers.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
-            <Users size={36} className="text-slate-600" />
+          <div className="flex flex-col items-center justify-center py-16 px-6 text-center space-y-4 rounded-3xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10">
+            <Users size={36} className="text-slate-500" />
             <div className="space-y-1">
               <h4 className="text-lg font-black text-white">Member not found</h4>
               <p className="text-slate-400 max-w-xs text-sm">Try searching for a different name or browse the full community.</p>
@@ -630,8 +638,8 @@ export default function UmmahHubView({
         )}
       </section>
 
-      {/* Open Community Insights Footer */}
-      <section className="pt-8 border-t border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+      {/* Community Insights Footer */}
+      <section className="rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-6 sm:p-8 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-8">
         <div className="space-y-3 max-w-lg">
           <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
             The Power of <span className="text-brand-primary">Collective Wisdom</span>
@@ -641,7 +649,7 @@ export default function UmmahHubView({
           </p>
         </div>
 
-        <div className="flex items-center divide-x divide-white/10 border-y border-white/10 py-4">
+        <div className="flex items-center divide-x divide-white/10 bg-black/30 border border-white/10 rounded-2xl px-6 py-4">
           <div className="pr-8 space-y-0.5">
             <p className="text-2xl font-black text-white tabular-nums">4.2M+</p>
             <p className="text-xs font-semibold text-slate-400">Global Members</p>

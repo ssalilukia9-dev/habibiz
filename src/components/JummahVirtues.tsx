@@ -4,7 +4,7 @@ import { JUMMAH_HADITHS } from '../data/jummahData.ts';
 
 export default function JummahVirtues() {
   return (
-    <section className="space-y-6 border-t border-white/10 pt-6">
+    <section className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-brand-primary/15 rounded-xl flex items-center justify-center text-brand-primary">
@@ -17,7 +17,7 @@ export default function JummahVirtues() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {JUMMAH_HADITHS.map((hadith, index) => (
           <motion.div
             key={index}
@@ -25,7 +25,7 @@ export default function JummahVirtues() {
             whileInView={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.06 }}
             viewport={{ once: true }}
-            className="group py-6 border-b border-white/10 space-y-5"
+            className="group p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 hover:border-brand-primary/35 shadow-xl space-y-5 transition-colors"
           >
             <div className="flex justify-between items-center gap-3">
               <span className="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em]">
@@ -48,7 +48,7 @@ export default function JummahVirtues() {
 
             <div className="space-y-3">
               <p className="text-sm text-slate-300 font-medium leading-relaxed italic">
-                "{hadith.text}"
+                &quot;{hadith.text}&quot;
               </p>
               <div className="flex items-center gap-2 pt-1">
                 <div className="h-px w-4 bg-brand-primary/40" />

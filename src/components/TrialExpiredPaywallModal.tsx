@@ -136,13 +136,15 @@ export default function TrialExpiredPaywallModal({
 
           <div className="space-y-1 pr-8">
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-black uppercase tracking-wider">
-              <Sparkles size={11} /> Free Trial Concluded
+              <Sparkles size={11} /> {trialService.getStatus(currentUser).subscriptionExpired ? 'Subscription Period Ended' : 'Free Trial Concluded'}
             </div>
             <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
               Unlock {featureName}
             </h3>
             <p className="text-xs text-slate-300">
-              Your free trial has ended. Standard Quran, 5 Prayers, Qibla, Tasbih, Adhkar & Community Chat remain 100% free! Upgrade or redeem code to unlock Aliyah AI Talk Pal, Hifz studio, and premium tools.
+              {trialService.getStatus(currentUser).subscriptionExpired
+                ? 'Your subscription period has ended and premium plans are now locked. Standard Quran, 5 Prayers, Qibla, Tasbih, Adhkar & Community Chat remain 100% free! Renew or redeem a code to unlock premium tools.'
+                : 'Your free trial has ended. Standard Quran, 5 Prayers, Qibla, Tasbih, Adhkar & Community Chat remain 100% free! Upgrade or redeem code to unlock Aliyah AI Talk Pal, Hifz studio, and premium tools.'}
             </p>
           </div>
         </div>
