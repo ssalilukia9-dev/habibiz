@@ -44,6 +44,27 @@ export default function NotificationsView() {
   const [permissionStatus, setPermissionStatus] = useState<NotificationPermission>(
     typeof Notification !== 'undefined' ? Notification.permission : 'granted'
   );
+  const [nativeReadiness, setNativeReadiness] = useState<{
+    isNative: boolean;
+    notificationGranted: boolean;
+    exactAlarmsGranted: boolean;
+    batteryOptimizationIgnored: boolean;
+  }>({
+    isNative: false,
+    notificationGranted: true,
+    exactAlarmsGranted: true,
+    batteryOptimizationIgnored: true
+  });
+
+  const refreshNativeReadiness = async () => {
+    const status = await notificationService.getNativeBackgroundReadiness();
+    setNativeReadiness(status);
+    if (status.isNative) {
+      setPermissionStatus(status.notificationGranted ? 'granted' : 'default');
+    } else if (typeof Notification !== 'undefined') {
+      setPermissionStatus(Notification.permission);
+    }
+  };
 
   const refreshNotifications = () => {
     const list = notificationService.getNotifications();
@@ -56,16 +77,21 @@ export default function NotificationsView() {
   const handleRequestPermission = async () => {
     const granted = await notificationService.requestPermission();
     setPermissionStatus(granted ? 'granted' : 'denied');
+    await refreshNativeReadiness();
   };
 
   useEffect(() => {
     refreshNotifications();
+    void refreshNativeReadiness();
     const handleUpdate = () => refreshNotifications();
+    const handleFocus = () => void refreshNativeReadiness();
     window.addEventListener('notification_received', handleUpdate);
     window.addEventListener('notification_updated', handleUpdate);
+    window.addEventListener('focus', handleFocus);
     return () => {
       window.removeEventListener('notification_received', handleUpdate);
       window.removeEventListener('notification_updated', handleUpdate);
+      window.removeEventListener('focus', handleFocus);
     };
   }, []);
 
@@ -194,6 +220,14 @@ export default function NotificationsView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => notificationService.triggerTestLockScreenNotification()}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-white/5 border border-brand-primary/35 text-brand-primary hover:bg-brand-primary/15 font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Bell size={15} />
+            <span>Test Lock-Screen</span>
+          </button>
           {unreadCount > 0 && (
             <button
               type="button"
@@ -217,11 +251,11 @@ export default function NotificationsView() {
         </div>
       </header>
 
-      {/* Permission Request Strip (Only when browser notifications are not yet granted) */}
-      {typeof Notification !== 'undefined' && permissionStatus !== 'granted' && (
+      {/* Permission Request Strip (Web & Native Android APK) */}
+      {(nativeReadiness.isNative ? !nativeReadiness.notificationGranted : typeof Notification !== 'undefined' && permissionStatus !== 'granted') && (
         <div className="bg-amber-500/10 border border-amber-500/25 px-4 py-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-amber-200 font-medium">
-            Enable browser notifications for instant prayer, subscription, and community alerts.
+            Enable notifications so prayer calls, upcoming alerts, and community updates appear even when locked or closed.
           </p>
           <button
             type="button"
@@ -230,6 +264,41 @@ export default function NotificationsView() {
           >
             Allow Alerts
           </button>
+        </div>
+      )}
+
+      {/* Native Android APK Exact Alarm & Background Execution Strip */}
+      {nativeReadiness.isNative && (!nativeReadiness.exactAlarmsGranted || !nativeReadiness.batteryOptimizationIgnored) && (
+        <div className="bg-emerald-500/10 border border-emerald-500/25 px-4 py-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs sm:text-sm text-emerald-100 font-medium">
+            Allow exact background alarms & unrestricted battery mode so Adhan and prayer alerts fire reliably while locked or closed.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!nativeReadiness.exactAlarmsGranted && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await notificationService.openExactAlarmSettings();
+                  await refreshNativeReadiness();
+                }}
+                className="min-h-[44px] px-4 py-2 bg-emerald-400 text-slate-950 font-semibold text-xs rounded-xl hover:brightness-105 transition-all cursor-pointer whitespace-nowrap"
+              >
+                Allow Exact Alarms
+              </button>
+            )}
+            {!nativeReadiness.batteryOptimizationIgnored && (
+              <button
+                type="button"
+                onClick={() => {
+                  notificationService.requestBatteryOptimizationExemption();
+                  setTimeout(() => void refreshNativeReadiness(), 1000);
+                }}
+                className="min-h-[44px] px-4 py-2 bg-white/10 border border-emerald-400/35 text-emerald-200 font-semibold text-xs rounded-xl hover:bg-white/15 transition-all cursor-pointer whitespace-nowrap"
+              >
+                Allow Background Run
+              </button>
+            )}
+          </div>
         </div>
       )}
 

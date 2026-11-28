@@ -22,8 +22,13 @@ export interface WhiteDayInfo {
 
 export interface RamadanStatus {
   isRamadanActive: boolean;
+  isActualRamadan: boolean;
   isApproachingRamadan: boolean;
+  isLastTenNights: boolean;
+  isOddNight: boolean;
   isEidAlFitr: boolean;
+  shawwalDay: number;
+  isShawwalSixWindow: boolean;
   ramadanDay: number; // 1 to 30
   daysRemainingInRamadan: number;
   daysUntilRamadan: number;
@@ -52,14 +57,17 @@ export interface FastingProgress {
   remainingText: string;
   hoursText: string;
   statusBadge: string;
+  imsakStr: string;
+  suhoorRecommendedStr: string;
   fajrStr: string;
   maghribStr: string;
+  ishaStr: string;
   isWithin15MinIftar: boolean;
 }
 
 /**
  * Calculates realtime fasting day progress, hours remaining until Iftar / Suhoor,
- * and current spiritual phase based on Fajr and Maghrib prayer timings.
+ * and current spiritual phase based on Fajr, Maghrib, and Isha prayer timings.
  */
 export function calculateFastingProgress(
   prayerTimes?: Record<string, string>,
@@ -86,13 +94,19 @@ export function calculateFastingProgress(
 
   const fajrDate = parsePrayerTimeToDate(prayerTimes?.Fajr || prayerTimes?.fajr, 5, 15);
   const maghribDate = parsePrayerTimeToDate(prayerTimes?.Maghrib || prayerTimes?.maghrib, 18, 30);
+  const ishaDate = parsePrayerTimeToDate(prayerTimes?.Isha || prayerTimes?.isha, 19, 50);
+  const imsakDate = new Date(fajrDate.getTime() - 10 * 60 * 1000);
+  const suhoorDate = new Date(fajrDate.getTime() - 45 * 60 * 1000);
 
   const formatTime = (d: Date) => {
     return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
   };
 
+  const imsakStr = formatTime(imsakDate);
+  const suhoorRecommendedStr = formatTime(suhoorDate);
   const fajrStr = formatTime(fajrDate);
   const maghribStr = formatTime(maghribDate);
+  const ishaStr = formatTime(ishaDate);
 
   const nowMs = now.getTime();
   const fajrMs = fajrDate.getTime();
@@ -121,7 +135,7 @@ export function calculateFastingProgress(
     const secs = Math.floor((remainingMs % 60000) / 1000);
     remainingFastingDurationMinutes = Math.round(remainingMs / 60000);
     remainingText = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m ${secs}s`;
-    hoursText = `${remainingText} to Fajr (Imsak)`;
+    hoursText = `${remainingText} to Fajr (Imsak ${imsakStr})`;
     statusBadge = 'Suhoor Open';
     progressPercent = 0;
   } else if (nowMs >= fajrMs && nowMs < maghribMs) {
@@ -137,7 +151,7 @@ export function calculateFastingProgress(
 
     isWithin15MinIftar = remainingMs <= 15 * 60 * 1000;
     phase = isWithin15MinIftar ? 'iftar_golden' : 'fasting';
-    statusBadge = isWithin15MinIftar ? 'Golden Iftar Window' : 'Active Sawm';
+    statusBadge = isWithin15MinIftar ? 'Golden Iftar Du\'a Window' : 'Active Sawm';
 
     const hrs = Math.floor(remainingMs / 3600000);
     const mins = Math.floor((remainingMs % 3600000) / 60000);
@@ -149,7 +163,7 @@ export function calculateFastingProgress(
     phase = 'night_vigil';
     isFasting = false;
     progressPercent = 100;
-    statusBadge = 'Fast Completed';
+    statusBadge = 'Taraweeh & Night Vigil';
     
     // Tomorrow Fajr
     const tomorrowFajr = new Date(fajrDate);
@@ -160,7 +174,7 @@ export function calculateFastingProgress(
     const mins = Math.floor((remainingMs % 3600000) / 60000);
     remainingFastingDurationMinutes = Math.round(remainingMs / 60000);
     remainingText = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
-    hoursText = `${remainingText} to Suhoor`;
+    hoursText = `${remainingText} to Suhoor / Fajr`;
   }
 
   const hoursLeft = Math.floor(remainingMs / 3600000);
@@ -182,8 +196,11 @@ export function calculateFastingProgress(
     remainingText,
     hoursText,
     statusBadge,
+    imsakStr,
+    suhoorRecommendedStr,
     fajrStr,
     maghribStr,
+    ishaStr,
     isWithin15MinIftar
   };
 }
@@ -315,7 +332,7 @@ export function getUpcomingWhiteDays(): {
 }
 
 /**
- * Computes live Ramadan status, upcoming countdown, and holy month mode
+ * Computes live Ramadan status, upcoming countdown, Last 10 Nights, Eid & Shawwal transition
  */
 export function getRamadanStatus(customNow?: Date): RamadanStatus {
   const nowMoment = customNow ? moment(customNow) : moment();
@@ -326,18 +343,41 @@ export function getRamadanStatus(customNow?: Date): RamadanStatus {
   const currentHijriYear = nowMoment.iYear();
   const currentHijriMonthName = HIJRI_MONTH_NAMES[currentHijriMonthIdx] || 'Ramadan';
 
-  // Check manual override for testing/previewing
-  const manualOverride = typeof window !== 'undefined' ? localStorage.getItem('force-ramadan-mode') : null;
-  const isForced = manualOverride === 'true';
+  const isActualRamadan = currentHijriMonthIdx === 8;
 
-  const isRamadanActive = isForced || currentHijriMonthIdx === 8;
-  const isEidAlFitr = currentHijriMonthIdx === 9 && currentHijriDay <= 3;
-  const ramadanDay = isRamadanActive ? Math.min(30, Math.max(1, currentHijriDay)) : 1;
+  // Check manual preview override and year-scoped exit flag
+  let isForced = false;
+  let exitedThisRamadanYear = false;
+  if (typeof window !== 'undefined') {
+    isForced = localStorage.getItem('force-ramadan-mode') === 'true';
+    const exitedYear = localStorage.getItem('sanctuary_ramadan_exited_year');
+    if (isActualRamadan && exitedYear && exitedYear !== String(currentHijriYear)) {
+      localStorage.removeItem('sanctuary_ramadan_exited_year');
+      localStorage.removeItem('sanctuary_user_exited_ramadan');
+    } else if (isActualRamadan && exitedYear === String(currentHijriYear)) {
+      exitedThisRamadanYear = true;
+    }
+  }
+
+  const isRamadanActive = isForced || (isActualRamadan && !exitedThisRamadanYear);
+  const isEidAlFitr = !isRamadanActive && currentHijriMonthIdx === 9 && currentHijriDay <= 3;
+  const shawwalDay = currentHijriMonthIdx === 9 ? currentHijriDay : 0;
+  const isShawwalSixWindow = currentHijriMonthIdx === 9 && currentHijriDay >= 2 && currentHijriDay <= 29;
+
+  const savedPreviewDay =
+    typeof window !== 'undefined' ? Number(localStorage.getItem('ramadan-current-day') || '0') : 0;
+  const ramadanDay = isActualRamadan
+    ? Math.min(30, Math.max(1, currentHijriDay))
+    : isForced && savedPreviewDay >= 1 && savedPreviewDay <= 30
+    ? savedPreviewDay
+    : 1;
   const daysRemainingInRamadan = Math.max(0, 30 - ramadanDay);
+  const isLastTenNights = isRamadanActive && ramadanDay >= 21;
+  const isOddNight = isRamadanActive && ramadanDay >= 21 && ramadanDay % 2 === 1;
 
   // Target start of next Ramadan (1st Ramadan)
   let targetYear = currentHijriYear;
-  if (currentHijriMonthIdx > 8) {
+  if (currentHijriMonthIdx >= 8) {
     targetYear += 1;
   }
   const ramadanStartMoment = moment().iYear(targetYear).iMonth(8).iDate(1).startOf('day');
@@ -355,8 +395,13 @@ export function getRamadanStatus(customNow?: Date): RamadanStatus {
 
   return {
     isRamadanActive,
+    isActualRamadan,
     isApproachingRamadan,
+    isLastTenNights,
+    isOddNight,
     isEidAlFitr,
+    shawwalDay,
+    isShawwalSixWindow,
     ramadanDay,
     daysRemainingInRamadan,
     daysUntilRamadan,

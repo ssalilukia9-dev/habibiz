@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="manifest" href="./manifest.json" />
     <meta name="theme-color" content="#06121C" />
     <meta name="color-scheme" content="dark" />
@@ -28,10 +28,29 @@
     <meta property="og:description" content="A production-grade Digital Spiritual Haven with Quran Engine, Hasanat gamification, Hadith library, AI Companion, and offline-first persistence. Powered by Aloha Group of Companies &amp; Firdaws Charity Organization." />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="./habibi-logo.png" />
-    <script type="module" crossorigin src="./assets/index-uaNGh-j0.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BYb_x8YI.css">
+    <script>
+      // Global safety shield against Firebase Auth internal SDK assertion failures in embedded preview iframes
+      window.addEventListener('error', function (event) {
+        var msg = (event && (event.message || (event.error && event.error.message))) || '';
+        if (typeof msg === 'string' && (msg.indexOf('INTERNAL ASSERTION FAILED') !== -1 || msg.indexOf('Pending promise was never set') !== -1)) {
+          if (event.preventDefault) event.preventDefault();
+          if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+          return true;
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event && event.reason;
+        var msg = (reason && (reason.message || reason)) || '';
+        if (typeof msg === 'string' && (msg.indexOf('INTERNAL ASSERTION FAILED') !== -1 || msg.indexOf('Pending promise was never set') !== -1)) {
+          if (event.preventDefault) event.preventDefault();
+          if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+        }
+      }, true);
+    </script>
+    <script type="module" crossorigin src="./assets/index-D4lB5EO4.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BXBG2Wuz.css">
   </head>
-  <body class="bg-black text-white select-none overscroll-none touch-pan-y">
+  <body class="bg-black text-white select-none">
     <div id="root"></div>
   </body>
 </html>

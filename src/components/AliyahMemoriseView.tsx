@@ -68,6 +68,7 @@ import {
 } from '../services/tarteelSpeechEngine.ts';
 import { tarteelAudio, RECITER_PROFILES, ReciterProfile } from '../services/tarteelAudioEngine.ts';
 import { FALLBACK_PAGES, FallbackAyah } from '../data/quranFallbackData.ts';
+import { VoiceService } from '../services/voiceService.ts';
 import ConstructionBanner from './ConstructionBanner.tsx';
 
 export interface AyahWord {
@@ -1100,16 +1101,14 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
         }]);
       }
 
-      // Voice synthesis
-      if (aliyahVoiceEnabled && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(replyText.replace(/[*#_`]/g, ''));
-        utterance.rate = 1.0;
-        utterance.pitch = 1.05;
-        utterance.onstart = () => setIsAliyahSpeaking(true);
-        utterance.onend = () => setIsAliyahSpeaking(false);
-        utterance.onerror = () => setIsAliyahSpeaking(false);
-        window.speechSynthesis.speak(utterance);
+      // Voice synthesis via VoiceService (works in APK/AAB native TTS & web)
+      if (aliyahVoiceEnabled) {
+        const cleanReply = replyText.replace(/[*#_`]/g, '');
+        const hasArabic = /[\u0600-\u06FF]/.test(cleanReply);
+        setIsAliyahSpeaking(true);
+        VoiceService.speak(cleanReply, hasArabic ? 'ar' : 'en', 'aliyah-memorise', () => {
+          setIsAliyahSpeaking(false);
+        });
       }
 
       if (addHasanat) addHasanat(10);
@@ -2296,8 +2295,8 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
                   <button
                     onClick={() => {
                       setAliyahVoiceEnabled(!aliyahVoiceEnabled);
-                      if (aliyahVoiceEnabled && 'speechSynthesis' in window) {
-                        window.speechSynthesis.cancel();
+                      if (aliyahVoiceEnabled) {
+                        VoiceService.stop();
                         setIsAliyahSpeaking(false);
                       }
                     }}
@@ -2321,10 +2320,8 @@ Respond warmly, concisely, and supportively with mnemonic tips, Tajweed advice, 
 
                   <button
                     onClick={() => {
-                      if ('speechSynthesis' in window) {
-                        window.speechSynthesis.cancel();
-                        setIsAliyahSpeaking(false);
-                      }
+                      VoiceService.stop();
+                      setIsAliyahSpeaking(false);
                       stopAliyahVoiceInput();
                       setShowAliyahTalkModal(false);
                     }}

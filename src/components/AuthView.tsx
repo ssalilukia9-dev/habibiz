@@ -298,6 +298,9 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
           localStorage.setItem('sanctuary_local_user', JSON.stringify(user));
           localStorage.setItem('local-session-active', 'true');
           localStorage.setItem('saved-auth-email', cleanEmail);
+          if (localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
+            localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
+          }
           // Initialize user document in Firestore if available
           try {
             const userRef = doc(db, 'users', user.uid);
@@ -439,6 +442,9 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
 
       localStorage.setItem('sanctuary_local_user', JSON.stringify(user));
       localStorage.setItem('local-session-active', 'true');
+      if (user?.uid && localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
+        localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
+      }
       window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user } }));
       onSuccess(user);
     } catch (err: any) {
@@ -453,6 +459,9 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
       };
       localStorage.setItem('sanctuary_local_user', JSON.stringify(user));
       localStorage.setItem('local-session-active', 'true');
+      if (localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
+        localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
+      }
       window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user } }));
       onSuccess(user);
     } finally {

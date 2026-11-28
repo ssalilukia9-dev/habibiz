@@ -69,6 +69,8 @@ import {
 import { auth, db } from '../lib/firebase';
 import { restDbClient } from '../lib/restDbClient';
 import { handleFirestoreError, OperationType } from '../lib/utils';
+import { getAudioStreamUrl } from '../lib/api';
+import { NativeAudioBridge } from '../services/nativeAudioService';
 import FirdawsLogo from './FirdawsLogo';
 import { MediaLightboxModal, LightboxMediaItem } from './MediaLightboxModal';
 import ProfilePictureLightboxModal, { ProfileViewData } from './ProfilePictureLightboxModal';
@@ -1409,6 +1411,7 @@ export default function ChatView({
         currentAudioRef.current.pause();
         currentAudioRef.current = null;
       }
+      NativeAudioBridge.stopUrlNative();
       if (playbackTickerRef.current) {
         clearInterval(playbackTickerRef.current);
         playbackTickerRef.current = null;
@@ -1421,6 +1424,7 @@ export default function ChatView({
       currentAudioRef.current.pause();
       currentAudioRef.current = null;
     }
+    NativeAudioBridge.stopUrlNative();
     if (playbackTickerRef.current) {
       clearInterval(playbackTickerRef.current);
       playbackTickerRef.current = null;
@@ -1430,9 +1434,34 @@ export default function ChatView({
     setAudioPlaybackTime(0);
     setAudioTotalDuration(defaultDuration);
 
-    if (audioUrl && audioUrl.startsWith('data:audio')) {
+    const isPlayableAudio =
+      Boolean(audioUrl) &&
+      (audioUrl!.startsWith('data:audio') ||
+        audioUrl!.startsWith('blob:') ||
+        audioUrl!.startsWith('http://') ||
+        audioUrl!.startsWith('https://'));
+
+    if (audioUrl && isPlayableAudio) {
+      const resolvedUrl = getAudioStreamUrl(audioUrl);
+      const tryNativeOrFallback = () => {
+        if (NativeAudioBridge.isAndroidNative() && resolvedUrl.startsWith('http')) {
+          const started = NativeAudioBridge.playUrlNative(resolvedUrl, {
+            volume: 1.0,
+            onEnd: () => {
+              setPlayingAudioId(null);
+              setAudioPlaybackTime(0);
+            },
+            onError: () => startFallbackPlayback(msgId, defaultDuration),
+          });
+          if (started) return;
+        }
+        startFallbackPlayback(msgId, defaultDuration);
+      };
+
       try {
-        const audio = new Audio(audioUrl);
+        const audio = new Audio(resolvedUrl);
+        audio.setAttribute('playsinline', 'true');
+        audio.preload = 'auto';
         currentAudioRef.current = audio;
 
         audio.onloadedmetadata = () => {
@@ -1451,12 +1480,16 @@ export default function ChatView({
           currentAudioRef.current = null;
         };
 
+        audio.onerror = () => {
+          tryNativeOrFallback();
+        };
+
         audio.play().catch(err => {
-          console.warn("HTML5 audio playback error, falling back to simulated playback:", err);
-          startFallbackPlayback(msgId, defaultDuration);
+          console.warn("HTML5 voice note playback failed, trying native fallback:", err);
+          tryNativeOrFallback();
         });
       } catch {
-        startFallbackPlayback(msgId, defaultDuration);
+        tryNativeOrFallback();
       }
     } else {
       startFallbackPlayback(msgId, defaultDuration);

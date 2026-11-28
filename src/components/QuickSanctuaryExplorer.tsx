@@ -156,7 +156,7 @@ export default function QuickSanctuaryExplorer({
       name: 'Islamic Name',
       section: 'core',
       category: 'lifestyle',
-      isPremium: false,
+      isPremium: true,
       action: () => onNavigate('babynames'),
       keywords: ['islamic name', 'baby names', 'muslim names', 'meaning', 'boys', 'girls'],
     },

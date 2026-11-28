@@ -90,7 +90,9 @@ const STORAGE_PREMIUM_KEY = 'sanctuary_is_premium';
 const STORAGE_PREMIUM_TIER_KEY = 'sanctuary_premium_tier';
 const STORAGE_PREMIUM_EXPIRES_KEY = 'sanctuary_premium_expires_at';
 const STORAGE_PREMIUM_STARTED_KEY = 'sanctuary_premium_started_at';
+const STORAGE_PAID_AMOUNT_KEY = 'sanctuary_paid_amount';
 const STORAGE_SUBSCRIPTION_EXPIRED_KEY = 'sanctuary_subscription_expired';
+const CONFIRMED_PAYMENT_SYNC_KEY = 'sanctuary_confirmed_payment_sync';
 
 function parseTimestampMs(raw: unknown): number | null {
   if (!raw) return null;
@@ -118,17 +120,17 @@ const SYSTEM_PROMO_CODES: Record<string, { tier: string; days: number; desc: str
   'MH-VIP-2214': { tier: 'lifetime', days: 36500, desc: 'Master Sanctuary VIP - Permanent Unlimited Lifetime Access' },
   'MH-VIP2214': { tier: 'lifetime', days: 36500, desc: 'Master Sanctuary VIP - Permanent Unlimited Lifetime Access' },
   'MHVIP2214': { tier: 'lifetime', days: 36500, desc: 'Master Sanctuary VIP - Permanent Unlimited Lifetime Access' },
-  'UMMAH2026': { tier: 'annual', days: 365, desc: '1 Year Free Ummah Global Access' },
+  'UMMAH2026': { tier: 'vip_yearly', days: 365, desc: '1 Year Free Ummah Global Access' },
   'RAMADAN': { tier: 'lifetime', days: 3650, desc: 'Ramadan Mubarak Lifetime Haven Access' },
   'BARAKAH': { tier: 'lifetime', days: 3650, desc: 'Lifetime Divine Barakah Pass' },
-  'VIPPASS': { tier: 'annual', days: 365, desc: '365 Days (1 Full Year) Elite Sanctuary VIP Pass' },
+  'VIPPASS': { tier: 'vip_yearly', days: 365, desc: '365 Days (1 Full Year) Elite Sanctuary VIP Pass' },
   'ISLAMICHERO': { tier: 'lifetime', days: 3650, desc: 'Spiritual Champion Lifetime Access' },
   'SPECIALGUEST': { tier: 'lifetime', days: 3650, desc: 'VIP Honored Guest Pass' },
   'SALAM2026': { tier: 'lifetime', days: 3650, desc: 'Salam Peace Lifetime Access' },
-  'DEEN2026': { tier: 'annual', days: 365, desc: '1 Year Deen Spiritual Pass' },
+  'DEEN2026': { tier: 'vip_yearly', days: 365, desc: '1 Year Deen Spiritual Pass' },
   'ALHAMDULILLAH': { tier: 'lifetime', days: 3650, desc: 'Gratitude Lifetime Access' },
   'HABIBI2026': { tier: 'lifetime', days: 3650, desc: 'Deen Habibi Special Lifetime Pass' },
-  'TEST30': { tier: 'annual', days: 365, desc: '365 Days Sanctuary VIP Pass' }
+  'TEST30': { tier: 'vip_yearly', days: 365, desc: '365 Days Sanctuary VIP Pass' }
 };
 
 class TrialService {
@@ -159,6 +161,8 @@ class TrialService {
       localStorage.removeItem(STORAGE_PREMIUM_TIER_KEY);
       localStorage.removeItem(STORAGE_PREMIUM_EXPIRES_KEY);
       localStorage.removeItem(STORAGE_PREMIUM_STARTED_KEY);
+      localStorage.removeItem(STORAGE_PAID_AMOUNT_KEY);
+      localStorage.removeItem(CONFIRMED_PAYMENT_SYNC_KEY);
       localStorage.setItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, 'true');
 
       const updateCachedProfile = (key: string) => {
@@ -192,21 +196,52 @@ class TrialService {
     const localExpiresMs = parseTimestampMs(localStorage.getItem(STORAGE_PREMIUM_EXPIRES_KEY));
     const userExpiresMs = parseTimestampMs(currentUser?.premiumExpiresAt);
 
-    let isPremium = isLocalPremium || (currentUser && currentUser.isPremium === true);
-    let tier = (currentUser && currentUser.subscriptionTier) || localTier || 'free';
+    let hasPendingConfirmedSync = false;
+    try {
+      const rawSync = localStorage.getItem(CONFIRMED_PAYMENT_SYNC_KEY);
+      if (rawSync) {
+        const parsedSync = JSON.parse(rawSync);
+        const syncExp = parseTimestampMs(parsedSync?.expiresAt);
+        if (syncExp !== null && syncExp > now) {
+          hasPendingConfirmedSync = true;
+        }
+      }
+    } catch {
+      hasPendingConfirmedSync = false;
+    }
+
+    const explicitlyLockedServerSide =
+      currentUser &&
+      currentUser.isPremium === false &&
+      (currentUser.subscriptionTier === 'free' || currentUser.subscriptionExpired === true) &&
+      !hasPendingConfirmedSync;
+
+    let isPremium = explicitlyLockedServerSide
+      ? false
+      : isLocalPremium || (currentUser && currentUser.isPremium === true);
+    let tier = explicitlyLockedServerSide
+      ? 'free'
+      : (currentUser && currentUser.subscriptionTier) || localTier || 'free';
+
+    if (explicitlyLockedServerSide && isLocalPremium) {
+      this.clearExpiredLocalPremium(currentUser?.uid);
+    }
+
     const lowerTier = String(tier).toLowerCase();
     const isLifetimeTier =
-      lowerTier === 'lifetime' ||
-      lowerTier.includes('lifetime') ||
-      lowerTier.includes('barakah') ||
-      lowerTier.includes('special') ||
-      currentUser?.unlimitedVip === true;
+      !explicitlyLockedServerSide &&
+      (lowerTier === 'lifetime' ||
+        lowerTier.includes('lifetime') ||
+        lowerTier.includes('barakah') ||
+        lowerTier.includes('special') ||
+        currentUser?.unlimitedVip === true);
 
     const inferredDays =
       lowerTier.includes('annual') ||
       lowerTier.includes('yearly') ||
       lowerTier.includes('365') ||
-      lowerTier.includes('vip')
+      lowerTier.includes('vip') ||
+      lowerTier.includes('standard')
         ? 365
         : 30;
     const totalMs = inferredDays * 86400000;
@@ -226,6 +261,10 @@ class TrialService {
       subscriptionExpired = localStorage.getItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY) === 'true';
     } catch {
       subscriptionExpired = false;
+    }
+
+    if (currentUser?.subscriptionExpired === true) {
+      subscriptionExpired = true;
     }
 
     // Strict expiration lock: once the given plan period has elapsed, lock immediately
@@ -360,7 +399,8 @@ class TrialService {
         try {
           await updateDoc(doc(db, 'users', currentUser.uid), {
             isPremium: false,
-            subscriptionTier: 'free'
+            subscriptionTier: 'free',
+            subscriptionExpired: true
           });
         } catch (err) {
           console.warn('Firestore auto-expiration sync warning:', err);
@@ -370,7 +410,8 @@ class TrialService {
         detail: {
           uid: currentUser?.uid,
           isPremium: false,
-          subscriptionTier: 'free'
+          subscriptionTier: 'free',
+          subscriptionExpired: true
         }
       }));
     }
@@ -502,10 +543,10 @@ class TrialService {
     // Check if it's a MH-VIP Gate Pass code
     if (code.startsWith('MH-VIP') || code.startsWith('MHVIP')) {
       const result = await gatePassService.redeemGatePass(code, currentUser || { uid: 'guest_' + Date.now() });
-      const tier = result.daysGranted && result.daysGranted > 365 ? 'lifetime' : 'monthly';
-      const days = result.daysGranted || 30;
+      const days = result.daysGranted || 365;
+      const tier = days > 365 ? 'lifetime' : 'vip_yearly';
       if (result.success) {
-        this.applyPremium(tier, days);
+        this.applyPremium(tier, days, 21);
       }
       return {
         success: result.success,
@@ -567,7 +608,7 @@ class TrialService {
   /**
    * Applies premium status locally and dispatches global event
    */
-  public applyPremium(tier: string = 'lifetime', days: number = 3650): void {
+  public applyPremium(tier: string = 'lifetime', days: number = 3650, paidAmount?: number): void {
     const now = Date.now();
     const startedIso = new Date(now).toISOString();
     const expiresDate = new Date(now + days * 86400000).toISOString();
@@ -576,15 +617,24 @@ class TrialService {
     localStorage.setItem(STORAGE_PREMIUM_TIER_KEY, tier);
     localStorage.setItem(STORAGE_PREMIUM_EXPIRES_KEY, expiresDate);
     localStorage.setItem(STORAGE_PREMIUM_STARTED_KEY, now.toString());
+    if (typeof paidAmount === 'number' && Number.isFinite(paidAmount) && paidAmount > 0) {
+      localStorage.setItem(STORAGE_PAID_AMOUNT_KEY, String(paidAmount));
+    } else {
+      localStorage.removeItem(STORAGE_PAID_AMOUNT_KEY);
+    }
 
     try {
       const localRaw = localStorage.getItem('sanctuary_local_user');
       if (localRaw) {
         const parsed = JSON.parse(localRaw);
         parsed.isPremium = true;
+        parsed.subscriptionExpired = false;
         parsed.subscriptionTier = tier;
         parsed.premiumActivatedAt = startedIso;
         parsed.premiumExpiresAt = expiresDate;
+        if (typeof paidAmount === 'number' && Number.isFinite(paidAmount) && paidAmount > 0) {
+          parsed.paidAmount = paidAmount;
+        }
         localStorage.setItem('sanctuary_local_user', JSON.stringify(parsed));
       }
     } catch {
@@ -595,7 +645,9 @@ class TrialService {
     window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
       detail: {
         isPremium: true,
+        subscriptionExpired: false,
         subscriptionTier: tier,
+        paidAmount,
         premiumActivatedAt: startedIso,
         premiumExpiresAt: expiresDate
       }
@@ -605,6 +657,7 @@ class TrialService {
       detail: {
         tier,
         days,
+        paidAmount,
         expiresAt: expiresDate
       }
     }));

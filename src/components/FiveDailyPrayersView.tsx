@@ -34,6 +34,7 @@ import {
   Sparkle
 } from 'lucide-react';
 import { shareService } from '../services/shareService';
+import { VoiceService } from '../services/voiceService';
 import sanctuaryClockBg from '../assets/images/sanctuary_clock_bg_1795771954680.jpg';
 
 interface PrayerDetail {
@@ -404,20 +405,16 @@ export default function FiveDailyPrayersView({
   };
 
   const handleSpeakRecitation = (text: string) => {
-    if (!('speechSynthesis' in window)) return;
     if (isPlayingAudio) {
-      window.speechSynthesis.cancel();
+      VoiceService.stop();
       setIsPlayingAudio(false);
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.85;
-    utterance.pitch = 1.0;
-    utterance.onstart = () => setIsPlayingAudio(true);
-    utterance.onend = () => setIsPlayingAudio(false);
-    utterance.onerror = () => setIsPlayingAudio(false);
-    window.speechSynthesis.speak(utterance);
+    setIsPlayingAudio(true);
+    const hasArabic = /[\u0600-\u06FF]/.test(text);
+    VoiceService.speak(text, hasArabic ? 'ar' : 'en', 'five-daily-prayers-audio', () => {
+      setIsPlayingAudio(false);
+    });
   };
 
   const totalMissed = missedFajr + missedDhuhr + missedAsr + missedMaghrib + missedIsha;

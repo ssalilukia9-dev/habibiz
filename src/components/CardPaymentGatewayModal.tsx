@@ -1,121 +1,47 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { 
-  ShieldCheck, 
-  Lock, 
-  CheckCircle2, 
-  X, 
-  Crown, 
-  Sparkles, 
-  ArrowRight, 
+import { motion } from 'motion/react';
+import {
+  ShieldCheck,
+  Lock,
+  X,
+  Crown,
+  ArrowRight,
   Copy,
   Check,
   ExternalLink,
   Zap,
   Globe,
-  Loader2
 } from 'lucide-react';
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../lib/firebase';
-import { trialService } from '../services/trialService';
-import { paymentGatewayService } from '../services/paymentGatewayService';
 import { getPaymentLinkByPlan, redirectToPayTrust } from '../config/paymentLinks';
 
 interface CardPaymentGatewayModalProps {
-  plan: 'monthly' | 'vip_monthly' | 'annual';
-  onSuccess: (txnRef: string) => void;
+  plan: 'standard' | 'vip' | 'monthly' | 'vip_monthly' | 'annual';
+  onSuccess?: (txnRef: string) => void;
   onClose: () => void;
   currentUser?: any;
 }
 
 export default function CardPaymentGatewayModal({
   plan,
-  onSuccess,
   onClose,
-  currentUser
 }: CardPaymentGatewayModalProps) {
-  const [paymentStep, setPaymentStep] = useState<'checkout' | 'processing' | 'authorized'>('checkout');
-  const [isActivating, setIsActivating] = useState<boolean>(false);
-  const [generatedTxnRef, setGeneratedTxnRef] = useState<string>('');
+  const [paymentStep, setPaymentStep] = useState<'checkout' | 'processing'>('checkout');
   const [copiedPaytrustLink, setCopiedPaytrustLink] = useState<boolean>(false);
-  const [copiedRef, setCopiedRef] = useState<boolean>(false);
 
   const paytrustConfig = getPaymentLinkByPlan(plan);
 
-  // Direct redirect to the official PayTrust portal
+  // Direct redirect to official PayTrust portal; app auto-activates upon confirmation redirect
   const handleProceedToPayTrust = () => {
     setPaymentStep('processing');
     setTimeout(() => {
-      redirectToPayTrust(plan);
-    }, 400);
-  };
-
-  // Immediate activation after PayTrust completion
-  const handleActivateAfterPayment = async () => {
-    setIsActivating(true);
-    try {
-      const userObj = currentUser || { uid: 'user_' + Date.now(), email: 'paytrust_member@sanctuary.app' };
-      
-      const gatewayRes = await paymentGatewayService.processPayment({
-        gateway: 'paytrust',
-        planId: plan,
-        amount: paytrustConfig.amount,
-        currency: 'USD',
-        customMetadata: {
-          paytrustUrl: paytrustConfig.url,
-          paytrustPlan: paytrustConfig.title,
-          planPrice: paytrustConfig.price
-        }
-      }, userObj);
-
-      // Apply 365 days of spiritual access
-      const tier = paytrustConfig.id === 'vip' ? 'vip_yearly' : 'annual';
-      trialService.applyPremium(tier, 365);
-
-      // Sync with Firestore if authenticated
-      if (currentUser && currentUser.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
-        try {
-          const userRef = doc(db, 'users', currentUser.uid);
-          await updateDoc(userRef, {
-            isPremium: true,
-            subscriptionTier: tier,
-            premiumActivatedAt: serverTimestamp(),
-            premiumExpiresAt: new Date(Date.now() + 365 * 86400000).toISOString(),
-            paymentGateway: 'paytrust',
-            paidAmount: paytrustConfig.amount
-          });
-        } catch (err) {
-          console.warn("Firestore payment sync:", err);
-        }
-      }
-
-      setGeneratedTxnRef(gatewayRes.transactionId);
-      setPaymentStep('authorized');
-      setTimeout(() => {
-        onSuccess(gatewayRes.transactionId);
-      }, 1600);
-    } catch (e) {
-      const fallbackTxn = 'TXN-PAYTRUST-' + Math.floor(100000 + Math.random() * 900000);
-      setGeneratedTxnRef(fallbackTxn);
-      setPaymentStep('authorized');
-      setTimeout(() => {
-        onSuccess(fallbackTxn);
-      }, 1600);
-    } finally {
-      setIsActivating(false);
-    }
+      redirectToPayTrust(paytrustConfig.id);
+    }, 350);
   };
 
   const copyPaytrustUrl = () => {
     navigator.clipboard.writeText(paytrustConfig.url);
     setCopiedPaytrustLink(true);
     setTimeout(() => setCopiedPaytrustLink(false), 2500);
-  };
-
-  const copyTxn = () => {
-    navigator.clipboard.writeText(generatedTxnRef);
-    setCopiedRef(true);
-    setTimeout(() => setCopiedRef(false), 2000);
   };
 
   return (
@@ -165,7 +91,6 @@ export default function CardPaymentGatewayModal({
             </div>
           </div>
 
-          {/* CHECKOUT STEP: OFFICIAL PAYTRUST LINK & REDIRECT */}
           {paymentStep === 'checkout' && (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/15 via-black/60 to-white/5 border border-amber-500/40 space-y-3">
@@ -175,8 +100,8 @@ export default function CardPaymentGatewayModal({
                       <Globe size={15} />
                     </div>
                     <div>
-                      <h4 className="text-xs font-black text-white">Direct PayTrust Checkout Link</h4>
-                      <p className="text-[10px] text-slate-400 font-mono">Official Payment Portal</p>
+                      <h4 className="text-xs font-black text-white">Direct PayTrust Checkout</h4>
+                      <p className="text-[10px] text-slate-400 font-mono">Instant Automatic Redirect Sync</p>
                     </div>
                   </div>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[9px] font-black uppercase">
@@ -185,21 +110,17 @@ export default function CardPaymentGatewayModal({
                 </div>
 
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Click below to be securely redirected to PayTrust to pay <strong className="text-amber-400">{paytrustConfig.price} USD</strong>. Your Sanctuary access will be activated upon completion.
+                  Proceed to PayTrust to complete your <strong className="text-amber-400">{paytrustConfig.price} USD</strong> payment. Your{' '}
+                  <strong className="text-white">{paytrustConfig.title}</strong> will connect and unlock automatically as soon as payment is confirmed via redirect.
                 </p>
 
                 {/* Direct Link Preview */}
                 <div className="p-3 rounded-xl bg-black/70 border border-white/10 flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <span className="text-[9px] text-slate-500 block uppercase font-mono">Destination Payment URL</span>
-                    <a
-                      href={paytrustConfig.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-amber-400 hover:underline font-mono truncate block"
-                    >
+                    <span className="text-xs text-amber-400 font-mono truncate block">
                       {paytrustConfig.url}
-                    </a>
+                    </span>
                   </div>
                   <button
                     type="button"
@@ -211,7 +132,6 @@ export default function CardPaymentGatewayModal({
                   </button>
                 </div>
 
-                {/* Primary Action Button: Redirect to PayTrust */}
                 <button
                   type="button"
                   onClick={handleProceedToPayTrust}
@@ -222,40 +142,9 @@ export default function CardPaymentGatewayModal({
                   <ArrowRight size={16} />
                 </button>
               </div>
-
-              {/* Step 2 Confirmation Card */}
-              <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-                  <span className="text-xs font-bold text-white">Finished paying on PayTrust?</span>
-                </div>
-                <p className="text-[10px] text-slate-400 leading-relaxed">
-                  Once your payment is finished, click below to instantly activate and sync your 365-day Sanctuary pass.
-                </p>
-
-                <button
-                  type="button"
-                  onClick={handleActivateAfterPayment}
-                  disabled={isActivating}
-                  className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
-                >
-                  {isActivating ? (
-                    <>
-                      <Loader2 size={15} className="animate-spin" />
-                      <span>Verifying & Activating...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={15} />
-                      <span>I've Completed Payment — Activate My Pass</span>
-                    </>
-                  )}
-                </button>
-              </div>
             </div>
           )}
 
-          {/* STEP 2: REDIRECTING / PROCESSING */}
           {paymentStep === 'processing' && (
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-4 animate-fade-in">
               <div className="relative">
@@ -265,45 +154,16 @@ export default function CardPaymentGatewayModal({
               <div className="space-y-1">
                 <h4 className="text-sm font-bold text-white">Redirecting to PayTrust Portal...</h4>
                 <p className="text-[11px] text-slate-400">
-                  Opening verified 256-bit encrypted checkout for {paytrustConfig.price} USD
+                  Opening verified 256-bit encrypted checkout for {paytrustConfig.price} USD. Your plan will auto-activate when confirmed.
                 </p>
               </div>
               <div className="pt-2">
-                <a
-                  href={paytrustConfig.url}
-                  className="text-xs text-amber-400 hover:underline font-mono"
-                >
-                  If not redirected automatically, click here &rarr;
-                </a>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: AUTHORIZED & ACTIVATED */}
-          {paymentStep === 'authorized' && (
-            <div className="py-8 flex flex-col items-center justify-center text-center space-y-4 animate-fade-in">
-              <div className="w-16 h-16 rounded-3xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                <CheckCircle2 size={32} />
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-base font-black text-white">Payment Confirmed & Activated!</h4>
-                <p className="text-xs text-emerald-400/90 font-medium">
-                  Alhamdulillah! Your 365-Day Sanctuary Pass is now Active.
-                </p>
-              </div>
-
-              <div className="p-3 bg-black/60 rounded-xl border border-white/10 w-full flex items-center justify-between text-left">
-                <div>
-                  <span className="text-[9px] text-slate-500 block uppercase font-mono">Reference</span>
-                  <span className="text-xs text-slate-300 font-mono">{generatedTxnRef}</span>
-                </div>
                 <button
                   type="button"
-                  onClick={copyTxn}
-                  className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all flex items-center gap-1 text-[10px] font-mono cursor-pointer"
+                  onClick={() => redirectToPayTrust(paytrustConfig.id)}
+                  className="text-xs text-amber-400 hover:underline font-mono cursor-pointer"
                 >
-                  {copiedRef ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-                  <span>{copiedRef ? 'Copied' : 'Copy'}</span>
+                  If not redirected automatically, click here &rarr;
                 </button>
               </div>
             </div>
@@ -314,7 +174,7 @@ export default function CardPaymentGatewayModal({
             <span className="flex items-center gap-1 text-slate-400">
               <ShieldCheck size={12} className="text-emerald-400" /> PayTrust Secured
             </span>
-            <span>256-Bit SSL Encrypted</span>
+            <span>Auto-Activates on Confirmation</span>
           </div>
         </div>
       </motion.div>

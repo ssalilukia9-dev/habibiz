@@ -14,6 +14,7 @@ import {
   Star
 } from 'lucide-react';
 import { ISLAMIC_BABY_NAMES, BabyNameItem } from '../data/islamicBabyNamesData';
+import { VoiceService } from '../services/voiceService';
 
 interface BabyNamesViewProps {
   onBack?: () => void;
@@ -48,15 +49,16 @@ export default function BabyNamesView({ onBack, addHasanat }: BabyNamesViewProps
   };
 
   const handleSpeak = (name: string, arabic: string, id: string) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(name);
-      utterance.rate = 0.85;
-      utterance.pitch = 1.0;
-      utterance.onstart = () => setSpeakingId(id);
-      utterance.onend = () => setSpeakingId(null);
-      utterance.onerror = () => setSpeakingId(null);
-      window.speechSynthesis.speak(utterance);
+    if (speakingId === id) {
+      VoiceService.stop();
+      setSpeakingId(null);
+      return;
+    }
+    setSpeakingId(id);
+    if (arabic) {
+      VoiceService.speakBoth(arabic, name, `baby-${id}`, () => setSpeakingId(null));
+    } else {
+      VoiceService.speakEnglish(name, `baby-${id}`, () => setSpeakingId(null));
     }
   };
 

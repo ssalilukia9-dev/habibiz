@@ -1,6 +1,8 @@
 // Tahajjud Alarm & Nocturnal Qiyam Audio Service
 import { calculateTahajjudTimings, TahajjudTiming } from './islamicScheduleService.ts';
 import { notificationService } from './notificationService.ts';
+import { getAudioStreamUrl } from '../lib/api.ts';
+import { NativeAudioBridge } from './nativeAudioService.ts';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 
@@ -87,23 +89,40 @@ class TahajjudAlarmManager {
     try {
       const settings = this.getSettings();
       const activeCustomUrl = customAudioUrl || settings.customSoundUrl;
+      const clampedVolume = Math.max(0, Math.min(1, volume));
 
-      // Handle custom audio playback via HTML5 Audio
+      // Handle custom audio playback via HTML5 Audio + Android Native MediaPlayer fallback
       if (tone === 'custom' && activeCustomUrl) {
+        const resolvedUrl = getAudioStreamUrl(activeCustomUrl);
         if (this.customAudioEl) {
           this.customAudioEl.pause();
           this.customAudioEl.currentTime = 0;
         }
-        this.customAudioEl = new Audio(activeCustomUrl);
-        this.customAudioEl.volume = Math.max(0, Math.min(1, volume));
+        NativeAudioBridge.stopUrlNative();
+
+        const fallbackNativeOrSynth = () => {
+          if (NativeAudioBridge.isAndroidNative() && resolvedUrl.startsWith('http')) {
+            const started = NativeAudioBridge.playUrlNative(resolvedUrl, {
+              volume: clampedVolume,
+              onError: () => this.playSynthesizedTone('noor_chime', clampedVolume),
+            });
+            if (started) return;
+          }
+          this.playSynthesizedTone('noor_chime', clampedVolume);
+        };
+
+        this.customAudioEl = new Audio(resolvedUrl);
+        this.customAudioEl.setAttribute('playsinline', 'true');
+        this.customAudioEl.volume = clampedVolume;
+        this.customAudioEl.onerror = fallbackNativeOrSynth;
         this.customAudioEl.play().catch(err => {
-          console.warn("Custom audio playback error, falling back to synthesizer:", err);
-          this.playSynthesizedTone('noor_chime', volume);
+          console.warn("Custom audio playback error, trying native/synth fallback:", err);
+          fallbackNativeOrSynth();
         });
         return;
       }
 
-      this.playSynthesizedTone(tone, volume);
+      this.playSynthesizedTone(tone, clampedVolume);
     } catch (e) {
       console.warn("Tahajjud alarm chime playback error:", e);
     }
@@ -240,6 +259,7 @@ class TahajjudAlarmManager {
       this.customAudioEl.pause();
       this.customAudioEl.currentTime = 0;
     }
+    NativeAudioBridge.stopUrlNative();
     if (this.audioCtx && this.audioCtx.state === 'running') {
       try {
         this.audioCtx.suspend();
@@ -286,6 +306,13 @@ class TahajjudAlarmManager {
       clearInterval(this.ringInterval);
       this.ringInterval = null;
     }
+    if (this.customAudioEl) {
+      try {
+        this.customAudioEl.pause();
+        this.customAudioEl.currentTime = 0;
+      } catch {}
+    }
+    NativeAudioBridge.stopUrlNative();
     if (this.audioCtx && this.audioCtx.state === 'running') {
       try {
         this.audioCtx.suspend();

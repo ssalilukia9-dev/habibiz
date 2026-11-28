@@ -22,6 +22,7 @@ import {
 } from '../data/mindEasingHopeData.ts';
 import { shareService } from '../services/shareService.ts';
 import { notificationService } from '../services/notificationService.ts';
+import { VoiceService } from '../services/voiceService.ts';
 
 interface MindEasingHopeBeaconProps {
   onClose?: () => void;
@@ -87,48 +88,29 @@ export default function MindEasingHopeBeacon({
     }
   }, [dailyItem.id]);
 
-  // Clean up speech synthesis when component unmounts
+  // Clean up speech when component unmounts
   useEffect(() => {
     return () => {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      VoiceService.stop();
     };
   }, []);
 
   const handleToggleAudio = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!('speechSynthesis' in window)) {
-      alert("Audio speech playback is not supported in this browser.");
-      return;
-    }
-
     if (isPlayingAudio) {
-      window.speechSynthesis.cancel();
+      VoiceService.stop();
       setIsPlayingAudio(false);
+      setIsPaused(false);
       return;
     }
 
-    window.speechSynthesis.cancel();
     const textToSpeak = `${dailyItem.title}. ${dailyItem.translation}. ${dailyItem.reflection} ${dailyItem.reference}`;
-    const utterance = new SpeechSynthesisUtterance(textToSpeak);
-    utterance.rate = 0.88; // Gentle, soothing tempo
-    utterance.pitch = 0.95; // Warm, peaceful tone
-    
-    utterance.onstart = () => {
-      setIsPlayingAudio(true);
-      setIsPaused(true); // Pause 15s timer while listening to soothing audio
-    };
-    utterance.onend = () => {
+    setIsPlayingAudio(true);
+    setIsPaused(true);
+    VoiceService.speakEnglish(textToSpeak, `hope-${dailyItem.id}`, () => {
       setIsPlayingAudio(false);
       setIsPaused(false);
-    };
-    utterance.onerror = () => {
-      setIsPlayingAudio(false);
-      setIsPaused(false);
-    };
-
-    window.speechSynthesis.speak(utterance);
+    });
   };
 
   const handleToggleBookmark = (e: React.MouseEvent) => {
@@ -173,9 +155,7 @@ export default function MindEasingHopeBeacon({
   };
 
   const handleDismiss = () => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    VoiceService.stop();
     if (onClose) onClose();
   };
 

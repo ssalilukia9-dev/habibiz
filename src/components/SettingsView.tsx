@@ -6,6 +6,8 @@ import { notificationService } from '../services/notificationService';
 import { offlineService, SyncProgress } from '../services/offlineService';
 import { CURATED_THEMES, ThemeService, FONT_STYLE_PRESETS, ARABIC_FONT_OPTIONS, FONT_SIZE_OPTIONS } from '../services/themeService';
 import { DuaAudioService, DUA_RECITERS, DUA_AMBIENT_SOUNDS, DuaReciter, DuaAmbientSound } from '../services/duaAudioService';
+import { VoiceService } from '../services/voiceService';
+import { NativeAudioBridge } from '../services/nativeAudioService';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface SettingsViewProps {
@@ -101,42 +103,46 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       DuaAudioService.playAmbient(duaAmbient, duaAmbientVol);
     }
 
-    // Play reciter sample or TTS
+    // Play reciter sample or TTS with native Android fallback
+    const arabicPreview = 'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى';
+    const speakTtsFallback = () => {
+      VoiceService.speakArabic(arabicPreview, 'settings-dua-preview', () => {
+        setIsPlayingDuaPreview(false);
+        DuaAudioService.stopAmbient();
+      });
+    };
+
     if (activeRec.sampleAudio) {
       if (previewAudioRef.current) {
         previewAudioRef.current.pause();
       }
+      NativeAudioBridge.stopUrlNative();
       const audio = new Audio(activeRec.sampleAudio);
+      audio.setAttribute('playsinline', 'true');
       audio.volume = 0.95;
       previewAudioRef.current = audio;
       audio.onended = () => {
         setIsPlayingDuaPreview(false);
         DuaAudioService.stopAmbient();
       };
-      audio.onerror = () => {
-        setIsPlayingDuaPreview(false);
-        DuaAudioService.stopAmbient();
+      const tryNativeOrTts = () => {
+        if (NativeAudioBridge.isAndroidNative() && activeRec.sampleAudio) {
+          const started = NativeAudioBridge.playUrlNative(activeRec.sampleAudio, {
+            volume: 0.95,
+            onEnd: () => {
+              setIsPlayingDuaPreview(false);
+              DuaAudioService.stopAmbient();
+            },
+            onError: speakTtsFallback,
+          });
+          if (started) return;
+        }
+        speakTtsFallback();
       };
-      audio.play().catch(() => {
-        setIsPlayingDuaPreview(false);
-        DuaAudioService.stopAmbient();
-      });
-    } else if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const text = 'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى';
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = activeRec.rate || 0.88;
-      utterance.pitch = activeRec.pitch || 1.0;
-      utterance.lang = 'ar-SA';
-      utterance.onend = () => {
-        setIsPlayingDuaPreview(false);
-        DuaAudioService.stopAmbient();
-      };
-      utterance.onerror = () => {
-        setIsPlayingDuaPreview(false);
-        DuaAudioService.stopAmbient();
-      };
-      window.speechSynthesis.speak(utterance);
+      audio.onerror = tryNativeOrTts;
+      audio.play().catch(tryNativeOrTts);
+    } else {
+      speakTtsFallback();
     }
   };
 
@@ -146,9 +152,8 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       previewAudioRef.current.pause();
       previewAudioRef.current = null;
     }
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    NativeAudioBridge.stopUrlNative();
+    VoiceService.stop();
     DuaAudioService.stopAmbient();
   };
 
@@ -251,7 +256,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       return JSON.parse(saved);
     }
     return {
-      Fajr: true, Dhuhr: true, Asr: true, Maghrib: true, Isha: true, Adhan: true, Global: false
+      Fajr: true, Dhuhr: true, Asr: true, Maghrib: true, Isha: true, Adhan: true, Global: true
     };
   });
 
@@ -904,17 +909,19 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
               </p>
             </div>
             <button
-              onClick={() => {
-                if ('Notification' in window) {
-                  Notification.requestPermission().then(permission => {
-                    if (permission === 'granted') {
-                      notificationService.notify('Access Granted', 'Your sanctuary is now connected to your device.', 'system');
-                    } else if (permission === 'denied') {
-                      alert("Signals are blocked. Please enable notifications in your browser settings to receive alerts.");
-                    }
-                  });
+              onClick={async () => {
+                const granted = await notificationService.requestPermission();
+                if (granted) {
+                  notificationService.notify('Access Granted', 'Your sanctuary is now connected for background and lock-screen alerts.', 'system');
+                  const readiness = await notificationService.getNativeBackgroundReadiness();
+                  if (readiness.isNative && !readiness.exactAlarmsGranted) {
+                    await notificationService.openExactAlarmSettings();
+                  }
+                  if (readiness.isNative && !readiness.batteryOptimizationIgnored) {
+                    notificationService.requestBatteryOptimizationExemption();
+                  }
                 } else {
-                  alert("Notifications are not supported on this device/browser.");
+                  alert("Notifications are blocked. Please allow alerts in your device or browser settings.");
                 }
               }}
               className="w-full md:w-auto bg-brand-primary text-brand-depth px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all cursor-pointer min-h-[44px]"

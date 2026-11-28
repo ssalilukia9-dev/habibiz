@@ -21,6 +21,7 @@ import {
 import { GLOBAL_ADHAN_LIST } from '../constants.ts';
 import { getAudioStreamUrl } from '../lib/api.ts';
 import { VoiceService } from '../services/voiceService.ts';
+import { NativeAudioBridge } from '../services/nativeAudioService.ts';
 
 // Local storage key for persistent Adhan volume override
 const ADHAN_VOLUME_STORAGE_KEY = 'sanctuary_adhan_volume';
@@ -92,6 +93,8 @@ export default function AdhanCallerModal({
   const gainNodeRef = useRef<GainNode | null>(null);
   const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
 
+  const usingNativeUrlRef = useRef<boolean>(false);
+
   const currentAdhan = GLOBAL_ADHAN_LIST.find(a => a.id === selectedAdhanId) || GLOBAL_ADHAN_LIST[0];
 
   useEffect(() => {
@@ -108,6 +111,10 @@ export default function AdhanCallerModal({
           audioRef.current.src = "";
         } catch (e) {}
         audioRef.current = null;
+      }
+      if (usingNativeUrlRef.current) {
+        NativeAudioBridge.stopUrlNative();
+        usingNativeUrlRef.current = false;
       }
       setIsPlaying(false);
       VoiceService.stop();
@@ -129,6 +136,10 @@ export default function AdhanCallerModal({
         } catch (e) {}
         audioRef.current = null;
       }
+      if (usingNativeUrlRef.current) {
+        NativeAudioBridge.stopUrlNative();
+        usingNativeUrlRef.current = false;
+      }
       VoiceService.stop();
     };
   }, [isOpen, selectedAdhanId]);
@@ -136,52 +147,29 @@ export default function AdhanCallerModal({
   const startPlayback = (audioSourceUrl: string, initialVol?: number) => {
     if (audioRef.current) {
       try {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
         audioRef.current.pause();
         audioRef.current.src = "";
       } catch (e) {}
       audioRef.current = null;
     }
+    if (usingNativeUrlRef.current) {
+      NativeAudioBridge.stopUrlNative();
+      usingNativeUrlRef.current = false;
+    }
 
     const streamUrl = getAudioStreamUrl(audioSourceUrl);
     if (!streamUrl) return;
 
-    const audio = new Audio();
-    audio.crossOrigin = "anonymous";
-    audio.src = streamUrl;
-    audio.preload = 'auto';
-
     const targetVol = initialVol !== undefined ? initialVol : volume;
+    const effectiveNativeVol = Math.min(1.0, Math.max(0, isMuted ? 0 : targetVol));
 
-    // Web Audio API Gain Node connection for true sound amplification / system media override
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtx) {
-        if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
-          audioContextRef.current = new AudioCtx();
-        }
-        const ctx = audioContextRef.current;
-        if (ctx.state === 'suspended') {
-          ctx.resume().catch(() => {});
-        }
-        
-        const gainNode = ctx.createGain();
-        gainNodeRef.current = gainNode;
-        gainNode.gain.value = isMuted ? 0 : targetVol;
-
-        const source = ctx.createMediaElementSource(audio);
-        sourceNodeRef.current = source;
-        source.connect(gainNode);
-        gainNode.connect(ctx.destination);
-
-        // Keep standard HTMLAudio volume at 1.0 when gainNode is in control
-        audio.volume = Math.min(1.0, isMuted ? 0 : (targetVol > 1.0 ? 1.0 : targetVol));
-      } else {
-        audio.volume = Math.min(1.0, Math.max(0, isMuted ? 0 : targetVol));
-      }
-    } catch (e) {
-      // Direct volume fallback
-      audio.volume = Math.min(1.0, Math.max(0, isMuted ? 0 : targetVol));
-    }
+    const audio = new Audio();
+    audio.setAttribute('playsinline', 'true');
+    audio.preload = 'auto';
+    audio.src = streamUrl;
+    audio.volume = effectiveNativeVol;
 
     audioRef.current = audio;
 
@@ -196,6 +184,37 @@ export default function AdhanCallerModal({
       setIsPlaying(false);
     };
 
+    const handleFailureFallback = () => {
+      if (audioRef.current === audio) {
+        audioRef.current = null;
+      }
+      if (NativeAudioBridge.isAndroidNative()) {
+        const startedNative = NativeAudioBridge.playUrlNative(streamUrl, {
+          volume: effectiveNativeVol,
+          onEnd: () => {
+            usingNativeUrlRef.current = false;
+            setIsPlaying(false);
+          },
+          onError: () => {
+            usingNativeUrlRef.current = false;
+            NativeAudioBridge.playOfflineAdhanChime(effectiveNativeVol || 0.7);
+            setIsPlaying(false);
+          }
+        });
+        if (startedNative) {
+          usingNativeUrlRef.current = true;
+          setIsPlaying(true);
+          return;
+        }
+      }
+      NativeAudioBridge.playOfflineAdhanChime(effectiveNativeVol || 0.7);
+      setIsPlaying(false);
+    };
+
+    audio.onerror = () => {
+      handleFailureFallback();
+    };
+
     const playPromise = audio.play();
     if (playPromise !== undefined) {
       playPromise
@@ -204,13 +223,24 @@ export default function AdhanCallerModal({
         })
         .catch(err => {
           if (err.name === 'AbortError' || err.message?.includes('interrupted')) return;
-          console.warn("Adhan autoplay awaiting user interaction:", err);
-          setIsPlaying(false);
+          console.warn("Adhan HTMLAudio playback failed, invoking native/offline fallback:", err);
+          handleFailureFallback();
         });
     }
   };
 
   const togglePlay = () => {
+    if (usingNativeUrlRef.current) {
+      if (isPlaying) {
+        NativeAudioBridge.stopUrlNative();
+        usingNativeUrlRef.current = false;
+        setIsPlaying(false);
+      } else {
+        startPlayback(currentAdhan.audioUrl);
+      }
+      return;
+    }
+
     if (!audioRef.current) {
       startPlayback(currentAdhan.audioUrl);
       return;
@@ -229,7 +259,7 @@ export default function AdhanCallerModal({
       if (playPromise !== undefined) {
         playPromise
           .then(() => setIsPlaying(true))
-          .catch(e => console.warn("Playback toggle failed", e));
+          .catch(() => startPlayback(currentAdhan.audioUrl));
       }
     }
   };
@@ -242,6 +272,9 @@ export default function AdhanCallerModal({
     }
     if (audioRef.current) {
       audioRef.current.muted = nextMuted;
+    }
+    if (usingNativeUrlRef.current) {
+      NativeAudioBridge.setNativeUrlVolume(nextMuted ? 0 : Math.min(1.0, volume));
     }
   };
 
@@ -262,12 +295,16 @@ export default function AdhanCallerModal({
       gainNodeRef.current.gain.value = isMuted ? 0 : clamped;
     }
     if (audioRef.current) {
-      audioRef.current.volume = Math.min(1.0, Math.max(0, isMuted ? 0 : (clamped > 1.0 ? 1.0 : clamped)));
+      audioRef.current.volume = Math.min(1.0, Math.max(0, isMuted ? 0 : clamped));
+    }
+    if (usingNativeUrlRef.current) {
+      NativeAudioBridge.setNativeUrlVolume(isMuted ? 0 : Math.min(1.0, clamped));
     }
     if (clamped > 0 && isMuted) {
       setIsMuted(false);
       if (gainNodeRef.current) gainNodeRef.current.gain.value = clamped;
       if (audioRef.current) audioRef.current.muted = false;
+      if (usingNativeUrlRef.current) NativeAudioBridge.setNativeUrlVolume(Math.min(1.0, clamped));
     }
   };
 

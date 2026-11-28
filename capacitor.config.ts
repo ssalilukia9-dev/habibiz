@@ -14,9 +14,9 @@ const config: CapacitorConfig = {
   },
   plugins: {
     LocalNotifications: {
-      smallIcon: 'ic_launcher',
+      smallIcon: 'ic_stat_sanctuary',
       iconColor: '#10b981',
-      sound: 'adhan.wav'
+      presentationOptions: ['badge', 'sound', 'banner', 'list']
     },
     CapacitorHttp: {
       enabled: true

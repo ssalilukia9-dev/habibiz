@@ -17,6 +17,7 @@ import {
   X
 } from 'lucide-react';
 import { getRamadanStatus, RamadanStatus } from '../services/islamicScheduleService.ts';
+import { VoiceService } from '../services/voiceService.ts';
 
 interface RamadanCountdownWidgetProps {
   currentTime?: Date;
@@ -62,21 +63,16 @@ export default function RamadanCountdownWidget({
   };
 
   const playWelcomeDua = () => {
-    if ('speechSynthesis' in window) {
-      if (playingAudio) {
-        window.speechSynthesis.cancel();
-        setPlayingAudio(false);
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const dua = "Allahumma ballighna Ramadan. O Allah, let us reach Ramadan in good health and strong faith.";
-      const utt = new SpeechSynthesisUtterance(dua);
-      utt.rate = 0.85;
-      utt.onstart = () => setPlayingAudio(true);
-      utt.onend = () => setPlayingAudio(false);
-      utt.onerror = () => setPlayingAudio(false);
-      window.speechSynthesis.speak(utt);
+    if (playingAudio) {
+      VoiceService.stop();
+      setPlayingAudio(false);
+      return;
     }
+    const dua = "Allahumma ballighna Ramadan. O Allah, let us reach Ramadan in good health and strong faith.";
+    setPlayingAudio(true);
+    VoiceService.speakEnglish(dua, 'ramadan-countdown-dua', () => {
+      setPlayingAudio(false);
+    });
   };
 
   return (

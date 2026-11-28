@@ -1,5 +1,6 @@
-import { getApiBaseUrl } from '../lib/api';
+import { getApiBaseUrl, getAudioStreamUrl } from '../lib/api';
 import { DuaAudioService } from './duaAudioService';
+import { NativeAudioBridge } from './nativeAudioService';
 
 export type VoiceLanguage = 'ar' | 'en';
 
@@ -51,6 +52,8 @@ export class VoiceService {
   private static sessionCounter: number = 0;
   private static activeSessionId: number = 0;
   private static pauseTimeout: any = null;
+  private static isNativeSpeaking: boolean = false;
+  private static isNativeUrlPlaying: boolean = false;
 
   // Continuous Queue state
   private static isContinuousActive: boolean = false;
@@ -85,7 +88,9 @@ export class VoiceService {
       this.audioUnlocked = true;
 
       try {
+        NativeAudioBridge.getSharedAudioContext();
         const dummyAudio = new Audio();
+        dummyAudio.setAttribute('playsinline', 'true');
         dummyAudio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
         dummyAudio.volume = 0.01;
         dummyAudio.play().catch(() => {});
@@ -126,7 +131,7 @@ export class VoiceService {
     const isSynthSpeaking = Boolean(this.synth && this.synth.speaking && !this.synth.paused);
 
     return {
-      isPlaying: isAudioPlaying || isSynthSpeaking,
+      isPlaying: isAudioPlaying || isSynthSpeaking || this.isNativeSpeaking || this.isNativeUrlPlaying,
       isPaused: this.isPausedState,
       activeId: this.activeId,
       mode: this.currentMode,
@@ -257,17 +262,33 @@ export class VoiceService {
   ) {
     if (this.activeSessionId !== sessionId) return;
 
-    // If a direct high-quality studio audio URL is provided, play it directly with fallback to TTS
+    // If a direct high-quality studio audio URL is provided, play it directly with native Android & TTS fallbacks
     if (customAudioUrl) {
-      const streamUrls = [
-        customAudioUrl,
-        `${getApiBaseUrl()}/api/proxy/audio?url=${encodeURIComponent(customAudioUrl)}`
-      ];
-      this.tryAudioStreams(streamUrls, 0, text, lang, sessionId, () => {
-        if (this.activeSessionId !== sessionId) return;
-        if (onEnd) onEnd();
-        else this.handlePlaybackComplete();
-      });
+      const resolvedUrl = getAudioStreamUrl(customAudioUrl);
+      const streamUrls = Array.from(
+        new Set(
+          [
+            resolvedUrl,
+            customAudioUrl,
+            !NativeAudioBridge.isCapacitorEnvironment()
+              ? `${getApiBaseUrl()}/api/proxy/audio?url=${encodeURIComponent(customAudioUrl)}`
+              : '',
+          ].filter(Boolean)
+        )
+      );
+      this.tryAudioStreams(
+        streamUrls,
+        0,
+        text,
+        lang,
+        sessionId,
+        () => {
+          if (this.activeSessionId !== sessionId) return;
+          if (onEnd) onEnd();
+          else this.handlePlaybackComplete();
+        },
+        true
+      );
       return;
     }
 
@@ -343,13 +364,30 @@ export class VoiceService {
     }
 
     const chunkText = chunks[chunkIndex];
+
+    // Prefer Android native TextToSpeech inside APK/AAB so voice audio works reliably online and offline
+    if (NativeAudioBridge.isAndroidNative()) {
+      const effectiveRate = lang === 'ar' ? Math.max(0.75, this.playbackRate * 0.88) : this.playbackRate;
+      const started = NativeAudioBridge.speakNative(chunkText, lang, effectiveRate, () => {
+        if (this.activeSessionId !== sessionId) return;
+        this.isNativeSpeaking = false;
+        this.playAudioChunks(chunks, lang, chunkIndex + 1, sessionId, onFinish);
+      });
+      if (started) {
+        this.isNativeSpeaking = true;
+        this.notifyListeners();
+        return;
+      }
+    }
+
     const encoded = encodeURIComponent(chunkText);
-    
-    // Priority order: First use the backend proxy /api/tts to avoid browser CORS issues, then fallback
-    const streamUrls = [
-      `${getApiBaseUrl()}/api/tts?text=${encoded}&lang=${lang}`,
-      `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang === 'ar' ? 'ar' : 'en'}&client=tw-ob&q=${encoded}`
-    ];
+    const googleTtsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang === 'ar' ? 'ar' : 'en'}&client=tw-ob&q=${encoded}`;
+    const apiBase = getApiBaseUrl();
+    const proxyTtsUrl = `${apiBase}/api/tts?text=${encoded}&lang=${lang}`;
+
+    const streamUrls = NativeAudioBridge.isCapacitorEnvironment()
+      ? [googleTtsUrl, proxyTtsUrl]
+      : [proxyTtsUrl, googleTtsUrl];
 
     this.tryAudioStreams(streamUrls, 0, chunkText, lang, sessionId, () => {
       if (this.activeSessionId !== sessionId) return;
@@ -366,12 +404,33 @@ export class VoiceService {
     chunkText: string, 
     lang: VoiceLanguage, 
     sessionId: number,
-    onChunkDone: () => void
+    onChunkDone: () => void,
+    allowNativeUrlFallback: boolean = false
   ) {
     if (this.activeSessionId !== sessionId) return;
 
     if (urlIndex >= urls.length) {
-      // Fallback to native SpeechSynthesis strictly once
+      if (allowNativeUrlFallback && NativeAudioBridge.isAndroidNative() && urls[0]) {
+        const nativeStarted = NativeAudioBridge.playUrlNative(urls[0], {
+          volume: 1.0,
+          onEnd: () => {
+            this.isNativeUrlPlaying = false;
+            if (this.activeSessionId === sessionId) onChunkDone();
+          },
+          onError: () => {
+            this.isNativeUrlPlaying = false;
+            if (this.activeSessionId === sessionId) {
+              this.speakWithSynthesis(chunkText, lang, sessionId, onChunkDone);
+            }
+          }
+        });
+        if (nativeStarted) {
+          this.isNativeUrlPlaying = true;
+          this.notifyListeners();
+          return;
+        }
+      }
+      // Fallback to native TTS / Web SpeechSynthesis strictly once
       this.speakWithSynthesis(chunkText, lang, sessionId, onChunkDone);
       return;
     }
@@ -387,7 +446,7 @@ export class VoiceService {
         this.audio.onerror = null;
         this.audio = null;
       }
-      this.tryAudioStreams(urls, urlIndex + 1, chunkText, lang, sessionId, onChunkDone);
+      this.tryAudioStreams(urls, urlIndex + 1, chunkText, lang, sessionId, onChunkDone, allowNativeUrlFallback);
     };
 
     try {
@@ -400,6 +459,7 @@ export class VoiceService {
       }
 
       const audioObj = new Audio();
+      audioObj.setAttribute('playsinline', 'true');
       audioObj.preload = 'auto';
       audioObj.src = currentUrl;
       audioObj.playbackRate = this.playbackRate;
@@ -436,7 +496,7 @@ export class VoiceService {
   }
 
   /**
-   * Fallback Engine: Local Web Speech Synthesis with rich voice discovery
+   * Fallback Engine: Native Android TTS first, then Web Speech Synthesis with stuck-webview watchdog
    */
   private static speakWithSynthesis(
     text: string, 
@@ -444,7 +504,25 @@ export class VoiceService {
     sessionId: number, 
     onChunkDone: () => void
   ) {
-    if (this.activeSessionId !== sessionId || !this.synth) {
+    if (this.activeSessionId !== sessionId) {
+      onChunkDone();
+      return;
+    }
+
+    if (NativeAudioBridge.isAndroidNative()) {
+      const effectiveRate = lang === 'ar' ? Math.max(0.75, this.playbackRate * 0.88) : this.playbackRate;
+      const started = NativeAudioBridge.speakNative(text, lang, effectiveRate, () => {
+        this.isNativeSpeaking = false;
+        if (this.activeSessionId === sessionId) onChunkDone();
+      });
+      if (started) {
+        this.isNativeSpeaking = true;
+        this.notifyListeners();
+        return;
+      }
+    }
+
+    if (!this.synth) {
       onChunkDone();
       return;
     }
@@ -481,9 +559,11 @@ export class VoiceService {
       }
 
       let ended = false;
+      let watchdog: any = null;
       const onDone = () => {
         if (ended) return;
         ended = true;
+        if (watchdog) clearTimeout(watchdog);
         if (this.activeSessionId === sessionId) {
           onChunkDone();
         }
@@ -499,6 +579,13 @@ export class VoiceService {
 
       this.synth.speak(utterance);
       this.notifyListeners();
+
+      // Watchdog prevents silent WebView SpeechSynthesis deadlocks in APK/AAB bundles
+      watchdog = setTimeout(() => {
+        if (!ended && this.synth && !this.synth.speaking) {
+          onDone();
+        }
+      }, 1500);
     } catch {
       onChunkDone();
     }
@@ -624,6 +711,8 @@ export class VoiceService {
 
   private static handlePlaybackComplete() {
     const callback = this.onEndCallback;
+    this.isNativeSpeaking = false;
+    this.isNativeUrlPlaying = false;
     this.activeId = null;
     this.currentMode = null;
     this.audio = null;
@@ -644,6 +733,10 @@ export class VoiceService {
   }
 
   private static stopAudioInternal() {
+    this.isNativeSpeaking = false;
+    this.isNativeUrlPlaying = false;
+    NativeAudioBridge.stopNativeSpeak();
+    NativeAudioBridge.stopUrlNative();
     if (this.pauseTimeout) {
       clearTimeout(this.pauseTimeout);
       this.pauseTimeout = null;

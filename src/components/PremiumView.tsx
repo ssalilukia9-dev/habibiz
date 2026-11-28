@@ -40,10 +40,10 @@ import {
   Globe
 } from 'lucide-react';
 import { notificationService } from '../services/notificationService';
-import { ActivityLoggerService } from '../services/activityLoggerService';
 import { trialService } from '../services/trialService';
-import CardPaymentGatewayModal from './CardPaymentGatewayModal';
-import { PAYMENT_LINKS, redirectToPayTrust } from '../config/paymentLinks';
+import { DuaAudioService } from '../services/duaAudioService';
+import { NativeAudioBridge } from '../services/nativeAudioService';
+import { isVipPlanTier, redirectToPayTrust } from '../config/paymentLinks';
 import kaabaPilgrimageBg from '../assets/images/resource_kaaba_pilgrimage_1795771955872.jpg';
 import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
 
@@ -92,7 +92,7 @@ export default function PremiumView() {
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
   const [currentTier, setCurrentTier] = useState<string>('free');
   const [activatedAtDate, setActivatedAtDate] = useState<Date | null>(null);
-  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'vip_monthly' | 'annual'>('annual');
+  const [selectedPlan, setSelectedPlan] = useState<'standard' | 'vip'>('vip');
   const [loading, setLoading] = useState<boolean>(false);
   const [activeSoundId, setActiveSoundId] = useState<string | null>(null);
   const [isPlayingSound, setIsPlayingSound] = useState<boolean>(false);
@@ -106,7 +106,6 @@ export default function PremiumView() {
   );
   const [showCelebration, setShowCelebration] = useState<boolean>(false);
   const [showCancelModal, setShowCancelModal] = useState<boolean>(false);
-  const [showCardModal, setShowCardModal] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -139,7 +138,7 @@ export default function PremiumView() {
         setUser(candidateUser);
         setIsSubscribed(isActivePaid);
         setSubscriptionExpiredNotice(!isActivePaid && status.subscriptionExpired);
-        setCurrentTier(isActivePaid ? (candidateUser.subscriptionTier || status.tier || 'annual') : 'free');
+        setCurrentTier(isActivePaid ? (candidateUser.subscriptionTier || status.tier || 'standard_annual') : 'free');
         if (isActivePaid && candidateUser.premiumActivatedAt) {
           setActivatedAtDate(candidateUser.premiumActivatedAt.toDate ? candidateUser.premiumActivatedAt.toDate() : new Date(candidateUser.premiumActivatedAt));
         } else {
@@ -158,7 +157,7 @@ export default function PremiumView() {
         setUser(parsed);
         setIsSubscribed(isActivePaid);
         setSubscriptionExpiredNotice(!isActivePaid && status.subscriptionExpired);
-        setCurrentTier(isActivePaid ? (parsed?.subscriptionTier || status.tier || 'annual') : 'free');
+        setCurrentTier(isActivePaid ? (parsed?.subscriptionTier || status.tier || 'standard_annual') : 'free');
         if (isActivePaid && parsed?.premiumActivatedAt) {
           setActivatedAtDate(new Date(parsed.premiumActivatedAt));
         } else {
@@ -197,16 +196,51 @@ export default function PremiumView() {
     }
 
     if (activeSoundId === track.id && isPlayingSound) {
-      audioRef.current?.pause();
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      NativeAudioBridge.stopUrlNative();
+      DuaAudioService.stopAmbient();
       setIsPlayingSound(false);
     } else {
       if (audioRef.current) {
         audioRef.current.pause();
+        audioRef.current = null;
       }
+      NativeAudioBridge.stopUrlNative();
+      DuaAudioService.stopAmbient();
+
+      const synthFallback = () => {
+        DuaAudioService.playAmbient(track.id, soundVolume);
+      };
+
       const audio = new Audio(track.audioUrl);
+      audio.setAttribute('playsinline', 'true');
       audio.loop = true;
       audio.volume = soundVolume;
-      audio.play().catch(e => console.warn("Audio play blocked by browser:", e));
+      audio.onerror = () => {
+        if (NativeAudioBridge.isAndroidNative()) {
+          const started = NativeAudioBridge.playUrlNative(track.audioUrl, {
+            volume: soundVolume,
+            loop: true,
+            onError: synthFallback,
+          });
+          if (started) return;
+        }
+        synthFallback();
+      };
+      audio.play().catch(e => {
+        console.warn("Soundscape HTMLAudio fallback triggered:", e);
+        if (NativeAudioBridge.isAndroidNative()) {
+          const started = NativeAudioBridge.playUrlNative(track.audioUrl, {
+            volume: soundVolume,
+            loop: true,
+            onError: synthFallback,
+          });
+          if (started) return;
+        }
+        synthFallback();
+      });
       audioRef.current = audio;
       setActiveSoundId(track.id);
       setIsPlayingSound(true);
@@ -217,6 +251,10 @@ export default function PremiumView() {
     if (audioRef.current) {
       audioRef.current.volume = soundVolume;
     }
+    NativeAudioBridge.setNativeUrlVolume(soundVolume);
+    if (DuaAudioService.isAmbientPlaying()) {
+      DuaAudioService.setAmbientVolume(soundVolume);
+    }
   }, [soundVolume]);
 
   useEffect(() => {
@@ -225,94 +263,12 @@ export default function PremiumView() {
         audioRef.current.pause();
         audioRef.current = null;
       }
+      NativeAudioBridge.stopUrlNative();
+      DuaAudioService.stopAmbient();
     };
   }, []);
 
-  // Handle Instant Subscription Activation
-  const handleSubscribe = async () => {
-    setLoading(true);
-    const hasanatBonus = selectedPlan === 'vip_monthly' || selectedPlan === 'annual' ? 7500 : 1000;
-
-    try {
-      const now = new Date();
-      // Count 365 full days for user upon activation
-      const durationDays = 365;
-      const expiryDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
-      const tierName = selectedPlan === 'monthly' ? 'annual' : 'vip_yearly';
-
-      if (auth.currentUser) {
-        const userRef = doc(db, 'users', auth.currentUser.uid);
-        await updateDoc(userRef, {
-          isPremium: true,
-          subscriptionTier: tierName,
-          premiumActivatedAt: serverTimestamp(),
-          premiumExpiresAt: expiryDate.toISOString(),
-          hasanatBonusAwarded: hasanatBonus
-        }).catch(err => console.warn("Firestore sync warning:", err));
-      }
-
-      // Update local storage
-      localStorage.setItem('sanctuary_is_premium', 'true');
-      localStorage.setItem('sanctuary_premium_tier', tierName);
-      localStorage.setItem('sanctuary_premium_expires_at', expiryDate.toISOString());
-
-      const local = localStorage.getItem('sanctuary_local_user');
-      if (local) {
-        const parsed = JSON.parse(local);
-        parsed.isPremium = true;
-        parsed.subscriptionTier = tierName;
-        parsed.premiumActivatedAt = now.toISOString();
-        parsed.premiumExpiresAt = expiryDate.toISOString();
-        localStorage.setItem('sanctuary_local_user', JSON.stringify(parsed));
-      }
-
-      setIsSubscribed(true);
-      setCurrentTier(tierName);
-      setActivatedAtDate(now);
-      setShowCelebration(true);
-
-      // Dispatch global user updated event
-      window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
-        detail: {
-          uid: auth.currentUser?.uid || user?.uid,
-          isPremium: true,
-          subscriptionTier: tierName,
-          premiumExpiresAt: expiryDate.toISOString()
-        }
-      }));
-
-      window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
-        detail: {
-          tier: tierName,
-          days: 365,
-          expiresAt: expiryDate.toISOString()
-        }
-      }));
-
-      // Log to Firestore Activity Stream
-      await ActivityLoggerService.logActivity({
-        type: 'hasanat',
-        title: 'Sanctuary Elite VIP (365 Days) 🌟',
-        message: `${user?.displayName || 'Pilgrim'} activated 365 Days Sanctuary VIP and received +${hasanatBonus.toLocaleString()} Hasanat!`,
-        userName: user?.displayName || 'Pilgrim',
-        badge: '365 DAYS VIP',
-        amount: hasanatBonus
-      });
-
-      notificationService.notify(
-        'Sanctuary Elite Activated 🌟',
-        `Masha'Allah! 365 Days VIP Access Activated. +${hasanatBonus.toLocaleString()} Hasanat bonus added to your treasury!`,
-        'system'
-      );
-    } catch (error) {
-      console.warn("Local activation fallback:", error);
-      setIsSubscribed(true);
-      setCurrentTier(selectedPlan === 'monthly' ? 'annual' : 'vip_yearly');
-      setShowCelebration(true);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Note: Paid activations are handled automatically upon confirmed PayTrust redirect or verified Gate Pass redemption.
 
   // Handle Cancel Subscription & Return to Free Plan
   const handleCancelSubscription = async () => {
@@ -333,12 +289,15 @@ export default function PremiumView() {
       localStorage.removeItem('sanctuary_premium_tier');
       localStorage.removeItem('sanctuary_premium_expires_at');
       localStorage.removeItem('sanctuary_premium_started_at');
+      localStorage.removeItem('sanctuary_paid_amount');
+      localStorage.removeItem('sanctuary_confirmed_payment_sync');
       const local = localStorage.getItem('sanctuary_local_user');
       if (local) {
         const parsed = JSON.parse(local);
         parsed.isPremium = false;
         parsed.isHabibiKing = false;
         parsed.subscriptionTier = 'free';
+        delete parsed.paidAmount;
         localStorage.setItem('sanctuary_local_user', JSON.stringify(parsed));
       }
 
@@ -382,7 +341,7 @@ export default function PremiumView() {
     }
     if (activatedAtDate) {
       const lowerTier = String(currentTier).toLowerCase();
-      const planDays = (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365') || lowerTier.includes('vip')) ? 365 : 30;
+      const planDays = (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365') || lowerTier.includes('vip') || lowerTier.includes('standard')) ? 365 : 30;
       const expiryDate = new Date(activatedAtDate.getTime() + planDays * 24 * 60 * 60 * 1000);
       const diff = expiryDate.getTime() - Date.now();
       if (diff <= 0) return 'Subscription Expired — Plan Locked';
@@ -567,7 +526,7 @@ export default function PremiumView() {
                 onClick={() => setActiveTab('plans')}
                 className="px-8 py-4 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
               >
-                View VIP Plans ($3.00/mo)
+                View VIP Plans ($3.00/yr)
               </button>
             </div>
           )}
@@ -652,7 +611,7 @@ export default function PremiumView() {
                         onClick={() => setActiveTab('plans')}
                         className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer"
                       >
-                        Unlock Feed ($3.00/mo)
+                        Unlock Feed ($3.00/yr)
                       </button>
                     </div>
                   </div>
@@ -702,7 +661,7 @@ export default function PremiumView() {
                         onClick={() => setActiveTab('plans')}
                         className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer"
                       >
-                        Unlock Feed ($3.00/mo)
+                        Unlock Feed ($3.00/yr)
                       </button>
                     </div>
                   </div>
@@ -877,13 +836,19 @@ export default function PremiumView() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-amber-300 font-black text-[10px] uppercase tracking-wider">
-                        {currentTier.toUpperCase()} VIP
+                        {isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount'))
+                          ? 'VIP ALL-ACCESS ($21.00 USD)'
+                          : 'STANDARD PASS ($3.00 USD)'}
                       </span>
                       <span className="text-xs text-emerald-400 font-bold flex items-center gap-1">
                         • <CheckCircle2 size={13} /> Active
                       </span>
                     </div>
-                    <p className="text-sm font-black text-white mt-1">Sanctuary Elite Membership</p>
+                    <p className="text-sm font-black text-white mt-1">
+                      {isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount'))
+                        ? 'VIP All-Access Sanctuary Pass (365 Days)'
+                        : 'Standard Sanctuary Pass (365 Days)'}
+                    </p>
                     <p className="text-xs text-amber-300/90 font-medium flex items-center gap-1.5 mt-0.5 tabular-nums">
                       <Clock size={12} />
                       <span>{getExpirationDisplay()}</span>
@@ -984,20 +949,20 @@ export default function PremiumView() {
               )}
             </div>
 
-            {/* 2. STANDARD ANNUAL TIER */}
+            {/* 2. STANDARD ANNUAL TIER ($3.00 USD) */}
             <div 
-              onClick={() => setSelectedPlan('monthly')}
+              onClick={() => setSelectedPlan('standard')}
               className={`p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border transition-all cursor-pointer relative space-y-6 flex flex-col justify-between shadow-xl ${
-                selectedPlan === 'monthly'
+                selectedPlan === 'standard'
                   ? 'border-amber-400/60'
                   : 'border-white/10 opacity-90 hover:opacity-100'
               }`}
             >
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-300">Standard Annual Pass</span>
-                  <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${selectedPlan === 'monthly' ? 'border-amber-400 bg-amber-400 text-brand-depth' : 'border-white/20'}`}>
-                    {selectedPlan === 'monthly' && <Check size={12} />}
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-300">Standard Sanctuary Pass</span>
+                  <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${selectedPlan === 'standard' ? 'border-amber-400 bg-amber-400 text-brand-depth' : 'border-white/20'}`}>
+                    {selectedPlan === 'standard' && <Check size={12} />}
                   </div>
                 </div>
 
@@ -1006,7 +971,7 @@ export default function PremiumView() {
                     <span className="text-4xl font-black text-white font-mono tabular-nums">$3.00</span>
                     <span className="text-xs text-amber-400 font-bold">/ 365 days</span>
                   </div>
-                  <p className="text-xs text-slate-400">Full annual spiritual access. 365-day cycle across all devices.</p>
+                  <p className="text-xs text-slate-400">Standard 365-day spiritual access across all devices. Activates immediately after PayTrust confirmation.</p>
                 </div>
 
                 <div className="space-y-2.5 pt-3 border-t border-white/10 text-xs text-slate-300">
@@ -1019,37 +984,32 @@ export default function PremiumView() {
               </div>
 
               <div className="space-y-2">
+                {isSubscribed && !isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount')) && (
+                  <div className="w-full py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-black text-[10px] uppercase tracking-widest text-center">
+                    Current Plan • Standard $3.00 (365 Days)
+                  </div>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedPlan('standard');
                     redirectToPayTrust('standard');
                   }}
                   className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                 >
                   <ExternalLink size={14} />
-                  <span>Pay $3.00 via PayTrust</span>
+                  <span>{isSubscribed ? 'Renew $3.00 Standard via PayTrust' : 'Pay $3.00 via PayTrust'}</span>
                   <ArrowRight size={14} />
-                </button>
-
-                <button
-                  onClick={() => {
-                    setSelectedPlan('monthly');
-                    setShowCardModal(true);
-                  }}
-                  disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white font-medium text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <Sparkles size={13} className="text-amber-400" />
-                  <span>{isSubscribed && currentTier === 'annual' ? 'Current Plan (365 Days)' : 'Already Paid? Activate Access'}</span>
                 </button>
               </div>
             </div>
 
-            {/* 3. VIP ALL-ACCESS 365-DAY TIER */}
+            {/* 3. VIP ALL-ACCESS 365-DAY TIER ($21.00 USD) */}
             <div 
-              onClick={() => setSelectedPlan('vip_monthly')}
+              onClick={() => setSelectedPlan('vip')}
               className={`p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-500/15 via-[#081b28]/90 to-brand-depth/95 border transition-all cursor-pointer relative space-y-6 flex flex-col justify-between shadow-2xl ${
-                selectedPlan === 'vip_monthly' || selectedPlan === 'annual'
+                selectedPlan === 'vip'
                   ? 'border-amber-400/70'
                   : 'border-amber-500/30 opacity-95 hover:opacity-100'
               }`}
@@ -1057,8 +1017,8 @@ export default function PremiumView() {
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <span className="text-xs font-black uppercase tracking-wider text-amber-400">VIP All-Access Pass · Recommended</span>
-                  <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${selectedPlan === 'vip_monthly' || selectedPlan === 'annual' ? 'border-amber-400 bg-amber-400 text-brand-depth' : 'border-white/20'}`}>
-                    {(selectedPlan === 'vip_monthly' || selectedPlan === 'annual') && <Check size={12} />}
+                  <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${selectedPlan === 'vip' ? 'border-amber-400 bg-amber-400 text-brand-depth' : 'border-white/20'}`}>
+                    {selectedPlan === 'vip' && <Check size={12} />}
                   </div>
                 </div>
 
@@ -1067,7 +1027,7 @@ export default function PremiumView() {
                     <span className="text-4xl font-black text-amber-400 font-mono tabular-nums">$21.00</span>
                     <span className="text-xs text-amber-300 font-black font-mono">/ 365 days</span>
                   </div>
-                  <p className="text-xs text-amber-300 font-bold">Comprehensive spiritual power suite · Priority VIP badge (365 Days Access)</p>
+                  <p className="text-xs text-amber-300 font-bold">Comprehensive spiritual power suite · Auto-activates immediately when PayTrust confirms $21.00 USD</p>
                 </div>
 
                 <div className="space-y-2.5 pt-3 border-t border-white/10 text-xs text-slate-300">
@@ -1081,86 +1041,66 @@ export default function PremiumView() {
               </div>
 
               <div className="space-y-2">
+                {isSubscribed && isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount')) && (
+                  <div className="w-full py-2 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 font-black text-[10px] uppercase tracking-widest text-center">
+                    Current Plan • VIP $21.00 (365 Days)
+                  </div>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedPlan('vip');
                     redirectToPayTrust('vip');
                   }}
                   className="w-full py-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <ExternalLink size={15} />
-                  <span>Pay $21.00 via PayTrust</span>
+                  <span>{isSubscribed && isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount')) ? 'Renew $21.00 VIP via PayTrust' : 'Pay $21.00 via PayTrust'}</span>
                   <ArrowRight size={15} />
-                </button>
-
-                <button
-                  onClick={() => {
-                    setSelectedPlan('vip_monthly');
-                    setShowCardModal(true);
-                  }}
-                  disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <Sparkles size={14} className="text-amber-400" />
-                  <span>{loading ? 'Activating...' : isSubscribed && (currentTier === 'vip_yearly' || currentTier === 'vip_monthly' || currentTier === 'annual') ? 'Current Active VIP Plan' : 'Already Paid? Activate Access'}</span>
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Secure Payment Guarantee & Official Links */}
+          {/* Secure Payment Guarantee & Official Auto-Confirm Links */}
           <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 max-w-xl mx-auto space-y-4 text-center shadow-xl">
             <div className="flex items-center justify-center gap-2 text-amber-400 text-xs font-black uppercase tracking-wider">
               <ShieldCheck size={16} className="text-emerald-400" />
-              <span>Official PayTrust Gateway (256-Bit SSL)</span>
+              <span>Official PayTrust Gateway (Auto-Confirmed Redirect)</span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              All Sanctuary memberships are backed by 256-bit SSL encryption. Processed securely through official PayTrust checkout with immediate access.
+              Once PayTrust confirms your $3.00 or $21.00 payment and redirects you back, your matching 365-day Sanctuary pass connects and unlocks automatically.
             </p>
 
             {/* Direct PayTrust Links Quick Access */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left pt-2">
-              <a
-                href={PAYMENT_LINKS.vip.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 flex items-center justify-between text-xs transition-all group"
+              <button
+                type="button"
+                onClick={() => redirectToPayTrust('vip')}
+                className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 flex items-center justify-between text-xs transition-all group cursor-pointer text-left"
               >
                 <div>
                   <span className="font-bold text-amber-300 block text-[11px]">VIP Pass ($21.00 USD)</span>
                   <span className="text-[9px] text-slate-400 font-mono">paytrust.wrst.app/pay/5YLT0YCVWC</span>
                 </div>
                 <ExternalLink size={13} className="text-amber-400 group-hover:translate-x-0.5 transition-transform" />
-              </a>
+              </button>
 
-              <a
-                href={PAYMENT_LINKS.standard.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 flex items-center justify-between text-xs transition-all group"
+              <button
+                type="button"
+                onClick={() => redirectToPayTrust('standard')}
+                className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 flex items-center justify-between text-xs transition-all group cursor-pointer text-left"
               >
                 <div>
                   <span className="font-bold text-white block text-[11px]">Standard Pass ($3.00 USD)</span>
                   <span className="text-[9px] text-slate-400 font-mono">paytrust.wrst.app/pay/7K07ITTQV3</span>
                 </div>
                 <ExternalLink size={13} className="text-slate-300 group-hover:translate-x-0.5 transition-transform" />
-              </a>
+              </button>
             </div>
           </div>
         </div>
-      )}
-
-      {/* Visa & Mastercard Payment Gateway Modal */}
-      {showCardModal && (
-        <CardPaymentGatewayModal
-          plan={selectedPlan}
-          currentUser={user}
-          onSuccess={(txnRef) => {
-            setShowCardModal(false);
-            handleSubscribe();
-          }}
-          onClose={() => setShowCardModal(false)}
-        />
       )}
 
       {/* 🌟 Cancel Subscription Confirmation Modal */}

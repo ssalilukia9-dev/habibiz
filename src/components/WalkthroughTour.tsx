@@ -43,6 +43,8 @@ interface WalkthroughTourProps {
   addHasanat?: (amount: number) => void;
   onOpenDrawer?: (open: boolean) => void;
   isDrawerOpen?: boolean;
+  userId?: string;
+  canAccessPremium?: boolean;
 }
 
 export interface TourStep {
@@ -128,7 +130,7 @@ export const MOBILE_TOUR_STEPS: TourStep[] = [
     id: "m-quran-conservatory",
     targetId: "tour-resource-quran",
     targetTab: "resources",
-    extraNav: { resId: 'quran' },
+    extraNav: { resetRes: true },
     title: "Holy Quran Conservatory 📚",
     subtitle: "114 Surahs, 30 Juz & Audio Recitations",
     description: "Read the entire Holy Quran in pristine Uthmani script. Listen to Alafasy, Sudais, and Minshawi with persistent background audio player bar.",
@@ -141,7 +143,7 @@ export const MOBILE_TOUR_STEPS: TourStep[] = [
     id: "m-marriage-duas",
     targetId: "tour-resource-marriage_duas",
     targetTab: "resources",
-    extraNav: { resId: 'marriage_duas' },
+    extraNav: { resetRes: true },
     title: "Marriage & Spousal Duas Hub 💍",
     subtitle: "Authentic Quran & Hadith Supplications",
     description: "Dedicated supplications for seeking a righteous spouse, easing marriage arrangements, and fostering peace, affection, and mercy between married couples.",
@@ -154,7 +156,7 @@ export const MOBILE_TOUR_STEPS: TourStep[] = [
     id: "m-hadith-library",
     targetId: "tour-resource-hadith",
     targetTab: "resources",
-    extraNav: { resId: 'hadith' },
+    extraNav: { resetRes: true },
     title: "Hadith Library & Sunnah Gems 📜",
     subtitle: "Sahih Bukhari, Muslim & Tirmidhi",
     description: "Explore thousands of authentic Prophetic narrations. Search by keyword, browse verified chapters, and generate shareable Hadith cards.",
@@ -339,7 +341,7 @@ export const DESKTOP_TOUR_STEPS: TourStep[] = [
     id: "d-resources-quran",
     targetId: "tour-resource-quran",
     targetTab: "resources",
-    extraNav: { resId: 'quran' },
+    extraNav: { resetRes: true },
     title: "Holy Quran Conservatory 📚",
     subtitle: "114 Surahs, 30 Juz & Audio Recitations",
     description: "Read the entire Holy Quran in pristine Uthmani typography. Listen to Alafasy, Sudais, and Minshawi with persistent background audio player.",
@@ -352,7 +354,7 @@ export const DESKTOP_TOUR_STEPS: TourStep[] = [
     id: "d-marriage-duas",
     targetId: "tour-resource-marriage_duas",
     targetTab: "resources",
-    extraNav: { resId: 'marriage_duas' },
+    extraNav: { resetRes: true },
     title: "Marriage & Spousal Duas 💍",
     subtitle: "Supplications for Spouse & Family Peace",
     description: "Curated Quranic and Hadith supplications for finding a righteous spouse, easing marital search, and creating deep peace and affection in marriage.",
@@ -365,7 +367,7 @@ export const DESKTOP_TOUR_STEPS: TourStep[] = [
     id: "d-hadith",
     targetId: "tour-resource-hadith",
     targetTab: "resources",
-    extraNav: { resId: 'hadith' },
+    extraNav: { resetRes: true },
     title: "Hadith Library & Sunnah Collections 📜",
     subtitle: "Sahih Bukhari, Muslim, Tirmidhi & Abu Dawud",
     description: "Search and read thousands of authentic Hadiths with scholarly commentary, topics, and one-click sharing.",
@@ -471,15 +473,15 @@ export const DESKTOP_TOUR_STEPS: TourStep[] = [
     preferredPosition: 'top'
   },
   {
-    id: "d-admin-hub",
-    targetId: "",
-    targetTab: "admin",
-    title: "Admin Hub & Telemetry Engine 🛡️",
-    subtitle: "Live Telemetry, User Hasanat & Automations",
-    description: "Private administrative console featuring interactive time-series charts, Habibi Aliyah query inspector, user Hasanat controls, and background automations.",
-    mobileTip: "Equipped with live graphs, real-time query streams, and automated background lifecycle tools.",
-    badge: "Admin Hub • 17/17",
-    icon: ShieldCheck,
+    id: "d-notifications",
+    targetId: "tour-notifications-container",
+    targetTab: "notifications",
+    title: "Notifications & Lock-Screen Alerts 🔔",
+    subtitle: "Adhan, Next-Prayer & Community Updates",
+    description: "View and test live lock-screen alerts, 15-minute upcoming prayer reminders, Tahajjud calls, and community updates even when your device is locked.",
+    mobileTip: "Use the Test Lock-Screen Alert button to verify background and locked-screen notifications.",
+    badge: "Alerts Hub • 17/17",
+    icon: Bell,
     preferredPosition: 'center'
   }
 ];
@@ -490,7 +492,9 @@ export default function WalkthroughTour({
   onNavigate, 
   addHasanat,
   onOpenDrawer,
-  isDrawerOpen
+  isDrawerOpen,
+  userId,
+  canAccessPremium = true
 }: WalkthroughTourProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
@@ -501,11 +505,34 @@ export default function WalkthroughTour({
   const [isPulsing, setIsPulsing] = useState(false);
   const touchStartX = useRef<number>(0);
   const touchStartY = useRef<number>(0);
+  const onNavigateRef = useRef(onNavigate);
+  const onOpenDrawerRef = useRef(onOpenDrawer);
+
+  useEffect(() => {
+    onNavigateRef.current = onNavigate;
+  }, [onNavigate]);
+
+  useEffect(() => {
+    onOpenDrawerRef.current = onOpenDrawer;
+  }, [onOpenDrawer]);
 
   const isMobile = windowDimensions.width < 768;
-  const activeSteps = isMobile ? MOBILE_TOUR_STEPS : DESKTOP_TOUR_STEPS;
+  const rawSteps = isMobile ? MOBILE_TOUR_STEPS : DESKTOP_TOUR_STEPS;
+  const lockedTabs = new Set(['khatam', 'companion', 'market', 'leaderboard', 'babynames']);
+  const activeSteps = React.useMemo(() => {
+    if (canAccessPremium !== false) return rawSteps;
+    return rawSteps.filter((step) => !step.targetTab || !lockedTabs.has(step.targetTab));
+  }, [rawSteps, canAccessPremium]);
+
   const currentStep = activeSteps[currentStepIndex] || activeSteps[0];
   const isLastStep = currentStepIndex === activeSteps.length - 1;
+
+  // Reset step to 0 when tour opens
+  useEffect(() => {
+    if (isOpen) {
+      setCurrentStepIndex(0);
+    }
+  }, [isOpen]);
 
   // Window resize handler
   useEffect(() => {
@@ -519,27 +546,26 @@ export default function WalkthroughTour({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Sync navigation tab and drawer when step changes
+  // Sync navigation tab and drawer when step changes (refs prevent 3s re-renders from re-navigating)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !currentStep) return;
 
-    // Manage mobile drawer open/close state based on step requirements
-    if (isMobile && onOpenDrawer) {
+    if (isMobile && onOpenDrawerRef.current) {
       if (currentStep.requiresDrawerOpen) {
-        onOpenDrawer(true);
+        onOpenDrawerRef.current(true);
       } else {
-        onOpenDrawer(false);
+        onOpenDrawerRef.current(false);
       }
     }
 
     if (currentStep.targetTab) {
-      onNavigate(currentStep.targetTab, currentStep.extraNav);
+      onNavigateRef.current(currentStep.targetTab, currentStep.extraNav);
     }
-  }, [isOpen, currentStepIndex, currentStep, onNavigate, onOpenDrawer, isMobile]);
+  }, [isOpen, currentStepIndex, currentStep?.id, isMobile]);
 
-  // Update target rect based on current step with fallback resolution and smooth scrolling
+  // Update target rect based on current step with visibility verification
   const updateSpotlightPosition = useCallback(() => {
-    if (!isOpen) return;
+    if (!isOpen || !currentStep) return;
 
     let element: HTMLElement | null = null;
 
@@ -547,7 +573,6 @@ export default function WalkthroughTour({
       element = document.getElementById(currentStep.targetId);
     }
 
-    // Fallbacks if primary target ID not yet mounted or not found
     if (!element && currentStep.targetTab) {
       element = document.getElementById(`tour-${currentStep.targetTab}-container`) ||
                 document.getElementById(`tour-nav-${currentStep.targetTab}`);
@@ -558,9 +583,9 @@ export default function WalkthroughTour({
     }
 
     if (element) {
+      const style = window.getComputedStyle(element);
       const rect = element.getBoundingClientRect();
-      // Only spotlight if element has meaningful dimension and is visible
-      if (rect.width > 0 && rect.height > 0) {
+      if (style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0) {
         setTargetRect(rect);
       } else {
         setTargetRect(null);
@@ -572,7 +597,7 @@ export default function WalkthroughTour({
 
   // Scroll element into view smoothly on step change
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !currentStep) return;
     const timer = setTimeout(() => {
       let element: HTMLElement | null = null;
       if (currentStep.targetId) {
@@ -583,15 +608,15 @@ export default function WalkthroughTour({
                   document.getElementById(`tour-nav-${currentStep.targetTab}`);
       }
       if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+        element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
       }
-    }, 120);
+    }, 140);
     return () => clearTimeout(timer);
-  }, [isOpen, currentStepIndex, currentStep]);
+  }, [isOpen, currentStepIndex, currentStep?.id]);
 
   useEffect(() => {
     updateSpotlightPosition();
-    const interval = setInterval(updateSpotlightPosition, 300);
+    const interval = setInterval(updateSpotlightPosition, 280);
     return () => clearInterval(interval);
   }, [updateSpotlightPosition]);
 
@@ -624,7 +649,6 @@ export default function WalkthroughTour({
     const diffX = touchStartX.current - touchEndX;
     const diffY = touchStartY.current - touchEndY;
 
-    // Only trigger horizontal swipe if movement is primarily horizontal
     if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 40) {
       if (diffX > 0) {
         handleNext();
@@ -667,8 +691,8 @@ export default function WalkthroughTour({
   };
 
   const handleFinish = () => {
-    if (isMobile && onOpenDrawer) {
-      onOpenDrawer(false);
+    if (isMobile && onOpenDrawerRef.current) {
+      onOpenDrawerRef.current(false);
     }
     if (addHasanat) {
       addHasanat(50);
@@ -677,6 +701,11 @@ export default function WalkthroughTour({
       }));
     }
     localStorage.setItem('sanctuary_tour_completed', 'true');
+    if (userId) {
+      localStorage.setItem(`sanctuary_tour_completed_${userId}`, 'true');
+      localStorage.removeItem(`sanctuary_tour_pending_${userId}`);
+    }
+    onNavigateRef.current('home');
     onClose();
     setCurrentStepIndex(0);
   };

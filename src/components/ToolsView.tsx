@@ -27,6 +27,7 @@ import QiblaView from './QiblaView.tsx';
 import { getPrayerTimes, formatTime, CALCULATION_METHODS } from '../services/prayerService.ts';
 import { getAudioStreamUrl } from '../lib/api.ts';
 import { GLOBAL_ADHAN_LIST } from '../constants.ts';
+import { NativeAudioBridge } from '../services/nativeAudioService.ts';
 import { VoiceTasbihService, RecognizedSupplication } from '../services/voiceTasbihService.ts';
 import InteractiveTasbihBeads from './InteractiveTasbihBeads.tsx';
 import AddCustomSupplicationModal from './AddCustomSupplicationModal.tsx';
@@ -103,13 +104,7 @@ export default function ToolsView({
   }, [customAdhanUrl]);
 
   const playAdhan = (testUrl?: string) => {
-    if (audioRef.current) {
-      try {
-        audioRef.current.pause();
-        audioRef.current.src = "";
-      } catch (e) {}
-      audioRef.current = null;
-    }
+    stopAdhan();
 
     const url = testUrl || ADHAN_OPTIONS.find(o => o.id === selectedAdhan)?.url;
     if (!url) return;
@@ -117,14 +112,29 @@ export default function ToolsView({
     const streamUrl = getAudioStreamUrl(url);
     if (!streamUrl) return;
 
+    const fallbackToNativeOrChime = () => {
+      if (NativeAudioBridge.isAndroidNative()) {
+        const started = NativeAudioBridge.playUrlNative(streamUrl, {
+          volume: 1.0,
+          onError: () => NativeAudioBridge.playOfflineAdhanChime(0.8)
+        });
+        if (started) return;
+      }
+      NativeAudioBridge.playOfflineAdhanChime(0.8);
+    };
+
     const audio = new Audio(streamUrl);
+    audio.setAttribute('playsinline', 'true');
     audio.preload = 'auto';
+    audio.onerror = fallbackToNativeOrChime;
     audioRef.current = audio;
+
     const playPromise = audio.play();
     if (playPromise !== undefined) {
       playPromise.catch(e => {
         if (e.name === 'AbortError' || e.message?.includes('interrupted')) return;
-        console.warn("Audio playback interrupted or blocked:", e);
+        console.warn("ToolsView Adhan playback fallback triggered:", e);
+        fallbackToNativeOrChime();
       });
     }
   };
@@ -132,12 +142,20 @@ export default function ToolsView({
   const stopAdhan = () => {
     if (audioRef.current) {
       try {
+        audioRef.current.onerror = null;
         audioRef.current.pause();
         audioRef.current.src = "";
       } catch (e) {}
       audioRef.current = null;
     }
+    NativeAudioBridge.stopUrlNative();
   };
+
+  useEffect(() => {
+    return () => {
+      stopAdhan();
+    };
+  }, []);
 
   // Prayer Settings State
   const [calculationMethod, setCalculationMethod] = useState(() => {

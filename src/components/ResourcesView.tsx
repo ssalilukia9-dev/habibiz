@@ -151,32 +151,23 @@ export default function ResourcesView({
     'calendar',
     'calendar_view',
     'adhkar',
+    'marriage_duas',
+    'dua_categories',
+    'quran',
+    'chat',
+    'feed',
+    'noortalk',
+    'offline',
+    'readlater',
+    'read_later',
     'creators',
     'about-creators',
     'about',
-    'readlater',
-    'read_later',
-    'offline',
-    'feed',
-    'noortalk',
-    'wisdom',
-    'islamic_wisdom',
-    'guides',
-    'khatam',
-    'khatam_journey',
-    'five_pillars',
-    'pillars',
-    'quran',
-    'hadith',
-    'chat',
-    'games',
-    'babynames',
-    'names',
+    'activity',
+    'notifications',
+    'system',
     'mosques',
-    'zakat',
-    'marriage_duas',
-    'hajj_umrah',
-    'hajj_game'
+    'games',
   ];
 
   useEffect(() => {
@@ -208,6 +199,11 @@ export default function ResourcesView({
   };
 
   useEffect(() => {
+    if (location.state?.resetRes) {
+      setActiveRes(null);
+      onSelectSurah(null);
+      return;
+    }
     const rawTarget = initialResId || location.state?.activeRes;
     if (rawTarget) {
       let target = rawTarget;
@@ -222,6 +218,15 @@ export default function ResourcesView({
       }
     }
   }, [initialResId, location.state, isPremium]);
+
+  // Mid-session reactive lock: if subscription expires while a premium resource is open, lock immediately
+  useEffect(() => {
+    if (!isPremium && activeRes && !FREE_RESOURCE_IDS.includes(activeRes)) {
+      setLockedFeatureModal(activeRes);
+      setActiveRes(null);
+      onSelectSurah(null);
+    }
+  }, [isPremium, activeRes]);
 
   const categories = [
     {

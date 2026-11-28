@@ -28,6 +28,8 @@ import {
 import { ALL_NAMES_OF_ALLAH, NameOfAllah } from '../data/namesOfAllahData';
 import { NAMES_OF_ALLAH_AUDIO_MAP, getNameOfAllahAudioUrl } from '../data/namesOfAllahAudio';
 import { YoutubeNamesService, YoutubeNamesState, YOUTUBE_NAMES_VIDEO_ID } from '../services/youtubeNamesService';
+import { VoiceService } from '../services/voiceService';
+import { NativeAudioBridge } from '../services/nativeAudioService';
 
 export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: string }) {
   const [searchTerm, setSearchTerm] = useState(searchQuery);
@@ -73,6 +75,8 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
         singleAudioRef.current.pause();
         singleAudioRef.current = null;
       }
+      NativeAudioBridge.stopUrlNative();
+      VoiceService.stop();
     };
   }, []);
 
@@ -96,6 +100,8 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
         singleAudioRef.current.pause();
         singleAudioRef.current = null;
       }
+      NativeAudioBridge.stopUrlNative();
+      VoiceService.stop();
       setPlayingSingleId(null);
       return;
     }
@@ -110,12 +116,37 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
       singleAudioRef.current.pause();
       singleAudioRef.current = null;
     }
+    NativeAudioBridge.stopUrlNative();
+    VoiceService.stop();
 
     setPlayingSingleId(n.id);
 
-    // Audio URL priorities: Dedicated high-clarity vocal CDN -> Secondary CDN -> Web Speech fallback
+    const speakFallback = () => {
+      VoiceService.speakArabic(
+        n.arabic || n.transliteration,
+        `allah-name-${n.id}`,
+        () => setPlayingSingleId(null)
+      );
+    };
+
     const primaryUrl = NAMES_OF_ALLAH_AUDIO_MAP[n.id] || getNameOfAllahAudioUrl(n.id);
+    const backupUrl = getNameOfAllahAudioUrl(n.id);
+
+    const tryNativeThenTts = () => {
+      if (NativeAudioBridge.isAndroidNative()) {
+        const started = NativeAudioBridge.playUrlNative(primaryUrl, {
+          volume: 1.0,
+          onEnd: () => setPlayingSingleId(null),
+          onError: speakFallback,
+        });
+        if (started) return;
+      }
+      speakFallback();
+    };
+
     const audio = new Audio(primaryUrl);
+    audio.setAttribute('playsinline', 'true');
+    audio.preload = 'auto';
     singleAudioRef.current = audio;
 
     audio.onended = () => {
@@ -123,43 +154,18 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
     };
 
     audio.onerror = () => {
-      // Fallback to secondary CDN
-      const backupUrl = getNameOfAllahAudioUrl(n.id);
       const backupAudio = new Audio(backupUrl);
+      backupAudio.setAttribute('playsinline', 'true');
       singleAudioRef.current = backupAudio;
 
       backupAudio.onended = () => setPlayingSingleId(null);
-      backupAudio.onerror = () => {
-        // Ultimate fallback: Web Speech API with Arabic voice
-        if ('speechSynthesis' in window) {
-          const utterance = new SpeechSynthesisUtterance(n.arabic || n.transliteration);
-          utterance.lang = 'ar-SA';
-          utterance.rate = 0.85;
-          utterance.onend = () => setPlayingSingleId(null);
-          utterance.onerror = () => setPlayingSingleId(null);
-          window.speechSynthesis.speak(utterance);
-        } else {
-          setPlayingSingleId(null);
-        }
-      };
+      backupAudio.onerror = tryNativeThenTts;
 
-      backupAudio.play().catch(() => {
-        setPlayingSingleId(null);
-      });
+      backupAudio.play().catch(tryNativeThenTts);
     };
 
-    audio.play().catch((err) => {
-      console.warn("Audio play prevented, falling back to Web Speech:", err);
-      if ('speechSynthesis' in window) {
-        const utterance = new SpeechSynthesisUtterance(n.arabic || n.transliteration);
-        utterance.lang = 'ar-SA';
-        utterance.rate = 0.85;
-        utterance.onend = () => setPlayingSingleId(null);
-        utterance.onerror = () => setPlayingSingleId(null);
-        window.speechSynthesis.speak(utterance);
-      } else {
-        setPlayingSingleId(null);
-      }
+    audio.play().catch(() => {
+      tryNativeThenTts();
     });
   };
 

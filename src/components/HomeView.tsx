@@ -29,7 +29,8 @@ import {
   ChevronRight,
   VolumeX,
   GraduationCap,
-  Clock
+  Clock,
+  Calendar
 } from 'lucide-react';
 import { IslamicWisdomService, IslamicTeachingItem } from '../services/islamicWisdomService.ts';
 import { ALL_NAMES_OF_ALLAH, NameOfAllah } from '../data/namesOfAllahData.ts';
@@ -38,10 +39,11 @@ import { getDailyQuoteForDate, DailyQuoteItem } from '../data/dailyQuotesData.ts
 import { dailyWisdomService, WisdomMode, DailyWisdomSummary } from '../services/dailyWisdomService.ts';
 import { shareService } from '../services/shareService.ts';
 import { getPrayerTimes, formatTime, PrayerTimeData } from '../services/prayerService.ts';
+import { VoiceService } from '../services/voiceService.ts';
 import RamadanHub from './RamadanHub.tsx';
 import RamadanCountdownWidget from './RamadanCountdownWidget.tsx';
 import WhiteDaysWidget from './WhiteDaysWidget.tsx';
-import { getRamadanStatus } from '../services/islamicScheduleService.ts';
+import { getRamadanStatus, getUpcomingWhiteDays } from '../services/islamicScheduleService.ts';
 import { 
   fetchDailyBanner, 
   getSynchronousDailyBannerFallback, 
@@ -195,21 +197,17 @@ export default function HomeView({
   };
 
   const handlePlayTeachingVoice = (teaching: IslamicTeachingItem) => {
-    if ('speechSynthesis' in window) {
-      if (speechSynthesis.speaking && isPlayingTeachingVoice) {
-        speechSynthesis.cancel();
-        setIsPlayingTeachingVoice(false);
-        return;
-      }
-      speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(`${teaching.title}. ${teaching.content}. Source: ${teaching.scholarOrSource || teaching.scholar || 'Sacred Tradition'}`);
-      utterance.rate = 0.9;
-      utterance.pitch = 1.0;
-      utterance.onend = () => setIsPlayingTeachingVoice(false);
-      utterance.onerror = () => setIsPlayingTeachingVoice(false);
-      setIsPlayingTeachingVoice(true);
-      speechSynthesis.speak(utterance);
+    if (isPlayingTeachingVoice) {
+      VoiceService.stop();
+      setIsPlayingTeachingVoice(false);
+      return;
     }
+    const textToSpeak = `${teaching.title}. ${teaching.content}. Source: ${teaching.scholarOrSource || teaching.scholar || 'Sacred Tradition'}`;
+    setIsPlayingTeachingVoice(true);
+    setIsPlayingQuoteVoice(false);
+    VoiceService.speak(textToSpeak, 'en', `teaching-${teaching.id}`, () => {
+      setIsPlayingTeachingVoice(false);
+    });
   };
   // 🕊️ 15-Second Heart-at-Ease Spotlight State (Appears only once on daily login for 15s)
   const [showHeartAtEase, setShowHeartAtEase] = useState<boolean>(() => {
@@ -411,8 +409,18 @@ export default function HomeView({
   const moonPhase = getMoonPhaseArt(hDayNum);
   const isWhiteDays = hDayNum >= 13 && hDayNum <= 15;
   const isFriday = currentTime.getDay() === 5;
-  const isRamadanActive = !!(hMonthNum === 9 || forceRamadan);
-  const ramadanStatus = useMemo(() => getRamadanStatus(currentTime), [currentTime]);
+  const ramadanStatus = useMemo(() => getRamadanStatus(currentTime), [currentTime, forceRamadan]);
+  const isRamadanActive = ramadanStatus.isRamadanActive;
+  const isWhiteDaysWindow = useMemo(() => getUpcomingWhiteDays().isWithin3DaysOrActive, [currentTime.toDateString()]);
+  const [shawwalFastDays, setShawwalFastDays] = useState<boolean[]>(() => {
+    try {
+      const saved = localStorage.getItem('sanctuary_shawwal_six_days');
+      const parsed = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed) && parsed.length === 6 ? parsed : [false, false, false, false, false, false];
+    } catch {
+      return [false, false, false, false, false, false];
+    }
+  });
   const [previewRamadanCountdown, setPreviewRamadanCountdown] = useState(false);
   const shouldShowRamadanCountdown = (ramadanStatus.daysUntilRamadan <= 3 && !isRamadanActive) || previewRamadanCountdown;
 
@@ -578,21 +586,22 @@ export default function HomeView({
 
   const handlePlayQuoteVoice = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if ('speechSynthesis' in window) {
-      if (isPlayingQuoteVoice) {
-        window.speechSynthesis.cancel();
+    if (isPlayingQuoteVoice) {
+      VoiceService.stop();
+      setIsPlayingQuoteVoice(false);
+      return;
+    }
+    setIsPlayingQuoteVoice(true);
+    setIsPlayingTeachingVoice(false);
+    const englishPart = `${currentWisdom.mainText}. ${currentWisdom.source}.`;
+    if (currentWisdom.arabic) {
+      VoiceService.speakBoth(currentWisdom.arabic, englishPart, `wisdom-${wisdomMode}`, () => {
         setIsPlayingQuoteVoice(false);
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const textToSpeak = `${currentWisdom.arabic ? currentWisdom.arabic + '. ' : ''}${currentWisdom.mainText}. ${currentWisdom.source}.`;
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      utterance.rate = 0.9;
-      utterance.pitch = 1.0;
-      utterance.onstart = () => setIsPlayingQuoteVoice(true);
-      utterance.onend = () => setIsPlayingQuoteVoice(false);
-      utterance.onerror = () => setIsPlayingQuoteVoice(false);
-      window.speechSynthesis.speak(utterance);
+      });
+    } else {
+      VoiceService.speakEnglish(englishPart, `wisdom-${wisdomMode}`, () => {
+        setIsPlayingQuoteVoice(false);
+      });
     }
   };
 
@@ -747,221 +756,469 @@ export default function HomeView({
         ) : null}
       </AnimatePresence>
 
-      {/* 1. SANCTUARY CLOCK & PRAYER CONSOLE (First on the Home Screen) */}
-      <section
-        id="tour-prayer-console"
-        className="pb-5 border-b border-white/10 space-y-6"
-      >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          {/* Left Column: Featured Sanctuary Clock Container with Celestial Architecture Backdrop */}
-          <div className="lg:col-span-4 relative group rounded-3xl overflow-hidden border border-amber-400/30 shadow-[0_20px_50px_-15px_rgba(245,158,11,0.2)] pt-0 px-0 pb-4 text-center lg:text-left">
-            <img
-              src={sanctuaryClockBg}
-              alt="Sanctuary twilight courtyard clock"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
-            />
-            <div className="absolute inset-0 bg-gradient-to-br from-[#05101b]/85 via-[#071828]/70 to-[#0d221c]/85 backdrop-blur-[1px]" />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(251,191,36,0.16),transparent_55%)] pointer-events-none" />
+      {/* 1. SANCTUARY CLOCK & PRAYER CONSOLE (Unboxed Celestial Astrolabe & Mihrab Canvas) */}
+      <section id="tour-prayer-console" className="space-y-3">
+        {(() => {
+          const rawSavedCity = (() => {
+            try {
+              return (
+                localStorage.getItem('prayer-city') ||
+                localStorage.getItem('user-city') ||
+                ''
+              ).trim();
+            } catch {
+              return '';
+            }
+          })();
 
-            <div className="relative z-10 space-y-3">
-              <div className="flex items-center justify-center lg:justify-between gap-2">
-                <span className="text-[10px] font-black text-amber-300 uppercase tracking-[0.26em] flex items-center gap-1.5">
-                  <Clock size={12} className="text-amber-300" />
-                  <span>Sanctuary Clock</span>
-                </span>
-                <span className="text-[10px] font-semibold text-emerald-300/90 tabular-nums hidden sm:inline">
-                  {currentTime.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
-                </span>
-              </div>
+          const savedCity = rawSavedCity.length >= 2 ? rawSavedCity : '';
+          const locationLabel =
+            savedCity ||
+            (location
+              ? `${location.lat.toFixed(2)}°N, ${location.lng.toFixed(2)}°E`
+              : 'Makkah');
 
-              <div className="flex items-baseline justify-center lg:justify-start gap-1.5 font-mono leading-none">
-                <h2 className="text-4xl sm:text-5xl font-black text-white tracking-tight tabular-nums drop-shadow-md">
-                  {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
-                </h2>
-                <span className="text-lg sm:text-xl font-bold text-amber-300 tabular-nums">
-                  :{String(currentTime.getSeconds()).padStart(2, '0')}
-                </span>
-              </div>
+          const activeWindow = (() => {
+            if (!prayerData) {
+              return {
+                label: 'PRAYER',
+                start: null as Date | null,
+                end: null as Date | null,
+                nextName: 'Fajr',
+                nextTarget: null as Date | null,
+                progressPct: 0,
+              };
+            }
+            const nowMs = currentTime.getTime();
+            const fajrMs = prayerData.fajr.getTime();
+            const ishaMs = prayerData.isha.getTime();
+            const tomorrowFajr = new Date(fajrMs + 24 * 60 * 60 * 1000);
+            const yesterdayIsha = new Date(ishaMs - 24 * 60 * 60 * 1000);
 
-              <div className="flex items-center justify-center lg:justify-start gap-1.5 text-xs text-slate-200/90">
-                <MapPin size={13} className="text-amber-300 shrink-0" />
-                <span className="tabular-nums truncate">
-                  {location ? `${location.lat.toFixed(2)}°N, ${location.lng.toFixed(2)}°E` : 'Holy Makkah Sanctuary'}
-                </span>
-              </div>
+            let label = prayerData.currentPrayer.toUpperCase();
+            let start = prayerData.isha;
+            let end = tomorrowFajr;
+            let nextName = prayerData.nextPrayer;
+            let nextTarget = prayerData.nextTime;
 
-              <div className="pt-1 flex justify-center lg:justify-start">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('prayers')}
-                  className="min-h-[38px] px-4 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/35 text-amber-200 hover:text-white text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer"
-                >
-                  <span>Prayer Times &amp; Athan</span>
-                  <ArrowRight size={13} />
-                </button>
-              </div>
-            </div>
-          </div>
+            if (nowMs < fajrMs) {
+              label = 'ISHA';
+              start = yesterdayIsha;
+              end = prayerData.fajr;
+              nextName = 'Fajr';
+              nextTarget = prayerData.fajr;
+            } else if (prayerData.currentPrayer === 'Fajr') {
+              label = 'FAJR';
+              start = prayerData.fajr;
+              end = prayerData.sunrise;
+            } else if (prayerData.currentPrayer === 'Sunrise') {
+              label = 'DUHA';
+              start = prayerData.sunrise;
+              end = prayerData.dhuhr;
+            } else if (prayerData.currentPrayer === 'Dhuhr') {
+              label = isFriday ? 'JUMMAH' : 'DHUHR';
+              start = prayerData.dhuhr;
+              end = prayerData.asr;
+            } else if (prayerData.currentPrayer === 'Asr') {
+              label = 'ASR';
+              start = prayerData.asr;
+              end = prayerData.maghrib;
+            } else if (prayerData.currentPrayer === 'Maghrib') {
+              label = 'MAGHRIB';
+              start = prayerData.maghrib;
+              end = prayerData.isha;
+            } else {
+              label = 'ISHA';
+              start = prayerData.isha;
+              end = tomorrowFajr;
+              if (nextTarget.getTime() <= nowMs) {
+                nextName = 'Fajr';
+                nextTarget = tomorrowFajr;
+              }
+            }
 
-          {/* Center Column: Dual Hijri-Gregorian Calendar */}
-          <div className="lg:col-span-4 lg:px-4 space-y-2 text-center lg:text-left">
-            <div className="flex items-center justify-center lg:justify-start gap-2 text-xs text-amber-300 font-semibold flex-wrap">
-              <span>{moonPhase.icon}</span>
-              <span>{hijriEnglishString}</span>
-              {hMonthMeta.sacred && (
-                <span className="text-emerald-300 font-bold">· Sacred Month</span>
-              )}
-            </div>
+            if (nextTarget.getTime() <= nowMs) {
+              nextTarget = end;
+            }
 
-            <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-baseline justify-center lg:justify-start gap-2 flex-wrap">
-              <span>{hMonthMeta.en}</span>
-              <span className="text-amber-300 font-arabic text-xl sm:text-2xl">{hijriArabicString}</span>
-            </h3>
+            const span = Math.max(1, end.getTime() - start.getTime());
+            const elapsed = Math.max(0, Math.min(span, nowMs - start.getTime()));
+            const progressPct = Math.round((elapsed / span) * 100);
 
-            <p className="text-xs text-slate-400">
-              {gregorianDateString} · {weekdayMeta.title}
-            </p>
+            return { label, start, end, nextName, nextTarget, progressPct };
+          })();
 
-            <div className="pt-1 flex items-center justify-center lg:justify-between gap-3 text-xs flex-wrap">
-              <span className="text-slate-300 font-medium">
-                {moonPhase.name}
-                {isWhiteDays && <span className="text-emerald-400 font-semibold"> · White Fasting Day</span>}
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate('resources', { resId: 'calendar' })}
-                className="text-brand-primary hover:underline font-semibold text-xs cursor-pointer"
+          const countdownStr = (() => {
+            if (!activeWindow.nextTarget) return '--:--:--';
+            const diffMs = Math.max(0, activeWindow.nextTarget.getTime() - currentTime.getTime());
+            const hrs = Math.floor(diffMs / (1000 * 60 * 60));
+            const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+            const secs = Math.floor((diffMs % (1000 * 60)) / 1000);
+            return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+          })();
+
+          const formatWindowParts = (d: Date | null) => {
+            if (!d) return { main: '--:--', meridiem: '' };
+            const formatted = d.toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: true,
+            });
+            const parts = formatted.split(/\s+/);
+            return { main: parts[0] || formatted, meridiem: parts[1] || '' };
+          };
+
+          const PRAYER_ARABIC: Record<string, string> = {
+            FAJR: 'الفجر',
+            DUHA: 'الضحى',
+            DHUHR: 'الظهر',
+            JUMMAH: 'الجمعة',
+            ASR: 'العصر',
+            MAGHRIB: 'المغرب',
+            ISHA: 'العشاء',
+            PRAYER: 'الصلاة',
+          };
+
+          const startParts = formatWindowParts(activeWindow.start);
+          const endParts = formatWindowParts(activeWindow.end);
+          const hijriHeaderDate = `${String(hDayNum).padStart(2, '0')} ${hMonthMeta.en}, ${hYearNum}`;
+          const clampedPct = Math.max(3, Math.min(97, activeWindow.progressPct));
+
+          return (
+            <div className="relative overflow-hidden pt-2 pb-5 sm:pt-3 sm:pb-6 border-b border-brand-border text-app-text">
+              {/* Dual-layer Theme-Reactive Celestial Aura */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none opacity-[0.18] transition-all duration-500"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 68% 58% at 50% 42%, var(--color-brand-primary), transparent 72%), radial-gradient(circle at 50% 18%, var(--color-brand-accent), transparent 55%)',
+                }}
+              />
+
+              {/* Subtle Sacred Astrolabe & Rub el-Hizb Filigree Orbit (Unboxed Focal Ornament) */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 320 220"
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[48%] w-[280px] sm:w-[340px] h-auto text-brand-primary/20 pointer-events-none select-none"
               >
-                Full Hijri Calendar &rarr;
-              </button>
-            </div>
-          </div>
+                {/* Outer Mihrab & Astrolabe Dashed Ring */}
+                <circle
+                  cx="160"
+                  cy="108"
+                  r="94"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="0.9"
+                  strokeDasharray="3 5"
+                />
+                <circle
+                  cx="160"
+                  cy="108"
+                  r="76"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="0.6"
+                  opacity="0.65"
+                />
+                {/* 8-Pointed Rub el-Hizb Sacred Star */}
+                <rect
+                  x="114"
+                  y="62"
+                  width="92"
+                  height="92"
+                  rx="2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="0.7"
+                  opacity="0.45"
+                />
+                <rect
+                  x="114"
+                  y="62"
+                  width="92"
+                  height="92"
+                  rx="2"
+                  transform="rotate(45 160 108)"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="0.7"
+                  opacity="0.45"
+                />
+                {/* Cardinal Celestial Rays */}
+                <line x1="160" y1="6" x2="160" y2="28" stroke="currentColor" strokeWidth="1" opacity="0.6" />
+                <line x1="56" y1="108" x2="76" y2="108" stroke="currentColor" strokeWidth="0.9" opacity="0.5" />
+                <line x1="244" y1="108" x2="264" y2="108" stroke="currentColor" strokeWidth="0.9" opacity="0.5" />
+              </svg>
 
-          {/* Right Column: Next Prayer Countdown Ring */}
-          <div className="lg:col-span-4 lg:pl-6 flex items-center justify-center lg:justify-end">
-            {prayerData ? (
-              (() => {
-                const now = currentTime.getTime();
-                const nextMs = new Date(prayerData.nextTime).getTime();
-                const diffMs = Math.max(0, nextMs - now);
+              {/* Delicate Twinkling Stars Accent */}
+              <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
+                <span className="absolute top-12 left-[14%] w-1 h-1 rounded-full bg-brand-accent/70 animate-pulse" />
+                <span className="absolute top-20 right-[16%] w-1.5 h-1.5 rounded-full bg-brand-primary/60 animate-pulse" />
+                <span className="absolute bottom-16 left-[22%] w-1 h-1 rounded-full bg-brand-primary/50" />
+                <span className="absolute bottom-20 right-[24%] w-1 h-1 rounded-full bg-brand-accent/60 animate-pulse" />
+              </div>
 
-                const hours = Math.floor(diffMs / (1000 * 60 * 60));
-                const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-                const secs = Math.floor((diffMs % (1000 * 60)) / 1000);
+              {/* Dual-Tone Mosque & Minarets Horizon Silhouette (Theme-Tinted) */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 800 130"
+                preserveAspectRatio="none"
+                className="absolute bottom-0 inset-x-0 w-full h-16 sm:h-20 text-brand-primary/[0.17] pointer-events-none select-none transition-colors duration-300"
+              >
+                <path
+                  fill="currentColor"
+                  opacity="0.55"
+                  d="M0,122 L0,112 L75,108 L105,88 L135,108 L210,104 C228,84 252,84 270,104 L340,102 C360,72 440,72 460,102 L530,104 C548,84 572,84 590,104 L665,108 L695,88 L725,108 L800,112 L800,130 L0,130 Z"
+                />
+                <path
+                  fill="currentColor"
+                  d="M0,118 L0,112 L42,110 L48,101 L54,110 L78,108 L82,72 L85,58 L88,72 L92,106 L112,104 C116,92 128,90 134,104 L154,103 L157,54 L160,36 L163,54 L166,102 L190,101 C202,80 232,80 244,100 L262,100 L265,46 L269,26 L273,46 L276,100 L310,99 C325,82 345,82 356,98 L362,98 C366,62 385,50 398,46 L400,22 L402,46 C415,50 434,62 438,98 L444,98 C455,82 475,82 490,99 L524,100 L527,46 L531,26 L535,46 L538,100 L556,100 C568,80 598,80 610,101 L634,102 L637,54 L640,36 L643,54 L646,103 L666,104 C672,90 684,92 688,104 L708,106 L712,72 L715,58 L718,72 L722,108 L746,110 L752,101 L758,110 L800,112 L800,130 L0,130 Z"
+                />
+                <path
+                  fill="currentColor"
+                  d="M401,7 A9,9 0 1,0 409,19 A7,7 0 1,1 401,7 Z"
+                />
+              </svg>
 
-                const totalEstWindow = 5 * 3600 * 1000;
-                const elapsedMs = Math.max(0, totalEstWindow - diffMs);
-                const progressPct = Math.min(100, Math.max(10, (elapsedMs / totalEstWindow) * 100));
-
-                const radius = 50;
-                const circumference = 2 * Math.PI * radius;
-                const strokeOffset = circumference - (circumference * progressPct) / 100;
-
-                return (
-                  <div className="flex items-center gap-5">
-                    <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
-                      <svg className="w-28 h-28 -rotate-90 transform" viewBox="0 0 128 128">
-                        <defs>
-                          <linearGradient id="sanctuaryPrayerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stopColor="#10b981" />
-                            <stop offset="60%" stopColor="#f59e0b" />
-                            <stop offset="100%" stopColor="#38bdf8" />
-                          </linearGradient>
-                        </defs>
-                        <circle
-                          cx="64"
-                          cy="64"
-                          r={radius}
-                          className="stroke-white/10"
-                          strokeWidth="6"
-                          fill="none"
-                        />
-                        <circle
-                          cx="64"
-                          cy="64"
-                          r={radius}
-                          stroke="url(#sanctuaryPrayerGrad)"
-                          strokeWidth="7"
-                          strokeLinecap="round"
-                          fill="none"
-                          strokeDasharray={circumference}
-                          strokeDashoffset={strokeOffset}
-                          className="transition-all duration-1000 ease-linear"
-                        />
-                      </svg>
-
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-2">
-                        <span className="text-[9px] font-bold text-amber-300 uppercase tracking-widest">Next</span>
-                        <h4 className="text-sm font-black text-white uppercase tracking-tight">{prayerData.nextPrayer}</h4>
-                        <span className="text-[10px] font-mono text-slate-300 tabular-nums">{formatTime(prayerData.nextTime)}</span>
-                      </div>
+              {/* Main Unboxed Foreground Content */}
+              <div className="relative z-10 px-1 sm:px-2 space-y-4">
+                {/* Top Telemetry Strip: Hijri + Ticking Time | GPS Location + Calendar */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-app-text tracking-tight">
+                      <span className="text-brand-primary" aria-hidden="true">✦</span>
+                      <span className="truncate">{hijriHeaderDate}</span>
+                      <span aria-hidden="true" className="text-app-text-dim">·</span>
+                      <span className="text-app-text-muted font-medium text-[11px] sm:text-xs truncate">
+                        {currentTime.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
+                      </span>
                     </div>
-
-                    <div className="space-y-2 text-left">
-                      <div>
-                        <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
-                          Remaining Until {prayerData.nextPrayer}
-                        </p>
-                        <p className="text-xl font-mono font-black text-white tabular-nums">
-                          {String(hours).padStart(2, '0')}:{String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          requestNotificationPermission();
-                          onNavigate('prayers');
-                        }}
-                        className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
-                      >
-                        <Bell size={12} className="text-amber-400" />
-                        <span>Live Prayer Adhan</span>
-                      </button>
+                    <div className="flex items-baseline gap-1 font-mono leading-none pl-4">
+                      <span className="text-lg sm:text-xl font-black text-app-text tabular-nums tracking-tight">
+                        {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\s+(AM|PM)$/i, '')}
+                      </span>
+                      <span className="text-xs font-extrabold text-brand-primary tabular-nums">
+                        :{String(currentTime.getSeconds()).padStart(2, '0')}
+                      </span>
+                      <span className="text-[10px] font-bold uppercase text-brand-accent ml-0.5">
+                        {currentTime.getHours() >= 12 ? 'PM' : 'AM'}
+                      </span>
                     </div>
                   </div>
-                );
-              })()
-            ) : (
-              <div className="h-24 flex items-center justify-center">
-                <div className="w-7 h-7 border-2 border-brand-primary/20 border-t-brand-primary rounded-full animate-spin" />
-              </div>
-            )}
-          </div>
-        </div>
 
-        {/* Open 6-Column Prayer Strip (No boxes, underline active indicator) */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 divide-x divide-white/[0.08] border-t border-white/[0.08] pt-4">
-          {prayerTimes.map((p, idx) => {
-            const Icon = p.icon;
-            return (
-              <button
-                type="button"
-                key={`home-prayer-ribbon-${p.name}-${idx}`}
-                onClick={() => onNavigate('prayers')}
-                className={`px-2 py-2.5 text-center transition-colors flex flex-col items-center justify-between gap-1 cursor-pointer hover:bg-white/[0.03] ${
-                  p.active ? 'border-b-2 border-brand-primary' : ''
-                }`}
-                title={`View ${p.name} prayer details`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <Icon size={13} className={p.active ? 'text-brand-primary' : 'text-slate-500'} />
-                  <span className={`text-[11px] font-bold uppercase tracking-wider ${p.active ? 'text-brand-primary' : 'text-slate-400'}`}>
-                    {p.name}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('prayers')}
+                      className="min-h-[34px] px-3 py-1 rounded-full bg-brand-primary/14 hover:bg-brand-primary/24 border border-brand-border text-xs font-semibold text-app-text inline-flex items-center gap-1.5 transition-all cursor-pointer max-w-[175px] shadow-sm"
+                      title="Open Prayer Times & Location"
+                    >
+                      <MapPin size={12} className="shrink-0 text-brand-primary" />
+                      <span className="truncate tabular-nums">{locationLabel}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('resources', { resId: 'calendar' })}
+                      className="min-h-[34px] min-w-[34px] rounded-full bg-brand-primary/12 hover:bg-brand-primary/22 border border-brand-border text-brand-primary flex items-center justify-center transition-all cursor-pointer shadow-sm"
+                      title="Open Full Hijri Calendar"
+                      aria-label="Open Full Hijri Calendar"
+                    >
+                      <Calendar size={14} />
+                    </button>
+                  </div>
                 </div>
-                <p className={`text-sm sm:text-base font-bold font-mono tabular-nums ${p.active ? 'text-white' : 'text-slate-200'}`}>
-                  {p.time}
-                </p>
-                {p.active && (
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-brand-primary">
-                    Active
-                  </span>
-                )}
-              </button>
-            );
-          })}
+
+                {/* Focal Sacred Prayer Crown + Arabic Calligraphy + Live Countdown */}
+                <div className="text-center space-y-1.5 pt-1">
+                  <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.26em] text-brand-accent">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-primary opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-primary" />
+                    </span>
+                    <span>Sacred Prayer Window</span>
+                  </div>
+
+                  <div className="flex items-baseline justify-center gap-2.5 sm:gap-3">
+                    <h2
+                      className="text-3xl sm:text-4xl font-black uppercase tracking-[0.12em] text-brand-primary transition-colors duration-300"
+                      style={{
+                        textShadow: '0 0 28px color-mix(in srgb, var(--color-brand-primary) 42%, transparent)',
+                      }}
+                    >
+                      {prayerData ? activeWindow.label : 'LOADING'}
+                    </h2>
+                    {prayerData && PRAYER_ARABIC[activeWindow.label] && (
+                      <span className="font-arabic text-2xl sm:text-3xl text-brand-accent/90 leading-none select-none">
+                        {PRAYER_ARABIC[activeWindow.label]}
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs sm:text-sm font-medium text-app-text-muted">
+                    Next <span className="font-bold text-brand-primary">{activeWindow.nextName}</span>
+                    <span aria-hidden="true" className="mx-1.5 text-app-text-dim">in</span>
+                    <span className="font-mono font-extrabold text-app-text tabular-nums tracking-wide">
+                      {countdownStr}
+                    </span>
+                  </p>
+                </div>
+
+                {/* Precision Start / Celestial Horizon Timeline / End Display */}
+                <div className="max-w-lg mx-auto space-y-2.5 pt-0.5">
+                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('prayers')}
+                      className="text-left sm:text-center px-2 py-1 transition-opacity hover:opacity-80 cursor-pointer"
+                    >
+                      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-primary flex items-center sm:justify-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-brand-primary" />
+                        <span>Starts</span>
+                      </p>
+                      <p className="text-lg sm:text-2xl font-black font-mono text-app-text tabular-nums mt-0.5">
+                        {startParts.main}
+                        {startParts.meridiem && (
+                          <span className="text-[11px] sm:text-xs font-bold text-brand-accent ml-1">
+                            {startParts.meridiem}
+                          </span>
+                        )}
+                      </p>
+                    </button>
+
+                    {/* Ornamental Mid-Divider Emblem */}
+                    <div className="flex flex-col items-center justify-center text-brand-primary/70 select-none">
+                      <span className="text-xs sm:text-sm font-mono font-extrabold text-brand-accent tabular-nums">
+                        {activeWindow.progressPct}%
+                      </span>
+                      <span className="text-[9px] uppercase tracking-[0.18em] text-app-text-dim">
+                        Elapsed
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('prayers')}
+                      className="text-right sm:text-center px-2 py-1 transition-opacity hover:opacity-80 cursor-pointer"
+                    >
+                      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-accent flex items-center justify-end sm:justify-center gap-1">
+                        <span>Ends</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-brand-accent" />
+                      </p>
+                      <p className="text-lg sm:text-2xl font-black font-mono text-app-text tabular-nums mt-0.5">
+                        {endParts.main}
+                        {endParts.meridiem && (
+                          <span className="text-[11px] sm:text-xs font-bold text-brand-accent ml-1">
+                            {endParts.meridiem}
+                          </span>
+                        )}
+                      </p>
+                    </button>
+                  </div>
+
+                  {/* Luminous Orbital Progress Track with Traveling Sun/Moon Marker */}
+                  {prayerData && (
+                    <div className="relative py-1.5 px-1">
+                      <div className="h-1.5 w-full rounded-full bg-brand-primary/15 overflow-visible relative">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-brand-primary via-brand-accent to-brand-primary transition-all duration-1000 relative"
+                          style={{
+                            width: `${clampedPct}%`,
+                            boxShadow: '0 0 12px color-mix(in srgb, var(--color-brand-primary) 55%, transparent)',
+                          }}
+                        />
+                        {/* Traveling Luminous Celestial Orb */}
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-brand-accent border-2 border-brand-depth transition-all duration-1000"
+                          style={{
+                            left: `${clampedPct}%`,
+                            boxShadow: '0 0 14px var(--color-brand-primary), 0 0 4px var(--color-brand-accent)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Architectural Hairline-Divided Prayer Ribbon (3x2 Mobile / 6-Col Desktop) */}
+        <div className="pb-3 border-b border-brand-border space-y-2.5">
+          <div className="grid grid-cols-3 sm:grid-cols-6">
+            {prayerTimes.map((p, idx) => {
+              const Icon = p.icon;
+              return (
+                <button
+                  type="button"
+                  key={`home-prayer-ribbon-${p.name}-${idx}`}
+                  onClick={() => onNavigate('prayers')}
+                  className={`relative px-2 py-2.5 text-center transition-all flex flex-col items-center justify-between gap-1 cursor-pointer border-brand-border ${
+                    idx % 3 !== 2 ? 'border-r' : 'sm:border-r'
+                  } ${
+                    idx === 5 ? 'sm:border-r-0' : ''
+                  } ${
+                    idx >= 3 ? 'border-t sm:border-t-0' : ''
+                  } ${
+                    p.active
+                      ? 'bg-gradient-to-b from-brand-primary/18 via-brand-primary/[0.06] to-transparent'
+                      : 'hover:bg-brand-primary/[0.05]'
+                  }`}
+                  title={`View ${p.name} prayer details`}
+                >
+                  {/* Top Luminous Mihrab Accent Beam on Active Prayer */}
+                  {p.active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-gradient-to-r from-transparent via-brand-primary to-transparent"
+                    />
+                  )}
+                  <div className="flex items-center gap-1">
+                    <Icon
+                      size={12}
+                      className={p.active ? 'text-brand-primary' : 'text-app-text-dim'}
+                    />
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider ${
+                        p.active ? 'text-brand-primary' : 'text-app-text-muted'
+                      }`}
+                    >
+                      {p.name}
+                    </span>
+                  </div>
+                  <p
+                    className={`text-xs sm:text-sm font-extrabold font-mono tabular-nums ${
+                      p.active ? 'text-app-text' : 'text-app-text-muted'
+                    }`}
+                  >
+                    {p.time}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-app-text-muted">
+            <span className="truncate flex items-center gap-1.5">
+              <span>{moonPhase.icon}</span>
+              <span className="font-medium">{moonPhase.name}</span>
+              {isWhiteDays && (
+                <span className="text-brand-accent font-semibold">· White Fasting Day</span>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                requestNotificationPermission();
+                onNavigate('prayers');
+              }}
+              className="text-brand-primary hover:opacity-80 font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-opacity"
+            >
+              <Volume2 size={12} className="text-brand-primary" />
+              <span>Live Prayer Adhan</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -1223,7 +1480,7 @@ export default function HomeView({
         </div>
       </motion.section>
 
-      {/* 3. RAMADAN HUB / COUNTDOWN / WHITE DAYS WIDGET LOGIC */}
+      {/* 3. RAMADAN HUB / COUNTDOWN / EID SHAWWAL / WHITE DAYS / RAMADAN HORIZON */}
       {isRamadanActive ? (
         <RamadanHub 
           currentTime={currentTime} 
@@ -1231,6 +1488,7 @@ export default function HomeView({
           addHasanat={addHasanat} 
           onExitRamadanMode={() => {
             localStorage.setItem('force-ramadan-mode', 'false');
+            window.dispatchEvent(new CustomEvent('ramadan_mode_updated'));
             setForceRamadan(false);
             setPreviewRamadanCountdown(false);
           }}
@@ -1247,14 +1505,117 @@ export default function HomeView({
           }}
           onClosePreview={() => setPreviewRamadanCountdown(false)}
         />
-      ) : (
-        /* SACRED WHITE DAYS (AYYAM AL-BEED) FASTING WIDGET (Replaced by Ramadan Countdown within 3 days of Ramadan) */
+      ) : ramadanStatus.isEidAlFitr || ramadanStatus.isShawwalSixWindow ? (
+        <section className="py-5 border-b border-white/10 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-300 shrink-0">
+                <Sparkles size={19} />
+              </div>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  {ramadanStatus.isEidAlFitr
+                    ? `Eid al-Fitr Mubarak · ${ramadanStatus.shawwalDay} Shawwal`
+                    : `Shawwal Sunnah Fast Window · ${ramadanStatus.shawwalDay} Shawwal`}
+                </p>
+                <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  {ramadanStatus.isEidAlFitr
+                    ? 'Taqabbal Allahu Minna Wa Minkum'
+                    : 'Six Days of Shawwal Sunnah Tracker'}
+                </h3>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem('force-ramadan-mode', 'true');
+                window.dispatchEvent(new CustomEvent('ramadan_mode_updated'));
+                setForceRamadan(true);
+              }}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 text-amber-200 text-xs font-bold cursor-pointer transition-colors shrink-0"
+            >
+              Open Ramadan & Eid Guide
+            </button>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-white/10 pt-4">
+            <p className="text-xs text-slate-300 max-w-xl">
+              "Whoever fasts Ramadan and follows it with six days of Shawwal, it is as if they fasted the entire year." (Sahih Muslim 1164)
+            </p>
+            <div className="flex items-center gap-2">
+              {shawwalFastDays.map((done, idx) => (
+                <button
+                  type="button"
+                  key={idx}
+                  onClick={() => {
+                    const next = [...shawwalFastDays];
+                    next[idx] = !next[idx];
+                    setShawwalFastDays(next);
+                    localStorage.setItem('sanctuary_shawwal_six_days', JSON.stringify(next));
+                    if (next[idx] && addHasanat) addHasanat(25);
+                  }}
+                  className={`min-w-[40px] min-h-[40px] rounded-xl border text-xs font-mono font-bold cursor-pointer transition-colors ${
+                    done
+                      ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
+                      : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                  }`}
+                >
+                  {idx + 1}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : isWhiteDaysWindow ? (
         <WhiteDaysWidget 
           addHasanat={addHasanat} 
           onNavigateToFastTracker={() => onNavigate('resources', { resId: 'tracker' })} 
           daysUntilRamadan={ramadanStatus.daysUntilRamadan}
           onPreviewRamadanCountdown={() => setPreviewRamadanCountdown(true)}
         />
+      ) : (
+        <section className="py-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-11 h-11 rounded-full bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-300 shrink-0">
+              <Moon size={20} className="fill-amber-300/20" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                Ramadan Horizon · Auto-Activates 1 Ramadan
+              </p>
+              <h4 className="text-base sm:text-lg font-bold text-white tracking-tight tabular-nums">
+                {ramadanStatus.daysUntilRamadan} Days Until Ramadan{' '}
+                <span className="text-slate-400 font-normal text-sm">
+                  ({ramadanStatus.nextRamadanStartStr})
+                </span>
+              </h4>
+              <p className="text-xs text-slate-400">
+                Automatic Suhoor, Iftar, Khatam &amp; Last 10 Nights sanctuary wakes on crescent moon, or preview anytime.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPreviewRamadanCountdown(true)}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Countdown
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem('force-ramadan-mode', 'true');
+                window.dispatchEvent(new CustomEvent('ramadan_mode_updated'));
+                setForceRamadan(true);
+              }}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              <Sparkles size={14} />
+              <span>Preview Ramadan Mode</span>
+            </button>
+          </div>
+        </section>
       )}
 
       {/* 5. DEVOTION STREAK MILESTONE STRIP */}

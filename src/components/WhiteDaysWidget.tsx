@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { getUpcomingWhiteDays, WhiteDayInfo } from '../services/islamicScheduleService.ts';
 import { notificationService } from '../services/notificationService.ts';
+import { VoiceService } from '../services/voiceService.ts';
 
 interface WhiteDaysWidgetProps {
   addHasanat?: (amount: number) => void;
@@ -183,19 +184,15 @@ export default function WhiteDaysWidget({
 
   const playDuaTTS = (text: string, id: string) => {
     if (playingDuaAudio === id) {
-      window.speechSynthesis?.cancel();
+      VoiceService.stop();
       setPlayingDuaAudio(null);
       return;
     }
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 0.85;
-      utterance.onend = () => setPlayingDuaAudio(null);
-      utterance.onerror = () => setPlayingDuaAudio(null);
-      setPlayingDuaAudio(id);
-      window.speechSynthesis.speak(utterance);
-    }
+    setPlayingDuaAudio(id);
+    const hasArabic = /[\u0600-\u06FF]/.test(text);
+    VoiceService.speak(text, hasArabic ? 'ar' : 'en', `whitedays-${id}`, () => {
+      setPlayingDuaAudio(null);
+    });
   };
 
   // Determine active display days: show current month's 13-15 or next month if current passed

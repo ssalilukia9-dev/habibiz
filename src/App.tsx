@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useLocation, Routes, Route, Navigate } from 'react-router-dom';
 import { 
@@ -74,7 +74,8 @@ import MarketView from './components/MarketView.tsx';
 import ResourcesView from './components/ResourcesView.tsx';
 import ChatView from './components/ChatView.tsx';
 import AuthView from './components/AuthView.tsx';
-import PremiumGateway from './components/PremiumGateway.tsx';
+import PremiumGateway, { PremiumActivationDetails } from './components/PremiumGateway.tsx';
+import { resolvePlanConfig, PENDING_CHECKOUT_KEY } from './config/paymentLinks';
 import NotificationCenter from './components/NotificationCenter.tsx';
 import NotificationsView from './components/NotificationsView.tsx';
 import PremiumView from './components/PremiumView.tsx';
@@ -114,7 +115,59 @@ import { getRamadanStatus, RamadanStatus, calculateFastingProgress, FastingProgr
 import RamadanHub from './components/RamadanHub.tsx';
 import HabibiVoiceAssistantModal from './components/HabibiVoiceAssistantModal.tsx';
 import { VoiceCommandService, ParsedVoiceCommand } from './services/voiceCommandService.ts';
+import { getPrayerTimes as computeLocalPrayerTimes, PrayerTimeData } from './services/prayerService.ts';
 import kaabaDuaThemeBg from './assets/images/kaaba_dua_theme_bg_1786900551467.jpg';
+
+function RamadanRouteView({
+  prayerTimes,
+  addHasanat,
+  onExitRamadanMode
+}: {
+  prayerTimes: Record<string, string>;
+  addHasanat: (amt: number) => void;
+  onExitRamadanMode: () => void;
+}) {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const prayerData = useMemo<PrayerTimeData>(() => {
+    const lat = Number(localStorage.getItem('prayer-lat') || '51.5074');
+    const lng = Number(localStorage.getItem('prayer-lng') || '-0.1278');
+    const methodId = localStorage.getItem('prayer-method') || 'MuslimWorldLeague';
+    const base = computeLocalPrayerTimes(lat, lng, methodId, {}, now);
+
+    const applyOverride = (fallback: Date, raw?: string): Date => {
+      if (!raw) return fallback;
+      const m = String(raw).match(/(\d{1,2}):(\d{2})/);
+      if (!m) return fallback;
+      const d = new Date(now);
+      d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      return d;
+    };
+
+    return {
+      ...base,
+      fajr: applyOverride(base.fajr, prayerTimes.Fajr || prayerTimes.fajr),
+      maghrib: applyOverride(base.maghrib, prayerTimes.Maghrib || prayerTimes.maghrib),
+      isha: applyOverride(base.isha, prayerTimes.Isha || prayerTimes.isha)
+    };
+  }, [prayerTimes, now.toDateString()]);
+
+  return (
+    <div className="py-2 md:py-4 max-w-7xl mx-auto">
+      <RamadanHub
+        currentTime={now}
+        prayerData={prayerData}
+        addHasanat={addHasanat}
+        onExitRamadanMode={onExitRamadanMode}
+      />
+    </div>
+  );
+}
 
 export default function App() {
   const navigate = useNavigate();
@@ -158,7 +211,7 @@ export default function App() {
     return exp ? new Date(exp) : null;
   });
   const [showPremiumGateway, setShowPremiumGateway] = useState(false);
-  const [payTrustActivationPending, setPayTrustActivationPending] = useState<any | null>(null);
+  const [premiumGatewayFeature, setPremiumGatewayFeature] = useState<string | undefined>(undefined);
   const [userJoinedAt, setUserJoinedAt] = useState<Date | null>(null);
   const [trialState, setTrialState] = useState<TrialStatus>(() => trialService.getStatus());
   const [ramadanStatus, setRamadanStatus] = useState<RamadanStatus>(() => getRamadanStatus());
@@ -174,20 +227,30 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
   }, []);
 
-  // Reactive listener for trial & premium updates
+  // Reactive listener for trial & premium updates + strict end-of-period expiration lock
   useEffect(() => {
     const update = () => {
       const status = trialService.getStatus(currentUser);
       setTrialState(status);
       if (currentUser?.isPremium && !status.isPremium) {
         void trialService.syncExpiration(currentUser);
+        setCurrentUser((prev: any) =>
+          prev
+            ? {
+                ...prev,
+                isPremium: false,
+                subscriptionTier: 'free',
+                subscriptionExpired: true,
+              }
+            : prev
+        );
       }
       if (status.isPremium !== isPremium) {
         setIsPremium(status.isPremium);
       }
 
       if (status.isPremium) {
-        const storedTier = localStorage.getItem('sanctuary_premium_tier') || currentUser?.subscriptionTier || status.tier || 'monthly';
+        const storedTier = localStorage.getItem('sanctuary_premium_tier') || currentUser?.subscriptionTier || status.tier || 'standard_annual';
         setSubscriptionTier(storedTier);
         const storedExp = localStorage.getItem('sanctuary_premium_expires_at') || currentUser?.premiumExpiresAt;
         if (storedExp) {
@@ -201,7 +264,7 @@ export default function App() {
       }
     };
     update();
-    const interval = setInterval(update, 30000);
+    const interval = setInterval(update, 10000);
     const handleUserUpdated = (e: any) => {
       if (e.detail?.subscriptionTier && e.detail?.isPremium) {
         setSubscriptionTier(e.detail.subscriptionTier);
@@ -235,12 +298,14 @@ export default function App() {
       window.removeEventListener('sanctuary_premium_activated', handlePremiumActivated);
       window.removeEventListener('sanctuary_gatepass_redeemed', handleGatePassRedeemed);
     };
-  }, [currentUser, isPremium]);
+  }, [currentUser, isPremium, location.pathname]);
 
-  // Reactive listener for Ramadan status
+  // Reactive listener for Ramadan status & auto-welcome
   useEffect(() => {
     const update = () => {
-      setRamadanStatus(getRamadanStatus());
+      const nextStatus = getRamadanStatus();
+      setRamadanStatus(nextStatus);
+      void notificationService.triggerRamadanWelcomeIfDue(nextStatus);
     };
     update();
     const interval = setInterval(update, 60000);
@@ -287,6 +352,244 @@ export default function App() {
 
     return () => clearTimeout(timer);
   }, [currentUser, lifecycleMsg.phase, lifecycleMsg.headline, lifecycleMsg.message]);
+
+  // Automatic PayTrust redirect confirmation ($3.00 Standard vs $21.00 VIP)
+  useEffect(() => {
+    try {
+      const searchParams = new URLSearchParams(location.search);
+      const paymentParam = (searchParams.get('payment') || '').toLowerCase();
+      const paytrustParam = (searchParams.get('paytrust') || '').toLowerCase();
+      const statusParam = (searchParams.get('status') || '').toLowerCase();
+      const paidParam = (searchParams.get('paid') || '').toLowerCase();
+
+      const isPaymentSuccessRoute =
+        location.pathname === '/payment-success' ||
+        location.pathname === '/payment/success' ||
+        location.pathname === '/paytrust/success';
+
+      const isCancelledOrFailed =
+        paymentParam === 'cancelled' ||
+        paymentParam === 'canceled' ||
+        paymentParam === 'failed' ||
+        statusParam === 'cancelled' ||
+        statusParam === 'canceled' ||
+        statusParam === 'failed' ||
+        statusParam === 'error';
+
+      if (isCancelledOrFailed) {
+        localStorage.removeItem(PENDING_CHECKOUT_KEY);
+        notificationService.notify(
+          'Checkout Not Completed',
+          'Your PayTrust payment was cancelled or did not complete. Premium access remains unchanged.',
+          'system',
+          '/premium'
+        );
+        navigate(isPaymentSuccessRoute ? '/premium' : location.pathname, { replace: true });
+        return;
+      }
+
+      const isPaySuccess =
+        isPaymentSuccessRoute ||
+        paymentParam === 'success' ||
+        paytrustParam === 'success' ||
+        statusParam === 'success' ||
+        statusParam === 'completed' ||
+        statusParam === 'paid' ||
+        statusParam === 'succeeded' ||
+        paidParam === 'true' ||
+        searchParams.has('payment_id') ||
+        searchParams.has('reference') ||
+        searchParams.has('tx_ref') ||
+        searchParams.has('transaction_id') ||
+        searchParams.has('checkout_id') ||
+        searchParams.has('session_id');
+
+      if (!isPaySuccess) return;
+
+      let pendingObj: any = null;
+      try {
+        const pendingRaw = localStorage.getItem(PENDING_CHECKOUT_KEY);
+        if (pendingRaw) pendingObj = JSON.parse(pendingRaw);
+      } catch {
+        pendingObj = null;
+      }
+
+      const planConfig = resolvePlanConfig({
+        amount: searchParams.get('amount') ?? searchParams.get('total') ?? pendingObj?.amount,
+        plan: searchParams.get('plan') ?? pendingObj?.planId,
+        tier: searchParams.get('tier') ?? pendingObj?.tier,
+        linkId:
+          searchParams.get('link') ||
+          searchParams.get('pay_link') ||
+          searchParams.get('link_id') ||
+          pendingObj?.linkCode,
+        defaultPlan: 'standard',
+      });
+
+      const txRef =
+        searchParams.get('payment_id') ||
+        searchParams.get('reference') ||
+        searchParams.get('tx_ref') ||
+        searchParams.get('transaction_id') ||
+        searchParams.get('checkout_token') ||
+        searchParams.get('checkout_id') ||
+        searchParams.get('session_id') ||
+        pendingObj?.checkoutToken ||
+        `${planConfig.id}_${planConfig.amount}_${Math.floor(Date.now() / 10000)}`;
+
+      let alreadyProcessed = false;
+      let processedRefs: string[] = [];
+      try {
+        const rawRefs = localStorage.getItem('sanctuary_processed_payment_refs');
+        processedRefs = rawRefs ? JSON.parse(rawRefs) : [];
+        if (Array.isArray(processedRefs) && processedRefs.includes(txRef)) {
+          alreadyProcessed = true;
+        }
+      } catch {
+        processedRefs = [];
+      }
+
+      const cleanParams = new URLSearchParams(location.search);
+      [
+        'payment',
+        'paytrust',
+        'status',
+        'paid',
+        'plan',
+        'tier',
+        'amount',
+        'total',
+        'link',
+        'pay_link',
+        'link_id',
+        'payment_id',
+        'reference',
+        'tx_ref',
+        'transaction_id',
+        'checkout_token',
+        'checkout_id',
+        'session_id',
+      ].forEach((k) => cleanParams.delete(k));
+      const cleanQuery = cleanParams.toString();
+      const cleanDest = isPaymentSuccessRoute
+        ? '/home'
+        : `${location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`;
+
+      if (alreadyProcessed) {
+        navigate(cleanDest, { replace: true });
+        return;
+      }
+
+      const nextRefs = [...processedRefs.slice(-24), txRef];
+      localStorage.setItem('sanctuary_processed_payment_refs', JSON.stringify(nextRefs));
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const expiry = new Date(now.getTime() + planConfig.daysGranted * 86400000);
+      const expiryIso = expiry.toISOString();
+
+      localStorage.setItem(
+        'sanctuary_confirmed_payment_sync',
+        JSON.stringify({
+          tier: planConfig.tier,
+          planId: planConfig.id,
+          paidAmount: planConfig.amount,
+          hasanatBonus: planConfig.hasanatBonus,
+          daysGranted: planConfig.daysGranted,
+          expiresAt: expiryIso,
+          transactionId: txRef,
+          gateway: 'paytrust',
+          activatedAt: nowIso,
+        })
+      );
+      localStorage.removeItem(PENDING_CHECKOUT_KEY);
+
+      trialService.applyPremium(planConfig.tier, planConfig.daysGranted, planConfig.amount);
+
+      setIsPremium(true);
+      setSubscriptionTier(planConfig.tier);
+      setPremiumActivatedAt(now);
+      setPremiumExpiresAt(expiry);
+      setShowTrial(true);
+      setShowPremiumGateway(false);
+      setPremiumGatewayFeature(undefined);
+      setCurrentUser((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              isPremium: true,
+              subscriptionExpired: false,
+              subscriptionTier: planConfig.tier,
+              paidAmount: planConfig.amount,
+              premiumActivatedAt: nowIso,
+              premiumExpiresAt: expiryIso,
+            }
+          : prev
+      );
+
+      addHasanat(Math.round(planConfig.hasanatBonus / 10));
+
+      notificationService.notify(
+        `${planConfig.id === 'vip' ? 'VIP All-Access Pass ($21.00 USD)' : 'Standard Sanctuary Pass ($3.00 USD)'} Activated!`,
+        `Alhamdulillah! Your ${planConfig.title} is now active for ${planConfig.daysGranted} days. +${planConfig.hasanatBonus.toLocaleString()} Hasanat added.`,
+        'system',
+        '/premium'
+      );
+
+      navigate(cleanDest, { replace: true });
+    } catch (err) {
+      console.warn('Automatic payment confirmation error:', err);
+    }
+  }, [location.search, location.pathname]);
+
+  // Flush confirmed redirect payment to Firestore/local profile as soon as currentUser is ready
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    try {
+      const rawSync = localStorage.getItem('sanctuary_confirmed_payment_sync');
+      if (!rawSync) return;
+      const syncObj = JSON.parse(rawSync);
+      const expMs = new Date(syncObj?.expiresAt).getTime();
+      if (!syncObj || !Number.isFinite(expMs) || expMs <= Date.now()) {
+        localStorage.removeItem('sanctuary_confirmed_payment_sync');
+        return;
+      }
+
+      if (currentUser.uid.startsWith('local_')) {
+        const key = `sanctuary_profile_${currentUser.uid}`;
+        const existingRaw = localStorage.getItem(key);
+        const existing = existingRaw ? JSON.parse(existingRaw) : {};
+        existing.isPremium = true;
+        existing.subscriptionExpired = false;
+        existing.subscriptionTier = syncObj.tier;
+        existing.paidAmount = syncObj.paidAmount;
+        existing.premiumActivatedAt = syncObj.activatedAt;
+        existing.premiumExpiresAt = syncObj.expiresAt;
+        existing.paymentGateway = 'paytrust';
+        localStorage.setItem(key, JSON.stringify(existing));
+        localStorage.removeItem('sanctuary_confirmed_payment_sync');
+      } else if (!currentUser.uid.startsWith('rest_') && !currentUser.uid.startsWith('guest_')) {
+        updateDoc(doc(db, 'users', currentUser.uid), {
+          isPremium: true,
+          subscriptionExpired: false,
+          subscriptionTier: syncObj.tier,
+          paidAmount: syncObj.paidAmount,
+          premiumActivatedAt: serverTimestamp(),
+          premiumExpiresAt: syncObj.expiresAt,
+          paymentGateway: 'paytrust',
+          lastTransactionId: syncObj.transactionId,
+        })
+          .then(() => {
+            localStorage.removeItem('sanctuary_confirmed_payment_sync');
+          })
+          .catch((err) => {
+            console.warn('Confirmed payment Firestore sync retry pending:', err);
+          });
+      }
+    } catch {
+      // ignore sync parse error
+    }
+  }, [currentUser?.uid]);
   const [hasanat, setHasanat] = useState(0);
   const [rank, setRank] = useState('Seeker');
   const [versesRead, setVersesRead] = useState(0);
@@ -359,15 +662,18 @@ export default function App() {
   const [prayerTimes, setPrayerTimes] = useState<Record<string, string>>({});
   const [fastingProgress, setFastingProgress] = useState<FastingProgress>(() => calculateFastingProgress(prayerTimes));
 
-  // Live ticking updater for Fasting Progress
+  // Live ticking updater for Fasting Progress + Ramadan background alarm sync
   useEffect(() => {
     const updateFasting = () => {
       setFastingProgress(calculateFastingProgress(prayerTimes));
     };
     updateFasting();
+    if (Object.keys(prayerTimes).length > 0) {
+      void notificationService.scheduleRamadanNotifications(prayerTimes, ramadanStatus.isRamadanActive);
+    }
     const interval = setInterval(updateFasting, 3000);
     return () => clearInterval(interval);
-  }, [prayerTimes]);
+  }, [prayerTimes, ramadanStatus.isRamadanActive]);
 
   const lastPlayedRef = useRef<string | null>(null);
   const audioUnlockedRef = useRef<boolean>(false);
@@ -409,14 +715,25 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const scheduleAll = (timings: Record<string, string>) => {
+      setPrayerTimes(timings);
+      const currentRamadan = getRamadanStatus();
+      notificationService.schedulePrayerNotifications(timings);
+      notificationService.scheduleDailyAdhkarAndDuaReminders();
+      notificationService.scheduleTahajjudNotifications(timings);
+      notificationService.scheduleWhiteDaysNotifications();
+      void notificationService.scheduleRamadanNotifications(timings, currentRamadan.isRamadanActive);
+      void notificationService.triggerRamadanWelcomeIfDue(currentRamadan);
+    };
+
     const fetchTimings = async () => {
       try {
         const mode = localStorage.getItem('prayer-location-mode') || 'auto';
         let endpoint = '';
+        const lat = Number(localStorage.getItem('prayer-lat') || '51.5074');
+        const lng = Number(localStorage.getItem('prayer-lng') || '-0.1278');
         
         if (mode === 'auto') {
-          const lat = localStorage.getItem('prayer-lat') || '51.5074';
-          const lng = localStorage.getItem('prayer-lng') || '-0.1278';
           endpoint = `/api/proxy/aladhan/timings?latitude=${lat}&longitude=${lng}&method=2`;
         } else {
           const city = localStorage.getItem('prayer-city') || 'London';
@@ -427,18 +744,35 @@ export default function App() {
         const res = await fetch(endpoint);
         const data = await res.json();
         if (data.data && data.data.timings) {
-          setPrayerTimes(data.data.timings);
-          notificationService.schedulePrayerNotifications(data.data.timings);
-          notificationService.scheduleDailyAdhkarAndDuaReminders();
-          notificationService.scheduleTahajjudNotifications(data.data.timings);
-          notificationService.scheduleWhiteDaysNotifications();
+          scheduleAll(data.data.timings);
+          return;
         }
       } catch (e) {
-        console.warn("Global prayer sync failed", e);
+        console.warn("Global prayer sync failed, falling back to local calculation:", e);
       }
+
+      // Offline / fallback Adhan computation so notifications never silently drop
+      try {
+        const lat = Number(localStorage.getItem('prayer-lat') || '51.5074');
+        const lng = Number(localStorage.getItem('prayer-lng') || '-0.1278');
+        const methodId = localStorage.getItem('prayer-method') || 'MuslimWorldLeague';
+        const localData = computeLocalPrayerTimes(lat, lng, methodId);
+        const fmt = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        scheduleAll({
+          Fajr: fmt(localData.fajr),
+          Sunrise: fmt(localData.sunrise),
+          Dhuhr: fmt(localData.dhuhr),
+          Asr: fmt(localData.asr),
+          Maghrib: fmt(localData.maghrib),
+          Isha: fmt(localData.isha)
+        });
+      } catch {}
     };
 
     fetchTimings();
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      void notificationService.ensurePushSubscription(currentUser?.uid);
+    }
 
     const handleUpdate = () => {
       fetchTimings();
@@ -450,48 +784,78 @@ export default function App() {
       clearInterval(interval);
       window.removeEventListener('prayer_times_updated', handleUpdate);
     };
-  }, []);
+  }, [currentUser?.uid]);
 
   useEffect(() => {
+    const lastNextNotifiedRef = { key: '' };
+
     const checkPrayerTimes = () => {
       const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      
+      const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
       const prayersToCheck = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-      
-      for (const prayer of prayersToCheck) {
-        if (prayerTimes[prayer] === timeStr && lastPlayedRef.current !== prayer) {
-          lastPlayedRef.current = prayer;
-          triggerAdhan(prayer);
-          break;
-        }
-      }
-    };
-
-    const triggerAdhan = (prayer: string) => {
-      // Check if notifications are globally enabled and enabled for this specific prayer
       const savedReminders = localStorage.getItem('prayer-reminders');
       const settings = savedReminders ? JSON.parse(savedReminders) : { 
         Global: true, Fajr: true, Dhuhr: true, Asr: true, Maghrib: true, Isha: true 
       };
-      
-      if (!settings.Global || settings[prayer] === false) {
-        return;
-      }
 
+      if (settings.Global === false) return;
+
+      for (const prayer of prayersToCheck) {
+        if (settings[prayer] === false) continue;
+        const rawTime = prayerTimes[prayer];
+        const match = rawTime ? String(rawTime).match(/(\d{1,2}):(\d{2})/) : null;
+        if (!match) continue;
+        const pH = Number(match[1]);
+        const pM = Number(match[2]);
+        const prayerMinutes = pH * 60 + pM;
+        const cleanTime = `${String(pH).padStart(2, '0')}:${String(pM).padStart(2, '0')}`;
+
+        // Trigger exact Adhan time (3-minute catch-up window resists background tab timer throttling)
+        const athanDayKey = `${prayer}-${now.toDateString()}`;
+        if (
+          currentTotalMinutes >= prayerMinutes &&
+          currentTotalMinutes <= prayerMinutes + 3 &&
+          lastPlayedRef.current !== `${prayer}-${cleanTime}` &&
+          !localStorage.getItem(`sanctuary_athan_fired_${athanDayKey}`)
+        ) {
+          lastPlayedRef.current = `${prayer}-${cleanTime}`;
+          localStorage.setItem(`sanctuary_athan_fired_${athanDayKey}`, '1');
+          triggerAdhan(prayer, cleanTime);
+          break;
+        }
+
+        // Trigger 15-minute upcoming Next Prayer alert (resilient 5-minute window for throttled background tabs)
+        const minsUntil = prayerMinutes - currentTotalMinutes;
+        if (minsUntil <= 15 && minsUntil >= 10) {
+          const nextKey = `${prayer}-${now.toDateString()}`;
+          if (lastNextNotifiedRef.key !== nextKey && !localStorage.getItem(`sanctuary_next_15_${nextKey}`)) {
+            lastNextNotifiedRef.key = nextKey;
+            localStorage.setItem(`sanctuary_next_15_${nextKey}`, '1');
+            notificationService.notify(
+              `⏳ Next Prayer: ${prayer} in ${minsUntil} min (${cleanTime})`,
+              `Prepare Wudu & serenity. ${prayer} enters at ${cleanTime}.`,
+              'prayers',
+              '/#/prayers'
+            );
+          }
+        }
+      }
+    };
+
+    const triggerAdhan = (prayer: string, cleanTime?: string) => {
       const preferredId = localStorage.getItem('preferred-adhan-id') || 'makkah';
 
       notificationService.notify(
-        `Time for ${prayer}`,
-        `The call to prayer for ${prayer} has begun. Come to success.`,
+        `🕌 Time for ${prayer} (${cleanTime || prayerTimes[prayer] || ''})`,
+        `The call to prayer for ${prayer} has begun. Come to prayer, come to success.`,
         'prayer',
-        '/resources'
+        '/#/prayers'
       );
 
       // Open rich interactive Adhan modal
       setActiveAdhanAlert({
         prayerName: prayer,
-        prayerTime: prayerTimes[prayer] || '',
+        prayerTime: cleanTime || prayerTimes[prayer] || '',
         preferredAdhanId: preferredId
       });
     };
@@ -524,7 +888,6 @@ export default function App() {
             prayerTime: timeParam || prayerTimes[prayer] || '',
             preferredAdhanId: preferredId
           });
-          // Clean up URL without reload
           window.history.replaceState({}, document.title, window.location.pathname);
         }
 
@@ -533,103 +896,12 @@ export default function App() {
           notificationService.notify('Prayer Claimed', `Masha'Allah! You earned +50 Hasanat for completing ${claimedPrayer} prayer on time.`, 'system');
           window.history.replaceState({}, document.title, window.location.pathname);
         }
-
-        // 🌟 Check for PayTrust post-payment redirect
-        const paymentParam = searchParams.get('payment');
-        const paytrustParam = searchParams.get('paytrust');
-        const statusParam = searchParams.get('status');
-        const paidParam = searchParams.get('paid');
-        const planParam = searchParams.get('plan');
-        const tierParam = searchParams.get('tier');
-
-        const isPaySuccess = 
-          paymentParam === 'success' || 
-          paytrustParam === 'success' || 
-          statusParam === 'success' || 
-          statusParam === 'completed' || 
-          paidParam === 'true' ||
-          searchParams.has('payment_id') ||
-          searchParams.has('reference');
-
-        if (isPaySuccess) {
-          const pendingRaw = localStorage.getItem('sanctuary_pending_checkout');
-          let pendingObj: any = null;
-          try {
-            if (pendingRaw) pendingObj = JSON.parse(pendingRaw);
-          } catch (_) {}
-
-          const isVip = 
-            planParam === 'vip' || 
-            planParam === 'vip_monthly' || 
-            tierParam === 'vip_yearly' || 
-            pendingObj?.planId === 'vip' || 
-            pendingObj?.tier === 'vip_yearly';
-
-          const grantedTier = isVip ? 'vip_yearly' : 'annual';
-          const hasanatBonus = isVip ? 7500 : 1000;
-          const days = 365;
-          const now = new Date();
-          const expiry = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-
-          trialService.applyPremium(grantedTier, days);
-          localStorage.setItem('sanctuary_is_premium', 'true');
-          localStorage.setItem('sanctuary_premium_tier', grantedTier);
-          localStorage.setItem('sanctuary_premium_expires_at', expiry.toISOString());
-          localStorage.removeItem('sanctuary_pending_checkout');
-
-          setIsPremium(true);
-          setSubscriptionTier(grantedTier);
-          setPremiumActivatedAt(now);
-          setPremiumExpiresAt(expiry);
-          setShowTrial(true);
-          addHasanat(Math.round(hasanatBonus / 10));
-
-          if (currentUser?.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
-            updateDoc(doc(db, 'users', currentUser.uid), {
-              isPremium: true,
-              subscriptionTier: grantedTier,
-              premiumActivatedAt: serverTimestamp(),
-              premiumExpiresAt: expiry.toISOString(),
-              paymentGateway: 'paytrust'
-            }).catch(console.warn);
-          }
-
-          window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
-            detail: { tier: grantedTier, expiresAt: expiry.toISOString() }
-          }));
-
-          notificationService.notify(
-            'Sanctuary Access Activated!',
-            `🎉 Alhamdulillah! Your ${isVip ? 'VIP All-Access Pass ($21.00 USD)' : 'Standard Pass ($3.00 USD)'} is now active for 365 days! +${hasanatBonus.toLocaleString()} Hasanat added.`,
-            'system'
-          );
-
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
       } catch (e) {
         console.warn("Deep link parse error:", e);
       }
     };
 
     checkUrlDeepLinks();
-
-    // Check if user returned from PayTrust without query params
-    const checkPendingPayTrust = () => {
-      try {
-        const raw = localStorage.getItem('sanctuary_pending_checkout');
-        if (!raw) return;
-        const data = JSON.parse(raw);
-        // Prompt if initiated within the last 45 minutes
-        if (Date.now() - data.initiatedAt < 45 * 60 * 1000) {
-          setPayTrustActivationPending(data);
-        } else {
-          localStorage.removeItem('sanctuary_pending_checkout');
-        }
-      } catch (_) {}
-    };
-
-    window.addEventListener('focus', checkPendingPayTrust);
-    checkPendingPayTrust();
 
     // Listen for Service Worker postMessage when app is active/woken
     const handleSwMessage = (event: MessageEvent) => {
@@ -656,9 +928,24 @@ export default function App() {
       navigator.serviceWorker.addEventListener('message', handleSwMessage);
     }
 
+    const handleWakeCatchup = () => {
+      if (document.visibilityState === 'visible') {
+        checkPrayerTimes();
+        void notificationService.checkMissedOrDueNotifications();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleWakeCatchup);
+    window.addEventListener('focus', handleWakeCatchup);
+    window.addEventListener('online', handleWakeCatchup);
+
+    checkPrayerTimes();
     const interval = setInterval(checkPrayerTimes, 30000); // Check every 30s
     return () => {
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleWakeCatchup);
+      window.removeEventListener('focus', handleWakeCatchup);
+      window.removeEventListener('online', handleWakeCatchup);
       window.removeEventListener('trigger_test_adhan', handleTestAdhan);
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('message', handleSwMessage);
@@ -768,22 +1055,43 @@ export default function App() {
           if (data.versesRead !== undefined) setVersesRead(Number(data.versesRead) || 0);
           if (data.duaCount !== undefined) setDuaCount(Number(data.duaCount) || 0);
           if (data.isPremium !== undefined || data.premiumExpiresAt || data.premiumActivatedAt) {
-            const snapStatus = trialService.getStatus({ ...currentUser, ...data, uid: currentUser.uid });
-            if (data.isPremium && !snapStatus.isPremium) {
-              trialService.clearExpiredLocalPremium(currentUser.uid);
-              updateDoc(userRef, { isPremium: false, subscriptionTier: 'free' }).catch((err) => {
-                console.warn('Firestore snapshot auto-expire warning:', err);
-              });
-              setIsPremium(false);
-              setSubscriptionTier('free');
-              setPremiumExpiresAt(null);
-              setPremiumActivatedAt(null);
+            let pendingSync: any = null;
+            try {
+              const rawSync = localStorage.getItem('sanctuary_confirmed_payment_sync');
+              if (rawSync) {
+                const parsed = JSON.parse(rawSync);
+                if (parsed?.expiresAt && new Date(parsed.expiresAt).getTime() > Date.now()) {
+                  pendingSync = parsed;
+                }
+              }
+            } catch {}
+
+            if (pendingSync) {
+              setIsPremium(true);
+              setSubscriptionTier(pendingSync.tier);
+              setPremiumExpiresAt(new Date(pendingSync.expiresAt));
+              setPremiumActivatedAt(pendingSync.activatedAt ? new Date(pendingSync.activatedAt) : new Date());
             } else {
-              setIsPremium(snapStatus.isPremium);
-              setSubscriptionTier(data.subscriptionTier || snapStatus.tier || 'free');
-              if (data.premiumExpiresAt) setPremiumExpiresAt(new Date(data.premiumExpiresAt));
-              if (data.premiumActivatedAt) {
-                setPremiumActivatedAt(data.premiumActivatedAt.toDate ? data.premiumActivatedAt.toDate() : new Date(data.premiumActivatedAt));
+              const snapStatus = trialService.getStatus({ ...currentUser, ...data, uid: currentUser.uid });
+              if (data.isPremium && !snapStatus.isPremium) {
+                trialService.clearExpiredLocalPremium(currentUser.uid);
+                updateDoc(userRef, { isPremium: false, subscriptionTier: 'free', subscriptionExpired: true }).catch((err) => {
+                  console.warn('Firestore snapshot auto-expire warning:', err);
+                });
+                setIsPremium(false);
+                setSubscriptionTier('free');
+                setPremiumExpiresAt(null);
+                setPremiumActivatedAt(null);
+              } else {
+                setIsPremium(snapStatus.isPremium);
+                setSubscriptionTier(snapStatus.isPremium ? (data.subscriptionTier || snapStatus.tier || 'standard_annual') : 'free');
+                if (snapStatus.isPremium && data.premiumExpiresAt) setPremiumExpiresAt(new Date(data.premiumExpiresAt));
+                else if (!snapStatus.isPremium) setPremiumExpiresAt(null);
+                if (snapStatus.isPremium && data.premiumActivatedAt) {
+                  setPremiumActivatedAt(data.premiumActivatedAt.toDate ? data.premiumActivatedAt.toDate() : new Date(data.premiumActivatedAt));
+                } else if (!snapStatus.isPremium) {
+                  setPremiumActivatedAt(null);
+                }
               }
             }
           }
@@ -1533,8 +1841,19 @@ export default function App() {
                 }
               }
 
+              let pendingSyncObj: any = null;
+              try {
+                const rawSync = localStorage.getItem('sanctuary_confirmed_payment_sync');
+                if (rawSync) {
+                  const parsed = JSON.parse(rawSync);
+                  if (parsed?.expiresAt && new Date(parsed.expiresAt).getTime() > Date.now()) {
+                    pendingSyncObj = parsed;
+                  }
+                }
+              } catch {}
+
               let finalPremium = rawPremium;
-              const tier = data.subscriptionTier || migratedLocalData?.subscriptionTier || (localStorage.getItem('sanctuary_premium_tier') || 'monthly');
+              const tier = data.subscriptionTier || migratedLocalData?.subscriptionTier || (localStorage.getItem('sanctuary_premium_tier') || 'standard_annual');
               const resolvedExpiresRaw = data.premiumExpiresAt || migratedLocalData?.premiumExpiresAt || null;
               const resolvedExpiresDate = resolvedExpiresRaw ? new Date(resolvedExpiresRaw) : null;
 
@@ -1552,38 +1871,47 @@ export default function App() {
               if (rawPremium && rawActivatedAt && !String(tier).toLowerCase().includes('lifetime') && !data.unlimitedVip) {
                 const elapsed = Date.now() - rawActivatedAt.getTime();
                 const lowerTier = String(tier).toLowerCase();
-                const planDuration = (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365') || lowerTier.includes('vip'))
+                const planDuration = (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365') || lowerTier.includes('vip') || lowerTier.includes('standard'))
                   ? 365 * 24 * 60 * 60 * 1000
                   : 30 * 24 * 60 * 60 * 1000;
                 isExpiredByDuration = elapsed >= planDuration;
               }
 
-              if (rawPremium && (!authCheckStatus.isPremium || isExpiredByDate || isExpiredByDuration)) {
-                finalPremium = false;
-                trialService.clearExpiredLocalPremium(user.uid);
-                if (!user.uid.startsWith('local_')) {
-                  try {
-                    updateDoc(userRef, { isPremium: false, subscriptionTier: 'free' });
-                  } catch (err) {
-                    console.warn("Failed to auto-expire premium on Firestore", err);
+              if (pendingSyncObj) {
+                finalPremium = true;
+                setSubscriptionTier(pendingSyncObj.tier);
+                setPremiumExpiresAt(new Date(pendingSyncObj.expiresAt));
+                setIsPremium(true);
+                setPremiumActivatedAt(pendingSyncObj.activatedAt ? new Date(pendingSyncObj.activatedAt) : new Date());
+              } else {
+                if (rawPremium && (!authCheckStatus.isPremium || isExpiredByDate || isExpiredByDuration)) {
+                  finalPremium = false;
+                  trialService.clearExpiredLocalPremium(user.uid);
+                  if (!user.uid.startsWith('local_')) {
+                    try {
+                      updateDoc(userRef, { isPremium: false, subscriptionTier: 'free', subscriptionExpired: true });
+                    } catch (err) {
+                      console.warn("Failed to auto-expire premium on Firestore", err);
+                    }
+                  } else {
+                    const key = `sanctuary_profile_${user.uid}`;
+                    const localDataRaw = localStorage.getItem(key);
+                    if (localDataRaw) {
+                      const localData = JSON.parse(localDataRaw);
+                      localData.isPremium = false;
+                      localData.subscriptionTier = 'free';
+                      localData.subscriptionExpired = true;
+                      localStorage.setItem(key, JSON.stringify(localData));
+                    }
                   }
-                } else {
-                  const key = `sanctuary_profile_${user.uid}`;
-                  const localDataRaw = localStorage.getItem(key);
-                  if (localDataRaw) {
-                    const localData = JSON.parse(localDataRaw);
-                    localData.isPremium = false;
-                    localData.subscriptionTier = 'free';
-                    localStorage.setItem(key, JSON.stringify(localData));
-                  }
+                  notificationService.notify('Plan Expired', 'Your subscription period has ended and premium plans are now locked. You can renew anytime.', 'system');
                 }
-                notificationService.notify('Plan Expired', 'Your subscription period has ended and premium plans are now locked. You can renew anytime.', 'system');
-              }
 
-              setSubscriptionTier(finalPremium ? tier : 'free');
-              setPremiumExpiresAt(finalPremium && resolvedExpiresDate ? resolvedExpiresDate : null);
-              setIsPremium(finalPremium);
-              setPremiumActivatedAt(finalPremium ? rawActivatedAt : null);
+                setSubscriptionTier(finalPremium ? tier : 'free');
+                setPremiumExpiresAt(finalPremium && resolvedExpiresDate ? resolvedExpiresDate : null);
+                setIsPremium(finalPremium);
+                setPremiumActivatedAt(finalPremium ? rawActivatedAt : null);
+              }
               setUserJoinedAt(data.createdAt ? (data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt)) : new Date());
               setHasanat(updatedHasanat);
               
@@ -1642,6 +1970,9 @@ export default function App() {
                     notificationService.notify('Profile Secured', `Masha'Allah! Your temporary profile has been secured. Welcome to the Cloud Sanctuary!`, 'system');
                   }, 1000);
                 }
+              }
+              if (localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
+                localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
               }
               setHasanat(newProfile.hasanat || 0);
               setIsPremium(newProfile.isPremium || false);
@@ -1814,7 +2145,25 @@ export default function App() {
   const [selectedHadithCollection, setSelectedHadithCollection] = useState('all');
   const [selectedReciter, setSelectedReciter] = useState(7); // Default: Alafasy
 
-  const handleNavigate = (tab: string, extra?: any) => {
+  // Automatically launch guided tour for brand-new users once ready
+  useEffect(() => {
+    if (authLoading || showSplash || !currentUser || needsOnboarding) return;
+    if (currentUser.uid === 'ssalilukia9' || currentUser.role === 'superadmin') return;
+
+    const uidKey = `sanctuary_tour_completed_${currentUser.uid}`;
+    const pendingKey = `sanctuary_tour_pending_${currentUser.uid}`;
+    const completedForUser = localStorage.getItem(uidKey) === 'true';
+    const isPending = localStorage.getItem(pendingKey) === 'true';
+
+    if (!completedForUser && isPending) {
+      const timer = setTimeout(() => {
+        setShowTour(true);
+      }, 900);
+      return () => clearTimeout(timer);
+    }
+  }, [authLoading, showSplash, currentUser?.uid, needsOnboarding]);
+
+  const handleNavigate = useCallback((tab: string, extra?: any) => {
     if (tab === 'resources' && extra?.resId) {
       setInitialResId(extra.resId);
       if (extra.resId === 'quran' && extra.surahNumber) {
@@ -1854,7 +2203,7 @@ export default function App() {
     
     navigate(`/${tab}`, extra ? { state: extra } : undefined);
     if (tab !== 'resources') setSelectedSurah(null);
-  };
+  }, [navigate]);
 
   useEffect(() => {
     const handleAppNavigate = (e: any) => {
@@ -1982,7 +2331,7 @@ export default function App() {
       <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full max-w-[800px] max-h-[800px] bg-brand-primary/5 blur-[120px] md:blur-[150px] rounded-full pointer-events-none z-0"></div>
 <div id="trial-info" className="fixed top-[4.35rem] md:top-4 left-1/2 -translate-x-1/2 z-40 md:z-50 pointer-events-none w-full max-w-lg flex flex-col items-center gap-2 px-3 select-none">
 <AnimatePresence mode="sync">
-{isRamadanActive && showRamadanPill && (
+{(isRamadanActive || ramadanStatus.isEidAlFitr) && showRamadanPill && (
   <motion.div 
     layout
     key="holy-ramadan-mode-pill"
@@ -1998,17 +2347,16 @@ export default function App() {
       <Moon size={11} className="fill-amber-400/30 text-amber-300" />
     </div>
     <div className="flex items-center gap-2 leading-none">
-      <p className="text-[9px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-        <span>Holy Ramadan</span>
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+      <p className="text-[9px] font-black uppercase tracking-wider text-amber-300">
+        {ramadanStatus.isEidAlFitr ? 'Eid al-Fitr Mubarak' : 'Holy Ramadan'}
       </p>
       <div className="w-[1px] h-2.5 bg-amber-400/30 shrink-0" />
-      <p className="text-[9px] font-bold font-mono text-slate-200 shrink-0">
-        Day {ramadanStatus.ramadanDay}/30
+      <p className="text-[9px] font-bold font-mono text-slate-200 shrink-0 tabular-nums">
+        {ramadanStatus.isEidAlFitr ? `${ramadanStatus.shawwalDay} Shawwal` : `Day ${ramadanStatus.ramadanDay}/30`}
       </p>
       <div className="w-[1px] h-2.5 bg-amber-400/30 shrink-0" />
-      <span className="text-[9px] font-bold font-mono text-amber-200 shrink-0">
-        {fastingProgress.hoursText}
+      <span className="text-[9px] font-bold font-mono text-amber-200 shrink-0 tabular-nums">
+        {ramadanStatus.isEidAlFitr ? '6 Days of Shawwal' : fastingProgress.hoursText}
       </span>
     </div>
     <button
@@ -2017,7 +2365,7 @@ export default function App() {
         setShowRamadanPill(false);
       }}
       className="ml-1 text-amber-300/70 hover:text-white p-0.5 rounded-full hover:bg-amber-400/20 transition-colors"
-      title="Dismiss Ramadan status"
+      title="Dismiss status"
     >
       <X size={11} />
     </button>
@@ -2029,151 +2377,61 @@ export default function App() {
       {showPremiumGateway && (
         <PremiumGateway
           currentUser={currentUser}
-          onClose={() => setShowPremiumGateway(false)}
-          onActivate={async () => {
-          const now = new Date();
-          const expiry = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
-          if (currentUser) {
-             if (currentUser.uid.startsWith('local_')) {
+          lockedFeatureName={premiumGatewayFeature}
+          onClose={() => {
+            setShowPremiumGateway(false);
+            setPremiumGatewayFeature(undefined);
+          }}
+          onActivate={async (details?: PremiumActivationDetails) => {
+            const days = details?.days || 365;
+            const tier = details?.tier || 'vip_yearly';
+            const paidAmount = details?.amount;
+            const now = new Date();
+            const expiry = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+            trialService.applyPremium(tier, days, paidAmount);
+
+            if (currentUser) {
+              if (currentUser.uid.startsWith('local_')) {
                 const key = `sanctuary_profile_${currentUser.uid}`;
                 const localDataRaw = localStorage.getItem(key);
                 if (localDataRaw) {
-                   const localData = JSON.parse(localDataRaw);
-                   localData.isPremium = true;
-                   localData.subscriptionTier = 'annual';
-                   localData.premiumActivatedAt = now.toISOString();
-                   localData.premiumExpiresAt = expiry.toISOString();
-                   localStorage.setItem(key, JSON.stringify(localData));
+                  const localData = JSON.parse(localDataRaw);
+                  localData.isPremium = true;
+                  localData.subscriptionExpired = false;
+                  localData.subscriptionTier = tier;
+                  if (paidAmount) localData.paidAmount = paidAmount;
+                  localData.premiumActivatedAt = now.toISOString();
+                  localData.premiumExpiresAt = expiry.toISOString();
+                  localStorage.setItem(key, JSON.stringify(localData));
                 }
-             } else {
+              } else {
                 const userRef = doc(db, 'users', currentUser.uid);
-                await updateDoc(userRef, { 
+                await updateDoc(userRef, {
                   isPremium: true,
-                  subscriptionTier: 'annual',
+                  subscriptionExpired: false,
+                  subscriptionTier: tier,
+                  ...(paidAmount ? { paidAmount } : {}),
                   premiumActivatedAt: serverTimestamp(),
-                  premiumExpiresAt: expiry.toISOString()
-                });
-             }
-          }
-          localStorage.setItem('sanctuary_is_premium', 'true');
-          localStorage.setItem('sanctuary_premium_tier', 'annual');
-          localStorage.setItem('sanctuary_premium_expires_at', expiry.toISOString());
-          setIsPremium(true);
-          setSubscriptionTier('annual');
-          setPremiumActivatedAt(now);
-          setPremiumExpiresAt(expiry);
-          setShowTrial(true);
-          setShowPremiumGateway(false);
-          notificationService.notify('Sanctuary Elite VIP (365 Days) Unlocked', 'Masha\'Allah! Your 365-Day VIP Sanctuary access is now active.', 'system');
-        }} />
-      )}
+                  premiumExpiresAt: expiry.toISOString(),
+                }).catch(console.warn);
+              }
+            }
 
-      {/* 🌟 PayTrust Return / Activation Confirmation Prompt */}
-      {payTrustActivationPending && (
-        <div className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="bg-slate-900 border border-amber-500/40 rounded-[2.5rem] p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-5 text-center text-white relative animate-in fade-in zoom-in duration-200">
-            <button
-              onClick={() => {
-                localStorage.removeItem('sanctuary_pending_checkout');
-                setPayTrustActivationPending(null);
-              }}
-              className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-400 hover:text-white transition-all cursor-pointer"
-            >
-              <X size={16} />
-            </button>
-
-            <div className="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/30">
-              <Sparkles size={32} className="animate-pulse" />
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">PayTrust Checkout Confirmation</span>
-              <h3 className="text-xl font-black text-white">Activate Your Pass?</h3>
-              <p className="text-xs text-slate-300">
-                Did you finish your payment on PayTrust for the{' '}
-                <span className="font-bold text-amber-300">
-                  {payTrustActivationPending.title || (payTrustActivationPending.planId === 'vip' ? 'VIP All-Access Pass ($21.00 USD)' : 'Standard Pass ($3.00 USD)')}
-                </span>?
-              </p>
-            </div>
-
-            <div className="p-3.5 bg-black/40 rounded-2xl border border-amber-500/20 text-left space-y-1.5 text-xs">
-              <div className="flex justify-between items-center text-slate-300">
-                <span>Pass Tier:</span>
-                <span className="font-bold text-amber-400">{payTrustActivationPending.planId === 'vip' ? 'VIP 365 Days' : 'Standard 365 Days'}</span>
-              </div>
-              <div className="flex justify-between items-center text-slate-300">
-                <span>Amount:</span>
-                <span className="font-bold font-mono text-white">${payTrustActivationPending.amount || (payTrustActivationPending.planId === 'vip' ? '21.00' : '3.00')} USD</span>
-              </div>
-              <div className="flex justify-between items-center text-slate-300">
-                <span>Hasanat Bonus:</span>
-                <span className="font-bold text-emerald-400">+{payTrustActivationPending.hasanatBonus || (payTrustActivationPending.planId === 'vip' ? '7,500' : '1,000')} Hasanat</span>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <button
-                onClick={async () => {
-                  const isVip = payTrustActivationPending.planId === 'vip' || payTrustActivationPending.tier === 'vip_yearly';
-                  const grantedTier = isVip ? 'vip_yearly' : 'annual';
-                  const hasanatBonus = isVip ? 7500 : 1000;
-                  const days = 365;
-                  const now = new Date();
-                  const expiry = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-
-                  trialService.applyPremium(grantedTier, days);
-                  localStorage.setItem('sanctuary_is_premium', 'true');
-                  localStorage.setItem('sanctuary_premium_tier', grantedTier);
-                  localStorage.setItem('sanctuary_premium_expires_at', expiry.toISOString());
-                  localStorage.removeItem('sanctuary_pending_checkout');
-
-                  setIsPremium(true);
-                  setSubscriptionTier(grantedTier);
-                  setPremiumActivatedAt(now);
-                  setPremiumExpiresAt(expiry);
-                  setShowTrial(true);
-                  setPayTrustActivationPending(null);
-                  addHasanat(Math.round(hasanatBonus / 10));
-
-                  if (currentUser?.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
-                    updateDoc(doc(db, 'users', currentUser.uid), {
-                      isPremium: true,
-                      subscriptionTier: grantedTier,
-                      premiumActivatedAt: serverTimestamp(),
-                      premiumExpiresAt: expiry.toISOString(),
-                      paymentGateway: 'paytrust'
-                    }).catch(console.warn);
-                  }
-
-                  window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
-                    detail: { tier: grantedTier, expiresAt: expiry.toISOString() }
-                  }));
-
-                  notificationService.notify(
-                    'Sanctuary Access Activated!',
-                    `🎉 Alhamdulillah! Your ${isVip ? 'VIP All-Access Pass ($21.00 USD)' : 'Standard Pass ($3.00 USD)'} is now active for 365 days! +${hasanatBonus.toLocaleString()} Hasanat added.`,
-                    'system'
-                  );
-                }}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <CheckCircle2 size={16} />
-                <span>Yes, I Paid — Activate My 365-Day Access!</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  localStorage.removeItem('sanctuary_pending_checkout');
-                  setPayTrustActivationPending(null);
-                }}
-                className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white font-medium text-xs transition-all cursor-pointer"
-              >
-                Not yet / Cancel
-              </button>
-            </div>
-          </div>
-        </div>
+            setIsPremium(true);
+            setSubscriptionTier(tier);
+            setPremiumActivatedAt(now);
+            setPremiumExpiresAt(expiry);
+            setShowTrial(true);
+            setShowPremiumGateway(false);
+            setPremiumGatewayFeature(undefined);
+            notificationService.notify(
+              tier === 'lifetime' ? 'Lifetime VIP Sanctuary Unlocked' : `Sanctuary Pass (${days} Days) Unlocked`,
+              `Masha'Allah! Your ${tier === 'standard_annual' ? 'Standard Pass ($3.00 USD)' : 'VIP Pass'} is now active.`,
+              'system'
+            );
+          }}
+        />
       )}
 
       {/* Desktop/Tablet Navigation Rail (Narrow Sidebar) Strictly Glued to the screen */}
@@ -2584,19 +2842,19 @@ export default function App() {
                       )
                     } />
                     <Route path="/ramadan" element={
-                      <div className="py-2 md:py-4 max-w-7xl mx-auto">
-                        <RamadanHub 
-                          currentTime={new Date()} 
-                          prayerData={null} 
-                          addHasanat={addHasanat} 
-                          onExitRamadanMode={() => {
-                            localStorage.setItem('force-ramadan-mode', 'false');
-                            localStorage.setItem('sanctuary_user_exited_ramadan', 'true');
-                            window.dispatchEvent(new CustomEvent('ramadan_mode_updated'));
-                            navigate('/home');
-                          }}
-                        />
-                      </div>
+                      <RamadanRouteView
+                        prayerTimes={prayerTimes}
+                        addHasanat={addHasanat}
+                        onExitRamadanMode={() => {
+                          localStorage.setItem('force-ramadan-mode', 'false');
+                          const s = getRamadanStatus();
+                          if (s.isActualRamadan) {
+                            localStorage.setItem('sanctuary_ramadan_exited_year', String(s.currentHijriYear));
+                          }
+                          window.dispatchEvent(new CustomEvent('ramadan_mode_updated'));
+                          navigate('/home');
+                        }}
+                      />
                     } />
                     <Route path="/profile" element={
                       <div id="tour-profile-container">
@@ -2654,7 +2912,7 @@ export default function App() {
                         />
                       )
                     } />
-                    <Route path="/notifications" element={<NotificationsView />} />
+                    <Route path="/notifications" element={<div id="tour-notifications-container"><NotificationsView /></div>} />
                     <Route path="/companion" element={
                       (isPremium || !trialExpired) ? (
                         <div id="tour-companion-container">
@@ -3061,11 +3319,124 @@ export default function App() {
                     <Route path="/chat" element={<ChatView currentUser={currentUser} isPremium={isPremium || !trialExpired} searchQuery={searchQuery} setSearchQuery={setSearchQuery} addHasanat={addHasanat} />} />
                     <Route path="/feed" element={<FeedView addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} />} />
                     <Route path="/noortalk" element={<FeedView addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} />} />
-                    <Route path="/wisdom" element={<IslamicWisdomView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} onOpenAdmin={() => navigate('/admin')} searchQuery={searchQuery} />} />
-                    <Route path="/islamic-wisdom" element={<IslamicWisdomView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} onOpenAdmin={() => navigate('/admin')} searchQuery={searchQuery} />} />
-                    <Route path="/islamic_wisdom" element={<IslamicWisdomView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} onOpenAdmin={() => navigate('/admin')} searchQuery={searchQuery} />} />
-                    <Route path="/khatam-journey" element={<KhatamJourneyView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} onOpenAdmin={() => navigate('/admin')} />} />
-                    <Route path="/khatam_journey" element={<KhatamJourneyView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} onOpenAdmin={() => navigate('/admin')} />} />
+                    <Route path="/wisdom" element={
+                      (isPremium || !trialExpired) ? (
+                        <IslamicWisdomView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} onOpenAdmin={() => navigate('/admin')} searchQuery={searchQuery} />
+                      ) : (
+                        <TrialExpiredPaywallModal
+                          currentUser={currentUser}
+                          featureName="Islamic Wisdom & Teachings"
+                          onUnlocked={() => {
+                            const updated = trialService.getStatus(currentUser);
+                            setTrialState(updated);
+                            setIsPremium(updated.isPremium);
+                            setSubscriptionTier(updated.tier);
+                            setPremiumActivatedAt(new Date());
+                          }}
+                          onOpenFullGateway={() => {
+                            setPremiumGatewayFeature('Islamic Wisdom & Teachings');
+                            setShowPremiumGateway(true);
+                          }}
+                          onContinueFree={() => navigate('/home')}
+                          onClose={() => navigate('/home')}
+                        />
+                      )
+                    } />
+                    <Route path="/islamic-wisdom" element={
+                      (isPremium || !trialExpired) ? (
+                        <IslamicWisdomView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} onOpenAdmin={() => navigate('/admin')} searchQuery={searchQuery} />
+                      ) : (
+                        <TrialExpiredPaywallModal
+                          currentUser={currentUser}
+                          featureName="Islamic Wisdom & Teachings"
+                          onUnlocked={() => {
+                            const updated = trialService.getStatus(currentUser);
+                            setTrialState(updated);
+                            setIsPremium(updated.isPremium);
+                            setSubscriptionTier(updated.tier);
+                            setPremiumActivatedAt(new Date());
+                          }}
+                          onOpenFullGateway={() => {
+                            setPremiumGatewayFeature('Islamic Wisdom & Teachings');
+                            setShowPremiumGateway(true);
+                          }}
+                          onContinueFree={() => navigate('/home')}
+                          onClose={() => navigate('/home')}
+                        />
+                      )
+                    } />
+                    <Route path="/islamic_wisdom" element={
+                      (isPremium || !trialExpired) ? (
+                        <IslamicWisdomView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} onOpenAdmin={() => navigate('/admin')} searchQuery={searchQuery} />
+                      ) : (
+                        <TrialExpiredPaywallModal
+                          currentUser={currentUser}
+                          featureName="Islamic Wisdom & Teachings"
+                          onUnlocked={() => {
+                            const updated = trialService.getStatus(currentUser);
+                            setTrialState(updated);
+                            setIsPremium(updated.isPremium);
+                            setSubscriptionTier(updated.tier);
+                            setPremiumActivatedAt(new Date());
+                          }}
+                          onOpenFullGateway={() => {
+                            setPremiumGatewayFeature('Islamic Wisdom & Teachings');
+                            setShowPremiumGateway(true);
+                          }}
+                          onContinueFree={() => navigate('/home')}
+                          onClose={() => navigate('/home')}
+                        />
+                      )
+                    } />
+                    <Route path="/khatam-journey" element={
+                      (isPremium || !trialExpired) ? (
+                        <KhatamJourneyView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} onOpenAdmin={() => navigate('/admin')} />
+                      ) : (
+                        <TrialExpiredPaywallModal
+                          currentUser={currentUser}
+                          featureName="Khatam Journey & Video Reflections"
+                          onUnlocked={() => {
+                            const updated = trialService.getStatus(currentUser);
+                            setTrialState(updated);
+                            setIsPremium(updated.isPremium);
+                            setSubscriptionTier(updated.tier);
+                            setPremiumActivatedAt(new Date());
+                          }}
+                          onOpenFullGateway={() => {
+                            setPremiumGatewayFeature('Khatam Journey & Video Reflections');
+                            setShowPremiumGateway(true);
+                          }}
+                          onContinueFree={() => navigate('/home')}
+                          onClose={() => navigate('/home')}
+                        />
+                      )
+                    } />
+                    <Route path="/khatam_journey" element={
+                      (isPremium || !trialExpired) ? (
+                        <KhatamJourneyView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} onOpenAdmin={() => navigate('/admin')} />
+                      ) : (
+                        <TrialExpiredPaywallModal
+                          currentUser={currentUser}
+                          featureName="Khatam Journey & Video Reflections"
+                          onUnlocked={() => {
+                            const updated = trialService.getStatus(currentUser);
+                            setTrialState(updated);
+                            setIsPremium(updated.isPremium);
+                            setSubscriptionTier(updated.tier);
+                            setPremiumActivatedAt(new Date());
+                          }}
+                          onOpenFullGateway={() => {
+                            setPremiumGatewayFeature('Khatam Journey & Video Reflections');
+                            setShowPremiumGateway(true);
+                          }}
+                          onContinueFree={() => navigate('/home')}
+                          onClose={() => navigate('/home')}
+                        />
+                      )
+                    } />
+                    <Route path="/payment-success" element={<div className="py-20 text-center text-white text-sm font-bold">Confirming your Sanctuary Pass...</div>} />
+                    <Route path="/payment/success" element={<div className="py-20 text-center text-white text-sm font-bold">Confirming your Sanctuary Pass...</div>} />
+                    <Route path="/paytrust/success" element={<div className="py-20 text-center text-white text-sm font-bold">Confirming your Sanctuary Pass...</div>} />
                     <Route path="*" element={<Navigate to="/home" replace />} />
                   </Routes>
                 </motion.div>
@@ -3206,6 +3577,8 @@ export default function App() {
         addHasanat={addHasanat} 
         onOpenDrawer={setIsSidebarOpen}
         isDrawerOpen={isSidebarOpen}
+        userId={currentUser?.uid}
+        canAccessPremium={isPremium || !trialExpired}
       />
 
       {/* Adhan Caller Modal with sacred caller voice, dynamic imagery & Du'a */}

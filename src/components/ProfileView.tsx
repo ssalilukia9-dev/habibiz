@@ -38,6 +38,7 @@ import {
   Ticket,
   KeyRound
 } from 'lucide-react';
+import { trialService } from '../services/trialService.ts';
 import { gatePassService } from '../services/gatePassService.ts';
 import { db, auth, signInWithGoogle } from '../lib/firebase.ts';
 import { doc, onSnapshot, updateDoc, serverTimestamp, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
@@ -731,20 +732,28 @@ export default function ProfileView({
           <div className="flex-1 text-center md:text-left space-y-4">
             <div>
               <div className="flex items-center justify-center md:justify-start gap-2.5 mb-1.5 flex-wrap text-[11px] font-black uppercase tracking-[0.22em]">
-                <span className="text-brand-primary">Spirit Seeker Profile</span>
-                {(currentUser?.email === 'ssalilukia9@gmail.com' || userData?.role === 'superadmin' || userData?.isPremium || isHabibiKing) && (
-                  <span className="text-amber-300 flex items-center gap-1">
-                    · <Crown size={12} className="text-amber-400" /> Google Pro · Super Admin
-                  </span>
-                )}
-                {userData.isPremium && !(currentUser?.email === 'ssalilukia9@gmail.com') && (
-                  <span className="text-brand-primary">· Premium Elite</span>
-                )}
-                {isHabibiKing && !(currentUser?.email === 'ssalilukia9@gmail.com') && (
-                  <span className="text-yellow-400 flex items-center gap-1">
-                    · <Crown size={11} /> Habibi King
-                  </span>
-                )}
+                {(() => {
+                  const liveStatus = trialService.getStatus({ ...currentUser, ...userData });
+                  const hasActivePremium = liveStatus.isPremium || (isHabibiKing && !liveStatus.subscriptionExpired);
+                  return (
+                    <>
+                      <span className="text-brand-primary">Spirit Seeker Profile</span>
+                      {(currentUser?.email === 'ssalilukia9@gmail.com' || userData?.role === 'superadmin' || hasActivePremium) && (
+                        <span className="text-amber-300 flex items-center gap-1">
+                          · <Crown size={12} className="text-amber-400" /> {currentUser?.email === 'ssalilukia9@gmail.com' || userData?.role === 'superadmin' ? 'Google Pro · Super Admin' : 'Active Sanctuary Pass'}
+                        </span>
+                      )}
+                      {liveStatus.isPremium && !(currentUser?.email === 'ssalilukia9@gmail.com') && (
+                        <span className="text-brand-primary">· Premium Elite</span>
+                      )}
+                      {isHabibiKing && !liveStatus.subscriptionExpired && !(currentUser?.email === 'ssalilukia9@gmail.com') && (
+                        <span className="text-yellow-400 flex items-center gap-1">
+                          · <Crown size={11} /> Habibi King
+                        </span>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               <h1 className="text-3xl md:text-5xl font-black text-white uppercase italic tracking-tighter leading-none mb-2">
@@ -930,7 +939,7 @@ export default function ProfileView({
 
       {/* SUBSCRIPTION & TRIAL STATUS LIFECYCLE CARD */}
       <SubscriptionStatusCard
-        currentUser={currentUser}
+        currentUser={{ ...currentUser, ...userData }}
         onPayPremium={() => {
           if (onShowPremium) {
             onShowPremium();
@@ -942,32 +951,40 @@ export default function ProfileView({
       />
 
       {/* VIP GATE PASS REDEMPTION (MH-VIP SYSTEM - 365 DAYS COUNTDOWN) */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-500/10 via-[#081b28]/90 to-brand-depth/95 border border-amber-500/25 shadow-xl space-y-5">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Ticket size={22} className="text-amber-400 shrink-0" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-black text-white uppercase tracking-wider">Sanctuary VIP Gate Pass</h3>
-                <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">
-                  · 365-Day Gate
-                </span>
+      {(() => {
+        const liveStatus = trialService.getStatus({ ...currentUser, ...userData });
+        const hasActiveGate = liveStatus.isPremium || (isHabibiKing && !liveStatus.subscriptionExpired);
+        return (
+          <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-500/10 via-[#081b28]/90 to-brand-depth/95 border border-amber-500/25 shadow-xl space-y-5">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <Ticket size={22} className="text-amber-400 shrink-0" />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base sm:text-lg font-black text-white uppercase tracking-wider">Sanctuary VIP Gate Pass</h3>
+                    <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">
+                      · 365-Day Gate
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300">
+                    Enter your authorized VIP pass starting with <strong className="text-amber-400 font-mono">MH-VIP</strong> for 1 Full Year (365 Days) of Sanctuary Elite Access.
+                  </p>
+                </div>
               </div>
-              <p className="text-xs text-slate-300">
-                Enter your authorized VIP pass starting with <strong className="text-amber-400 font-mono">MH-VIP</strong> for 1 Full Year (365 Days) of Sanctuary Elite Access.
-              </p>
-            </div>
-          </div>
 
-          {(userData?.isPremium || isHabibiKing) && (
-            <div className="text-emerald-300 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0">
-              <Crown size={12} className="text-amber-400" /> 365-Day Gate Active
+              {hasActiveGate ? (
+                <div className="text-emerald-300 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0">
+                  <Crown size={12} className="text-amber-400" /> 365-Day Gate Active
+                </div>
+              ) : liveStatus.subscriptionExpired ? (
+                <div className="text-rose-300 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0">
+                  <XCircle size={12} className="text-rose-400" /> Plan Expired • Locked
+                </div>
+              ) : null}
             </div>
-          )}
-        </div>
 
-        {(userData?.isPremium || isHabibiKing) && (
-          <div className="py-3 border-y border-white/10 space-y-2">
+            {hasActiveGate && (
+              <div className="py-3 border-y border-white/10 space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-black text-amber-300 uppercase tracking-wider text-[11px]">
                 VIP Gate Pass Countdown
@@ -1049,6 +1066,8 @@ export default function ProfileView({
           </AnimatePresence>
         </form>
       </div>
+        );
+      })()}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* SETTINGS SECTION 1: APPEARANCE */}

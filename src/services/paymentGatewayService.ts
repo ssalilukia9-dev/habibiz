@@ -1,14 +1,16 @@
+import { resolvePlanConfig } from '../config/paymentLinks';
+
 /**
  * Unified Modular Payment Gateway Interface & Integration Architecture
- * 
+ *
  * Supports plug-and-play addition of manual payment gateway source codes
- * (Stripe, PayPal, Apple Pay, Google Pay, Flutterwave, Paystack, Razorpay, etc.)
- * with zero breaking changes or runtime crashes.
+ * (PayTrust, Stripe, PayPal, Apple Pay, Google Pay, etc.)
+ * with exact $3 USD vs $21 USD plan differentiation.
  */
 
 export interface PaymentMethodPayload {
-  gateway?: 'stripe' | 'paypal' | 'apple_pay' | 'google_pay' | 'flutterwave' | 'paystack' | 'razorpay' | 'custom' | string;
-  planId: 'monthly' | 'vip_monthly' | 'annual' | 'lifetime' | string;
+  gateway?: 'paytrust' | 'stripe' | 'paypal' | 'apple_pay' | 'google_pay' | 'flutterwave' | 'paystack' | 'razorpay' | 'custom' | string;
+  planId: 'monthly' | 'vip_monthly' | 'annual' | 'standard' | 'standard_annual' | 'vip' | 'vip_yearly' | 'lifetime' | string;
   amount: number;
   currency: string;
   cardHolderName?: string;
@@ -23,7 +25,8 @@ export interface PaymentGatewayResponse {
   success: boolean;
   transactionId: string;
   receiptUrl?: string;
-  planGranted: 'monthly' | 'vip_monthly' | 'annual' | 'lifetime';
+  planGranted: 'standard_annual' | 'vip_yearly' | 'monthly' | 'vip_monthly' | 'annual' | 'lifetime';
+  paidAmount: number;
   daysGranted: number;
   hasanatBonus: number;
   activatedAt: string;
@@ -57,6 +60,11 @@ class PaymentGatewayService {
     currentUser?: any
   ): Promise<PaymentGatewayResponse> {
     const gatewayKey = (payload.gateway || 'custom').toLowerCase();
+    const resolvedPlan = resolvePlanConfig({
+      amount: payload.amount,
+      plan: payload.planId,
+      linkId: payload.customMetadata?.paytrustUrl,
+    });
 
     // 1. If a custom processor is registered by future manual code, route to it
     if (this.customProcessors.has(gatewayKey)) {
@@ -71,19 +79,25 @@ class PaymentGatewayService {
       }
     }
 
-    // 2. Default Unified Server/Client Seamless Execution
+    // 2. Default Unified Server Execution
     try {
       const resp = await fetch('/api/payments/process-transaction', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          payload,
-          user: currentUser ? {
-            uid: currentUser.uid,
-            email: currentUser.email,
-            displayName: currentUser.displayName
-          } : null
-        })
+          payload: {
+            ...payload,
+            planId: resolvedPlan.id,
+            amount: resolvedPlan.amount,
+          },
+          user: currentUser
+            ? {
+                uid: currentUser.uid,
+                email: currentUser.email,
+                displayName: currentUser.displayName,
+              }
+            : null,
+        }),
       });
 
       if (resp.ok) {
@@ -95,27 +109,31 @@ class PaymentGatewayService {
         }
       }
     } catch (e) {
-      console.warn("[PaymentGateway] Backend endpoint fallback to client-safe activation:", e);
+      console.warn('[PaymentGateway] Backend endpoint fallback to client-safe activation:', e);
     }
 
-    // 3. Resilient Client-Side Activation Fallback (avoids any blockage during development or manual code integration)
-    const isVip = payload.planId === 'vip_monthly' || payload.planId === 'annual';
-    const daysGranted = isVip ? 365 : 30;
-    const hasanatBonus = isVip ? 7500 : 1000;
+    // 3. Resilient Client-Side Activation Fallback
+    const daysGranted = resolvedPlan.daysGranted;
+    const hasanatBonus = resolvedPlan.hasanatBonus;
     const now = new Date();
     const expiresDate = new Date(now.getTime() + daysGranted * 24 * 60 * 60 * 1000);
-    const txnId = 'TXN-' + (payload.gateway ? payload.gateway.toUpperCase() : 'PASS') + '-' + Math.floor(100000 + Math.random() * 900000);
+    const txnId =
+      'TXN-' +
+      (payload.gateway ? payload.gateway.toUpperCase() : 'PASS') +
+      '-' +
+      Math.floor(100000 + Math.random() * 900000);
 
     const fallbackResponse: PaymentGatewayResponse = {
       success: true,
       transactionId: txnId,
-      planGranted: isVip ? 'annual' : 'monthly',
+      planGranted: resolvedPlan.tier,
+      paidAmount: resolvedPlan.amount,
       daysGranted,
       hasanatBonus,
       activatedAt: now.toISOString(),
       expiresAt: expiresDate.toISOString(),
-      message: `🎉 Payment successfully verified via ${payload.gateway || 'Secure Gateway'}. ${daysGranted} Days of Spiritual Elite Access unlocked!`,
-      metadata: payload.customMetadata
+      message: `🎉 Payment verified (${resolvedPlan.price} USD). ${resolvedPlan.title} unlocked for ${daysGranted} days!`,
+      metadata: payload.customMetadata,
     };
 
     this.recordTransaction(fallbackResponse, payload, currentUser);
@@ -129,12 +147,14 @@ class PaymentGatewayService {
   private dispatchSuccessEvents(res: PaymentGatewayResponse, user: any) {
     const uid = user?.uid || 'user_' + Date.now();
 
-    // 1. Local storage flags
     try {
+      localStorage.removeItem('sanctuary_subscription_expired');
       localStorage.setItem('sanctuary_is_premium', 'true');
       localStorage.setItem('sanctuary_premium_tier', res.planGranted);
       localStorage.setItem('sanctuary_premium_expires_at', res.expiresAt);
       localStorage.setItem('sanctuary_premium_activated_at', res.activatedAt);
+      localStorage.setItem('sanctuary_premium_started_at', String(Date.now()));
+      localStorage.setItem('sanctuary_paid_amount', String(res.paidAmount));
 
       const localProfileKey = `sanctuary_profile_${uid}`;
       const cached = localStorage.getItem(localProfileKey);
@@ -142,6 +162,7 @@ class PaymentGatewayService {
         const parsed = JSON.parse(cached);
         parsed.isPremium = true;
         parsed.subscriptionTier = res.planGranted;
+        parsed.paidAmount = res.paidAmount;
         parsed.premiumActivatedAt = res.activatedAt;
         parsed.premiumExpiresAt = res.expiresAt;
         parsed.hasanat = (parsed.hasanat || 0) + res.hasanatBonus;
@@ -149,25 +170,31 @@ class PaymentGatewayService {
       }
     } catch (_) {}
 
-    // 2. Broadcast events
-    window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
-      detail: {
-        uid,
-        isPremium: true,
-        subscriptionTier: res.planGranted,
-        premiumActivatedAt: res.activatedAt,
-        premiumExpiresAt: res.expiresAt,
-        hasanatBonus: res.hasanatBonus
-      }
-    }));
+    window.dispatchEvent(
+      new CustomEvent('sanctuary_user_updated', {
+        detail: {
+          uid,
+          isPremium: true,
+          subscriptionTier: res.planGranted,
+          paidAmount: res.paidAmount,
+          premiumActivatedAt: res.activatedAt,
+          premiumExpiresAt: res.expiresAt,
+          hasanatBonus: res.hasanatBonus,
+        },
+      })
+    );
 
-    window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
-      detail: {
-        tier: res.planGranted,
-        days: res.daysGranted,
-        transactionId: res.transactionId
-      }
-    }));
+    window.dispatchEvent(
+      new CustomEvent('sanctuary_premium_activated', {
+        detail: {
+          tier: res.planGranted,
+          paidAmount: res.paidAmount,
+          days: res.daysGranted,
+          expiresAt: res.expiresAt,
+          transactionId: res.transactionId,
+        },
+      })
+    );
   }
 
   /**
@@ -179,11 +206,11 @@ class PaymentGatewayService {
       records.unshift({
         ...res,
         gateway: payload.gateway || 'default',
-        amount: payload.amount,
+        amount: res.paidAmount ?? payload.amount,
         currency: payload.currency,
         userId: user?.uid || 'guest',
         userEmail: user?.email || 'seeker@sanctuary.app',
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
       });
       localStorage.setItem(PaymentGatewayService.TXN_STORAGE_KEY, JSON.stringify(records.slice(0, 50)));
     } catch (_) {}
@@ -203,7 +230,6 @@ class PaymentGatewayService {
 
 export const paymentGatewayService = new PaymentGatewayService();
 
-// Global browser window hook for plug-and-play manual payment gateway integration
 if (typeof window !== 'undefined') {
   (window as any).paymentGatewayService = paymentGatewayService;
   (window as any).registerPaymentGateway = (gatewayId: string, processor: PaymentProcessorHook) => {

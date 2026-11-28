@@ -7,6 +7,7 @@ import { initializeApp, getApps, getApp } from "firebase-admin/app";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import fs from "fs";
 import crypto from "crypto";
+import * as webpush from "web-push";
 
 dotenv.config();
 
@@ -2106,8 +2107,16 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         return res.status(400).json({ error: "Missing payment payload" });
       }
 
-      const isVip = payload.planId === "vip_monthly" || payload.planId === "annual";
-      const daysGranted = isVip ? 365 : 30;
+      const rawAmount = Number(payload.amount);
+      const planStr = String(payload.planId || "").toLowerCase();
+      const isVip =
+        Number.isFinite(rawAmount) && rawAmount > 0 && rawAmount !== 300
+          ? rawAmount >= 15
+          : planStr.includes("vip") || planStr === "21";
+
+      const daysGranted = 365;
+      const paidAmount = isVip ? 21 : 3;
+      const tierGranted = isVip ? "vip_yearly" : "standard_annual";
       const hasanatBonus = isVip ? 7500 : 1000;
       const now = new Date();
       const expiresDate = new Date(now.getTime() + daysGranted * 24 * 60 * 60 * 1000);
@@ -2118,7 +2127,9 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         try {
           await fdb.collection("users").doc(user.uid).set({
             isPremium: true,
-            subscriptionTier: isVip ? "annual" : "monthly",
+            subscriptionExpired: false,
+            subscriptionTier: tierGranted,
+            paidAmount,
             premiumActivatedAt: FieldValue.serverTimestamp(),
             premiumExpiresAt: expiresDate.toISOString(),
             hasanat: FieldValue.increment(hasanatBonus),
@@ -2132,12 +2143,13 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       return res.json({
         success: true,
         transactionId: txnId,
-        planGranted: isVip ? "annual" : "monthly",
+        planGranted: tierGranted,
+        paidAmount,
         daysGranted,
         hasanatBonus,
         activatedAt: now.toISOString(),
         expiresAt: expiresDate.toISOString(),
-        message: `Payment successfully completed via ${payload.gateway || "Card Gateway"}.`,
+        message: `Payment successfully completed ($${paidAmount}.00 USD) via ${payload.gateway || "PayTrust Gateway"}.`,
         metadata: payload.customMetadata || {}
       });
     } catch (err: any) {
@@ -2155,6 +2167,242 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       return res.status(400).json({ error: "Webhook signature verification error" });
     }
   });
+
+  // ==================== WEB PUSH VAPID LOCK-SCREEN & BACKGROUND NOTIFICATION ENGINE ====================
+  const VAPID_FILE = path.join(process.cwd(), ".sanctuary_vapid.json");
+  const PUSH_SUBS_FILE = path.join(process.cwd(), ".sanctuary_push_subs.json");
+  const PUSH_ALERTS_FILE = path.join(process.cwd(), ".sanctuary_push_alerts.json");
+
+  let vapidKeys: { publicKey: string; privateKey: string } | null = null;
+  try {
+    if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+      vapidKeys = {
+        publicKey: process.env.VAPID_PUBLIC_KEY,
+        privateKey: process.env.VAPID_PRIVATE_KEY,
+      };
+    } else if (fs.existsSync(VAPID_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(VAPID_FILE, "utf-8"));
+      if (parsed?.publicKey && parsed?.privateKey) {
+        vapidKeys = parsed;
+      }
+    }
+    if (!vapidKeys) {
+      vapidKeys = webpush.generateVAPIDKeys();
+      fs.writeFileSync(VAPID_FILE, JSON.stringify(vapidKeys), "utf-8");
+    }
+    webpush.setVapidDetails(
+      process.env.VAPID_SUBJECT || "mailto:notifications@habibisanctuary.app",
+      vapidKeys.publicKey,
+      vapidKeys.privateKey
+    );
+  } catch (vapidErr) {
+    console.warn("Web Push VAPID init warning:", vapidErr);
+  }
+
+  interface PushSubscriberRecord {
+    id: string;
+    subscription: any;
+    userId?: string;
+    updatedAt: number;
+  }
+
+  interface ScheduledPushAlert {
+    id: string;
+    subscriberId: string;
+    title: string;
+    body: string;
+    type: string;
+    prayerName?: string;
+    prayerTime?: string;
+    actionUrl?: string;
+    triggerAt: number;
+    dispatched?: boolean;
+  }
+
+  const pushSubscribers = new Map<string, PushSubscriberRecord>();
+  const scheduledPushAlerts = new Map<string, ScheduledPushAlert>();
+
+  const loadPushState = () => {
+    try {
+      if (fs.existsSync(PUSH_SUBS_FILE)) {
+        const subs: PushSubscriberRecord[] = JSON.parse(fs.readFileSync(PUSH_SUBS_FILE, "utf-8"));
+        subs.forEach((s) => s?.id && pushSubscribers.set(s.id, s));
+      }
+      if (fs.existsSync(PUSH_ALERTS_FILE)) {
+        const alerts: ScheduledPushAlert[] = JSON.parse(fs.readFileSync(PUSH_ALERTS_FILE, "utf-8"));
+        const now = Date.now();
+        alerts.forEach((a) => {
+          if (a?.id && !a.dispatched && a.triggerAt > now - 15 * 60 * 1000) {
+            scheduledPushAlerts.set(a.id, a);
+          }
+        });
+      }
+    } catch {}
+  };
+  loadPushState();
+
+  const persistPushSubscribers = () => {
+    try {
+      fs.writeFileSync(PUSH_SUBS_FILE, JSON.stringify(Array.from(pushSubscribers.values())), "utf-8");
+    } catch {}
+  };
+
+  const persistPushAlerts = () => {
+    try {
+      const active = Array.from(scheduledPushAlerts.values()).filter(
+        (a) => !a.dispatched && a.triggerAt > Date.now() - 15 * 60 * 1000
+      );
+      fs.writeFileSync(PUSH_ALERTS_FILE, JSON.stringify(active), "utf-8");
+    } catch {}
+  };
+
+  const getSubscriberId = (endpoint: string) =>
+    crypto.createHash("sha256").update(String(endpoint || "")).digest("hex").slice(0, 24);
+
+  app.get("/api/push/vapid-public-key", (_req, res) => {
+    if (!vapidKeys?.publicKey) {
+      return res.status(503).json({ error: "Push service unavailable" });
+    }
+    res.json({ publicKey: vapidKeys.publicKey });
+  });
+
+  app.post("/api/push/subscribe", (req, res) => {
+    try {
+      const { subscription, userId } = req.body || {};
+      if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
+        return res.status(400).json({ error: "Invalid push subscription object" });
+      }
+      const subscriberId = getSubscriberId(subscription.endpoint);
+      pushSubscribers.set(subscriberId, {
+        id: subscriberId,
+        subscription,
+        userId: userId || undefined,
+        updatedAt: Date.now(),
+      });
+      persistPushSubscribers();
+      return res.json({ success: true, subscriberId });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Failed to save subscription" });
+    }
+  });
+
+  app.post("/api/push/schedule", (req, res) => {
+    try {
+      const { endpoint, alerts, replacePrefix } = req.body || {};
+      if (!endpoint || !Array.isArray(alerts)) {
+        return res.status(400).json({ error: "Missing endpoint or alerts array" });
+      }
+      const subscriberId = getSubscriberId(endpoint);
+
+      if (replacePrefix) {
+        for (const [k, existing] of scheduledPushAlerts.entries()) {
+          if (existing.subscriberId === subscriberId && k.startsWith(`${subscriberId}:${replacePrefix}`)) {
+            scheduledPushAlerts.delete(k);
+          }
+        }
+      }
+
+      let count = 0;
+      const now = Date.now();
+      for (const item of alerts) {
+        const ts = typeof item.triggerAt === "number" ? item.triggerAt : new Date(item.time).getTime();
+        if (!Number.isFinite(ts) || ts <= now - 60000) continue;
+        const alertId = `${subscriberId}:${item.id || `${item.type || "alert"}-${ts}`}`;
+        scheduledPushAlerts.set(alertId, {
+          id: alertId,
+          subscriberId,
+          title: item.title || "🕌 Habibi Sanctuary",
+          body: item.body || "Reminder from Habibi Islamic Sanctuary",
+          type: item.type || "prayer",
+          prayerName: item.prayerName || "",
+          prayerTime: item.prayerTime || "",
+          actionUrl: item.actionUrl || "/#/prayers",
+          triggerAt: ts,
+          dispatched: false,
+        });
+        count++;
+      }
+      persistPushAlerts();
+      return res.json({ success: true, scheduled: count });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Failed to schedule push alerts" });
+    }
+  });
+
+  app.post("/api/push/test", async (req, res) => {
+    try {
+      const { endpoint, title, body, actionUrl } = req.body || {};
+      if (!vapidKeys) return res.status(503).json({ error: "VAPID not configured" });
+      const subscriberId = endpoint ? getSubscriberId(endpoint) : null;
+      const targetSub = subscriberId ? pushSubscribers.get(subscriberId) : Array.from(pushSubscribers.values())[0];
+      if (!targetSub) {
+        return res.status(404).json({ error: "No active push subscription found" });
+      }
+      const payload = JSON.stringify({
+        title: title || "🕌 Lock-Screen Notification Verified",
+        body: body || "Alhamdulillah! Background & locked-screen notifications are active on this device.",
+        type: "prayer",
+        prayerName: "Sanctuary",
+        actionUrl: actionUrl || "/#/notifications",
+      });
+      await webpush.sendNotification(targetSub.subscription, payload, { urgency: "high", TTL: 300 });
+      return res.json({ success: true });
+    } catch (err: any) {
+      if (err?.statusCode === 404 || err?.statusCode === 410) {
+        const sid = req.body?.endpoint ? getSubscriberId(req.body.endpoint) : null;
+        if (sid) pushSubscribers.delete(sid);
+        persistPushSubscribers();
+      }
+      return res.status(500).json({ error: err?.message || "Push dispatch failed" });
+    }
+  });
+
+  // Check and deliver due lock-screen Web Push alerts every 30 seconds
+  setInterval(async () => {
+    if (!vapidKeys || scheduledPushAlerts.size === 0) return;
+    const now = Date.now();
+    let dirty = false;
+
+    for (const [key, alert] of scheduledPushAlerts.entries()) {
+      if (alert.dispatched) {
+        scheduledPushAlerts.delete(key);
+        dirty = true;
+        continue;
+      }
+      // Drop stale alerts older than 15 minutes
+      if (now - alert.triggerAt > 15 * 60 * 1000) {
+        scheduledPushAlerts.delete(key);
+        dirty = true;
+        continue;
+      }
+      if (alert.triggerAt <= now) {
+        alert.dispatched = true;
+        dirty = true;
+        const subRecord = pushSubscribers.get(alert.subscriberId);
+        if (subRecord?.subscription) {
+          const payload = JSON.stringify({
+            title: alert.title,
+            body: alert.body,
+            type: alert.type,
+            prayerName: alert.prayerName || "",
+            prayerTime: alert.prayerTime || "",
+            actionUrl: alert.actionUrl || "/#/prayers",
+          });
+          webpush
+            .sendNotification(subRecord.subscription, payload, { urgency: "high", TTL: 900 })
+            .catch((pushErr: any) => {
+              if (pushErr?.statusCode === 404 || pushErr?.statusCode === 410) {
+                pushSubscribers.delete(alert.subscriberId);
+                persistPushSubscribers();
+              }
+            });
+        }
+        scheduledPushAlerts.delete(key);
+      }
+    }
+
+    if (dirty) persistPushAlerts();
+  }, 30 * 1000);
 
   // Automated background interval: runs every 12 hours
   setInterval(async () => {
