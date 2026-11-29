@@ -7075,6 +7075,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
         isOpen={!!editingTeaching}
         teaching={editingTeaching}
         onClose={() => setEditingTeaching(null)}
+        currentUser={currentUser}
         adminName={currentUser?.displayName || 'Sanctuary Master'}
         onSaved={(updated) => {
           setTeachings(prev => prev.map(t => t.id === updated.id ? updated : t));

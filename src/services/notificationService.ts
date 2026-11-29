@@ -22,7 +22,7 @@ export interface AppNotification {
   id: string;
   title: string;
   body: string;
-  type: 'prayer' | 'hadith' | 'system' | 'community' | 'tahajjud' | 'whitedays' | 'feed' | 'market' | 'khatam' | 'prayers' | 'video';
+  type: 'prayer' | 'ramadan' | 'hadith' | 'system' | 'community' | 'tahajjud' | 'whitedays' | 'feed' | 'market' | 'khatam' | 'prayers' | 'video';
   timestamp: Date;
   read: boolean;
   actionUrl?: string;
@@ -164,6 +164,44 @@ class NotificationService {
         bridge.requestIgnoreBatteryOptimization();
       }
     } catch {}
+  }
+
+  private scheduleAndroidAlarmManager(
+    prefix: string,
+    notifications: Array<{
+      id: number;
+      title: string;
+      body: string;
+      channelId?: string;
+      schedule?: { at?: Date };
+      extra?: Record<string, any>;
+    }>
+  ): boolean {
+    if (!Capacitor.isNativePlatform() || !NativeAudioBridge.isAndroidNative()) {
+      return false;
+    }
+    NativeAudioBridge.cancelNativeAlarmsByPrefix(prefix);
+    const payload = notifications
+      .map((n) => {
+        const atMs = n.schedule?.at instanceof Date ? n.schedule.at.getTime() : 0;
+        if (!atMs || atMs <= Date.now()) return null;
+        return {
+          key: `${prefix}${n.id}`,
+          requestCode: n.id,
+          triggerAtMs: atMs,
+          title: n.title,
+          body: n.body,
+          channelId: n.channelId || 'prayer',
+          actionUrl: n.extra?.actionUrl || '/#/notifications',
+          prayerName: n.extra?.prayerName || '',
+          prayerTime: n.extra?.prayerTime || '',
+          isExactPrayerAdhan: Boolean(n.extra?.isExactPrayerAdhan)
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    if (payload.length === 0) return true;
+    return NativeAudioBridge.scheduleNativeAlarms(payload);
   }
 
   private async registerBackgroundSync() {
@@ -542,7 +580,7 @@ class NotificationService {
     const nativeTahajjudList: any[] = [];
     const webTahajjudList: any[] = [];
 
-    for (let dayOffset = 0; dayOffset <= 2; dayOffset++) {
+    for (let dayOffset = 0; dayOffset <= 6; dayOffset++) {
       const targetDate = new Date();
       targetDate.setDate(targetDate.getDate() + dayOffset);
 
@@ -605,24 +643,26 @@ class NotificationService {
     }
     void this.syncAlertsToPushServer(webTahajjudList, 'tahajjud-');
 
-    // Native Capacitor Scheduling
+    // Native Android AlarmManager + Capacitor fallback
     if (Capacitor.isNativePlatform()) {
-      try {
-        const pending = await LocalNotifications.getPending();
-        const existing = pending.notifications
-          .filter(n => n.id >= 4000 && n.id <= 4050)
-          .map(n => ({ id: n.id }));
+      const handledByAlarmManager = this.scheduleAndroidAlarmManager('tahajjud-', nativeTahajjudList);
+      if (!handledByAlarmManager) {
+        try {
+          const pending = await LocalNotifications.getPending();
+          const existing = pending.notifications
+            .filter(n => n.id >= 4000 && n.id <= 4050)
+            .map(n => ({ id: n.id }));
 
-        if (existing.length > 0) {
-          await LocalNotifications.cancel({ notifications: existing });
-        }
+          if (existing.length > 0) {
+            await LocalNotifications.cancel({ notifications: existing });
+          }
 
-        if (nativeTahajjudList.length > 0) {
-          await LocalNotifications.schedule({ notifications: nativeTahajjudList });
-          console.log(`Scheduled ${nativeTahajjudList.length} native Tahajjud alarms.`);
+          if (nativeTahajjudList.length > 0) {
+            await LocalNotifications.schedule({ notifications: nativeTahajjudList });
+          }
+        } catch (err) {
+          console.warn("Failed to schedule native Tahajjud alarms:", err);
         }
-      } catch (err) {
-        console.warn("Failed to schedule native Tahajjud alarms:", err);
       }
     }
   }
@@ -784,24 +824,26 @@ class NotificationService {
       'whitedays-'
     );
 
-    // Native Capacitor Scheduling
+    // Native Android AlarmManager + Capacitor fallback
     if (Capacitor.isNativePlatform()) {
-      try {
-        const pending = await LocalNotifications.getPending();
-        const existing = pending.notifications
-          .filter(n => n.id >= 5000 && n.id <= 5090)
-          .map(n => ({ id: n.id }));
+      const handledByAlarmManager = this.scheduleAndroidAlarmManager('whitedays-', nativeWhiteDaysList);
+      if (!handledByAlarmManager) {
+        try {
+          const pending = await LocalNotifications.getPending();
+          const existing = pending.notifications
+            .filter(n => n.id >= 5000 && n.id <= 5090)
+            .map(n => ({ id: n.id }));
 
-        if (existing.length > 0) {
-          await LocalNotifications.cancel({ notifications: existing });
-        }
+          if (existing.length > 0) {
+            await LocalNotifications.cancel({ notifications: existing });
+          }
 
-        if (nativeWhiteDaysList.length > 0) {
-          await LocalNotifications.schedule({ notifications: nativeWhiteDaysList });
-          console.log(`Scheduled ${nativeWhiteDaysList.length} native White Days 3-day advance & fasting alarms.`);
+          if (nativeWhiteDaysList.length > 0) {
+            await LocalNotifications.schedule({ notifications: nativeWhiteDaysList });
+          }
+        } catch (err) {
+          console.warn("Failed to schedule native White Days alarms:", err);
         }
-      } catch (err) {
-        console.warn("Failed to schedule native White Days alarms:", err);
       }
     }
   }
@@ -824,6 +866,7 @@ class NotificationService {
         } catch {}
       }
       if (Capacitor.isNativePlatform()) {
+        NativeAudioBridge.cancelNativeAlarmsByPrefix('ramadan-');
         try {
           const pending = await LocalNotifications.getPending();
           const existing = pending.notifications
@@ -845,7 +888,7 @@ class NotificationService {
     const nativeRamadanList: any[] = [];
     let idCounter = 6001;
 
-    for (let dayOffset = 0; dayOffset <= 2; dayOffset++) {
+    for (let dayOffset = 0; dayOffset <= 6; dayOffset++) {
       const base = new Date();
       base.setDate(base.getDate() + dayOffset);
 
@@ -878,7 +921,7 @@ class NotificationService {
           iconColor: '#F59E0B',
           autoCancel: true,
           schedule: { at, allowWhileIdle: true },
-          extra: { actionUrl: '/#/ramadan', type: 'prayer' }
+          extra: { actionUrl: '/#/ramadan', type: 'ramadan' }
         });
       };
 
@@ -942,19 +985,22 @@ class NotificationService {
     void this.syncAlertsToPushServer(webRamadanList, 'ramadan-');
 
     if (Capacitor.isNativePlatform()) {
-      try {
-        const pending = await LocalNotifications.getPending();
-        const existing = pending.notifications
-          .filter((n) => n.id >= 6000 && n.id <= 6099)
-          .map((n) => ({ id: n.id }));
-        if (existing.length > 0) {
-          await LocalNotifications.cancel({ notifications: existing });
+      const handledByAlarmManager = this.scheduleAndroidAlarmManager('ramadan-', nativeRamadanList);
+      if (!handledByAlarmManager) {
+        try {
+          const pending = await LocalNotifications.getPending();
+          const existing = pending.notifications
+            .filter((n) => n.id >= 6000 && n.id <= 6099)
+            .map((n) => ({ id: n.id }));
+          if (existing.length > 0) {
+            await LocalNotifications.cancel({ notifications: existing });
+          }
+          if (nativeRamadanList.length > 0) {
+            await LocalNotifications.schedule({ notifications: nativeRamadanList });
+          }
+        } catch (err) {
+          console.warn('Failed to schedule native Ramadan alarms:', err);
         }
-        if (nativeRamadanList.length > 0) {
-          await LocalNotifications.schedule({ notifications: nativeRamadanList });
-        }
-      } catch (err) {
-        console.warn('Failed to schedule native Ramadan alarms:', err);
       }
     }
   }
@@ -1130,7 +1176,7 @@ class NotificationService {
     const webAdhkarList: any[] = [];
     const now = new Date();
 
-    for (let dayOffset = 0; dayOffset <= 1; dayOffset++) {
+    for (let dayOffset = 0; dayOffset <= 6; dayOffset++) {
       for (const rem of reminders) {
         const schedDate = new Date();
         schedDate.setDate(now.getDate() + dayOffset);
@@ -1176,22 +1222,24 @@ class NotificationService {
     void this.syncAlertsToPushServer(webAdhkarList, 'adhkar-');
 
     if (Capacitor.isNativePlatform()) {
-      try {
-        const pending = await LocalNotifications.getPending();
-        const existingAdhkar = pending.notifications
-          .filter(n => n.id >= 3000 && n.id <= 3100)
-          .map(n => ({ id: n.id }));
-        
-        if (existingAdhkar.length > 0) {
-          await LocalNotifications.cancel({ notifications: existingAdhkar });
-        }
+      const handledByAlarmManager = this.scheduleAndroidAlarmManager('adhkar-', nativeAdhkarList);
+      if (!handledByAlarmManager) {
+        try {
+          const pending = await LocalNotifications.getPending();
+          const existingAdhkar = pending.notifications
+            .filter(n => n.id >= 3000 && n.id <= 3100)
+            .map(n => ({ id: n.id }));
+          
+          if (existingAdhkar.length > 0) {
+            await LocalNotifications.cancel({ notifications: existingAdhkar });
+          }
 
-        if (nativeAdhkarList.length > 0) {
-          await LocalNotifications.schedule({ notifications: nativeAdhkarList });
-          console.log(`Scheduled ${nativeAdhkarList.length} daily Adhkar & Dua native reminders.`);
+          if (nativeAdhkarList.length > 0) {
+            await LocalNotifications.schedule({ notifications: nativeAdhkarList });
+          }
+        } catch (err) {
+          console.warn("Failed to schedule native daily Adhkar alarms:", err);
         }
-      } catch (err) {
-        console.warn("Failed to schedule native daily Adhkar alarms:", err);
       }
     }
   }
@@ -1232,7 +1280,7 @@ class NotificationService {
     let idCounter = 2000;
     let nextIdCounter = 2500;
 
-    for (let dayOffset = 0; dayOffset <= 3; dayOffset++) {
+    for (let dayOffset = 0; dayOffset <= 6; dayOffset++) {
       const targetDate = new Date();
       targetDate.setDate(targetDate.getDate() + dayOffset);
 
@@ -1275,43 +1323,41 @@ class NotificationService {
             }
           });
 
-          // Next-Prayer 15-minute Advance Alert (for first 3 days so total alarms remain safely below Android OEM caps)
-          if (dayOffset <= 2) {
-            const advanceTime = new Date(scheduleTime.getTime() - 15 * 60 * 1000);
-            if (advanceTime.getTime() > Date.now()) {
-              const nextTitle = `⏳ Next Prayer: ${prayer} in 15 min (${cleanDisplayTime})`;
-              const nextBody = `Prepare Wudu & serenity. ${prayer} enters in 15 minutes.`;
+          // Next-Prayer 15-minute Advance Alert (7-day horizon = 35 prayer + 35 next-prayer = 70 alarms)
+          const advanceTime = new Date(scheduleTime.getTime() - 15 * 60 * 1000);
+          if (advanceTime.getTime() > Date.now()) {
+            const nextTitle = `⏳ Next Prayer: ${prayer} in 15 min (${cleanDisplayTime})`;
+            const nextBody = `Prepare Wudu & serenity. ${prayer} enters in 15 minutes.`;
 
-              nextPrayerItems.push({
-                id: `nextprayer-${prayer}-${advanceTime.getTime()}`,
+            nextPrayerItems.push({
+              id: `nextprayer-${prayer}-${advanceTime.getTime()}`,
+              prayerName: prayer,
+              prayerTime: cleanDisplayTime,
+              time: advanceTime.toISOString(),
+              title: nextTitle,
+              body: nextBody,
+              type: 'next_prayer',
+              actionUrl: '/#/prayers'
+            });
+
+            nativeNotifications.push({
+              id: nextIdCounter++,
+              title: nextTitle,
+              body: nextBody,
+              channelId: 'prayer',
+              smallIcon: 'ic_stat_sanctuary',
+              iconColor: '#10b981',
+              autoCancel: true,
+              actionTypeId: 'SANCTUARY_NEXT_PRAYER_ACTIONS',
+              schedule: { at: advanceTime, allowWhileIdle: true },
+              extra: {
+                actionUrl: '/#/prayers',
                 prayerName: prayer,
                 prayerTime: cleanDisplayTime,
-                time: advanceTime.toISOString(),
-                title: nextTitle,
-                body: nextBody,
-                type: 'next_prayer',
-                actionUrl: '/#/prayers'
-              });
-
-              nativeNotifications.push({
-                id: nextIdCounter++,
-                title: nextTitle,
-                body: nextBody,
-                channelId: 'prayer',
-                smallIcon: 'ic_stat_sanctuary',
-                iconColor: '#10b981',
-                autoCancel: true,
-                actionTypeId: 'SANCTUARY_NEXT_PRAYER_ACTIONS',
-                schedule: { at: advanceTime, allowWhileIdle: true },
-                extra: {
-                  actionUrl: '/#/prayers',
-                  prayerName: prayer,
-                  prayerTime: cleanDisplayTime,
-                  isExactPrayerAdhan: false,
-                  type: 'prayers'
-                }
-              });
-            }
+                isExactPrayerAdhan: false,
+                type: 'prayers'
+              }
+            });
           }
         }
       }
@@ -1364,26 +1410,28 @@ class NotificationService {
       nextSchedule: nextPrayerItems
     }));
 
-    // D. Schedule Native Capacitor Notifications (iOS / Android APK)
+    // D. Schedule Native Android AlarmManager + Capacitor Notifications (iOS / Android APK)
     if (Capacitor.isNativePlatform()) {
-      try {
-        const pending = await LocalNotifications.getPending();
-        const prayerPendingIds = pending.notifications
-          .filter(n => n.id >= 2000 && n.id <= 2900)
-          .map(n => ({ id: n.id }));
-        
-        if (prayerPendingIds.length > 0) {
-          await LocalNotifications.cancel({ notifications: prayerPendingIds });
-        }
+      const handledByAlarmManager = this.scheduleAndroidAlarmManager('prayer-', nativeNotifications);
+      if (!handledByAlarmManager) {
+        try {
+          const pending = await LocalNotifications.getPending();
+          const prayerPendingIds = pending.notifications
+            .filter(n => n.id >= 2000 && n.id <= 2900)
+            .map(n => ({ id: n.id }));
+          
+          if (prayerPendingIds.length > 0) {
+            await LocalNotifications.cancel({ notifications: prayerPendingIds });
+          }
 
-        if (nativeNotifications.length > 0) {
-          await LocalNotifications.schedule({
-            notifications: nativeNotifications
-          });
-          console.log(`Successfully scheduled ${nativeNotifications.length} native prayer & next-prayer alarms.`);
+          if (nativeNotifications.length > 0) {
+            await LocalNotifications.schedule({
+              notifications: nativeNotifications
+            });
+          }
+        } catch (e) {
+          console.warn("Native prayer scheduling failed:", e);
         }
-      } catch (e) {
-        console.warn("Native prayer scheduling failed:", e);
       }
     }
   }
@@ -1771,7 +1819,9 @@ class NotificationService {
     if (Capacitor.isNativePlatform()) {
       try {
         const channelId =
-          type === 'tahajjud'
+          type === 'ramadan'
+            ? 'ramadan'
+            : type === 'tahajjud'
             ? 'tahajjud'
             : type === 'whitedays'
             ? 'whitedays'

@@ -4,7 +4,6 @@ import {
   Mail, 
   ArrowRight, 
   AlertCircle, 
-  Sparkles, 
   UserCheck, 
   User, 
   RefreshCw, 
@@ -98,71 +97,11 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
     }
   }, []);
 
-  // Direct 1-Click Entry for Sanctuary Creator & Super Admin (ssalilukia9@gmail.com)
-  const handleDirectOwnerLogin = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const superAdminUser = {
-        uid: 'ssalilukia9',
-        id: 'ssalilukia9',
-        email: 'ssalilukia9@gmail.com',
-        displayName: 'SSALILUKIA9 (Super Admin)',
-        role: 'superadmin',
-        isPremium: true,
-        isHabibiKing: true,
-        hasanat: 99999,
-        streak: 30,
-        level: 99,
-        rank: 'Legacy of Light',
-        isAnonymous: false,
-        status: 'active'
-      };
-      localStorage.setItem('sanctuary_admin_logged_in', 'true');
-      localStorage.setItem('sanctuary_local_user', JSON.stringify(superAdminUser));
-      localStorage.setItem('saved-auth-email', 'ssalilukia9@gmail.com');
-      localStorage.setItem('local-session-active', 'true');
-      localStorage.setItem('sanctuary_tour_completed', 'true');
-      
-      // Update in Firestore
-      try {
-        const userRef = doc(db, 'users', 'ssalilukia9');
-        await setDoc(userRef, {
-          uid: 'ssalilukia9',
-          displayName: 'SSALILUKIA9 (Super Admin)',
-          email: 'ssalilukia9@gmail.com',
-          role: 'superadmin',
-          isPremium: true,
-          isHabibiKing: true,
-          hasanat: 99999,
-          streak: 30,
-          level: 99,
-          rank: 'Legacy of Light',
-          status: 'active',
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-      } catch (fErr) {
-        console.warn("Firestore superadmin doc write warning:", fErr);
-      }
-
-      window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user: superAdminUser } }));
-      onSuccess(superAdminUser);
-    } catch (err: any) {
-      setError(err.message || 'Failed to initialize Admin session');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Admin Authentication Handler verified dynamically via Firestore 'admin_config/security_settings'
   const handleAdminAuthentication = async (inputUser: string, inputPass: string) => {
     setLoading(true);
     setError(null);
     try {
-      if (inputUser.toLowerCase() === 'ssalilukia9@gmail.com') {
-        await handleDirectOwnerLogin();
-        return true;
-      }
       const result = await AdminConfigService.verifyAdminCredentials(inputUser, inputPass);
       if (!result.success || !result.userPayload) {
         setError(result.error || 'Authentication Denied: Invalid Admin Identification or Security Key.');
@@ -216,12 +155,6 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // Direct bypass for app owner ssalilukia9@gmail.com
-    if (cleanEmail === 'ssalilukia9@gmail.com') {
-      await handleDirectOwnerLogin();
-      return;
-    }
-
     const config = AdminConfigService.getConfig();
     const allowedAdminKeys = [
       ...config.allowedAdminUids.map(u => u.toLowerCase()),
@@ -232,8 +165,8 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
       '0214'
     ];
 
-    // Explicit Overseer portal authentication
-    if (showAdminMode || (allowedAdminKeys.includes(cleanEmail) && cleanEmail !== 'ssalilukia9@gmail.com')) {
+    // Explicit Overseer portal authentication (or Admin ID entry when not signing in with normal Firebase email/password)
+    if (showAdminMode || (allowedAdminKeys.includes(cleanEmail) && !cleanEmail.includes('@'))) {
       if (!password) {
         setShowAdminMode(true);
         setError('Admin identification detected. Please enter your Security Passcode.');
@@ -569,36 +502,6 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Owner & Super Admin 1-Click Fast Track for ssalilukia9@gmail.com */}
-        <div className="bg-gradient-to-r from-amber-500/15 via-brand-primary/20 to-amber-500/15 border border-amber-400/40 rounded-2xl p-3.5 flex flex-col gap-2.5 shadow-xl shadow-amber-500/5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/30 flex items-center justify-center shrink-0">
-                <Sparkles className="text-amber-400" size={16} />
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-black text-white tracking-wide">
-                    Sanctuary Owner
-                  </span>
-                  <span className="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded uppercase">Super Admin</span>
-                </div>
-                <p className="text-[10px] text-amber-200/90 font-mono">ssalilukia9@gmail.com</p>
-              </div>
-            </div>
-            <ShieldCheck size={20} className="text-amber-400 shrink-0" />
-          </div>
-          <button
-            type="button"
-            onClick={handleDirectOwnerLogin}
-            disabled={loading}
-            className="w-full bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black py-2.5 px-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
-          >
-            <Zap size={14} className="fill-slate-950" />
-            <span>Enter as Sanctuary Owner (1-Click)</span>
-          </button>
-        </div>
 
         {/* SECTION 1: Google Sign In Button */}
         {!showAdminMode && (

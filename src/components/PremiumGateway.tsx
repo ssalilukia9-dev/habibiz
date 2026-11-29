@@ -378,15 +378,15 @@ export default function PremiumGateway({
               >
                 <div className="space-y-0.5">
                   <span className="text-xs font-black text-white uppercase tracking-wider">
-                    Standard Sanctuary Pass (365 Days)
+                    Standard Sanctuary Pass (30 Days)
                   </span>
                   <p className="text-[10px] text-slate-400">
-                    +1,000 Hasanat Bonus • Essential Ad-Free & Audio Library • 365 Days
+                    +1,000 Hasanat Bonus • Essential Ad-Free & Audio Library • 30 Days
                   </p>
                 </div>
                 <div className="text-right">
                   <span className="text-base font-black text-white font-mono">$3.00</span>
-                  <span className="text-[8px] text-slate-400 block font-medium">/ 365 days</span>
+                  <span className="text-[8px] text-slate-400 block font-medium">/ 30 days</span>
                 </div>
               </div>
             </div>
@@ -438,7 +438,7 @@ export default function PremiumGateway({
           <div className="space-y-2 pt-1">
             <button
               type="button"
-              onClick={() => redirectToPayTrust(selectedPlan)}
+              onClick={() => { void redirectToPayTrust(selectedPlan, currentUser); }}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <ExternalLink size={16} />

@@ -41,6 +41,7 @@ import { shareService } from '../services/shareService.ts';
 import { getPrayerTimes, formatTime, PrayerTimeData } from '../services/prayerService.ts';
 import { VoiceService } from '../services/voiceService.ts';
 import RamadanHub from './RamadanHub.tsx';
+import RamadanGoldenParticles from './RamadanGoldenParticles.tsx';
 import RamadanCountdownWidget from './RamadanCountdownWidget.tsx';
 import WhiteDaysWidget from './WhiteDaysWidget.tsx';
 import { getRamadanStatus, getUpcomingWhiteDays } from '../services/islamicScheduleService.ts';
@@ -669,7 +670,8 @@ export default function HomeView({
 
   return (
     <div className="relative space-y-8 md:space-y-10 pb-24 max-w-7xl mx-auto">
-      
+      <RamadanGoldenParticles active={isRamadanActive} />
+
       {/* 🌌 Atmospheric Background Animated Ambient Orbs & Celestial Particles */}
       <div className="absolute inset-0 -top-10 overflow-hidden pointer-events-none -z-10 select-none">
         {/* Luminous Gold Celestial Orb */}
@@ -885,86 +887,140 @@ export default function HomeView({
           const clampedPct = Math.max(3, Math.min(97, activeWindow.progressPct));
 
           return (
-            <div className="relative overflow-hidden pt-2 pb-5 sm:pt-3 sm:pb-6 border-b border-brand-border text-app-text">
-              {/* Dual-layer Theme-Reactive Celestial Aura */}
+            <div className="relative overflow-hidden pt-3 pb-6 sm:pt-4 sm:pb-7 border-b border-brand-border text-app-text">
+              {/* Theme-Reactive Celestial Cosmos & Crescent Aura */}
               <div
                 aria-hidden="true"
-                className="absolute inset-0 pointer-events-none opacity-[0.18] transition-all duration-500"
+                className="absolute inset-0 pointer-events-none transition-all duration-500"
                 style={{
                   background:
-                    'radial-gradient(ellipse 68% 58% at 50% 42%, var(--color-brand-primary), transparent 72%), radial-gradient(circle at 50% 18%, var(--color-brand-accent), transparent 55%)',
+                    'radial-gradient(ellipse 85% 75% at 82% 24%, color-mix(in srgb, var(--color-brand-accent) 26%, transparent), transparent 60%), radial-gradient(ellipse 75% 65% at 18% 28%, color-mix(in srgb, var(--color-brand-primary) 28%, transparent), transparent 66%), radial-gradient(ellipse 68% 58% at 50% 48%, rgba(2, 8, 18, 0.42), transparent 82%)',
                 }}
               />
 
-              {/* Subtle Sacred Astrolabe & Rub el-Hizb Filigree Orbit (Unboxed Focal Ornament) */}
+              {/* Luminous Crescent Moon (Hilal), Astrolabe Arc & Constellation Starfield */}
               <svg
                 aria-hidden="true"
-                viewBox="0 0 320 220"
-                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[48%] w-[280px] sm:w-[340px] h-auto text-brand-primary/20 pointer-events-none select-none"
+                viewBox="0 0 800 320"
+                preserveAspectRatio="xMidYMid slice"
+                className="absolute inset-0 w-full h-full pointer-events-none select-none"
               >
-                {/* Outer Mihrab & Astrolabe Dashed Ring */}
-                <circle
-                  cx="160"
-                  cy="108"
-                  r="94"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="0.9"
-                  strokeDasharray="3 5"
-                />
-                <circle
-                  cx="160"
-                  cy="108"
-                  r="76"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="0.6"
-                  opacity="0.65"
-                />
-                {/* 8-Pointed Rub el-Hizb Sacred Star */}
-                <rect
-                  x="114"
-                  y="62"
-                  width="92"
-                  height="92"
-                  rx="2"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="0.7"
-                  opacity="0.45"
-                />
-                <rect
-                  x="114"
-                  y="62"
-                  width="92"
-                  height="92"
-                  rx="2"
-                  transform="rotate(45 160 108)"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="0.7"
-                  opacity="0.45"
-                />
-                {/* Cardinal Celestial Rays */}
-                <line x1="160" y1="6" x2="160" y2="28" stroke="currentColor" strokeWidth="1" opacity="0.6" />
-                <line x1="56" y1="108" x2="76" y2="108" stroke="currentColor" strokeWidth="0.9" opacity="0.5" />
-                <line x1="244" y1="108" x2="264" y2="108" stroke="currentColor" strokeWidth="0.9" opacity="0.5" />
-              </svg>
+                <defs>
+                  <radialGradient id="sanctuaryMoonHalo" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="var(--color-brand-accent)" stopOpacity="0.45" />
+                    <stop offset="48%" stopColor="var(--color-brand-primary)" stopOpacity="0.16" />
+                    <stop offset="100%" stopColor="var(--color-brand-primary)" stopOpacity="0" />
+                  </radialGradient>
+                  <linearGradient id="sanctuaryMoonCrescent" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="var(--color-brand-accent)" stopOpacity="0.95" />
+                    <stop offset="55%" stopColor="var(--color-brand-primary)" stopOpacity="0.82" />
+                    <stop offset="100%" stopColor="var(--color-brand-accent)" stopOpacity="0.55" />
+                  </linearGradient>
+                  <radialGradient id="sanctuaryStarGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="var(--color-brand-accent)" stopOpacity="0.95" />
+                    <stop offset="100%" stopColor="var(--color-brand-accent)" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
 
-              {/* Delicate Twinkling Stars Accent */}
-              <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
-                <span className="absolute top-12 left-[14%] w-1 h-1 rounded-full bg-brand-accent/70 animate-pulse" />
-                <span className="absolute top-20 right-[16%] w-1.5 h-1.5 rounded-full bg-brand-primary/60 animate-pulse" />
-                <span className="absolute bottom-16 left-[22%] w-1 h-1 rounded-full bg-brand-primary/50" />
-                <span className="absolute bottom-20 right-[24%] w-1 h-1 rounded-full bg-brand-accent/60 animate-pulse" />
-              </div>
+                {/* Subtle Orbital Celestial Rings & Mihrab Horizon Arcs */}
+                <circle
+                  cx="400"
+                  cy="168"
+                  r="142"
+                  fill="none"
+                  stroke="var(--color-brand-primary)"
+                  strokeOpacity="0.18"
+                  strokeWidth="0.85"
+                  strokeDasharray="3 6"
+                />
+                <circle
+                  cx="400"
+                  cy="168"
+                  r="112"
+                  fill="none"
+                  stroke="var(--color-brand-accent)"
+                  strokeOpacity="0.14"
+                  strokeWidth="0.7"
+                />
+                <ellipse
+                  cx="400"
+                  cy="176"
+                  rx="240"
+                  ry="88"
+                  transform="rotate(-8 400 176)"
+                  fill="none"
+                  stroke="var(--color-brand-primary)"
+                  strokeOpacity="0.12"
+                  strokeWidth="0.75"
+                  strokeDasharray="2 8"
+                />
+
+                {/* Constellation Star-Lines */}
+                <g stroke="var(--color-brand-accent)" strokeOpacity="0.18" strokeWidth="0.7" fill="none">
+                  <polyline points="82,66 138,44 198,84 252,58" />
+                  <polyline points="546,56 606,38 662,72 726,48" />
+                  <polyline points="118,196 176,162 214,206" />
+                  <polyline points="586,204 644,174 702,212" />
+                </g>
+
+                {/* 4-Point Celestial Sparkle Stars & Firmament Points */}
+                <g fill="var(--color-brand-accent)">
+                  <path d="M138 35 L140.5 41.5 L147 44 L140.5 46.5 L138 53 L135.5 46.5 L129 44 L135.5 41.5 Z" opacity="0.85" />
+                  <path d="M606 30 L608 36 L614 38 L608 40 L606 46 L604 40 L598 38 L604 36 Z" opacity="0.9" />
+                  <path d="M252 50 L253.8 55.8 L259.6 58 L253.8 60.2 L252 66 L250.2 60.2 L244.4 58 L250.2 55.8 Z" opacity="0.72" />
+                  <path d="M546 49 L547.6 54.4 L553 56 L547.6 57.6 L546 63 L544.4 57.6 L539 56 L544.4 54.4 Z" opacity="0.7" />
+                  <path d="M176 156 L177.5 160.5 L182 162 L177.5 163.5 L176 168 L174.5 163.5 L170 162 L174.5 160.5 Z" opacity="0.65" />
+                  <path d="M644 168 L645.5 172.5 L650 174 L645.5 175.5 L644 180 L642.5 175.5 L638 174 L642.5 172.5 Z" opacity="0.68" />
+                </g>
+
+                <g fill="var(--color-brand-primary)">
+                  <circle cx="82" cy="66" r="1.8" opacity="0.75" />
+                  <circle cx="198" cy="84" r="1.6" opacity="0.65" />
+                  <circle cx="308" cy="34" r="1.4" opacity="0.55" />
+                  <circle cx="492" cy="30" r="1.6" opacity="0.6" />
+                  <circle cx="726" cy="48" r="1.8" opacity="0.7" />
+                  <circle cx="118" cy="196" r="1.5" opacity="0.55" />
+                  <circle cx="214" cy="206" r="1.3" opacity="0.5" />
+                  <circle cx="586" cy="204" r="1.4" opacity="0.55" />
+                  <circle cx="702" cy="212" r="1.6" opacity="0.6" />
+                  <circle cx="64" cy="134" r="1.2" opacity="0.45" />
+                  <circle cx="748" cy="136" r="1.3" opacity="0.5" />
+                  <circle cx="348" cy="62" r="1.2" opacity="0.5" />
+                  <circle cx="452" cy="58" r="1.2" opacity="0.5" />
+                </g>
+
+                {/* Luminous Sculpted Crescent Moon (Hilal) — Upper Right Celestial Crown */}
+                <g transform="translate(658, 78)">
+                  <circle cx="0" cy="0" r="56" fill="url(#sanctuaryMoonHalo)" />
+                  <path
+                    d="M 8,-30 A 30,30 0 1,0 30,18 A 23,23 0 1,1 8,-30 Z"
+                    fill="url(#sanctuaryMoonCrescent)"
+                    opacity="0.78"
+                  />
+                  {/* Companion Evening Star Beside Crescent Tips */}
+                  <circle cx="20" cy="-6" r="7" fill="url(#sanctuaryStarGlow)" />
+                  <path
+                    d="M 20,-13 L 21.8,-7.8 L 27,-6 L 21.8,-4.2 L 20,1 L 18.2,-4.2 L 13,-6 L 18.2,-7.8 Z"
+                    fill="var(--color-brand-accent)"
+                    opacity="0.95"
+                  />
+                </g>
+
+                {/* Secondary Soft Crescent Accent on Left Astrolabe Horizon */}
+                <g transform="translate(132, 108)" opacity="0.28">
+                  <path
+                    d="M 4,-14 A 14,14 0 1,0 14,8 A 11,11 0 1,1 4,-14 Z"
+                    fill="var(--color-brand-primary)"
+                  />
+                </g>
+              </svg>
 
               {/* Dual-Tone Mosque & Minarets Horizon Silhouette (Theme-Tinted) */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 800 130"
                 preserveAspectRatio="none"
-                className="absolute bottom-0 inset-x-0 w-full h-16 sm:h-20 text-brand-primary/[0.17] pointer-events-none select-none transition-colors duration-300"
+                className="absolute bottom-0 inset-x-0 w-full h-16 sm:h-20 text-brand-primary/[0.2] pointer-events-none select-none transition-colors duration-300"
               >
                 <path
                   fill="currentColor"
@@ -1011,7 +1067,7 @@ export default function HomeView({
                     <button
                       type="button"
                       onClick={() => onNavigate('prayers')}
-                      className="min-h-[34px] px-3 py-1 rounded-full bg-brand-primary/14 hover:bg-brand-primary/24 border border-brand-border text-xs font-semibold text-app-text inline-flex items-center gap-1.5 transition-all cursor-pointer max-w-[175px] shadow-sm"
+                      className="min-h-[34px] px-3 py-1 rounded-full bg-brand-primary/14 hover:bg-brand-primary/24 border border-brand-border text-xs font-semibold text-app-text inline-flex items-center gap-1.5 transition-all cursor-pointer max-w-[175px] shadow-sm backdrop-blur-sm"
                       title="Open Prayer Times & Location"
                     >
                       <MapPin size={12} className="shrink-0 text-brand-primary" />
@@ -1020,7 +1076,7 @@ export default function HomeView({
                     <button
                       type="button"
                       onClick={() => onNavigate('resources', { resId: 'calendar' })}
-                      className="min-h-[34px] min-w-[34px] rounded-full bg-brand-primary/12 hover:bg-brand-primary/22 border border-brand-border text-brand-primary flex items-center justify-center transition-all cursor-pointer shadow-sm"
+                      className="min-h-[34px] min-w-[34px] rounded-full bg-brand-primary/12 hover:bg-brand-primary/22 border border-brand-border text-brand-primary flex items-center justify-center transition-all cursor-pointer shadow-sm backdrop-blur-sm"
                       title="Open Full Hijri Calendar"
                       aria-label="Open Full Hijri Calendar"
                     >
@@ -1032,10 +1088,7 @@ export default function HomeView({
                 {/* Focal Sacred Prayer Crown + Arabic Calligraphy + Live Countdown */}
                 <div className="text-center space-y-1.5 pt-1">
                   <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.26em] text-brand-accent">
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-primary opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-primary" />
-                    </span>
+                    <Moon size={11} className="text-brand-accent shrink-0" aria-hidden="true" />
                     <span>Sacred Prayer Window</span>
                   </div>
 
@@ -1486,6 +1539,7 @@ export default function HomeView({
           currentTime={currentTime} 
           prayerData={prayerData} 
           addHasanat={addHasanat} 
+          showGoldenParticles={false}
           onExitRamadanMode={() => {
             localStorage.setItem('force-ramadan-mode', 'false');
             window.dispatchEvent(new CustomEvent('ramadan_mode_updated'));

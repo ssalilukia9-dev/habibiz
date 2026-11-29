@@ -162,23 +162,23 @@ export class DuaAudioService {
   static getPreferences(): DuaAudioPreferences {
     try {
       const reciterId = localStorage.getItem('sanctuary_dua_reciter') || 'alafasy';
-      const ambientSoundId = localStorage.getItem('sanctuary_dua_ambient_sound') || 'makkah_rain';
+      const ambientSoundId = localStorage.getItem('sanctuary_dua_ambient_sound') || 'none';
       const volumeStr = localStorage.getItem('sanctuary_dua_ambient_vol');
-      const ambientVolume = volumeStr !== null ? parseFloat(volumeStr) : 0.45;
-      const isAmbientEnabled = localStorage.getItem('sanctuary_dua_ambient_enabled') !== 'false';
+      const ambientVolume = volumeStr !== null ? parseFloat(volumeStr) : 0.35;
+      const isAmbientEnabled = localStorage.getItem('sanctuary_dua_ambient_enabled') === 'true';
 
       return {
         reciterId,
         ambientSoundId,
-        ambientVolume: isNaN(ambientVolume) ? 0.45 : Math.max(0, Math.min(1, ambientVolume)),
+        ambientVolume: isNaN(ambientVolume) ? 0.35 : Math.max(0, Math.min(1, ambientVolume)),
         isAmbientEnabled
       };
     } catch {
       return {
         reciterId: 'alafasy',
-        ambientSoundId: 'makkah_rain',
-        ambientVolume: 0.45,
-        isAmbientEnabled: true
+        ambientSoundId: 'none',
+        ambientVolume: 0.35,
+        isAmbientEnabled: false
       };
     }
   }
@@ -206,7 +206,7 @@ export class DuaAudioService {
     localStorage.setItem('sanctuary_dua_ambient_vol', clamped.toString());
     if (this.synthGain && this.audioCtx) {
       try {
-        this.synthGain.gain.setTargetAtTime(clamped * 0.35, this.audioCtx.currentTime, 0.1);
+        this.synthGain.gain.setTargetAtTime(clamped * 0.25, this.audioCtx.currentTime, 0.1);
       } catch {}
     }
     if (this.audioElement) {
@@ -237,7 +237,7 @@ export class DuaAudioService {
     return DUA_AMBIENT_SOUNDS.find(s => s.id === prefs.ambientSoundId) || DUA_AMBIENT_SOUNDS[0];
   }
 
-  // Synthesize ambient soundscape via Web Audio API
+  // Play real ambient stream or gentle harmonic pad (never white/pink static noise)
   static playAmbient(soundId?: string, overrideVolume?: number) {
     const prefs = this.getPreferences();
     if (!prefs.isAmbientEnabled && soundId === undefined) return;
@@ -252,6 +252,32 @@ export class DuaAudioService {
 
     this.stopAmbient();
 
+    const soundDef = DUA_AMBIENT_SOUNDS.find((s) => s.id === targetId);
+    if (soundDef?.audioUrl) {
+      try {
+        const audio = new Audio(soundDef.audioUrl);
+        audio.setAttribute('playsinline', 'true');
+        audio.loop = true;
+        audio.volume = Math.max(0, Math.min(1, targetVol * 0.65));
+        audio.onerror = () => {
+          this.playHarmonicPad(targetId, targetVol);
+        };
+        this.audioElement = audio;
+        this.isPlayingAmbient = true;
+        this.currentAmbientId = targetId;
+        audio.play().catch(() => {
+          this.playHarmonicPad(targetId, targetVol);
+        });
+        return;
+      } catch {
+        // Fall through to gentle harmonic pad
+      }
+    }
+
+    this.playHarmonicPad(targetId, targetVol);
+  }
+
+  private static playHarmonicPad(targetId: string, targetVol: number) {
     try {
       const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
       if (!AudioContextClass) return;
@@ -265,91 +291,46 @@ export class DuaAudioService {
       }
 
       this.synthGain = this.audioCtx.createGain();
-      this.synthGain.gain.setValueAtTime(targetVol * 0.35, this.audioCtx.currentTime);
+      this.synthGain.gain.setValueAtTime(0.0001, this.audioCtx.currentTime);
+      this.synthGain.gain.exponentialRampToValueAtTime(
+        Math.max(0.01, targetVol * 0.14),
+        this.audioCtx.currentTime + 0.8
+      );
       this.synthGain.connect(this.audioCtx.destination);
 
       this.isPlayingAmbient = true;
       this.currentAmbientId = targetId;
 
-      if (targetId === 'binaural_432hz') {
-        // Create 432Hz warm meditative drone
-        const osc1 = this.audioCtx.createOscillator();
-        const osc2 = this.audioCtx.createOscillator();
-        const oscLow = this.audioCtx.createOscillator();
+      // Warm harmonic frequencies tuned per mode (pure sine waves, zero static noise)
+      const freqs =
+        targetId === 'binaural_432hz'
+          ? [216, 432, 436]
+          : targetId === 'tahajjud_night'
+          ? [144, 216, 288]
+          : [174, 261.63, 348];
 
-        osc1.type = 'sine';
-        osc1.frequency.setValueAtTime(432, this.audioCtx.currentTime);
+      const filter = this.audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(600, this.audioCtx.currentTime);
+      filter.connect(this.synthGain);
 
-        osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(436, this.audioCtx.currentTime); // 4Hz theta wave beat
+      const createdNodes: AudioNode[] = [filter];
+      freqs.forEach((freq, idx) => {
+        if (!this.audioCtx) return;
+        const osc = this.audioCtx.createOscillator();
+        const oscGain = this.audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+        oscGain.gain.setValueAtTime(idx === 0 ? 0.35 : 0.18, this.audioCtx.currentTime);
+        osc.connect(oscGain);
+        oscGain.connect(filter);
+        osc.start();
+        createdNodes.push(osc, oscGain);
+      });
 
-        oscLow.type = 'triangle';
-        oscLow.frequency.setValueAtTime(108, this.audioCtx.currentTime); // Deep 108Hz sub base
-
-        const lowGain = this.audioCtx.createGain();
-        lowGain.gain.setValueAtTime(0.2, this.audioCtx.currentTime);
-        oscLow.connect(lowGain);
-        lowGain.connect(this.synthGain);
-
-        osc1.connect(this.synthGain);
-        osc2.connect(this.synthGain);
-
-        osc1.start();
-        osc2.start();
-        oscLow.start();
-
-        this.synthOscillators = [osc1, osc2, oscLow, lowGain];
-      } else if (targetId === 'makkah_rain' || targetId === 'madinah_breeze' || targetId === 'peaceful_stream' || targetId === 'tahajjud_night') {
-        // High quality pink/brown noise synthetic generator with gentle resonant filter
-        const bufferSize = this.audioCtx.sampleRate * 2;
-        const noiseBuffer = this.audioCtx.createBuffer(1, bufferSize, this.audioCtx.sampleRate);
-        const output = noiseBuffer.getChannelData(0);
-        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-
-        for (let i = 0; i < bufferSize; i++) {
-          const white = Math.random() * 2 - 1;
-          b0 = 0.99886 * b0 + white * 0.0555179;
-          b1 = 0.99332 * b1 + white * 0.0750759;
-          b2 = 0.96900 * b2 + white * 0.1538520;
-          b3 = 0.86650 * b3 + white * 0.3104856;
-          b4 = 0.55000 * b4 + white * 0.5329522;
-          b5 = -0.7616 * b5 - white * 0.0168980;
-          output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
-          b6 = white * 0.115926;
-        }
-
-        const whiteNoise = this.audioCtx.createBufferSource();
-        whiteNoise.buffer = noiseBuffer;
-        whiteNoise.loop = true;
-
-        const filter = this.audioCtx.createBiquadFilter();
-        if (targetId === 'makkah_rain') {
-          filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(1100, this.audioCtx.currentTime);
-          filter.Q.setValueAtTime(1.2, this.audioCtx.currentTime);
-        } else if (targetId === 'madinah_breeze') {
-          filter.type = 'bandpass';
-          filter.frequency.setValueAtTime(550, this.audioCtx.currentTime);
-          filter.Q.setValueAtTime(2.5, this.audioCtx.currentTime);
-        } else if (targetId === 'peaceful_stream') {
-          filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(1600, this.audioCtx.currentTime);
-          filter.Q.setValueAtTime(0.8, this.audioCtx.currentTime);
-        } else {
-          // tahajjud_night
-          filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(400, this.audioCtx.currentTime);
-          filter.Q.setValueAtTime(0.5, this.audioCtx.currentTime);
-        }
-
-        whiteNoise.connect(filter);
-        filter.connect(this.synthGain);
-        whiteNoise.start();
-
-        this.synthOscillators = [whiteNoise, filter];
-      }
+      this.synthOscillators = createdNodes;
     } catch (e) {
-      console.warn('[DuaAudioService] Synth ambient playback notice:', e);
+      console.warn('[DuaAudioService] Harmonic ambient playback notice:', e);
     }
   }
 

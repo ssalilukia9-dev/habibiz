@@ -1,4 +1,5 @@
 import { apiFetch } from './api.ts';
+import { auth } from './firebase.ts';
 
 export interface RestUser {
   uid: string;
@@ -23,6 +24,20 @@ class RestDbClient {
 
   getToken(): string | null {
     return localStorage.getItem('custom-session-token');
+  }
+
+  private async getAuthHeaders(): Promise<Record<string, string>> {
+    const restToken = this.getToken();
+    if (restToken) {
+      return { Authorization: `Bearer ${restToken}` };
+    }
+    try {
+      const fbToken = await auth.currentUser?.getIdToken();
+      if (fbToken) {
+        return { Authorization: `Bearer ${fbToken}` };
+      }
+    } catch {}
+    return {};
   }
 
   isLoggedIn(): boolean {
@@ -212,24 +227,20 @@ class RestDbClient {
   }
 
   async deletePost(postId: string): Promise<boolean> {
-    const token = this.getToken();
+    const headers = await this.getAuthHeaders();
     const res = await apiFetch(`/api/db/feed/posts/${postId}`, {
       method: 'DELETE',
-      headers: token ? {
-        'Authorization': `Bearer ${token}`
-      } : {}
+      headers
     });
     const data = await res.json();
     return res.ok && data.success;
   }
 
   async deleteComment(postId: string, commentId: string): Promise<boolean> {
-    const token = this.getToken();
+    const headers = await this.getAuthHeaders();
     const res = await apiFetch(`/api/db/feed/posts/${postId}/comments/${commentId}`, {
       method: 'DELETE',
-      headers: token ? {
-        'Authorization': `Bearer ${token}`
-      } : {}
+      headers
     });
     const data = await res.json();
     return res.ok && data.success;
@@ -268,6 +279,7 @@ class RestDbClient {
   }
 
   async addStory(storyData: {
+    id?: string;
     mediaUrl: string;
     caption: string;
     ringStyle?: string;
@@ -297,12 +309,10 @@ class RestDbClient {
   }
 
   async deleteStory(storyId: string): Promise<boolean> {
-    const token = this.getToken();
+    const headers = await this.getAuthHeaders();
     const res = await apiFetch(`/api/db/feed/stories/${storyId}`, {
       method: 'DELETE',
-      headers: token ? {
-        'Authorization': `Bearer ${token}`
-      } : {}
+      headers
     });
     const data = await res.json();
     return res.ok && data.success;
@@ -320,6 +330,59 @@ class RestDbClient {
     });
     const data = await res.json();
     return data;
+  }
+
+  async recordStoryView(storyId: string, viewerId?: string): Promise<any> {
+    const token = this.getToken();
+    const res = await apiFetch(`/api/db/feed/stories/${storyId}/view`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ viewerId })
+    });
+    return res.json().catch(() => ({ success: true }));
+  }
+
+  async getStoryComments(storyId: string): Promise<any[]> {
+    const res = await apiFetch(`/api/db/feed/stories/${storyId}/comments`, {
+      method: 'GET'
+    });
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => []);
+    return Array.isArray(data) ? data : [];
+  }
+
+  async addStoryComment(storyId: string, payload: {
+    id?: string;
+    text: string;
+    userId?: string;
+    userName?: string;
+    userAvatar?: string;
+    userRole?: string;
+  }): Promise<any> {
+    const token = this.getToken();
+    const res = await apiFetch(`/api/db/feed/stories/${storyId}/comments`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify(payload)
+    });
+    return res.json().catch(() => ({ success: false }));
+  }
+
+  async recordPostView(postId: string): Promise<void> {
+    const token = this.getToken();
+    await apiFetch(`/api/db/feed/posts/${postId}/view`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      }
+    }).catch(() => {});
   }
 
   // Chat Endpoints

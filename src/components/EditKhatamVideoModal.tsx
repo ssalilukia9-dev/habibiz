@@ -21,6 +21,7 @@ import {
   YoutubeBroadcastVideoItem,
   DEFAULT_YOUTUBE_BROADCASTS
 } from '../services/youtubeBroadcastService.ts';
+import { AdminConfigService } from '../services/adminConfigService.ts';
 
 interface EditKhatamVideoModalProps {
   isOpen: boolean;
@@ -56,6 +57,7 @@ export default function EditKhatamVideoModal({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const activeAdmin = adminUser || currentUser;
+  const isAuthorizedAdmin = AdminConfigService.isAdminUser(activeAdmin);
 
   // Sync form state when video prop changes
   useEffect(() => {
@@ -75,7 +77,7 @@ export default function EditKhatamVideoModal({
     }
   }, [video, isOpen]);
 
-  if (!isOpen || !video) return null;
+  if (!isOpen || !video || !isAuthorizedAdmin) return null;
 
   const parsedUrl = YoutubeBroadcastService.parseVideoUrl(url);
   const isDefaultVideo = DEFAULT_YOUTUBE_BROADCASTS.some(d => d.id === video.id);
@@ -98,6 +100,10 @@ export default function EditKhatamVideoModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthorizedAdmin) {
+      setErrorMsg('Only administrators may modify shared Khatam broadcasts.');
+      return;
+    }
     if (!url.trim()) {
       setErrorMsg('Please enter a YouTube video URL.');
       return;

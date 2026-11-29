@@ -41,12 +41,14 @@ import { VoiceService } from '../services/voiceService.ts';
 import { notificationService } from '../services/notificationService.ts';
 import ramadanHeroBg from '../assets/images/ramadan_sanctuary_hero_1795876194189.jpg';
 import laylatulQadrBg from '../assets/images/laylatul_qadr_night_1795876194944.jpg';
+import RamadanGoldenParticles from './RamadanGoldenParticles.tsx';
 
 interface RamadanHubProps {
   currentTime: Date;
   prayerData: PrayerTimeData | null;
   addHasanat?: (amount: number) => void;
   onExitRamadanMode?: () => void;
+  showGoldenParticles?: boolean;
 }
 
 interface DailyLog {
@@ -320,7 +322,8 @@ export default function RamadanHub({
   currentTime,
   prayerData,
   addHasanat,
-  onExitRamadanMode
+  onExitRamadanMode,
+  showGoldenParticles = true
 }: RamadanHubProps) {
   const navigate = useNavigate();
 
@@ -789,6 +792,9 @@ export default function RamadanHub({
       animate={{ opacity: 1, y: 0 }}
       className="relative text-slate-100 space-y-8 pb-10"
     >
+      {showGoldenParticles && (
+        <RamadanGoldenParticles active={liveRamadanStatus.isRamadanActive} />
+      )}
       {/* Dynamic Toast for Reminders */}
       <AnimatePresence>
         {reminderToast && (

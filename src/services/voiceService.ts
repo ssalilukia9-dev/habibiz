@@ -240,15 +240,26 @@ export class VoiceService {
     this.onEndCallback = onEnd || null;
     this.notifyListeners();
 
-    // Trigger ambient background soundscape if enabled
+    // Only layer ambient soundscape if explicitly opted-in by user and not 'none'
     try {
       const prefs = DuaAudioService.getPreferences();
-      if (prefs.isAmbientEnabled && prefs.ambientSoundId !== 'none') {
+      if (prefs.isAmbientEnabled && prefs.ambientSoundId && prefs.ambientSoundId !== 'none') {
         DuaAudioService.playAmbient(prefs.ambientSoundId, prefs.ambientVolume);
       }
     } catch {}
 
-    this.speakInternal(text, lang, id, onEnd, mode, sessionId, customAudioUrl);
+    this.speakInternal(
+      text,
+      lang,
+      id,
+      () => {
+        if (this.activeSessionId !== sessionId) return;
+        this.handlePlaybackComplete();
+      },
+      mode,
+      sessionId,
+      customAudioUrl
+    );
   }
 
   private static speakInternal(
@@ -301,7 +312,7 @@ export class VoiceService {
       return;
     }
 
-    const chunks = this.splitIntoPhrases(cleaned, 180);
+    const chunks = this.splitIntoPhrases(cleaned, 140);
     this.playAudioChunks(chunks, lang, 0, sessionId, onEnd);
   }
 
@@ -343,7 +354,7 @@ export class VoiceService {
   }
 
   /**
-   * Play sequential audio chunks with single-execution fallback
+   * Play sequential audio chunks cleanly without overlapping tracks
    */
   private static playAudioChunks(
     chunks: string[], 
@@ -365,9 +376,9 @@ export class VoiceService {
 
     const chunkText = chunks[chunkIndex];
 
-    // Prefer Android native TextToSpeech inside APK/AAB so voice audio works reliably online and offline
+    // Prefer Android native TextToSpeech when available for the requested language (never garbles Arabic)
     if (NativeAudioBridge.isAndroidNative()) {
-      const effectiveRate = lang === 'ar' ? Math.max(0.75, this.playbackRate * 0.88) : this.playbackRate;
+      const effectiveRate = lang === 'ar' ? Math.max(0.75, this.playbackRate * 0.9) : this.playbackRate;
       const started = NativeAudioBridge.speakNative(chunkText, lang, effectiveRate, () => {
         if (this.activeSessionId !== sessionId) return;
         this.isNativeSpeaking = false;
@@ -381,18 +392,44 @@ export class VoiceService {
     }
 
     const encoded = encodeURIComponent(chunkText);
-    const googleTtsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang === 'ar' ? 'ar' : 'en'}&client=tw-ob&q=${encoded}`;
     const apiBase = getApiBaseUrl();
     const proxyTtsUrl = `${apiBase}/api/tts?text=${encoded}&lang=${lang}`;
+    const googleTtsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang === 'ar' ? 'ar' : 'en'}&client=tw-ob&q=${encoded}`;
 
-    const streamUrls = NativeAudioBridge.isCapacitorEnvironment()
-      ? [googleTtsUrl, proxyTtsUrl]
-      : [proxyTtsUrl, googleTtsUrl];
+    // Always try validated server MP3 endpoint first so Android MediaPlayer / HTMLAudio get clean audio/mpeg
+    const streamUrls = [proxyTtsUrl, googleTtsUrl];
+
+    // Inside Android APK, try native MediaPlayer directly first for clean server MP3 playback
+    if (NativeAudioBridge.isAndroidNative()) {
+      const nativeUrlStarted = NativeAudioBridge.playUrlNative(proxyTtsUrl, {
+        volume: 1.0,
+        onEnd: () => {
+          this.isNativeUrlPlaying = false;
+          if (this.activeSessionId === sessionId) {
+            this.playAudioChunks(chunks, lang, chunkIndex + 1, sessionId, onFinish);
+          }
+        },
+        onError: () => {
+          this.isNativeUrlPlaying = false;
+          if (this.activeSessionId === sessionId) {
+            this.tryAudioStreams(streamUrls, 0, chunkText, lang, sessionId, () => {
+              if (this.activeSessionId !== sessionId) return;
+              this.playAudioChunks(chunks, lang, chunkIndex + 1, sessionId, onFinish);
+            }, false);
+          }
+        },
+      });
+      if (nativeUrlStarted) {
+        this.isNativeUrlPlaying = true;
+        this.notifyListeners();
+        return;
+      }
+    }
 
     this.tryAudioStreams(streamUrls, 0, chunkText, lang, sessionId, () => {
       if (this.activeSessionId !== sessionId) return;
       this.playAudioChunks(chunks, lang, chunkIndex + 1, sessionId, onFinish);
-    });
+    }, NativeAudioBridge.isAndroidNative());
   }
 
   /**
@@ -444,6 +481,8 @@ export class VoiceService {
       if (this.audio) {
         this.audio.onended = null;
         this.audio.onerror = null;
+        this.audio.pause();
+        this.audio.src = '';
         this.audio = null;
       }
       this.tryAudioStreams(urls, urlIndex + 1, chunkText, lang, sessionId, onChunkDone, allowNativeUrlFallback);
@@ -496,7 +535,7 @@ export class VoiceService {
   }
 
   /**
-   * Fallback Engine: Native Android TTS first, then Web Speech Synthesis with stuck-webview watchdog
+   * Fallback Engine: Web Speech Synthesis with non-interrupting stuck-webview watchdog
    */
   private static speakWithSynthesis(
     text: string, 
@@ -505,21 +544,7 @@ export class VoiceService {
     onChunkDone: () => void
   ) {
     if (this.activeSessionId !== sessionId) {
-      onChunkDone();
       return;
-    }
-
-    if (NativeAudioBridge.isAndroidNative()) {
-      const effectiveRate = lang === 'ar' ? Math.max(0.75, this.playbackRate * 0.88) : this.playbackRate;
-      const started = NativeAudioBridge.speakNative(text, lang, effectiveRate, () => {
-        this.isNativeSpeaking = false;
-        if (this.activeSessionId === sessionId) onChunkDone();
-      });
-      if (started) {
-        this.isNativeSpeaking = true;
-        this.notifyListeners();
-        return;
-      }
     }
 
     if (!this.synth) {
@@ -530,16 +555,12 @@ export class VoiceService {
     try {
       this.synth.cancel();
 
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = lang === 'ar' ? Math.max(0.75, this.playbackRate * 0.88) : this.playbackRate;
-      utterance.pitch = 1.0;
-      utterance.lang = lang === 'ar' ? 'ar-SA' : 'en-US';
-
-      // Pick best matching voice
       const voices = this.cachedVoices.length > 0 ? this.cachedVoices : this.synth.getVoices();
+      let selectedVoice: SpeechSynthesisVoice | undefined;
+
       if (voices.length > 0) {
         if (lang === 'ar') {
-          const arVoice = voices.find(v => 
+          selectedVoice = voices.find(v => 
             v.lang.startsWith('ar') || 
             v.lang.includes('AR') || 
             v.name.toLowerCase().includes('arabic') ||
@@ -548,22 +569,34 @@ export class VoiceService {
             v.name.toLowerCase().includes('laila') ||
             v.name.toLowerCase().includes('naayf')
           );
-          if (arVoice) utterance.voice = arVoice;
+          // Avoid feeding Arabic script into an English voice (prevents garbled audio)
+          if (!selectedVoice) {
+            onChunkDone();
+            return;
+          }
         } else {
-          const enVoice = voices.find(v => 
+          selectedVoice = voices.find(v => 
             (v.lang.startsWith('en') || v.lang.includes('EN')) && 
             !v.name.toLowerCase().includes('compact')
           );
-          if (enVoice) utterance.voice = enVoice;
         }
+      } else if (lang === 'ar') {
+        onChunkDone();
+        return;
       }
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = lang === 'ar' ? Math.max(0.75, this.playbackRate * 0.9) : this.playbackRate;
+      utterance.pitch = 1.0;
+      utterance.lang = lang === 'ar' ? 'ar-SA' : 'en-US';
+      if (selectedVoice) utterance.voice = selectedVoice;
 
       let ended = false;
       let watchdog: any = null;
       const onDone = () => {
         if (ended) return;
         ended = true;
-        if (watchdog) clearTimeout(watchdog);
+        if (watchdog) clearInterval(watchdog);
         if (this.activeSessionId === sessionId) {
           onChunkDone();
         }
@@ -580,12 +613,26 @@ export class VoiceService {
       this.synth.speak(utterance);
       this.notifyListeners();
 
-      // Watchdog prevents silent WebView SpeechSynthesis deadlocks in APK/AAB bundles
-      watchdog = setTimeout(() => {
-        if (!ended && this.synth && !this.synth.speaking) {
+      // Gentle polling watchdog: waits for WebView to begin and only cleans up if deadlocked
+      const startedAt = Date.now();
+      let hasStarted = false;
+      watchdog = setInterval(() => {
+        if (ended || this.activeSessionId !== sessionId) {
+          clearInterval(watchdog);
+          return;
+        }
+        const elapsed = Date.now() - startedAt;
+        if (this.synth?.speaking) {
+          hasStarted = true;
+        }
+        const deadlocked =
+          (hasStarted && !this.synth?.speaking && !this.synth?.pending && elapsed > 1200) ||
+          (!hasStarted && !this.synth?.speaking && !this.synth?.pending && elapsed > 3500) ||
+          elapsed > 45000;
+        if (deadlocked) {
           onDone();
         }
-      }, 1500);
+      }, 600);
     } catch {
       onChunkDone();
     }

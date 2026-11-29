@@ -40,6 +40,9 @@ import {
   ChevronDown,
   ChevronUp,
   Play,
+  Film,
+  Minimize2,
+  Maximize2,
   RotateCcw,
   Smartphone,
   Eye,
@@ -252,6 +255,7 @@ export interface Post {
   isFlagged?: boolean;
   isVerified?: boolean;
   approved?: boolean;
+  viewsCount?: number;
   poll?: Poll;
 }
 
@@ -499,6 +503,21 @@ export default function FeedView({
   const [heartPops, setHeartPops] = useState<Record<string, boolean>>({});
   const [dragActionNotice, setDragActionNotice] = useState<{ id: string; action: 'like' | 'bookmark' } | null>(null);
   const lastTapTimesRef = useRef<Record<string, number>>({});
+  const viewedPostsRef = useRef<Set<string>>(
+    (() => {
+      try {
+        const raw = sessionStorage.getItem('sanctuary_viewed_posts');
+        return raw ? new Set<string>(JSON.parse(raw)) : new Set<string>();
+      } catch {
+        return new Set<string>();
+      }
+    })()
+  );
+  const restStoriesRef = useRef<UserStory[]>([]);
+  const firestoreStoriesRef = useRef<UserStory[]>([]);
+  const reelsContainerRef = useRef<HTMLDivElement | null>(null);
+  const [reelsCommentsPostId, setReelsCommentsPostId] = useState<string | null>(null);
+  const [reelsFullscreen, setReelsFullscreen] = useState<boolean>(false);
 
   // 🖼️ Universal Media Lightbox Expansion State
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -982,15 +1001,98 @@ export default function FeedView({
     };
   }, [authTrigger]);
 
-  // 🌟 Real-time Synchronizer for Spiritual Stories (Firestore onSnapshot + REST fallback)
+  // 🌟 Real-time Synchronizer for Spiritual Stories (Merged Firestore onSnapshot + REST so all users' stories remain visible)
   useEffect(() => {
     let isMounted = true;
+
+    const storyTimeMs = (val: any): number => {
+      if (!val) return 0;
+      if (typeof val === 'number') return val;
+      if (typeof val === 'string') return Date.parse(val) || 0;
+      if (val?.seconds) return val.seconds * 1000;
+      if (typeof val?.toDate === 'function') return val.toDate().getTime();
+      return 0;
+    };
+
+    const mergeAndPublishStories = () => {
+      if (!isMounted) return;
+      const byId = new Map<string, UserStory>();
+      const ingest = (items: UserStory[]) => {
+        for (const s of items) {
+          if (!s?.id) continue;
+          const existing = byId.get(s.id);
+          if (!existing) {
+            byId.set(s.id, {
+              ...s,
+              likedBy: Array.isArray(s.likedBy) ? s.likedBy : [],
+              viewedBy: Array.isArray(s.viewedBy) ? s.viewedBy : [],
+              viewsCount: s.viewsCount || 0,
+              likesCount: s.likesCount || 0,
+              commentsCount: s.commentsCount || 0,
+              timeDisplay: s.timeDisplay || formatTimeAgo(s.createdAt)
+            });
+          } else {
+            const likedBy = Array.from(new Set([...(existing.likedBy || []), ...(s.likedBy || [])]));
+            const viewedBy = Array.from(new Set([...(existing.viewedBy || []), ...(s.viewedBy || [])]));
+            byId.set(s.id, {
+              ...existing,
+              ...s,
+              likedBy,
+              viewedBy,
+              likesCount: Math.max(existing.likesCount || 0, s.likesCount || 0, likedBy.length),
+              viewsCount: Math.max(existing.viewsCount || 0, s.viewsCount || 0, viewedBy.length),
+              commentsCount: Math.max(existing.commentsCount || 0, s.commentsCount || 0),
+              timeDisplay: formatTimeAgo(s.createdAt || existing.createdAt)
+            });
+          }
+        }
+      };
+
+      ingest(restStoriesRef.current);
+      ingest(firestoreStoriesRef.current);
+
+      const merged = Array.from(byId.values()).sort(
+        (a, b) => storyTimeMs(b.createdAt) - storyTimeMs(a.createdAt)
+      );
+      setUserStories(merged);
+
+      // Sync seen state from server viewedBy for current user
+      const uid = getActiveUser()?.uid;
+      if (uid) {
+        const viewedFromRemote = merged
+          .filter(st => Array.isArray(st.viewedBy) && st.viewedBy.includes(uid))
+          .map(st => st.id);
+        if (viewedFromRemote.length > 0) {
+          setSeenStoryIds(prev => {
+            const next = new Set(prev);
+            let changed = false;
+            viewedFromRemote.forEach(id => {
+              if (!next.has(id)) {
+                next.add(id);
+                changed = true;
+              }
+            });
+            if (changed) {
+              try {
+                localStorage.setItem('sanctuary_seen_stories', JSON.stringify(Array.from(next)));
+              } catch {}
+              return next;
+            }
+            return prev;
+          });
+        }
+      }
+    };
 
     const fetchRestStories = async () => {
       try {
         const list = await restDbClient.getStories();
         if (isMounted && Array.isArray(list)) {
-          setUserStories(list);
+          restStoriesRef.current = list.map((s: any) => ({
+            ...s,
+            timeDisplay: formatTimeAgo(s.createdAt)
+          }));
+          mergeAndPublishStories();
         }
       } catch (e) {}
     };
@@ -1007,7 +1109,7 @@ export default function FeedView({
 
       unsubFirestore = onSnapshot(qStories, (snapshot) => {
         if (!isMounted) return;
-        const list: UserStory[] = snapshot.docs.map(docSnap => {
+        firestoreStoriesRef.current = snapshot.docs.map(docSnap => {
           const d = docSnap.data();
           return {
             id: docSnap.id,
@@ -1021,13 +1123,15 @@ export default function FeedView({
             category: d.category || 'Daily Reflection',
             ayahRef: d.ayahRef || undefined,
             likesCount: d.likesCount || 0,
-            likedBy: d.likedBy || [],
+            likedBy: Array.isArray(d.likedBy) ? d.likedBy : [],
+            commentsCount: d.commentsCount || 0,
             viewsCount: d.viewsCount || 0,
+            viewedBy: Array.isArray(d.viewedBy) ? d.viewedBy : [],
             createdAt: d.createdAt,
             timeDisplay: formatTimeAgo(d.createdAt)
           };
         });
-        setUserStories(list);
+        mergeAndPublishStories();
       }, (err) => {
         console.warn("[FeedView] Stories onSnapshot fallback:", err);
       });
@@ -1043,12 +1147,20 @@ export default function FeedView({
   }, [authTrigger]);
 
   const handleStoryPublished = (newStory: UserStory) => {
+    restStoriesRef.current = [newStory, ...restStoriesRef.current.filter(s => s.id !== newStory.id)];
+    firestoreStoriesRef.current = [newStory, ...firestoreStoriesRef.current.filter(s => s.id !== newStory.id)];
     setUserStories(prev => [newStory, ...prev.filter(s => s.id !== newStory.id)]);
     setPublishSuccessMessage("✨ Spiritual Story published (+30 Hasanat!)");
     setTimeout(() => setPublishSuccessMessage(null), 3500);
   };
 
   const handleDeleteStory = async (storyId: string) => {
+    const activeUser = getActiveUser();
+    const targetStory = userStories.find(s => s.id === storyId);
+    const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
+    if (!callerIsAdmin && (!targetStory || targetStory.userId !== activeUser?.uid)) {
+      return;
+    }
     setUserStories(prev => prev.filter(s => s.id !== storyId));
     setPublishSuccessMessage("🗑️ Spiritual story removed.");
     setTimeout(() => setPublishSuccessMessage(null), 3000);
@@ -1283,6 +1395,7 @@ export default function FeedView({
       timeDisplay: 'Just now',
       supportCount: 0,
       reconsiderCount: 0,
+      viewsCount: 0,
       userVotes: {},
       comments: [],
       isFlagged: isSensitive,
@@ -1338,6 +1451,7 @@ export default function FeedView({
           time: serverTimestamp(),
           supportCount: 0,
           reconsiderCount: 0,
+          viewsCount: 0,
           userVotes: {},
           comments: [],
           isFlagged: isSensitive,
@@ -1422,6 +1536,12 @@ export default function FeedView({
   };
 
   const handleDeletePost = (postId: string) => {
+    const activeUser = getActiveUser();
+    const targetPost = posts.find(p => p.id === postId);
+    const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
+    if (!callerIsAdmin && (!targetPost || targetPost.userId !== activeUser?.uid)) {
+      return;
+    }
     setConfirmAction({
       type: 'delete',
       id: postId,
@@ -1431,6 +1551,22 @@ export default function FeedView({
   };
 
   const handleDeleteComment = (postId: string, commentId: string, parentCommentId?: string) => {
+    const activeUser = getActiveUser();
+    const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
+    const post = posts.find(p => p.id === postId);
+    let targetOwnerId: string | undefined;
+    if (post?.comments) {
+      if (parentCommentId) {
+        const parent = post.comments.find(c => c.id === parentCommentId);
+        const reply = parent?.replies?.find(r => r.id === commentId);
+        targetOwnerId = reply?.userId;
+      } else {
+        targetOwnerId = post.comments.find(c => c.id === commentId)?.userId;
+      }
+    }
+    if (!callerIsAdmin && targetOwnerId !== activeUser?.uid) {
+      return;
+    }
     setConfirmAction({
       type: 'delete_comment',
       id: postId,
@@ -1446,6 +1582,12 @@ export default function FeedView({
 
     if (confirmAction.type === 'delete') {
       const activeUser = getActiveUser();
+      const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
+      const targetPost = posts.find(p => p.id === confirmAction.id);
+      if (!callerIsAdmin && (!targetPost || targetPost.userId !== activeUser?.uid)) {
+        setConfirmAction(null);
+        return;
+      }
       setPosts(posts.filter(p => p.id !== confirmAction.id));
       setConfirmAction(null);
 
@@ -1461,21 +1603,23 @@ export default function FeedView({
     } else if (confirmAction.type === 'delete_comment') {
       const { id: postId, commentId, parentCommentId } = confirmAction;
       const activeUser = getActiveUser();
+      const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
       const post = posts.find(p => p.id === postId);
       if (post) {
+        const isAllowedToRemove = (itemOwnerId?: string) => callerIsAdmin || (!!activeUser?.uid && itemOwnerId === activeUser.uid);
         let updatedComments = [...(post.comments || [])];
         if (parentCommentId) {
           updatedComments = updatedComments.map(c => {
             if (c.id === parentCommentId) {
               return {
                 ...c,
-                replies: (c.replies || []).filter(r => r.id !== commentId)
+                replies: (c.replies || []).filter(r => r.id !== commentId || !isAllowedToRemove(r.userId))
               };
             }
             return c;
           });
         } else {
-          updatedComments = updatedComments.filter(c => c.id !== commentId);
+          updatedComments = updatedComments.filter(c => c.id !== commentId || !isAllowedToRemove(c.userId));
         }
         setPosts(posts.map(p => p.id === postId ? { ...p, comments: updatedComments } : p));
       }
@@ -1491,19 +1635,20 @@ export default function FeedView({
         try {
           const postRef = doc(db, 'posts', postId);
           const currentPostComments = post.comments || [];
+          const isAllowedToRemove = (itemOwnerId?: string) => callerIsAdmin || (!!activeUser?.uid && itemOwnerId === activeUser.uid);
           let filteredList: Comment[] = [];
           if (parentCommentId) {
             filteredList = currentPostComments.map(c => {
               if (c.id === parentCommentId) {
                 return {
                   ...c,
-                  replies: (c.replies || []).filter(r => r.id !== commentId)
+                  replies: (c.replies || []).filter(r => r.id !== commentId || !isAllowedToRemove(r.userId))
                 };
               }
               return c;
             });
           } else {
-            filteredList = currentPostComments.filter(c => c.id !== commentId);
+            filteredList = currentPostComments.filter(c => c.id !== commentId || !isAllowedToRemove(c.userId));
           }
           await updateDoc(postRef, { comments: filteredList });
         } catch (e) {
@@ -1894,15 +2039,7 @@ export default function FeedView({
   });
 
   const currentUser: any = getActiveUser();
-  const isAdmin = currentUser?.email === 'ssalilukia9@gmail.com' ||
-                  currentUser?.email === 'admin@habibisanctuary.com' ||
-                  (typeof localStorage !== 'undefined' && (
-                    localStorage.getItem('sanctuary_admin_logged_in') === 'true' ||
-                    localStorage.getItem('sanctuary_admin_mode') === 'true' ||
-                    localStorage.getItem('saved-auth-email')?.toLowerCase() === 'ssalilukia9@gmail.com' ||
-                    localStorage.getItem('saved-auth-email')?.toLowerCase()?.includes('admin')
-                  )) ||
-                  AdminConfigService.isAdminUser(currentUser);
+  const isAdmin = AdminConfigService.isAdminUser(currentUser);
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:grid lg:grid-cols-12 gap-8 pb-32">
@@ -2231,18 +2368,20 @@ export default function FeedView({
           </div>
 
           <div className="pt-5 border-t border-white/10 space-y-5">
-             <div className="flex items-center justify-between">
-                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Scholar Mode</h4>
-                <button 
-                  onClick={() => setIsScholarMode(!isScholarMode)}
-                  className={`w-10 h-5 rounded-full relative transition-colors cursor-pointer ${isScholarMode ? 'bg-noor-gold' : 'bg-white/10'}`}
-                >
-                  <motion.div 
-                    animate={{ x: isScholarMode ? 20 : 2 }}
-                    className="absolute top-1 w-3 h-3 bg-white rounded-full shadow-sm"
-                  />
-                </button>
-             </div>
+             {isAdmin && (
+               <div className="flex items-center justify-between">
+                  <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Scholar Moderation</h4>
+                  <button 
+                    onClick={() => setIsScholarMode(!isScholarMode)}
+                    className={`w-10 h-5 rounded-full relative transition-colors cursor-pointer ${isScholarMode ? 'bg-noor-gold' : 'bg-white/10'}`}
+                  >
+                    <motion.div 
+                      animate={{ x: isScholarMode ? 20 : 2 }}
+                      className="absolute top-1 w-3 h-3 bg-white rounded-full shadow-sm"
+                    />
+                  </button>
+               </div>
+             )}
 
              <div className="space-y-3">
                 <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Islamic Topics</h4>
@@ -2296,15 +2435,21 @@ export default function FeedView({
               <span>Stream</span>
             </button>
             <button
-              onClick={() => setFeedViewMode('reels')}
+              onClick={() => {
+                setFeedViewMode('reels');
+                setReelsActiveIndex(0);
+              }}
               className={`py-1.5 text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border-b-2 ${
                 feedViewMode === 'reels'
                   ? 'border-purple-400 text-purple-300'
                   : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
-              <Smartphone size={13} />
+              <Film size={13} className={feedViewMode === 'reels' ? 'text-purple-300' : 'text-purple-400'} />
               <span>Swipe Reels</span>
+              {filteredPosts.length > 0 && (
+                <span className="text-[10px] font-mono opacity-75 tabular-nums">({filteredPosts.length})</span>
+              )}
             </button>
           </div>
 
@@ -2874,249 +3019,467 @@ export default function FeedView({
           )}
         </AnimatePresence>
 
-        {/* 🌟 1. NOOR REELS / FULLSCREEN CARD SWIPER MODE */}
+        {/* 🌟 1. VERTICAL SWIPE-UP NOOR REELS (Snap-Scroll Feed + Action Rail + In-Reel Comments Drawer) */}
         {feedViewMode === 'reels' && (
-          <div className="post-card-container relative rounded-2xl bg-slate-950 border border-white/10 overflow-hidden min-h-[520px] flex flex-col justify-between p-5 sm:p-6">
-            {filteredPosts.length > 0 ? (
-              <AnimatePresence mode="wait">
-                {(() => {
-                  const post = filteredPosts[reelsActiveIndex % filteredPosts.length];
-                  const myVote = post.userVotes?.[currentUser.uid];
+          <div
+            className={
+              reelsFullscreen
+                ? 'fixed inset-0 z-[190] bg-slate-950 flex flex-col'
+                : 'relative rounded-3xl bg-slate-950 border border-white/10 overflow-hidden shadow-2xl flex flex-col'
+            }
+          >
+            {/* Top Translucent Header Bar */}
+            <div className="px-4 sm:px-5 py-3 bg-gradient-to-b from-black/90 via-black/70 to-transparent flex items-center justify-between gap-3 border-b border-white/10 z-20 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <Film size={16} className="text-purple-400" />
+                <span className="text-xs font-black uppercase tracking-widest text-white">Noor Reels</span>
+                {filteredPosts.length > 0 && (
+                  <span className="text-[11px] font-mono text-slate-300 tabular-nums">
+                    {(Math.min(reelsActiveIndex, filteredPosts.length - 1)) + 1} / {filteredPosts.length}
+                  </span>
+                )}
+              </div>
 
-                  return (
-                    <motion.div
-                      key={post.id}
-                      initial={{ opacity: 0, y: 60, scale: 0.92 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, y: -60, scale: 0.92 }}
-                      transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-                      className="space-y-6 flex-1 flex flex-col justify-between"
-                    >
-                      {/* Reels Top Bar */}
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <button
-                            onClick={() => setSelectedAuthorProfile({
-                              id: post.userId,
-                              name: post.user,
-                              isScholar: post.isScholar,
-                              isVerified: post.isVerified
-                            })}
-                            className="w-10 h-10 rounded-full bg-noor-emerald/20 text-noor-emerald flex items-center justify-center font-black text-base cursor-pointer hover:scale-105 transition-transform"
-                          >
-                            {post.user[0]}
-                          </button>
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <button
-                                onClick={() => setSelectedAuthorProfile({
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setReelsFullscreen(prev => !prev)}
+                  className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                  title={reelsFullscreen ? 'Exit Fullscreen Reels' : 'Expand Fullscreen Reels'}
+                >
+                  {reelsFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                  <span className="hidden sm:inline">{reelsFullscreen ? 'Exit' : 'Fullscreen'}</span>
+                </button>
+                <button
+                  onClick={() => {
+                    setReelsFullscreen(false);
+                    setReelsCommentsPostId(null);
+                    setFeedViewMode('stream');
+                  }}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-black cursor-pointer transition-colors"
+                >
+                  Stream
+                </button>
+              </div>
+            </div>
+
+            {filteredPosts.length > 0 ? (
+              <div className={`relative ${reelsFullscreen ? 'flex-1 min-h-0' : 'h-[72dvh] min-h-[540px] max-h-[780px]'}`}>
+                {/* Snap-Scroll Vertical Viewport */}
+                <div
+                  ref={reelsContainerRef}
+                  className="h-full w-full overflow-y-auto snap-y snap-mandatory no-scrollbar overscroll-contain scroll-smooth"
+                >
+                  {filteredPosts.map((post, idx) => {
+                    const myVote = post.userVotes?.[currentUser.uid];
+                    const myPollSelection = post.poll?.userSelections?.[currentUser.uid];
+                    const isBookmarked = !!bookmarkedPosts[post.id];
+                    const totalCommentCount = (post.comments || []).reduce(
+                      (acc, c) => acc + 1 + ((c.replies && c.replies.length) || 0),
+                      0
+                    );
+                    const isFollowingAuthor =
+                      followedUserIds.has(post.userId || '') || followedUserIds.has(post.user);
+
+                    return (
+                      <section
+                        key={post.id}
+                        data-reel-index={idx}
+                        data-post-card-id={post.id}
+                        onDoubleClick={() => handleDoubleTapLike(post.id)}
+                        className={`snap-start snap-always h-full w-full relative flex flex-col justify-between overflow-hidden select-none ${
+                          post.bgStyle && post.bgStyle !== 'default' && !post.image
+                            ? post.bgStyle
+                            : 'bg-gradient-to-br from-[#071824] via-[#091c2a] to-[#050d14]'
+                        }`}
+                      >
+                        {/* Fullscreen Background Media for Photo Reels */}
+                        {post.image && (
+                          <div className="absolute inset-0 z-0">
+                            <img
+                              src={post.image}
+                              alt=""
+                              aria-hidden="true"
+                              className="w-full h-full object-cover blur-2xl scale-110 opacity-35"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/70" />
+                          </div>
+                        )}
+
+                        {/* Double Tap Heart Pop Explosion */}
+                        <AnimatePresence>
+                          {heartPops[post.id] && (
+                            <motion.div
+                              initial={{ opacity: 0, scale: 0.35 }}
+                              animate={{ opacity: 1, scale: 1.45 }}
+                              exit={{ opacity: 0, scale: 1.85 }}
+                              className="absolute inset-0 flex items-center justify-center pointer-events-none z-30"
+                            >
+                              <Heart className="text-red-500 fill-red-500 w-28 h-28 drop-shadow-[0_0_30px_rgba(239,68,68,0.85)]" />
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+
+                        {/* Top Author & Metadata Row */}
+                        <div className="relative z-10 px-4 sm:px-6 pt-4 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <button
+                              onClick={() =>
+                                setSelectedAuthorProfile({
                                   id: post.userId,
                                   name: post.user,
                                   isScholar: post.isScholar,
                                   isVerified: post.isVerified
-                                })}
-                                className="text-sm font-black text-white hover:text-noor-emerald transition-colors text-left cursor-pointer"
-                              >
-                                {post.user}
-                              </button>
-                              
-                              {/* Follow / Following button in Reels */}
-                              {((post.userId && post.userId !== currentUser?.uid) || (!post.userId && post.user !== currentUser?.displayName)) && (
+                                })
+                              }
+                              className="w-10 h-10 rounded-full bg-noor-emerald/25 border border-noor-emerald/40 text-noor-emerald flex items-center justify-center font-black text-base cursor-pointer shrink-0"
+                            >
+                              {post.user ? post.user[0].toUpperCase() : 'U'}
+                            </button>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
                                 <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleToggleFollow(post.userId || post.user, post.user, post.isScholar);
-                                  }}
-                                  className={`text-[10px] font-black transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
-                                    followedUserIds.has(post.userId || '') || followedUserIds.has(post.user)
-                                      ? 'text-noor-emerald hover:text-rose-300'
-                                      : 'text-slate-300 hover:text-noor-emerald'
-                                  }`}
-                                  title={followedUserIds.has(post.userId || '') || followedUserIds.has(post.user) ? 'Click to unfollow' : 'Follow to receive new post notifications'}
+                                  onClick={() =>
+                                    setSelectedAuthorProfile({
+                                      id: post.userId,
+                                      name: post.user,
+                                      isScholar: post.isScholar,
+                                      isVerified: post.isVerified
+                                    })
+                                  }
+                                  className="text-sm font-black text-white hover:text-noor-emerald truncate cursor-pointer"
                                 >
-                                  {followedUserIds.has(post.userId || '') || followedUserIds.has(post.user) ? (
-                                    <>
-                                      <UserCheck size={10} className="text-noor-emerald" />
-                                      <span>Following</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <UserPlus size={10} />
-                                      <span>• Follow</span>
-                                    </>
-                                  )}
+                                  {post.user}
                                 </button>
-                              )}
-
-                              <span className="text-[10px] text-slate-400 font-bold">
-                                {post.privacy === 'friends' ? '• Friends' : '• Public'}
-                              </span>
+                                {((post.userId && post.userId !== currentUser?.uid) ||
+                                  (!post.userId && post.user !== currentUser?.displayName)) && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleFollow(post.userId || post.user, post.user, post.isScholar);
+                                    }}
+                                    className={`text-[11px] font-black cursor-pointer transition-colors ${
+                                      isFollowingAuthor
+                                        ? 'text-noor-emerald'
+                                        : 'text-amber-300 hover:text-white'
+                                    }`}
+                                  >
+                                    {isFollowingAuthor ? 'Following' : '• Follow'}
+                                  </button>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-300/90 flex items-center gap-1.5">
+                                <span className="text-noor-emerald font-bold">{post.category}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{formatTimeAgo(post.time)}</span>
+                              </p>
                             </div>
-                            <p className="text-[10px] text-slate-400 font-medium flex items-center gap-1.5 mt-0.5">
-                              <Clock size={10} className="text-slate-500" />
-                              <span className="text-slate-300 font-semibold">{formatTimeAgo(post.time)}</span>
-                              <span>•</span>
-                              <span className="text-noor-emerald font-bold">{post.category}</span>
-                            </p>
                           </div>
-                        </div>
 
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono text-slate-400 tabular-nums">
-                            {(reelsActiveIndex % filteredPosts.length) + 1} / {filteredPosts.length}
-                          </span>
                           <button
                             onClick={() => handleReportPost(post.id)}
-                            className="p-2 text-slate-400 hover:text-rose-400 rounded-xl hover:bg-rose-500/10 transition-colors cursor-pointer"
-                            title="Report Post to Moderation"
+                            className="p-2 text-slate-400 hover:text-rose-400 rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
+                            title="Report Post"
                           >
                             <Flag size={15} />
                           </button>
                         </div>
-                      </div>
 
-                      {/* Reels Media / Content Canvas */}
-                      <div 
-                        onDoubleClick={() => handleDoubleTapLike(post.id)}
-                        className={`p-6 rounded-2xl relative overflow-hidden flex flex-col items-center justify-center min-h-[260px] text-center cursor-pointer ${
-                          post.bgStyle && post.bgStyle !== 'default' 
-                            ? post.bgStyle 
-                            : 'bg-white/[0.03]'
-                        }`}
-                      >
-                        {post.image ? (
-                          <div 
-                            className="w-full relative group/reelimg cursor-pointer"
-                            onClick={() => openPostMediaLightbox(post)}
-                            title="Click to expand reel visual"
-                          >
-                            <img 
-                              src={post.image} 
-                              alt="Reel visual" 
-                              className="w-full max-h-64 object-cover rounded-2xl shadow-xl group-hover/reelimg:scale-[1.01] transition-transform duration-300"
-                            />
-                            <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/reelimg:opacity-100 transition-opacity rounded-2xl flex items-center justify-center gap-1 text-white text-xs font-bold backdrop-blur-[1px]">
-                              <span>Expand Visual</span>
-                            </div>
+                        {/* Main Center Stage (Image / Quote / Poll) + Right Action Rail */}
+                        <div className="relative z-10 flex-1 min-h-0 flex items-end sm:items-center justify-between gap-3 px-4 sm:px-6 pb-4 pt-2">
+                          {/* Center/Bottom Content Column */}
+                          <div className="flex-1 min-w-0 flex flex-col justify-center space-y-3 max-h-full overflow-y-auto no-scrollbar pr-1">
+                            {post.image && (
+                              <div
+                                onClick={() => openPostMediaLightbox(post)}
+                                className="relative rounded-2xl overflow-hidden border border-white/15 bg-black/50 cursor-pointer group/rimg max-h-[42vh] flex items-center justify-center"
+                                title="Tap to expand photo"
+                              >
+                                <img
+                                  src={post.image}
+                                  alt="Reel visual"
+                                  className="w-full max-h-[42vh] object-contain"
+                                />
+                                <span className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/70 text-white text-[10px] font-bold opacity-85">
+                                  Tap to expand
+                                </span>
+                              </div>
+                            )}
+
+                            {post.content && (
+                              <ExpandableParagraph
+                                text={post.content}
+                                maxWords={28}
+                                isQuote={!post.image}
+                                className={
+                                  post.image
+                                    ? 'text-sm sm:text-base text-white font-semibold leading-relaxed drop-shadow'
+                                    : 'text-xl sm:text-2xl font-black text-white italic leading-relaxed tracking-wide drop-shadow-md'
+                                }
+                                readMoreColor="text-emerald-300 hover:text-emerald-200 underline not-italic"
+                              />
+                            )}
+
+                            {post.caption && (
+                              <ExpandableParagraph
+                                text={post.caption}
+                                maxWords={20}
+                                className="text-xs text-slate-200/90 font-medium"
+                                readMoreColor="text-emerald-300"
+                              />
+                            )}
+
+                            {post.poll && (
+                              <div className="space-y-1.5 pt-1 max-w-md">
+                                {post.poll.options.map((opt) => {
+                                  const percentage =
+                                    post.poll!.totalVotes > 0
+                                      ? Math.round((opt.votes / post.poll!.totalVotes) * 100)
+                                      : 0;
+                                  const isSelected = myPollSelection === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      disabled={!!myPollSelection}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handlePollVote(post.id, opt.id);
+                                      }}
+                                      className="w-full relative h-10 rounded-xl overflow-hidden border border-white/15 bg-black/40 text-left cursor-pointer"
+                                    >
+                                      <div
+                                        className={`absolute left-0 top-0 h-full transition-all duration-700 ${
+                                          isSelected ? 'bg-noor-gold/30' : 'bg-noor-emerald/25'
+                                        }`}
+                                        style={{ width: `${percentage}%` }}
+                                      />
+                                      <div className="relative px-3 h-full flex items-center justify-between text-xs font-bold text-white">
+                                        <span>{opt.text}</span>
+                                        {myPollSelection && (
+                                          <span className="text-[10px] font-mono tabular-nums">{percentage}%</span>
+                                        )}
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
-                        ) : (
-                          <ExpandableParagraph
-                            text={post.content}
-                            maxWords={15}
-                            isQuote={true}
-                            className="text-xl md:text-2xl font-black text-white italic leading-relaxed tracking-wide"
-                            readMoreColor="text-emerald-300 hover:text-emerald-200 bg-black/40 px-2.5 py-1 rounded-xl border border-white/20 not-italic inline-block mt-3"
-                          />
-                        )}
 
-                        {post.caption && (
-                          <div className="mt-3">
-                            <ExpandableParagraph
-                              text={post.caption}
-                              maxWords={15}
-                              className="text-xs text-slate-300 font-medium"
-                              readMoreColor="text-emerald-400 hover:text-emerald-300"
-                            />
-                          </div>
-                        )}
-
-                        {/* Double tap heart explosion */}
-                        <AnimatePresence>
-                          {heartPops[post.id] && (
-                            <motion.div 
-                              initial={{ opacity: 0, scale: 0.3 }}
-                              animate={{ opacity: 1, scale: 1.4 }}
-                              exit={{ opacity: 0, scale: 1.8 }}
-                              className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none z-20"
+                          {/* Right Vertical Action Rail (44px+ touch targets) */}
+                          <div className="flex flex-col items-center gap-3 shrink-0 pb-1">
+                            <button
+                              onClick={() => handleVote(post.id, 'support')}
+                              className="flex flex-col items-center gap-1 cursor-pointer group/act"
+                              title="Love reflection"
                             >
-                              <Heart className="text-red-500 fill-red-500 w-24 h-24 drop-shadow-[0_0_25px_rgba(239,68,68,0.8)]" />
-                            </motion.div>
+                              <span
+                                className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
+                                  myVote === 'support'
+                                    ? 'bg-red-500 text-white shadow-lg shadow-red-500/40'
+                                    : 'bg-black/55 hover:bg-black/75 text-white border border-white/15'
+                                }`}
+                              >
+                                <Heart size={19} className={myVote === 'support' ? 'fill-white' : ''} />
+                              </span>
+                              <span className="text-[11px] font-black text-white tabular-nums">
+                                {(post.supportCount || 0).toLocaleString()}
+                              </span>
+                            </button>
+
+                            <button
+                              onClick={() => setReelsCommentsPostId(post.id)}
+                              className="flex flex-col items-center gap-1 cursor-pointer"
+                              title="View & post comments"
+                            >
+                              <span className="w-11 h-11 rounded-full bg-black/55 hover:bg-noor-emerald/30 text-white border border-white/15 flex items-center justify-center transition-all">
+                                <MessageCircle size={19} />
+                              </span>
+                              <span className="text-[11px] font-black text-white tabular-nums">
+                                {totalCommentCount.toLocaleString()}
+                              </span>
+                            </button>
+
+                            <div className="flex flex-col items-center gap-1" title="Total views">
+                              <span className="w-11 h-11 rounded-full bg-black/45 text-slate-200 border border-white/10 flex items-center justify-center">
+                                <Eye size={18} />
+                              </span>
+                              <span className="text-[11px] font-bold text-slate-200 tabular-nums">
+                                {(post.viewsCount || 0).toLocaleString()}
+                              </span>
+                            </div>
+
+                            <button
+                              onClick={() => toggleBookmark(post.id)}
+                              className="w-11 h-11 rounded-full bg-black/55 hover:bg-amber-500/25 border border-white/15 flex items-center justify-center text-white cursor-pointer transition-all"
+                              title="Bookmark reflection"
+                            >
+                              <Bookmark
+                                size={18}
+                                className={isBookmarked ? 'fill-amber-400 text-amber-400' : 'text-white'}
+                              />
+                            </button>
+
+                            <button
+                              onClick={() => handleSharePost(post)}
+                              className="w-11 h-11 rounded-full bg-black/55 hover:bg-emerald-500/25 border border-white/15 flex items-center justify-center text-white cursor-pointer transition-all"
+                              title="Share reflection"
+                            >
+                              <Share2 size={18} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Bottom Swipe-Up Cue & Up/Down Quick Stepper */}
+                        <div className="relative z-10 px-4 sm:px-6 pb-3.5 pt-1 flex items-center justify-between border-t border-white/10 bg-black/35 backdrop-blur-sm">
+                          <div className="flex items-center gap-2 text-[11px] font-bold text-slate-300">
+                            {idx < filteredPosts.length - 1 ? (
+                              <>
+                                <ChevronUp size={15} className="text-noor-emerald motion-safe:animate-bounce" />
+                                <span>Swipe up for next reflection</span>
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles size={14} className="text-amber-300" />
+                                <span>You reached the end — swipe down to revisit</span>
+                              </>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => scrollToReelIndex(idx - 1)}
+                              disabled={idx === 0}
+                              className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                              title="Previous Reel"
+                            >
+                              <ChevronUp size={16} />
+                            </button>
+                            <button
+                              onClick={() => scrollToReelIndex(idx + 1)}
+                              disabled={idx >= filteredPosts.length - 1}
+                              className="h-9 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white disabled:opacity-30 font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                              title="Next Reel"
+                            >
+                              <span>Next</span>
+                              <ChevronDown size={15} />
+                            </button>
+                          </div>
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+
+                {/* In-Reel Slide-Up Comments Drawer */}
+                <AnimatePresence>
+                  {reelsCommentsPostId && (() => {
+                    const commentPost = filteredPosts.find(p => p.id === reelsCommentsPostId);
+                    if (!commentPost) return null;
+                    const commentsList = commentPost.comments || [];
+                    return (
+                      <motion.div
+                        initial={{ y: '100%' }}
+                        animate={{ y: 0 }}
+                        exit={{ y: '100%' }}
+                        transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+                        className="absolute inset-x-0 bottom-0 top-[18%] z-40 rounded-t-3xl bg-slate-950/95 backdrop-blur-xl border-t border-white/15 flex flex-col shadow-2xl"
+                      >
+                        <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between shrink-0">
+                          <div className="flex items-center gap-2">
+                            <MessageCircle size={16} className="text-noor-emerald" />
+                            <h4 className="text-xs font-black uppercase tracking-widest text-white">
+                              Reflections ({commentsList.reduce((acc, c) => acc + 1 + ((c.replies && c.replies.length) || 0), 0)})
+                            </h4>
+                          </div>
+                          <button
+                            onClick={() => setReelsCommentsPostId(null)}
+                            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto px-5 py-3 space-y-3 no-scrollbar">
+                          {commentsList.length === 0 ? (
+                            <div className="py-10 text-center space-y-1">
+                              <p className="text-xs font-bold text-slate-300">No comments yet</p>
+                              <p className="text-[11px] text-slate-500">Be the first to leave a spiritual reflection or Du'a.</p>
+                            </div>
+                          ) : (
+                            commentsList.map((comment) => (
+                              <div key={comment.id} className="py-2.5 border-b border-white/5 space-y-1.5">
+                                <div className="flex items-center justify-between text-[11px]">
+                                  <span className="font-black text-white">{comment.user}</span>
+                                  <span className="text-slate-500">{formatTimeAgo(comment.time)}</span>
+                                </div>
+                                <p className="text-xs text-slate-200 leading-relaxed">{comment.text}</p>
+                                {comment.imageUrl && (
+                                  <img
+                                    src={comment.imageUrl}
+                                    alt={comment.imageCaption || 'Comment reflection'}
+                                    className="w-40 max-h-32 object-cover rounded-xl border border-white/10 mt-1"
+                                  />
+                                )}
+                                <div className="flex items-center gap-2 pt-1">
+                                  <button
+                                    onClick={() => handleCommentReaction(commentPost.id, comment.id, 'ameen')}
+                                    className="px-2 py-0.5 rounded-lg bg-white/5 hover:bg-emerald-500/15 text-[10px] font-bold text-emerald-300 cursor-pointer"
+                                  >
+                                    🤲 Ameen {(comment.ameens || 0) > 0 ? `(${comment.ameens})` : ''}
+                                  </button>
+                                  <button
+                                    onClick={() => handleCommentReaction(commentPost.id, comment.id, 'heart')}
+                                    className="px-2 py-0.5 rounded-lg bg-white/5 hover:bg-rose-500/15 text-[10px] font-bold text-rose-300 cursor-pointer"
+                                  >
+                                    ❤️ {(comment.hearts || comment.likes || 0) > 0 ? comment.hearts || comment.likes : ''}
+                                  </button>
+                                </div>
+                              </div>
+                            ))
                           )}
-                        </AnimatePresence>
-                      </div>
-
-                      {/* Reels Navigation & Action Controls */}
-                      <div className="flex items-center justify-between pt-2">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleVote(post.id, 'support')}
-                            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
-                              myVote === 'support'
-                                ? 'bg-red-500 text-white shadow-lg shadow-red-500/30'
-                                : 'bg-white/5 text-slate-300 hover:text-red-400'
-                            }`}
-                          >
-                            <Heart size={15} className={myVote === 'support' ? 'fill-white' : ''} />
-                            <span>{post.supportCount}</span>
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              setFeedViewMode('stream');
-                              setExpandedCommentsPostId(post.id);
-                              setTimeout(() => {
-                                document.getElementById(`post-${post.id}`)?.scrollIntoView({ behavior: 'smooth' });
-                              }, 100);
-                            }}
-                            className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white flex items-center gap-1.5 transition-all text-xs font-bold"
-                            title="View reflections & comments"
-                          >
-                            <MessageCircle size={15} />
-                            <span>{post.comments?.length || 0}</span>
-                          </button>
-                          
-                          <button
-                            onClick={() => toggleBookmark(post.id)}
-                            className={`p-2 rounded-xl border transition-all ${
-                              bookmarkedPosts[post.id]
-                                ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
-                                : 'bg-white/5 text-slate-400 border-white/5'
-                            }`}
-                          >
-                            <Bookmark size={15} />
-                          </button>
-
-                          <button
-                            onClick={() => handleSharePost(post)}
-                            className="p-2 rounded-xl bg-white/5 text-slate-400 hover:text-emerald-400 border border-white/5 transition-all cursor-pointer"
-                            title="Share reflection outside app"
-                          >
-                            <Share2 size={15} />
-                          </button>
                         </div>
 
-                        {/* Next / Previous Swipe Controls */}
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => {
-                              playHapticAudio('swipe');
-                              setReelsActiveIndex(prev => Math.max(0, prev - 1));
-                            }}
-                            disabled={reelsActiveIndex === 0}
-                            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 disabled:opacity-30 cursor-pointer"
-                            title="Previous Noor Card"
-                          >
-                            <ChevronUp size={18} />
-                          </button>
-                          <button
-                            onClick={() => {
-                              playHapticAudio('swipe');
-                              setReelsActiveIndex(prev => prev + 1);
-                            }}
-                            className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center gap-1.5 shadow-lg shadow-purple-600/30 cursor-pointer"
-                            title="Next Noor Card"
-                          >
-                            <span>Next</span>
-                            <ChevronDown size={18} />
-                          </button>
+                        <div className="p-3.5 border-t border-white/10 bg-slate-900/90 space-y-2 shrink-0">
+                          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                            {QUICK_ISLAMIC_REACTIONS.slice(0, 4).map((r, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => handleInsertQuickReaction(commentPost.id, r.text, false)}
+                                className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-emerald-500/15 text-[10px] font-bold text-slate-300 shrink-0 cursor-pointer"
+                              >
+                                {r.label}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={activePostComment?.postId === commentPost.id ? activePostComment.text : ''}
+                              onChange={(e) => setActivePostComment({ postId: commentPost.id, text: e.target.value })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleCommentSubmit(commentPost.id);
+                              }}
+                              placeholder="Share a reflection or Du'a..."
+                              className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-noor-emerald"
+                            />
+                            <button
+                              onClick={() => handleCommentSubmit(commentPost.id)}
+                              disabled={!(activePostComment?.postId === commentPost.id && activePostComment.text.trim())}
+                              className="min-h-[40px] px-4 rounded-xl bg-noor-emerald text-slate-950 font-black text-xs disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                            >
+                              <Send size={13} />
+                              <span>Post</span>
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    </motion.div>
-                  );
-                })()}
-              </AnimatePresence>
+                      </motion.div>
+                    );
+                  })()}
+                </AnimatePresence>
+              </div>
             ) : (
-              <div className="text-center py-16 text-slate-400">
+              <div className="text-center py-20 text-slate-400">
                 <p className="text-sm font-bold">No reflections in this category yet.</p>
               </div>
             )}
@@ -3126,6 +3489,34 @@ export default function FeedView({
         {/* 🌟 2. STANDARD FEED STREAM WITH ANIMATED TRANSITIONS & SWIPE PHYSICS */}
         {feedViewMode === 'stream' && (
           <div className="space-y-5">
+            {filteredPosts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFeedViewMode('reels');
+                  setReelsActiveIndex(0);
+                }}
+                className="w-full p-4 rounded-2xl bg-gradient-to-r from-purple-950/70 via-[#0d1c2e] to-emerald-950/60 border border-purple-400/25 hover:border-purple-400/50 flex items-center justify-between gap-3 text-left group transition-all cursor-pointer shadow-lg"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center shrink-0">
+                    <Film size={19} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-white group-hover:text-purple-200 transition-colors">
+                      Swipe Noor Reels
+                    </p>
+                    <p className="text-[11px] text-slate-300/80 truncate">
+                      Swipe up through {filteredPosts.length} fullscreen reflections, photos & Du'as
+                    </p>
+                  </div>
+                </div>
+                <span className="px-3 py-1.5 rounded-xl bg-purple-500 text-white text-[11px] font-black shrink-0 flex items-center gap-1">
+                  <span>Swipe Up</span>
+                  <ChevronUp size={13} />
+                </span>
+              </button>
+            )}
             <AnimatePresence mode="popLayout">
               {filteredPosts.length === 0 && !loading ? (
                 <motion.div
@@ -3227,6 +3618,8 @@ export default function FeedView({
                   return (
                     <motion.div
                       key={post.id}
+                      id={`post-${post.id}`}
+                      data-post-card-id={post.id}
                       layout
                       initial={{ opacity: 0, y: 35, scale: 0.98 }}
                       whileInView={{ opacity: 1, y: 0, scale: 1 }}
@@ -3404,16 +3797,18 @@ export default function FeedView({
                                     </div>
 
                                     <div className="py-1">
-                                      <button
-                                        onClick={() => {
-                                          setOpenPostMenuId(null);
-                                          handleDeletePost(post.id);
-                                        }}
-                                        className="w-full px-4 py-2.5 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 flex items-center gap-2.5 transition-colors text-left font-medium"
-                                      >
-                                        <Trash2 size={14} />
-                                        <span>Delete Post</span>
-                                      </button>
+                                      {(post.userId === currentUser?.uid || isAdmin) && (
+                                        <button
+                                          onClick={() => {
+                                            setOpenPostMenuId(null);
+                                            handleDeletePost(post.id);
+                                          }}
+                                          className="w-full px-4 py-2.5 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 flex items-center gap-2.5 transition-colors text-left font-medium"
+                                        >
+                                          <Trash2 size={14} />
+                                          <span>Delete Post</span>
+                                        </button>
+                                      )}
 
                                       <button
                                         onClick={() => {
@@ -3620,6 +4015,14 @@ export default function FeedView({
                               <span>{(post.comments || []).reduce((acc, c) => acc + 1 + ((c.replies && c.replies.length) || 0), 0)}</span>
                               <span className="hidden sm:inline text-[9px] capitalize font-medium">{areCommentsExpanded ? 'Hide' : 'Reflect'}</span>
                             </button>
+
+                            <span
+                              className="inline-flex items-center gap-1.5 text-slate-400 text-[10px] font-bold tabular-nums px-1.5"
+                              title="Total post views"
+                            >
+                              <Eye size={14} className="text-slate-400" />
+                              <span>{(post.viewsCount || 0).toLocaleString()}</span>
+                            </span>
                           </div>
 
                           <div className="flex items-center gap-2">
@@ -3671,7 +4074,7 @@ export default function FeedView({
                               {(post.comments && post.comments.length > 0) ? (
                                 <div className="divide-y divide-white/[0.06]">
                                   {post.comments.map((comment) => {
-                                    const isAuthorOrScholar = currentUser?.uid === post.userId || isAdmin || isScholarMode;
+                                    const canPinComment = currentUser?.uid === post.userId || isAdmin;
                                     const userHasAmeen = comment.userReactions?.[currentUser?.uid] === 'ameen';
                                     const userHasHeart = comment.userReactions?.[currentUser?.uid] === 'heart' || comment.userReactions?.[currentUser?.uid] === 'like';
                                     
@@ -3763,7 +4166,7 @@ export default function FeedView({
                                                 </button>
 
                                                 {/* Pin Button for Post Author or Admin */}
-                                                {isAuthorOrScholar && (
+                                                {canPinComment && (
                                                   <button
                                                     onClick={() => handleTogglePinComment(post.id, comment.id)}
                                                     className={`p-1 transition-colors cursor-pointer ${
@@ -3775,8 +4178,8 @@ export default function FeedView({
                                                   </button>
                                                 )}
 
-                                                {/* Delete Button */}
-                                                {(comment.userId === currentUser?.uid || isAdmin || isScholarMode) && (
+                                                {/* Delete Button (Comment Author or Admin Only) */}
+                                                {(comment.userId === currentUser?.uid || isAdmin) && (
                                                   <button
                                                     onClick={() => handleDeleteComment(post.id, comment.id)}
                                                     className="opacity-0 group-hover/comment:opacity-100 p-1 text-slate-500 hover:text-rose-400 transition-all cursor-pointer"
@@ -3930,7 +4333,7 @@ export default function FeedView({
                                                         >
                                                           {copiedCommentId === reply.id ? <Check size={10} className="text-noor-emerald" /> : <Copy size={10} />}
                                                         </button>
-                                                        {(reply.userId === currentUser?.uid || isAdmin || isScholarMode) && (
+                                                        {(reply.userId === currentUser?.uid || isAdmin) && (
                                                           <button
                                                             onClick={() => handleDeleteComment(post.id, reply.id, comment.id)}
                                                             className="opacity-0 group-hover/reply:opacity-100 p-0.5 text-slate-500 hover:text-rose-400 transition-all cursor-pointer"
@@ -4531,22 +4934,24 @@ export default function FeedView({
             </div>
          </div>
 
-         {/* Ummah Scholarship */}
-         <div className="p-5 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-3">
-            <div className="flex items-center gap-2">
-              <BookOpen size={16} className="text-noor-emerald" />
-              <h4 className="text-xs font-black text-white">Join Scholar Circle</h4>
-            </div>
-            <p className="text-[10px] text-slate-400 font-medium leading-relaxed">
-              Verified scholars can moderate community compliance, lead circles, and host reflections.
-            </p>
-            <button
-              onClick={() => setIsScholarMode(!isScholarMode)}
-              className="w-full py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl font-black text-[10px] uppercase tracking-wider transition-all cursor-pointer"
-            >
-              {isScholarMode ? 'Disable Scholar Mode' : 'Enable Scholar Mode'}
-            </button>
-         </div>
+         {/* Ummah Scholarship (Admin Only Moderation) */}
+         {isAdmin && (
+           <div className="p-5 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-3">
+              <div className="flex items-center gap-2">
+                <BookOpen size={16} className="text-noor-emerald" />
+                <h4 className="text-xs font-black text-white">Scholar Moderation</h4>
+              </div>
+              <p className="text-[10px] text-slate-400 font-medium leading-relaxed">
+                Admin overseers can review community compliance and highlight verified reflections.
+              </p>
+              <button
+                onClick={() => setIsScholarMode(!isScholarMode)}
+                className="w-full py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl font-black text-[10px] uppercase tracking-wider transition-all cursor-pointer"
+              >
+                {isScholarMode ? 'Disable Scholar Mode' : 'Enable Scholar Mode'}
+              </button>
+           </div>
+         )}
       </div>
 
       {/* Report Post Modal for Community & Ethics Compliance */}

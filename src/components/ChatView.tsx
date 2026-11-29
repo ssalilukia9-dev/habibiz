@@ -57,7 +57,6 @@ import {
   addDoc, 
   serverTimestamp, 
   where, 
-  or, 
   getDocs, 
   doc, 
   setDoc, 
@@ -71,6 +70,7 @@ import { restDbClient } from '../lib/restDbClient';
 import { handleFirestoreError, OperationType } from '../lib/utils';
 import { getAudioStreamUrl } from '../lib/api';
 import { NativeAudioBridge } from '../services/nativeAudioService';
+import { AdminConfigService } from '../services/adminConfigService';
 import FirdawsLogo from './FirdawsLogo';
 import { MediaLightboxModal, LightboxMediaItem } from './MediaLightboxModal';
 import ProfilePictureLightboxModal, { ProfileViewData } from './ProfilePictureLightboxModal';
@@ -157,12 +157,31 @@ export default function ChatView({
     email: restUser.email,
     isRest: true
   } : (currentUser || auth.currentUser);
+  const isAdmin = AdminConfigService.isAdminUser(myUser || currentUser);
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
   const activeRoomRef = useRef<Room | null>(null);
+  const shouldScrollToBottomRef = useRef<boolean>(true);
+  const [chatNotice, setChatNotice] = useState<{ text: string; tone?: 'info' | 'error' } | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+
+  const showChatNotice = (text: string, tone: 'info' | 'error' = 'info') => {
+    setChatNotice({ text, tone });
+    setTimeout(() => {
+      setChatNotice(prev => (prev?.text === text ? null : prev));
+    }, 3500);
+  };
 
   const selectActiveRoom = (room: Room | null) => {
+    if (activeRoomRef.current?.id !== room?.id) {
+      shouldScrollToBottomRef.current = true;
+    }
     activeRoomRef.current = room;
     setActiveRoom(room);
   };
@@ -651,6 +670,37 @@ export default function ChatView({
     return room.type === 'business' || !!room.isBusiness || room.id === 'group_firdaws_charity';
   };
 
+  const isStarterSharedGroup = (room: Room | null) => {
+    if (!room) return false;
+    return ['group_firdaws_charity', 'group_general_circle', 'group_quran_study', 'group_market_trade'].includes(room.id);
+  };
+
+  const canManageRoom = (room: Room | null) => {
+    if (!room || !myUser) return false;
+    if (isAdmin) return true;
+    if (room.isPartner || isStarterSharedGroup(room)) return false;
+    if (room.type === 'private') {
+      return !room.participants || room.participants.includes(myUser.uid);
+    }
+    return room.createdBy === myUser.uid;
+  };
+
+  const canDeleteRoom = (room: Room | null) => {
+    if (!room || !myUser) return false;
+    if (room.isPartner || room.id === 'group_firdaws_charity') return false;
+    if (isStarterSharedGroup(room)) return isAdmin;
+    if (isAdmin) return true;
+    if (room.type === 'private') {
+      return !room.participants || room.participants.includes(myUser.uid);
+    }
+    return room.createdBy === myUser.uid;
+  };
+
+  const canDeleteMessage = (msg: Message) => {
+    if (!myUser) return false;
+    return msg.senderId === myUser.uid || isAdmin;
+  };
+
   // Determine if a message has expired under the 48-hour disappearing policy
   const isMessageExpired = (msg: Message, room: Room | null) => {
     if (isBusinessRoom(room) || msg.isBusiness) return false;
@@ -809,21 +859,29 @@ export default function ChatView({
       return;
     }
 
-    const q = query(
-      collection(db, 'rooms'),
-      or(
-        where('type', 'in', ['group', 'business']),
-        where('participants', 'array-contains', myUser.uid)
-      ),
-      orderBy('updatedAt', 'desc')
-    );
+    let publicRooms: Room[] = [];
+    let privateRooms: Room[] = [];
+    let publicReady = false;
+    let privateReady = false;
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetchedRooms: Room[] = snapshot.docs.map(docSnap => ({
-        id: docSnap.id,
-        ...docSnap.data()
-      })) as Room[];
+    const getTimestampMillis = (ts: any): number => {
+      if (!ts) return 0;
+      if (typeof ts?.toMillis === 'function') return ts.toMillis();
+      if (typeof ts?.toDate === 'function') return ts.toDate().getTime();
+      if (typeof ts?.seconds === 'number') return ts.seconds * 1000;
+      const parsed = new Date(ts).getTime();
+      return isNaN(parsed) ? 0 : parsed;
+    };
 
+    const syncMergedRooms = () => {
+      const roomMap = new Map<string, Room>();
+      [...publicRooms, ...privateRooms].forEach((r) => {
+        if (r && r.id) {
+          roomMap.set(r.id, r);
+        }
+      });
+
+      const fetchedRooms = Array.from(roomMap.values());
       const filteredOther = fetchedRooms.filter(r => r.id !== 'group_firdaws_charity' && !isBogusOrOldFirdawsRoom(r));
       defaultStarterRooms.forEach(sr => {
         if (sr.id !== 'group_firdaws_charity' && !filteredOther.some(r => r.id === sr.id)) {
@@ -831,12 +889,14 @@ export default function ChatView({
         }
       });
 
-      // Mandatory Firdaus Charity Organisation group pinned at top for all users
-      const finalRooms = [firdausCharityRoom, ...filteredOther];
+      filteredOther.sort((a, b) => getTimestampMillis(b.updatedAt) - getTimestampMillis(a.updatedAt));
+
+      const firdausLive = roomMap.get('group_firdaws_charity');
+      const pinnedFirdaus = firdausLive ? { ...firdausCharityRoom, ...firdausLive, isPartner: true, verified: true } : firdausCharityRoom;
+      const finalRooms = [pinnedFirdaus, ...filteredOther];
 
       setRooms(finalRooms);
-      
-      // Preserve currently selected room during live Firestore room updates so user is NEVER abruptly kicked back
+
       if (!activeRoomRef.current && finalRooms.length > 0) {
         selectActiveRoom(finalRooms[0]);
       } else if (activeRoomRef.current) {
@@ -846,15 +906,50 @@ export default function ChatView({
           selectActiveRoom(matching);
         }
       }
-      setLoading(false);
+      if (publicReady || privateReady) {
+        setLoading(false);
+      }
+    };
+
+    const qPublic = query(
+      collection(db, 'rooms'),
+      where('type', 'in', ['group', 'business'])
+    );
+    const qPrivate = query(
+      collection(db, 'rooms'),
+      where('participants', 'array-contains', myUser.uid)
+    );
+
+    const unsubPublic = onSnapshot(qPublic, (snapshot) => {
+      publicRooms = snapshot.docs.map(docSnap => ({
+        id: docSnap.id,
+        ...docSnap.data()
+      })) as Room[];
+      publicReady = true;
+      syncMergedRooms();
     }, (err) => {
-      console.warn("Firestore rooms query error:", err);
-      setRooms(defaultStarterRooms);
-      if (!activeRoomRef.current) selectActiveRoom(defaultStarterRooms[0]);
-      setLoading(false);
+      console.warn("Firestore public rooms query error:", err);
+      publicReady = true;
+      syncMergedRooms();
     });
 
-    return () => unsubscribe();
+    const unsubPrivate = onSnapshot(qPrivate, (snapshot) => {
+      privateRooms = snapshot.docs.map(docSnap => ({
+        id: docSnap.id,
+        ...docSnap.data()
+      })) as Room[];
+      privateReady = true;
+      syncMergedRooms();
+    }, (err) => {
+      console.warn("Firestore private rooms query error:", err);
+      privateReady = true;
+      syncMergedRooms();
+    });
+
+    return () => {
+      unsubPublic();
+      unsubPrivate();
+    };
   }, [myUser?.uid]);
 
   // Load and subscribe to active room messages with 48h filter
@@ -918,6 +1013,18 @@ export default function ChatView({
       limit(200)
     );
 
+    const scrollIfAppropriate = () => {
+      setTimeout(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+        if (shouldScrollToBottomRef.current || distFromBottom < 140) {
+          el.scrollTop = el.scrollHeight;
+          shouldScrollToBottomRef.current = false;
+        }
+      }, 60);
+    };
+
     const unsubscribe = onSnapshot(msgsQuery, (snapshot) => {
       if (snapshot.empty && (activeRoom.id === 'group_firdaws_charity' || activeRoom.isPartner)) {
         const welcomeStarter: Message = {
@@ -940,9 +1047,7 @@ export default function ChatView({
         setMessages(filtered);
       }
 
-      setTimeout(() => {
-        if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-      }, 100);
+      scrollIfAppropriate();
     }, (err) => {
       console.warn("Firestore messages fetch error:", err);
     });
@@ -1051,7 +1156,13 @@ export default function ChatView({
       return;
     }
 
-    // Real-time Firestore send
+    // Real-time Firestore send (with immediate optimistic render & scroll)
+    shouldScrollToBottomRef.current = true;
+    setMessages(prev => [...prev, msgData]);
+    setTimeout(() => {
+      if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }, 30);
+
     try {
       const payload: any = {
         senderId: msgData.senderId,
@@ -1088,10 +1199,14 @@ export default function ChatView({
   // Toggle Room Mode (Business / Permanent vs 48h Ephemeral)
   const handleToggleRoomBusinessMode = async () => {
     if (!activeRoom) return;
+    if (!canManageRoom(activeRoom)) {
+      showChatNotice('Only administrators or group creators can change room mode.', 'error');
+      return;
+    }
     const nextBusiness = !isBusinessRoom(activeRoom);
     const updatedRoom: Room = {
       ...activeRoom,
-      type: nextBusiness ? 'business' : 'private',
+      type: nextBusiness ? 'business' : (activeRoom.type === 'group' ? 'group' : 'private'),
       isBusiness: nextBusiness
     };
 
@@ -1111,12 +1226,12 @@ export default function ChatView({
     }
 
     // Update in Firestore
-    if (myUser && !myUser.uid?.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('group_')) {
+    if (myUser && !myUser.uid?.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('seeker_')) {
       try {
-        await updateDoc(doc(db, 'rooms', activeRoom.id), {
-          type: nextBusiness ? 'business' : 'private',
+        await setDoc(doc(db, 'rooms', activeRoom.id), {
+          type: updatedRoom.type,
           isBusiness: nextBusiness
-        });
+        }, { merge: true });
       } catch (e) {}
     }
 
@@ -1129,78 +1244,106 @@ export default function ChatView({
   };
 
   // Delete an individual message
-  const handleDeleteMessage = async (msg: Message, e?: React.MouseEvent) => {
+  const handleDeleteMessage = (msg: Message, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (!activeRoom || !myUser) return;
-
-    if (!confirm('Permanently delete this message?')) return;
-
-    // Remove from state
-    const next = messages.filter(m => m.id !== msg.id);
-    setMessages(next);
-
-    // Remove from LocalStorage
-    const msgsKey = `sanctuary_msgs_${activeRoom.id}`;
-    localStorage.setItem(msgsKey, JSON.stringify(next));
-
-    // Remove from Firestore
-    if (!myUser.uid.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('group_')) {
-      try {
-        await deleteDoc(doc(db, `rooms/${activeRoom.id}/messages`, msg.id));
-      } catch (err) {
-        console.warn("Error deleting message from Firestore:", err);
-      }
+    if (!canDeleteMessage(msg)) {
+      showChatNotice('You can only delete your own messages.', 'error');
+      return;
     }
+
+    setPendingConfirm({
+      title: 'Delete Message',
+      message: 'Permanently delete this message from the conversation?',
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        setMessages(prev => {
+          const next = prev.filter(m => m.id !== msg.id);
+          localStorage.setItem(`sanctuary_msgs_${activeRoom.id}`, JSON.stringify(next));
+          return next;
+        });
+
+        if (!myUser.uid.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('seeker_') && !msg.id.startsWith('msg_')) {
+          try {
+            await deleteDoc(doc(db, `rooms/${activeRoom.id}/messages`, msg.id));
+          } catch (err) {
+            console.warn("Error deleting message from Firestore:", err);
+          }
+        }
+        showChatNotice('Message deleted.');
+      }
+    });
   };
 
   // Clear entire conversation history in active room
-  const handleClearChatHistory = async () => {
+  const handleClearChatHistory = () => {
     if (!activeRoom || !myUser) return;
-    if (!confirm(`Are you sure you want to clear all message history in "${getRoomName(activeRoom)}"?`)) return;
-
-    setMessages([]);
-    localStorage.removeItem(`sanctuary_msgs_${activeRoom.id}`);
-
-    if (!myUser.uid.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('group_')) {
-      try {
-        const msgsSnap = await getDocs(collection(db, `rooms/${activeRoom.id}/messages`));
-        const delPromises = msgsSnap.docs.map(d => deleteDoc(doc(db, `rooms/${activeRoom.id}/messages`, d.id)));
-        await Promise.all(delPromises);
-        await updateDoc(doc(db, 'rooms', activeRoom.id), {
-          lastMessage: 'Chat cleared'
-        });
-      } catch (e) {}
+    if (!canManageRoom(activeRoom)) {
+      showChatNotice('Only administrators or room owners can clear shared group history.', 'error');
+      return;
     }
+
+    setPendingConfirm({
+      title: 'Clear Chat History',
+      message: `Are you sure you want to clear all message history in "${getRoomName(activeRoom)}"?`,
+      confirmLabel: 'Clear History',
+      onConfirm: async () => {
+        setMessages([]);
+        localStorage.removeItem(`sanctuary_msgs_${activeRoom.id}`);
+
+        if (!myUser.uid.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('seeker_')) {
+          try {
+            const msgsSnap = await getDocs(collection(db, `rooms/${activeRoom.id}/messages`));
+            const delPromises = msgsSnap.docs.map(d => deleteDoc(doc(db, `rooms/${activeRoom.id}/messages`, d.id)));
+            await Promise.all(delPromises);
+            await setDoc(doc(db, 'rooms', activeRoom.id), {
+              lastMessage: 'Chat cleared'
+            }, { merge: true });
+          } catch (e) {}
+        }
+        showChatNotice('Conversation history cleared.');
+      }
+    });
   };
 
   // Delete / leave active chat room
-  const handleDeleteRoom = async (roomToDelete: Room, e?: React.MouseEvent) => {
+  const handleDeleteRoom = (roomToDelete: Room, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (!myUser) return;
+    if (!canDeleteRoom(roomToDelete)) {
+      showChatNotice('Official and shared starter circles can only be removed by an administrator.', 'error');
+      return;
+    }
     const name = getRoomName(roomToDelete);
 
-    if (!confirm(`Delete chat "${name}"? All history will be removed.`)) return;
+    setPendingConfirm({
+      title: 'Delete Conversation',
+      message: `Delete chat "${name}"? All history in this room will be removed.`,
+      confirmLabel: 'Delete Chat',
+      onConfirm: async () => {
+        setRooms(prev => prev.filter(r => r.id !== roomToDelete.id));
+        if (activeRoom?.id === roomToDelete.id) {
+          selectActiveRoom(null);
+          setMessages([]);
+          setMobileViewState('list');
+        }
 
-    setRooms(prev => prev.filter(r => r.id !== roomToDelete.id));
-    if (activeRoom?.id === roomToDelete.id) {
-      setActiveRoom(null);
-      setMessages([]);
-      setMobileViewState('list');
-    }
+        const localRoomsKey = `sanctuary_rooms_${myUser.uid || 'guest'}`;
+        const saved = localStorage.getItem(localRoomsKey);
+        if (saved) {
+          const parsed = JSON.parse(saved).filter((r: any) => r.id !== roomToDelete.id);
+          localStorage.setItem(localRoomsKey, JSON.stringify(parsed));
+        }
+        localStorage.removeItem(`sanctuary_msgs_${roomToDelete.id}`);
 
-    const localRoomsKey = `sanctuary_rooms_${myUser.uid || 'guest'}`;
-    const saved = localStorage.getItem(localRoomsKey);
-    if (saved) {
-      const parsed = JSON.parse(saved).filter((r: any) => r.id !== roomToDelete.id);
-      localStorage.setItem(localRoomsKey, JSON.stringify(parsed));
-    }
-    localStorage.removeItem(`sanctuary_msgs_${roomToDelete.id}`);
-
-    if (!myUser.uid.startsWith('local_') && !myUser.isRest && !roomToDelete.id.startsWith('group_')) {
-      try {
-        await deleteDoc(doc(db, 'rooms', roomToDelete.id));
-      } catch (e) {}
-    }
+        if (!myUser.uid.startsWith('local_') && !myUser.isRest && !roomToDelete.id.startsWith('seeker_')) {
+          try {
+            await deleteDoc(doc(db, 'rooms', roomToDelete.id));
+          } catch (e) {}
+        }
+        showChatNotice(`"${name}" removed.`);
+      }
+    });
   };
 
   // Toggle emoji reaction on message
@@ -1228,7 +1371,7 @@ export default function ChatView({
     const msgsKey = `sanctuary_msgs_${activeRoom.id}`;
     localStorage.setItem(msgsKey, JSON.stringify(updatedMessages));
 
-    if (!myUser.uid.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('group_')) {
+    if (!myUser.uid.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('seeker_') && !msg.id.startsWith('msg_')) {
       try {
         await updateDoc(doc(db, `rooms/${activeRoom.id}/messages`, msg.id), {
           reactions: nextReactions
@@ -1240,16 +1383,20 @@ export default function ChatView({
   // Pinned message toggle
   const handleTogglePinMessage = async (msg: Message) => {
     if (!activeRoom) return;
+    if (!canManageRoom(activeRoom)) {
+      showChatNotice('Only administrators or room owners can pin messages in shared groups.', 'error');
+      return;
+    }
     const nextPinned = activeRoom.pinnedMessage?.id === msg.id ? null : msg;
     const updatedRoom = { ...activeRoom, pinnedMessage: nextPinned };
     setActiveRoom(updatedRoom);
     setRooms(prev => prev.map(r => r.id === activeRoom.id ? updatedRoom : r));
 
-    if (myUser && !myUser.uid?.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('group_')) {
+    if (myUser && !myUser.uid?.startsWith('local_') && !myUser.isRest && !activeRoom.id.startsWith('seeker_')) {
       try {
-        await updateDoc(doc(db, 'rooms', activeRoom.id), {
+        await setDoc(doc(db, 'rooms', activeRoom.id), {
           pinnedMessage: nextPinned
-        });
+        }, { merge: true });
       } catch (e) {}
     }
   };
@@ -1310,13 +1457,31 @@ export default function ChatView({
     }
   };
 
+  // Clean up audio recording and playback resources on unmount
+  useEffect(() => {
+    return () => {
+      try {
+        if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+        if (playbackTickerRef.current) clearInterval(playbackTickerRef.current);
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+        if (currentAudioRef.current) {
+          currentAudioRef.current.pause();
+          currentAudioRef.current = null;
+        }
+        NativeAudioBridge.stopUrlNative();
+      } catch {}
+    };
+  }, []);
+
   // Image Upload handler
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 800000) {
-      alert("Image exceeds 800KB. Please select a smaller photo.");
+      showChatNotice("Image exceeds 800KB. Please select a smaller photo.", "error");
       return;
     }
 
@@ -1398,6 +1563,10 @@ export default function ChatView({
   const handleCancelAudioRecording = () => {
     if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.onstop = null;
+      try {
+        mediaRecorderRef.current.stream?.getTracks().forEach((t: MediaStreamTrack) => t.stop());
+      } catch {}
       mediaRecorderRef.current.stop();
     }
     setIsRecordingAudio(false);
@@ -1708,7 +1877,18 @@ export default function ChatView({
   if (!myUser) return null;
 
   return (
-    <div className="flex h-[calc(100vh-140px)] min-h-[520px] md:h-[700px] relative font-sans w-full max-w-full min-w-0">
+    <div className="flex h-[calc(100dvh-132px)] min-h-[460px] md:h-[700px] relative font-sans w-full max-w-full min-w-0">
+      {chatNotice && (
+        <div
+          className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-[150] px-4 py-2.5 rounded-xl border shadow-xl text-xs font-semibold backdrop-blur-md ${
+            chatNotice.tone === 'error'
+              ? 'bg-red-950/95 border-red-500/40 text-red-200'
+              : 'bg-brand-depth/95 border-brand-primary/40 text-app-text'
+          }`}
+        >
+          {chatNotice.text}
+        </div>
+      )}
       
       {/* 1. Left Sidebar Panel (Container-Free Open Panel) */}
       <div className={`w-full md:w-80 lg:w-84 md:border-r border-white/10 flex flex-col transition-all duration-300 shrink-0 ${mobileViewState === 'chat' ? 'hidden md:flex' : 'flex'}`}>
@@ -1786,7 +1966,7 @@ export default function ChatView({
                   <div key={room.id} className="relative group/room">
                     <button
                       onClick={() => {
-                        setActiveRoom(room);
+                        selectActiveRoom(room);
                         setMobileViewState('chat');
                       }}
                       className={`w-full text-left p-3.5 pr-10 transition-all flex items-center gap-3 cursor-pointer ${
@@ -1851,15 +2031,17 @@ export default function ChatView({
                       </div>
                     </button>
 
-                    {/* Room Delete Trash Icon */}
-                    <button
-                      type="button"
-                      onClick={(e) => handleDeleteRoom(room, e)}
-                      title="Delete conversation"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg opacity-0 group-hover/room:opacity-100 text-app-text-dim hover:text-red-400 hover:bg-white/10 transition-all cursor-pointer"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {/* Room Delete Trash Icon (Admin or Private/Group Creator Only) */}
+                    {canDeleteRoom(room) && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteRoom(room, e)}
+                        title="Delete conversation"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg opacity-0 group-hover/room:opacity-100 text-app-text-dim hover:text-red-400 hover:bg-white/10 transition-all cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -2277,28 +2459,32 @@ export default function ChatView({
                   <Search size={18} />
                 </button>
 
-                {/* Business / Ephemeral Toggle */}
-                <button
-                  onClick={handleToggleRoomBusinessMode}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
-                    isBusinessRoom(activeRoom)
-                      ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/40 hover:bg-brand-primary/30'
-                      : 'bg-white/5 text-app-text-dim border-white/10 hover:text-app-text'
-                  }`}
-                  title="Toggle Business mode"
-                >
-                  <Briefcase size={13} />
-                  <span className="hidden sm:inline">{isBusinessRoom(activeRoom) ? 'Business Mode' : 'Make Business'}</span>
-                </button>
+                {/* Business / Ephemeral Toggle (Admin / Room Owner Only) */}
+                {canManageRoom(activeRoom) && (
+                  <button
+                    onClick={handleToggleRoomBusinessMode}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
+                      isBusinessRoom(activeRoom)
+                        ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/40 hover:bg-brand-primary/30'
+                        : 'bg-white/5 text-app-text-dim border-white/10 hover:text-app-text'
+                    }`}
+                    title="Toggle Business mode"
+                  >
+                    <Briefcase size={13} />
+                    <span className="hidden sm:inline">{isBusinessRoom(activeRoom) ? 'Business Mode' : 'Make Business'}</span>
+                  </button>
+                )}
 
-                {/* Clear Chat Trash */}
-                <button
-                  onClick={handleClearChatHistory}
-                  className="p-2 hover:text-red-400 hover:bg-white/5 rounded-full transition-all cursor-pointer"
-                  title="Clear chat messages"
-                >
-                  <Trash2 size={18} />
-                </button>
+                {/* Clear Chat Trash (Admin / Room Owner Only) */}
+                {canManageRoom(activeRoom) && (
+                  <button
+                    onClick={handleClearChatHistory}
+                    className="p-2 hover:text-red-400 hover:bg-white/5 rounded-full transition-all cursor-pointer"
+                    title="Clear chat messages"
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -2339,12 +2525,14 @@ export default function ChatView({
                     <span className="text-app-text truncate">{activeRoom.pinnedMessage.text}</span>
                   </div>
                 </div>
-                <button
-                  onClick={() => handleTogglePinMessage(activeRoom.pinnedMessage!)}
-                  className="text-app-text-dim hover:text-white text-[10px] font-semibold shrink-0 cursor-pointer underline"
-                >
-                  Unpin
-                </button>
+                {canManageRoom(activeRoom) && (
+                  <button
+                    onClick={() => handleTogglePinMessage(activeRoom.pinnedMessage!)}
+                    className="text-app-text-dim hover:text-white text-[10px] font-semibold shrink-0 cursor-pointer underline"
+                  >
+                    Unpin
+                  </button>
+                )}
               </div>
             )}
 
@@ -2607,18 +2795,20 @@ export default function ChatView({
                             <CornerUpRight size={13} />
                           </button>
 
-                          {/* Pin Message button */}
-                          <button
-                            type="button"
-                            onClick={() => handleTogglePinMessage(msg)}
-                            className="p-1.5 text-app-text-muted hover:text-amber-400 bg-brand-sidebar/90 hover:bg-brand-sidebar border border-white/10 rounded-full shadow-sm cursor-pointer transition-all active:scale-90"
-                            title="Pin message"
-                          >
-                            <Pin size={13} />
-                          </button>
+                          {/* Pin Message button (Admin / Room Owner Only) */}
+                          {canManageRoom(activeRoom) && (
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePinMessage(msg)}
+                              className="p-1.5 text-app-text-muted hover:text-amber-400 bg-brand-sidebar/90 hover:bg-brand-sidebar border border-white/10 rounded-full shadow-sm cursor-pointer transition-all active:scale-90"
+                              title="Pin message"
+                            >
+                              <Pin size={13} />
+                            </button>
+                          )}
 
-                          {/* Delete Message button (for user's own messages) */}
-                          {isMe && (
+                          {/* Delete Message button (Own Message or Admin) */}
+                          {canDeleteMessage(msg) && (
                             <button
                               type="button"
                               onClick={(e) => handleDeleteMessage(msg, e)}
@@ -3446,6 +3636,45 @@ export default function ChatView({
         }}
         profile={selectedProfileForLightbox}
       />
+
+      {/* 9. In-App Confirmation Modal */}
+      <AnimatePresence>
+        {pendingConfirm && (
+          <div className="fixed inset-0 z-[160] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              className="w-full max-w-sm rounded-2xl bg-brand-depth border border-white/15 p-5 shadow-2xl space-y-4"
+            >
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-app-text">{pendingConfirm.title}</h3>
+                <p className="text-xs text-app-text-muted leading-relaxed">{pendingConfirm.message}</p>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingConfirm(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-app-text-muted hover:text-app-text hover:bg-white/5 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const action = pendingConfirm.onConfirm;
+                    setPendingConfirm(null);
+                    await action();
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                >
+                  {pendingConfirm.confirmLabel}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

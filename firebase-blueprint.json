@@ -322,8 +322,10 @@
         "category": { "type": "string" },
         "ayahRef": { "type": "string" },
         "likesCount": { "type": "number" },
+        "likedBy": { "type": "array", "items": { "type": "string" } },
         "commentsCount": { "type": "number" },
         "viewsCount": { "type": "number" },
+        "viewedBy": { "type": "array", "items": { "type": "string" } },
         "createdAt": { "type": "string", "format": "date-time" },
         "expiresAt": { "type": "string", "format": "date-time" }
       },
@@ -344,9 +346,106 @@
         "likesCount": { "type": "number" }
       },
       "required": ["storyId", "userId", "userName", "text", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator authorization record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "superadmin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role"]
+    },
+    "DeletedKhatamVideo": {
+      "title": "DeletedKhatamVideo",
+      "description": "Admin-only tombstone record for removed Khatam Journey videos",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string" },
+        "deletedBy": { "type": "string" },
+        "deletedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["videoId"]
+    },
+    "PostReport": {
+      "title": "PostReport",
+      "description": "Community moderation report on a feed post",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "reason", "createdAt"]
+    },
+    "RedeemedGatePass": {
+      "title": "RedeemedGatePass",
+      "description": "Single-use VIP Gate Pass redemption lock",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "redeemedBy": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "validUntil": { "type": "string" },
+        "durationDays": { "type": "number" },
+        "redeemedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "redeemedBy"]
+    },
+    "CreatorMessage": {
+      "title": "CreatorMessage",
+      "description": "Direct feedback or support message sent to sanctuary founders",
+      "type": "object",
+      "properties": {
+        "toEmail": { "type": "string" },
+        "senderName": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["message", "senderName"]
+    },
+    "GratitudeEntry": {
+      "title": "GratitudeEntry",
+      "description": "Personal Alhamdulillah gratitude journal entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "text": { "type": "string" },
+        "mood": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["text", "createdAt"]
+    },
+    "SecondaryProfile": {
+      "title": "SecondaryProfile",
+      "description": "Email-keyed profile lookup document",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "bio": { "type": "string" },
+        "isPremium": { "type": "boolean" },
+        "lastSeen": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid"]
     }
   },
   "firestore": {
+    "/admins/{adminId}": {
+      "schema": "AdminRecord",
+      "description": "Verified administrator UID allowlist"
+    },
+    "/profiles/{email}": {
+      "schema": "SecondaryProfile",
+      "description": "Email-keyed profile index"
+    },
     "/stories/{storyId}": {
       "schema": "Story",
       "description": "Spiritual Stories and moments published by real users"
@@ -369,11 +468,23 @@
     },
     "/islamic_teachings/{teachingId}": {
       "schema": "IslamicTeaching",
-      "description": "Curated visual teachings and Hadith picture cards"
+      "description": "Admin-curated visual teachings and Hadith picture cards"
+    },
+    "/informational_cards/{cardId}": {
+      "schema": "IslamicTeaching",
+      "description": "Admin-curated informational wisdom cards"
+    },
+    "/wisdom_cards/{cardId}": {
+      "schema": "IslamicTeaching",
+      "description": "Admin-curated prophetic wisdom cards"
     },
     "/khatam_videos/{videoId}": {
       "schema": "KhatamVideo",
-      "description": "Curated videos for the Khatam Journey"
+      "description": "Admin-curated videos for the Khatam Journey"
+    },
+    "/deleted_khatam_videos/{videoId}": {
+      "schema": "DeletedKhatamVideo",
+      "description": "Admin-only deleted video tombstones for Khatam Journey"
     },
     "/admin_config/{configId}": {
       "schema": "AdminConfig",
@@ -385,7 +496,7 @@
     },
     "/announcements/{announcementId}": {
       "schema": "Announcement",
-      "description": "Global broadcasts sent to app users"
+      "description": "Admin-only global broadcasts sent to app users"
     },
     "/users/{userId}": {
       "schema": "User",
@@ -403,9 +514,37 @@
       "schema": "VoiceReflection",
       "description": "User recorded voice reflections"
     },
+    "/users/{userId}/gratitude_entries/{entryId}": {
+      "schema": "GratitudeEntry",
+      "description": "User personal gratitude journal entries"
+    },
+    "/users/{userId}/gratitudeEntries/{entryId}": {
+      "schema": "GratitudeEntry",
+      "description": "User personal gratitude journal entries"
+    },
     "/users/{userId}/downloadedSurahs/{surahId}": {
       "schema": "DownloadedSurah",
       "description": "User offline-downloaded surahs"
+    },
+    "/gratitude_entries/{entryId}": {
+      "schema": "GratitudeEntry",
+      "description": "Legacy top-level gratitude entries"
+    },
+    "/posts/{postId}": {
+      "schema": "ActivityLog",
+      "description": "NoorTalk community feed posts"
+    },
+    "/post_reports/{reportId}": {
+      "schema": "PostReport",
+      "description": "Moderation reports submitted by community members"
+    },
+    "/redeemed_gate_passes/{passId}": {
+      "schema": "RedeemedGatePass",
+      "description": "Redeemed VIP gate passes"
+    },
+    "/creator_messages/{msgId}": {
+      "schema": "CreatorMessage",
+      "description": "Feedback messages sent to founders"
     },
     "/rooms/{roomId}": {
       "schema": "ChatRoom",

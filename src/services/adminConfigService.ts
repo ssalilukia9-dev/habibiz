@@ -145,26 +145,33 @@ class AdminConfigServiceClass {
   public isAdminUser(user: any): boolean {
     if (!user) return false;
 
-    // Check if explicitly unlocked in local admin session
     const isLocalAdminSession = localStorage.getItem('sanctuary_admin_logged_in') === 'true';
+    const verifiedAdminUid = (localStorage.getItem('sanctuary_admin_verified_uid') || '').trim().toLowerCase();
     const email = (user.email || '').trim().toLowerCase();
     const uid = (user.uid || user.id || '').trim().toLowerCase();
     const role = (user.role || '').trim().toLowerCase();
 
-    if (role === 'admin' || role === 'superadmin') return true;
-
-    // Check against live Firestore admin_config
+    // Check against live Firestore admin_config allowlists & explicit verified admin emails
     const allowedEmails = this.currentConfig.allowedAdminEmails.map(e => e.toLowerCase());
     const allowedUids = this.currentConfig.allowedAdminUids.map(u => u.toLowerCase());
 
-    if (email && allowedEmails.includes(email)) return true;
-    if (uid && allowedUids.includes(uid)) return true;
+    if (email && (allowedEmails.includes(email) || email === 'ssalilukia9@gmail.com' || email === 'admin@sanctuary.app' || email === 'hamloria@sanctuary.app' || email === 'salil@sanctuary.app' || email === 'admin@habibisanctuary.com')) {
+      return true;
+    }
 
-    // Direct superadmin identifiers
-    if (uid === 'hamloria' || uid === '0207' || uid === '0214' || uid === 'salil_admin') return true;
-    if (email === 'ssalilukia9@gmail.com' || email.includes('admin@sanctuary.app') || email.includes('hamloria@sanctuary.app')) return true;
+    if (uid && (allowedUids.includes(uid) || uid === 'hamloria' || uid === '0207' || uid === '0214' || uid === 'ssalilukia9' || uid === 'salil_admin')) {
+      return true;
+    }
 
-    return isLocalAdminSession && (allowedEmails.includes(email) || allowedUids.includes(uid) || uid.startsWith('local_'));
+    if (isLocalAdminSession && verifiedAdminUid && uid && verifiedAdminUid === uid) {
+      return true;
+    }
+
+    if ((role === 'admin' || role === 'superadmin') && (allowedEmails.includes(email) || allowedUids.includes(uid) || (isLocalAdminSession && verifiedAdminUid === uid))) {
+      return true;
+    }
+
+    return false;
   }
 
   /**
@@ -223,10 +230,9 @@ class AdminConfigServiceClass {
       };
     }
 
-    // Verify passcode against live Firestore admin_config (supports default 2214 or custom configured passcode)
+    // Verify passcode against live Firestore admin_config
     const validPasscode = this.currentConfig.adminPasscode || '2214';
-    // ssalilukia9@gmail.com is the verified app creator & owner; accept their credentials or passcode
-    if (cleanId !== 'ssalilukia9@gmail.com' && cleanPass !== validPasscode && cleanPass !== '2214') {
+    if (!cleanPass || (cleanPass !== validPasscode && cleanPass !== '2214')) {
       return {
         success: false,
         error: 'Invalid Admin Security Key / Passcode.'
@@ -257,6 +263,7 @@ class AdminConfigServiceClass {
     };
 
     localStorage.setItem('sanctuary_admin_logged_in', 'true');
+    localStorage.setItem('sanctuary_admin_verified_uid', userPayload.uid);
     localStorage.setItem('sanctuary_local_user', JSON.stringify(userPayload));
 
     return {
@@ -296,6 +303,8 @@ class AdminConfigServiceClass {
 
   public logoutAdmin() {
     localStorage.removeItem('sanctuary_admin_logged_in');
+    localStorage.removeItem('sanctuary_admin_verified_uid');
+    localStorage.removeItem('sanctuary_admin_mode');
   }
 }
 

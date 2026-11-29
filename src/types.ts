@@ -115,6 +115,7 @@ export interface UserStory {
   likedBy?: string[];
   commentsCount?: number;
   viewsCount?: number;
+  viewedBy?: string[];
   createdAt: any;
   expiresAt?: any;
   timeDisplay?: string;

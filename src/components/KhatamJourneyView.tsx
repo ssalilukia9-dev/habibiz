@@ -36,6 +36,7 @@ import {
   LayoutGrid,
   ThumbsUp,
   Edit3,
+  Eye,
   X
 } from 'lucide-react';
 import { 
@@ -118,17 +119,9 @@ export default function KhatamJourneyView({
   const [isPostingToHub, setIsPostingToHub] = useState<boolean>(false);
   const [hubPostSuccess, setHubPostSuccess] = useState<boolean>(false);
 
-  const isAdmin = currentUser?.email === 'ssalilukia9@gmail.com' ||
-                  currentUser?.email === 'admin@habibisanctuary.com' ||
-                  (typeof localStorage !== 'undefined' && (
-                    localStorage.getItem('sanctuary_admin_logged_in') === 'true' ||
-                    localStorage.getItem('sanctuary_admin_mode') === 'true' ||
-                    localStorage.getItem('saved-auth-email')?.toLowerCase() === 'ssalilukia9@gmail.com' ||
-                    localStorage.getItem('saved-auth-email')?.toLowerCase()?.includes('admin')
-                  )) ||
-                  AdminConfigService.isAdminUser(currentUser);
+  const isAdmin = AdminConfigService.isAdminUser(currentUser);
 
-  const canEditVideo = !!currentUser || isAdmin;
+  const canEditVideo = isAdmin;
 
   // Juz completion state (1 to 30)
   const [completedJuz, setCompletedJuz] = useState<number[]>(() => {
@@ -156,6 +149,16 @@ export default function KhatamJourneyView({
   const playerStageRef = useRef<HTMLDivElement | null>(null);
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
   const watchSheetRef = useRef<HTMLDivElement | null>(null);
+  const recordedViewIdsRef = useRef<Set<string>>(
+    (() => {
+      try {
+        const raw = sessionStorage.getItem('sanctuary_viewed_khatam_videos');
+        return raw ? new Set<string>(JSON.parse(raw)) : new Set<string>();
+      } catch {
+        return new Set<string>();
+      }
+    })()
+  );
   const [claimToast, setClaimToast] = useState<string | null>(null);
   const [announcements, setAnnouncements] = useState<any[]>([]);
 
@@ -178,11 +181,21 @@ export default function KhatamJourneyView({
     };
   }, []);
 
-  // Reset description expansion & scroll sheet to top when switching active video
+  // Reset description expansion, scroll sheet to top, and record deduplicated view when switching active video
   useEffect(() => {
     setIsDescriptionExpanded(false);
     if (watchSheetRef.current) {
       watchSheetRef.current.scrollTop = 0;
+    }
+    const vidId = activeVideo?.id;
+    if (vidId && !recordedViewIdsRef.current.has(vidId)) {
+      recordedViewIdsRef.current.add(vidId);
+      try {
+        sessionStorage.setItem('sanctuary_viewed_khatam_videos', JSON.stringify(Array.from(recordedViewIdsRef.current)));
+      } catch {}
+      setVideos(prev => prev.map(v => (v.id === vidId ? { ...v, views: (v.views || 0) + 1 } : v)));
+      setActiveVideo(prev => (prev && prev.id === vidId ? { ...prev, views: (prev.views || 0) + 1 } : prev));
+      YoutubeBroadcastService.recordView(vidId);
     }
   }, [activeVideo?.id]);
 
@@ -402,6 +415,10 @@ export default function KhatamJourneyView({
   // Admin YouTube Video Broadcast Action
   const handleAdminPublishVideo = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAdmin) {
+      showToast("Only Sanctuary administrators can publish shared Khatam videos.");
+      return;
+    }
     if (!newVideoUrl.trim()) {
       showToast("Please enter a valid YouTube video link.");
       return;
@@ -420,7 +437,7 @@ export default function KhatamJourneyView({
       category: newVideoCategory,
       speaker: newVideoSpeaker.trim() || 'Sanctuary Scholar',
       description: newVideoDescription.trim() || 'Sacred guidance and reflections for travelers on the Khatam Journey.'
-    }, currentUser?.displayName || 'Admin Overseer');
+    }, currentUser || 'Admin Overseer');
 
     setIsAddingVideo(false);
 
@@ -447,6 +464,10 @@ export default function KhatamJourneyView({
   const [isProcessingDelete, setIsProcessingDelete] = useState<boolean>(false);
 
   const handleAdminDeleteVideo = (video: YoutubeBroadcastVideoItem) => {
+    if (!isAdmin) {
+      showToast("Only Sanctuary administrators can delete shared Khatam videos.");
+      return;
+    }
     setPendingDeleteModal({
       id: video.id,
       title: video.title,
@@ -455,16 +476,18 @@ export default function KhatamJourneyView({
   };
 
   const handleConfirmPermanentDelete = async () => {
-    if (!pendingDeleteModal) return;
+    if (!pendingDeleteModal || !isAdmin) return;
     setIsProcessingDelete(true);
     const { video } = pendingDeleteModal;
     try {
-      const success = await YoutubeBroadcastService.deleteBroadcastVideo(video.id);
+      const success = await YoutubeBroadcastService.deleteBroadcastVideo(video.id, currentUser);
       if (success) {
         showToast(`🗑️ Video "${video.title}" removed from broadcast.`);
         if (activeVideo?.id === video.id) {
           setActiveVideo(null);
         }
+      } else {
+        showToast("Only Sanctuary administrators can delete shared Khatam videos.");
       }
     } catch (err) {
       console.error("Error deleting video:", err);
@@ -476,7 +499,11 @@ export default function KhatamJourneyView({
   };
 
   const handleAdminToggleFeatured = async (video: YoutubeBroadcastVideoItem) => {
-    await YoutubeBroadcastService.toggleFeatured(video.id, !!video.featured);
+    if (!isAdmin) {
+      showToast("Only Sanctuary administrators can feature Khatam videos.");
+      return;
+    }
+    await YoutubeBroadcastService.toggleFeatured(video.id, !!video.featured, currentUser);
     showToast(`${video.featured ? 'Removed from' : 'Pinned as'} Featured Hero Video!`);
   };
 
@@ -1002,9 +1029,13 @@ export default function KhatamJourneyView({
                                 <User size={12} /> {video.speaker}
                               </span>
                             )}
-                            <span className="text-xs text-rose-300/90 font-bold flex items-center gap-1">
+                            <span className="text-xs text-rose-300/90 font-bold flex items-center gap-1 tabular-nums">
                               <Heart size={12} className="fill-rose-400 text-rose-400" />
                               {((video.hearts || video.likes || 0) + (videoReactions[video.id] ? 1 : 0)).toLocaleString()}
+                            </span>
+                            <span className="text-xs text-slate-400 font-semibold flex items-center gap-1 tabular-nums" title="Total views">
+                              <Eye size={12} className="text-slate-400" />
+                              {(video.views || 0).toLocaleString()}
                             </span>
                             {video.featured && (
                               <span className="text-xs text-amber-400 font-black flex items-center gap-1">
@@ -1270,10 +1301,16 @@ export default function KhatamJourneyView({
                         </div>
 
                         <div className="flex items-center justify-between text-xs text-slate-400 tabular-nums">
-                          <span className="flex items-center gap-1.5 text-rose-300 font-semibold">
-                            <Heart size={13} className="fill-rose-400 text-rose-400" />
-                            {((video.hearts || video.likes || 0) + (videoReactions[video.id] ? 1 : 0)).toLocaleString()}
-                          </span>
+                          <div className="flex items-center gap-3">
+                            <span className="flex items-center gap-1.5 text-rose-300 font-semibold">
+                              <Heart size={13} className="fill-rose-400 text-rose-400" />
+                              {((video.hearts || video.likes || 0) + (videoReactions[video.id] ? 1 : 0)).toLocaleString()}
+                            </span>
+                            <span className="flex items-center gap-1 text-slate-400 font-semibold" title="Total views">
+                              <Eye size={13} className="text-slate-400" />
+                              {(video.views || 0).toLocaleString()}
+                            </span>
+                          </div>
                           <span className="text-emerald-400 font-semibold">Beneficial</span>
                         </div>
 
@@ -1866,9 +1903,9 @@ export default function KhatamJourneyView({
                       <span className="font-bold text-brand-primary">
                         {activeVideo.categoryLabel || activeVideo.category}
                       </span>
-                      {activeVideo.views !== undefined && (
-                        <span>· {activeVideo.views.toLocaleString()} views</span>
-                      )}
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        · <Eye size={12} className="text-slate-400" /> {(activeVideo.views || 0).toLocaleString()} views
+                      </span>
                       {activeVideo.duration && (
                         <span className="font-mono">· {activeVideo.duration}</span>
                       )}
@@ -2100,19 +2137,21 @@ export default function KhatamJourneyView({
         )}
       </AnimatePresence>
 
-      {/* EDIT KHATAM VIDEO MODAL */}
-      <EditKhatamVideoModal
-        isOpen={!!editingVideo}
-        video={editingVideo}
-        onClose={() => setEditingVideo(null)}
-        currentUser={currentUser}
-        onVideoUpdated={(updatedVideo) => {
-          setVideos(prev => prev.map(v => v.id === updatedVideo.id ? updatedVideo : v));
-          if (activeVideo?.id === updatedVideo.id) {
-            setActiveVideo(updatedVideo);
-          }
-        }}
-      />
+      {/* EDIT KHATAM VIDEO MODAL (Admin Only) */}
+      {isAdmin && (
+        <EditKhatamVideoModal
+          isOpen={!!editingVideo}
+          video={editingVideo}
+          onClose={() => setEditingVideo(null)}
+          currentUser={currentUser}
+          onVideoUpdated={(updatedVideo) => {
+            setVideos(prev => prev.map(v => v.id === updatedVideo.id ? updatedVideo : v));
+            if (activeVideo?.id === updatedVideo.id) {
+              setActiveVideo(updatedVideo);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

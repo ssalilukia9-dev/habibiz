@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useLocation, Routes, Route, Navigate } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { 
   BookOpen, 
   Users, 
@@ -75,7 +76,14 @@ import ResourcesView from './components/ResourcesView.tsx';
 import ChatView from './components/ChatView.tsx';
 import AuthView from './components/AuthView.tsx';
 import PremiumGateway, { PremiumActivationDetails } from './components/PremiumGateway.tsx';
-import { resolvePlanConfig, PENDING_CHECKOUT_KEY } from './config/paymentLinks';
+import {
+  resolvePlanConfig,
+  PENDING_CHECKOUT_KEY,
+  PendingCheckoutMetadata,
+  checkServerCheckoutStatus,
+  verifyCheckoutWithReference,
+} from './config/paymentLinks';
+import { NativeAudioBridge } from './services/nativeAudioService.ts';
 import NotificationCenter from './components/NotificationCenter.tsx';
 import NotificationsView from './components/NotificationsView.tsx';
 import PremiumView from './components/PremiumView.tsx';
@@ -197,10 +205,43 @@ export default function App() {
   const [showTrial, setShowTrial] = useState(true);
   const [showRamadanPill, setShowRamadanPill] = useState(true);
   const [topUserId, setTopUserId] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<any | null>(() => {
+    try {
+      if (restDbClient.isLoggedIn()) {
+        const u = restDbClient.getUser();
+        if (u?.uid) {
+          return {
+            uid: u.uid,
+            email: u.email,
+            displayName: u.displayName,
+            photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.uid}`
+          };
+        }
+      }
+      const rawLocal = localStorage.getItem('sanctuary_local_user');
+      if (rawLocal) {
+        const parsed = JSON.parse(rawLocal);
+        if (parsed && parsed.uid) return parsed;
+      }
+      if (localStorage.getItem('local-session-active') === 'true') {
+        const savedEmail = localStorage.getItem('saved-auth-email');
+        if (savedEmail) {
+          const uid = 'local_' + btoa(savedEmail).replace(/[^a-zA-Z0-9]/g, '').substring(0, 12);
+          return {
+            uid,
+            email: savedEmail,
+            displayName: savedEmail.split('@')[0],
+            photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${uid}`,
+            isAnonymous: false
+          };
+        }
+      }
+    } catch {}
+    return null;
+  });
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [showTour, setShowTour] = useState(false);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(() => !restDbClient.isLoggedIn() && !localStorage.getItem('sanctuary_local_user'));
   const [isPremium, setIsPremium] = useState(() => trialService.getStatus().isPremium);
   const [premiumActivatedAt, setPremiumActivatedAt] = useState<Date | null>(null);
   const [subscriptionTier, setSubscriptionTier] = useState<string>(() => {
@@ -250,7 +291,7 @@ export default function App() {
       }
 
       if (status.isPremium) {
-        const storedTier = localStorage.getItem('sanctuary_premium_tier') || currentUser?.subscriptionTier || status.tier || 'standard_annual';
+        const storedTier = localStorage.getItem('sanctuary_premium_tier') || currentUser?.subscriptionTier || status.tier || 'standard_monthly';
         setSubscriptionTier(storedTier);
         const storedExp = localStorage.getItem('sanctuary_premium_expires_at') || currentUser?.premiumExpiresAt;
         if (storedExp) {
@@ -353,139 +394,48 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [currentUser, lifecycleMsg.phase, lifecycleMsg.headline, lifecycleMsg.message]);
 
-  // Automatic PayTrust redirect confirmation ($3.00 Standard vs $21.00 VIP)
-  useEffect(() => {
-    try {
-      const searchParams = new URLSearchParams(location.search);
-      const paymentParam = (searchParams.get('payment') || '').toLowerCase();
-      const paytrustParam = (searchParams.get('paytrust') || '').toLowerCase();
-      const statusParam = (searchParams.get('status') || '').toLowerCase();
-      const paidParam = (searchParams.get('paid') || '').toLowerCase();
+  const [pendingCheckoutPrompt, setPendingCheckoutPrompt] = useState<PendingCheckoutMetadata | null>(null);
+  const [checkoutRefInput, setCheckoutRefInput] = useState('');
+  const [checkoutCheckLoading, setCheckoutCheckLoading] = useState(false);
+  const [checkoutFeedback, setCheckoutFeedback] = useState<string | null>(null);
 
-      const isPaymentSuccessRoute =
-        location.pathname === '/payment-success' ||
-        location.pathname === '/payment/success' ||
-        location.pathname === '/paytrust/success';
-
-      const isCancelledOrFailed =
-        paymentParam === 'cancelled' ||
-        paymentParam === 'canceled' ||
-        paymentParam === 'failed' ||
-        statusParam === 'cancelled' ||
-        statusParam === 'canceled' ||
-        statusParam === 'failed' ||
-        statusParam === 'error';
-
-      if (isCancelledOrFailed) {
-        localStorage.removeItem(PENDING_CHECKOUT_KEY);
-        notificationService.notify(
-          'Checkout Not Completed',
-          'Your PayTrust payment was cancelled or did not complete. Premium access remains unchanged.',
-          'system',
-          '/premium'
-        );
-        navigate(isPaymentSuccessRoute ? '/premium' : location.pathname, { replace: true });
-        return;
-      }
-
-      const isPaySuccess =
-        isPaymentSuccessRoute ||
-        paymentParam === 'success' ||
-        paytrustParam === 'success' ||
-        statusParam === 'success' ||
-        statusParam === 'completed' ||
-        statusParam === 'paid' ||
-        statusParam === 'succeeded' ||
-        paidParam === 'true' ||
-        searchParams.has('payment_id') ||
-        searchParams.has('reference') ||
-        searchParams.has('tx_ref') ||
-        searchParams.has('transaction_id') ||
-        searchParams.has('checkout_id') ||
-        searchParams.has('session_id');
-
-      if (!isPaySuccess) return;
-
-      let pendingObj: any = null;
-      try {
-        const pendingRaw = localStorage.getItem(PENDING_CHECKOUT_KEY);
-        if (pendingRaw) pendingObj = JSON.parse(pendingRaw);
-      } catch {
-        pendingObj = null;
-      }
-
+  const applyConfirmedPayment = useCallback(
+    (params: {
+      txRef: string;
+      amount?: number | string | null;
+      planId?: string | null;
+      tier?: string | null;
+      linkId?: string | null;
+      expiresAt?: string | null;
+      activatedAt?: string | null;
+    }) => {
       const planConfig = resolvePlanConfig({
-        amount: searchParams.get('amount') ?? searchParams.get('total') ?? pendingObj?.amount,
-        plan: searchParams.get('plan') ?? pendingObj?.planId,
-        tier: searchParams.get('tier') ?? pendingObj?.tier,
-        linkId:
-          searchParams.get('link') ||
-          searchParams.get('pay_link') ||
-          searchParams.get('link_id') ||
-          pendingObj?.linkCode,
+        amount: params.amount,
+        plan: params.planId,
+        tier: params.tier,
+        linkId: params.linkId,
         defaultPlan: 'standard',
       });
 
-      const txRef =
-        searchParams.get('payment_id') ||
-        searchParams.get('reference') ||
-        searchParams.get('tx_ref') ||
-        searchParams.get('transaction_id') ||
-        searchParams.get('checkout_token') ||
-        searchParams.get('checkout_id') ||
-        searchParams.get('session_id') ||
-        pendingObj?.checkoutToken ||
-        `${planConfig.id}_${planConfig.amount}_${Math.floor(Date.now() / 10000)}`;
-
-      let alreadyProcessed = false;
       let processedRefs: string[] = [];
       try {
         const rawRefs = localStorage.getItem('sanctuary_processed_payment_refs');
         processedRefs = rawRefs ? JSON.parse(rawRefs) : [];
-        if (Array.isArray(processedRefs) && processedRefs.includes(txRef)) {
-          alreadyProcessed = true;
+        if (Array.isArray(processedRefs) && processedRefs.includes(params.txRef)) {
+          return false;
         }
       } catch {
         processedRefs = [];
       }
 
-      const cleanParams = new URLSearchParams(location.search);
-      [
-        'payment',
-        'paytrust',
-        'status',
-        'paid',
-        'plan',
-        'tier',
-        'amount',
-        'total',
-        'link',
-        'pay_link',
-        'link_id',
-        'payment_id',
-        'reference',
-        'tx_ref',
-        'transaction_id',
-        'checkout_token',
-        'checkout_id',
-        'session_id',
-      ].forEach((k) => cleanParams.delete(k));
-      const cleanQuery = cleanParams.toString();
-      const cleanDest = isPaymentSuccessRoute
-        ? '/home'
-        : `${location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`;
-
-      if (alreadyProcessed) {
-        navigate(cleanDest, { replace: true });
-        return;
-      }
-
-      const nextRefs = [...processedRefs.slice(-24), txRef];
+      const nextRefs = [...processedRefs.slice(-24), params.txRef];
       localStorage.setItem('sanctuary_processed_payment_refs', JSON.stringify(nextRefs));
 
-      const now = new Date();
+      const now = params.activatedAt ? new Date(params.activatedAt) : new Date();
       const nowIso = now.toISOString();
-      const expiry = new Date(now.getTime() + planConfig.daysGranted * 86400000);
+      const expiry = params.expiresAt
+        ? new Date(params.expiresAt)
+        : new Date(now.getTime() + planConfig.daysGranted * 86400000);
       const expiryIso = expiry.toISOString();
 
       localStorage.setItem(
@@ -497,12 +447,15 @@ export default function App() {
           hasanatBonus: planConfig.hasanatBonus,
           daysGranted: planConfig.daysGranted,
           expiresAt: expiryIso,
-          transactionId: txRef,
+          transactionId: params.txRef,
           gateway: 'paytrust',
           activatedAt: nowIso,
         })
       );
       localStorage.removeItem(PENDING_CHECKOUT_KEY);
+      setPendingCheckoutPrompt(null);
+      setCheckoutRefInput('');
+      setCheckoutFeedback(null);
 
       trialService.applyPremium(planConfig.tier, planConfig.daysGranted, planConfig.amount);
 
@@ -535,12 +488,322 @@ export default function App() {
         'system',
         '/premium'
       );
+      return true;
+    },
+    []
+  );
 
-      navigate(cleanDest, { replace: true });
-    } catch (err) {
-      console.warn('Automatic payment confirmation error:', err);
-    }
-  }, [location.search, location.pathname]);
+  const verifyPendingCheckoutSession = useCallback(
+    async (token: string, opts?: { showPendingPrompt?: boolean }) => {
+      if (!token) return;
+      setCheckoutCheckLoading(true);
+      try {
+        const statusRes = await checkServerCheckoutStatus(token);
+        if (statusRes?.status === 'paid') {
+          applyConfirmedPayment({
+            txRef: statusRes.transactionId || `PT-${token.slice(-10).toUpperCase()}`,
+            amount: statusRes.amount,
+            planId: statusRes.planId,
+            tier: statusRes.tier,
+            expiresAt: statusRes.expiresAt,
+            activatedAt: statusRes.activatedAt,
+          });
+          return;
+        }
+        if (statusRes?.status === 'cancelled' || statusRes?.status === 'failed') {
+          localStorage.removeItem(PENDING_CHECKOUT_KEY);
+          setPendingCheckoutPrompt(null);
+          notificationService.notify(
+            'Checkout Not Completed',
+            'Your PayTrust payment was cancelled or did not complete. Premium access remains unchanged.',
+            'system',
+            '/premium'
+          );
+          return;
+        }
+
+        if (opts?.showPendingPrompt) {
+          try {
+            const raw = localStorage.getItem(PENDING_CHECKOUT_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw) as PendingCheckoutMetadata;
+              if (parsed?.checkoutToken === token) {
+                setPendingCheckoutPrompt(parsed);
+              }
+            }
+          } catch {}
+        }
+      } finally {
+        setCheckoutCheckLoading(false);
+      }
+    },
+    [applyConfirmedPayment]
+  );
+
+  // Automatic Web PayTrust redirect confirmation & backend session verification
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const searchParams = new URLSearchParams(location.search);
+        const paymentParam = (searchParams.get('payment') || '').toLowerCase();
+        const paytrustParam = (searchParams.get('paytrust') || '').toLowerCase();
+        const statusParam = (searchParams.get('status') || '').toLowerCase();
+        const paidParam = (searchParams.get('paid') || '').toLowerCase();
+        const callbackFlag = searchParams.get('payment_callback') === '1';
+        const checkoutTokenParam =
+          searchParams.get('checkout_token') ||
+          searchParams.get('reference') ||
+          searchParams.get('tx_ref') ||
+          searchParams.get('checkout_id') ||
+          searchParams.get('session_id') ||
+          '';
+
+        const isPaymentSuccessRoute =
+          location.pathname === '/payment-success' ||
+          location.pathname === '/payment/success' ||
+          location.pathname === '/paytrust/success';
+
+        const isCancelledOrFailed =
+          paymentParam === 'cancelled' ||
+          paymentParam === 'canceled' ||
+          paymentParam === 'failed' ||
+          statusParam === 'cancelled' ||
+          statusParam === 'canceled' ||
+          statusParam === 'failed' ||
+          statusParam === 'error' ||
+          paidParam === 'false';
+
+        const cleanParams = new URLSearchParams(location.search);
+        [
+          'payment_callback',
+          'payment',
+          'paytrust',
+          'status',
+          'paid',
+          'plan',
+          'tier',
+          'amount',
+          'total',
+          'link',
+          'pay_link',
+          'link_id',
+          'payment_id',
+          'reference',
+          'tx_ref',
+          'transaction_id',
+          'checkout_token',
+          'checkout_id',
+          'session_id',
+          'event',
+        ].forEach((k) => cleanParams.delete(k));
+        const cleanQuery = cleanParams.toString();
+        const cleanDest = isPaymentSuccessRoute
+          ? '/home'
+          : `${location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`;
+
+        if (isCancelledOrFailed) {
+          localStorage.removeItem(PENDING_CHECKOUT_KEY);
+          setPendingCheckoutPrompt(null);
+          notificationService.notify(
+            'Checkout Not Completed',
+            'Your PayTrust payment was cancelled or did not complete. Premium access remains unchanged.',
+            'system',
+            '/premium'
+          );
+          navigate(isPaymentSuccessRoute ? '/premium' : cleanDest, { replace: true });
+          return;
+        }
+
+        const hasExplicitGatewayConfirm =
+          callbackFlag ||
+          isPaymentSuccessRoute ||
+          paymentParam === 'success' ||
+          paytrustParam === 'success' ||
+          statusParam === 'success' ||
+          statusParam === 'completed' ||
+          statusParam === 'paid' ||
+          statusParam === 'succeeded' ||
+          paidParam === 'true' ||
+          searchParams.has('payment_id') ||
+          searchParams.has('transaction_id');
+
+        if (!hasExplicitGatewayConfirm && !checkoutTokenParam) return;
+
+        let pendingObj: PendingCheckoutMetadata | null = null;
+        try {
+          const pendingRaw = localStorage.getItem(PENDING_CHECKOUT_KEY);
+          if (pendingRaw) pendingObj = JSON.parse(pendingRaw);
+        } catch {
+          pendingObj = null;
+        }
+
+        const resolvedToken = checkoutTokenParam || pendingObj?.checkoutToken || '';
+
+        // Always verify with backend checkout session first so unpaid returns never unlock premium
+        if (resolvedToken) {
+          const serverStatus = await checkServerCheckoutStatus(resolvedToken);
+          if (cancelled) return;
+
+          if (serverStatus?.status === 'paid') {
+            applyConfirmedPayment({
+              txRef: serverStatus.transactionId || resolvedToken,
+              amount: serverStatus.amount ?? searchParams.get('amount') ?? pendingObj?.amount,
+              planId: serverStatus.planId ?? searchParams.get('plan') ?? pendingObj?.planId,
+              tier: serverStatus.tier ?? searchParams.get('tier') ?? pendingObj?.tier,
+              expiresAt: serverStatus.expiresAt,
+              activatedAt: serverStatus.activatedAt,
+            });
+            navigate(cleanDest, { replace: true });
+            return;
+          }
+
+          if (serverStatus?.status === 'cancelled' || serverStatus?.status === 'failed') {
+            localStorage.removeItem(PENDING_CHECKOUT_KEY);
+            setPendingCheckoutPrompt(null);
+            notificationService.notify(
+              'Checkout Cancelled',
+              'Your PayTrust payment was not completed.',
+              'system',
+              '/premium'
+            );
+            navigate(isPaymentSuccessRoute ? '/premium' : cleanDest, { replace: true });
+            return;
+          }
+
+          // If PayTrust returned directly with payment_id/transaction_id even before webhook arrived, confirm on backend
+          const directGatewayTxn = searchParams.get('payment_id') || searchParams.get('transaction_id');
+          if (directGatewayTxn) {
+            const confirmed = await verifyCheckoutWithReference(resolvedToken, directGatewayTxn);
+            if (!cancelled && confirmed?.success && confirmed.status === 'paid') {
+              applyConfirmedPayment({
+                txRef: confirmed.transactionId || directGatewayTxn,
+                amount: confirmed.amount,
+                planId: confirmed.planId,
+                tier: confirmed.tier,
+                expiresAt: confirmed.expiresAt,
+                activatedAt: confirmed.activatedAt,
+              });
+              navigate(cleanDest, { replace: true });
+              return;
+            }
+          }
+
+          if (pendingObj) {
+            setPendingCheckoutPrompt(pendingObj);
+          }
+          navigate(cleanDest, { replace: true });
+          return;
+        }
+
+        // Legacy URL confirmation fallback only when explicit transaction reference is supplied
+        const legacyTxn = searchParams.get('payment_id') || searchParams.get('transaction_id');
+        if (legacyTxn) {
+          applyConfirmedPayment({
+            txRef: legacyTxn,
+            amount: searchParams.get('amount') ?? searchParams.get('total') ?? pendingObj?.amount,
+            planId: searchParams.get('plan') ?? pendingObj?.planId,
+            tier: searchParams.get('tier') ?? pendingObj?.tier,
+            linkId: searchParams.get('link') || searchParams.get('pay_link') || searchParams.get('link_id'),
+          });
+        }
+        navigate(cleanDest, { replace: true });
+      } catch (err) {
+        console.warn('Automatic payment confirmation error:', err);
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [location.search, location.pathname, applyConfirmedPayment, navigate]);
+
+  // Android APK Deep-Link (`sanctuary://payment-return?...`) & App-Resume Payment Verification
+  useEffect(() => {
+    const handleDeepLinkUrl = async (rawUrl: string) => {
+      if (!rawUrl || !rawUrl.startsWith('sanctuary://')) return;
+      try {
+        const parsed = new URL(rawUrl.replace('sanctuary://', 'https://sanctuary.local/'));
+        const status = (parsed.searchParams.get('status') || '').toLowerCase();
+        const checkoutToken = parsed.searchParams.get('checkout_token') || '';
+        const plan = parsed.searchParams.get('plan') || undefined;
+        const amount = parsed.searchParams.get('amount') || undefined;
+        const txnId = parsed.searchParams.get('transaction_id') || '';
+
+        if (status === 'cancelled' || status === 'canceled' || status === 'failed') {
+          localStorage.removeItem(PENDING_CHECKOUT_KEY);
+          setPendingCheckoutPrompt(null);
+          notificationService.notify(
+            'Checkout Cancelled',
+            'Your PayTrust payment was cancelled before completion.',
+            'system',
+            '/premium'
+          );
+          navigate('/premium');
+          return;
+        }
+
+        if (checkoutToken) {
+          const serverStatus = await checkServerCheckoutStatus(checkoutToken);
+          if (serverStatus?.status === 'paid') {
+            applyConfirmedPayment({
+              txRef: serverStatus.transactionId || txnId || checkoutToken,
+              amount: serverStatus.amount ?? amount,
+              planId: serverStatus.planId ?? plan,
+              tier: serverStatus.tier,
+              expiresAt: serverStatus.expiresAt,
+              activatedAt: serverStatus.activatedAt,
+            });
+            navigate('/home');
+            return;
+          }
+          await verifyPendingCheckoutSession(checkoutToken, { showPendingPrompt: true });
+          return;
+        }
+      } catch (e) {
+        console.warn('Deep link parse error:', e);
+      }
+    };
+
+    const unsubDeepLink = NativeAudioBridge.onDeepLink((url) => {
+      void handleDeepLinkUrl(url);
+    });
+
+    const handleResumeCheck = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      try {
+        const raw = localStorage.getItem(PENDING_CHECKOUT_KEY);
+        if (!raw) return;
+        const pending = JSON.parse(raw) as PendingCheckoutMetadata;
+        if (!pending?.checkoutToken) return;
+        // Ignore stale checkouts older than 60 minutes
+        if (Date.now() - pending.initiatedAt > 60 * 60 * 1000) {
+          localStorage.removeItem(PENDING_CHECKOUT_KEY);
+          setPendingCheckoutPrompt(null);
+          return;
+        }
+        void verifyPendingCheckoutSession(pending.checkoutToken, { showPendingPrompt: true });
+      } catch {}
+    };
+
+    const handleInitiated = (e: any) => {
+      if (e?.detail?.checkoutToken) {
+        setCheckoutFeedback(null);
+        setPendingCheckoutPrompt(e.detail as PendingCheckoutMetadata);
+      }
+    };
+
+    window.addEventListener('focus', handleResumeCheck);
+    document.addEventListener('visibilitychange', handleResumeCheck);
+    window.addEventListener('sanctuary_checkout_initiated', handleInitiated);
+
+    return () => {
+      unsubDeepLink();
+      window.removeEventListener('focus', handleResumeCheck);
+      document.removeEventListener('visibilitychange', handleResumeCheck);
+      window.removeEventListener('sanctuary_checkout_initiated', handleInitiated);
+    };
+  }, [applyConfirmedPayment, navigate, verifyPendingCheckoutSession]);
 
   // Flush confirmed redirect payment to Firestore/local profile as soon as currentUser is ready
   useEffect(() => {
@@ -1084,7 +1347,7 @@ export default function App() {
                 setPremiumActivatedAt(null);
               } else {
                 setIsPremium(snapStatus.isPremium);
-                setSubscriptionTier(snapStatus.isPremium ? (data.subscriptionTier || snapStatus.tier || 'standard_annual') : 'free');
+                setSubscriptionTier(snapStatus.isPremium ? (data.subscriptionTier || snapStatus.tier || 'standard_monthly') : 'free');
                 if (snapStatus.isPremium && data.premiumExpiresAt) setPremiumExpiresAt(new Date(data.premiumExpiresAt));
                 else if (!snapStatus.isPremium) setPremiumExpiresAt(null);
                 if (snapStatus.isPremium && data.premiumActivatedAt) {
@@ -1316,7 +1579,7 @@ export default function App() {
     return () => unsubscribe();
   }, [currentUser]);
 
-  // Friend Request Listener for Notifications
+  // Friend Request Listener for Notifications (avoids composite index requirement)
   const lastRequestTimeRef = useRef<number>(Date.now());
   useEffect(() => {
     if (!currentUser || currentUser.uid.startsWith('local_') || currentUser.uid.startsWith('rest_')) return;
@@ -1324,33 +1587,34 @@ export default function App() {
     const q = query(
       collection(db, 'friend_requests'),
       where('toId', '==', currentUser.uid),
-      where('status', '==', 'pending'),
-      orderBy('createdAt', 'desc')
+      where('status', '==', 'pending')
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const communityNotifs = localStorage.getItem('community-notifs') !== 'false';
-      
+      let maxTs = lastRequestTimeRef.current;
+
       snapshot.docChanges().forEach((change) => {
         if (change.type === 'added' && communityNotifs) {
           const req = change.doc.data();
-          const reqTime = req.createdAt?.toMillis() || Date.now();
-          
+          const reqTime = req.createdAt?.toMillis?.() || Date.now();
           if (reqTime > lastRequestTimeRef.current) {
             notificationService.notify(
               'New Friendly Request',
-              `${req.fromName} wants to connect with you in the Ummah Hub.`,
+              `${req.fromName || 'A Sanctuary member'} wants to connect with you in the Ummah Hub.`,
               'community',
               '/profile'
             );
           }
+          if (reqTime > maxTs) maxTs = reqTime;
         }
       });
-      // Update last request time to avoid double notifications on initial load
-      if (!snapshot.empty) {
-        const latest = snapshot.docs[0].data();
-        if (latest.createdAt) lastRequestTimeRef.current = latest.createdAt.toMillis();
-      }
+
+      snapshot.docs.forEach((d) => {
+        const ts = d.data()?.createdAt?.toMillis?.() || 0;
+        if (ts > maxTs) maxTs = ts;
+      });
+      lastRequestTimeRef.current = maxTs;
     }, (error) => {
       console.warn("Friend request notification listener failed", error);
     });
@@ -1358,7 +1622,7 @@ export default function App() {
     return () => unsubscribe();
   }, [currentUser]);
 
-  // Friend Request Accepted Listener for Notifications
+  // Friend Request Accepted Listener for Notifications (avoids composite index requirement)
   const lastAcceptedTimeRef = useRef<number>(Date.now());
   useEffect(() => {
     if (!currentUser || currentUser.uid.startsWith('local_') || currentUser.uid.startsWith('rest_')) return;
@@ -1366,18 +1630,17 @@ export default function App() {
     const q = query(
       collection(db, 'friend_requests'),
       where('fromId', '==', currentUser.uid),
-      where('status', '==', 'accepted'),
-      orderBy('acceptedAt', 'desc')
+      where('status', '==', 'accepted')
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const communityNotifs = localStorage.getItem('community-notifs') !== 'false';
-      
+      let maxTs = lastAcceptedTimeRef.current;
+
       snapshot.docChanges().forEach((change) => {
         if (change.type === 'modified' && communityNotifs) {
           const req = change.doc.data();
-          const acceptedTime = req.acceptedAt?.toMillis() || Date.now();
-          
+          const acceptedTime = req.acceptedAt?.toMillis?.() || Date.now();
           if (acceptedTime > lastAcceptedTimeRef.current) {
             notificationService.notify(
               'Ummah Connection Established',
@@ -1386,12 +1649,15 @@ export default function App() {
               '/chat'
             );
           }
+          if (acceptedTime > maxTs) maxTs = acceptedTime;
         }
       });
-      if (!snapshot.empty) {
-        const latest = snapshot.docs[0].data();
-        if (latest.acceptedAt) lastAcceptedTimeRef.current = latest.acceptedAt.toMillis();
-      }
+
+      snapshot.docs.forEach((d) => {
+        const ts = d.data()?.acceptedAt?.toMillis?.() || 0;
+        if (ts > maxTs) maxTs = ts;
+      });
+      lastAcceptedTimeRef.current = maxTs;
     }, (error) => {
       console.warn("Accepted request notification listener failed", error);
     });
@@ -1537,20 +1803,7 @@ export default function App() {
     else setRank('Seeker');
   }, [level]);
 
-  useEffect(() => {
-    // Force a one-time clean logout to let user see and test the authentication flow again
-    const forceLogoutKey = 'sanctuary_dynamic_reauth_check_may-20';
-    if (!localStorage.getItem(forceLogoutKey)) {
-      localStorage.setItem(forceLogoutKey, 'triggered');
-      localStorage.removeItem('local-session-active');
-      localStorage.removeItem('saved-auth-email');
-      signOut(auth).then(() => {
-        window.location.reload();
-      }).catch(() => {
-        window.location.reload();
-      });
-    }
-  }, []);
+  // Persistent Auth Lifecycle — never trigger unsolicited sign-outs or profile resets
 
   useEffect(() => {
     let unsubscribe: (() => void) | null = null;
@@ -1811,7 +2064,11 @@ export default function App() {
                   console.warn("Failed to write migrated local data directly to firestore:", uErr);
                 }
                 
-                localStorage.removeItem('local-session-active');
+                // Keep persistent session intact even after merging local guest data
+                try {
+                  localStorage.setItem('local-session-active', 'true');
+                  localStorage.setItem(`sanctuary_onboarding_done_${user.uid}`, 'true');
+                } catch {}
                 setTimeout(() => {
                   notificationService.notify('Progress Secured', `Masha'Allah! Your local guest profile content (${migratedLocalData.hasanat || 0} Hasanat) has been merged and secured in the cloud.`, 'system');
                 }, 1000);
@@ -1853,7 +2110,7 @@ export default function App() {
               } catch {}
 
               let finalPremium = rawPremium;
-              const tier = data.subscriptionTier || migratedLocalData?.subscriptionTier || (localStorage.getItem('sanctuary_premium_tier') || 'standard_annual');
+              const tier = data.subscriptionTier || migratedLocalData?.subscriptionTier || (localStorage.getItem('sanctuary_premium_tier') || 'standard_monthly');
               const resolvedExpiresRaw = data.premiumExpiresAt || migratedLocalData?.premiumExpiresAt || null;
               const resolvedExpiresDate = resolvedExpiresRaw ? new Date(resolvedExpiresRaw) : null;
 
@@ -1871,7 +2128,14 @@ export default function App() {
               if (rawPremium && rawActivatedAt && !String(tier).toLowerCase().includes('lifetime') && !data.unlimitedVip) {
                 const elapsed = Date.now() - rawActivatedAt.getTime();
                 const lowerTier = String(tier).toLowerCase();
-                const planDuration = (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365') || lowerTier.includes('vip') || lowerTier.includes('standard'))
+                const paidAmt = Number(data.paidAmount || migratedLocalData?.paidAmount || 0);
+                const isVipDuration =
+                  paidAmt >= 15 ||
+                  lowerTier.includes('vip') ||
+                  (!lowerTier.includes('standard') &&
+                    !lowerTier.includes('monthly') &&
+                    (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365')));
+                const planDuration = isVipDuration
                   ? 365 * 24 * 60 * 60 * 1000
                   : 30 * 24 * 60 * 60 * 1000;
                 isExpiredByDuration = elapsed >= planDuration;
@@ -1915,35 +2179,75 @@ export default function App() {
               setUserJoinedAt(data.createdAt ? (data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt)) : new Date());
               setHasanat(updatedHasanat);
               
-              // If onboarding specifically hasn't been completed
-              if (data.onboardingCompleted === false || !updatedDisplayName || updatedDisplayName.startsWith('Seeker_')) {
+              // Always keep persistent profile snapshot & onboarding state unless explicitly logged out
+              const localOnboardingDone = localStorage.getItem(`sanctuary_onboarding_done_${user.uid}`) === 'true';
+              const hasRealName = !!updatedDisplayName && !updatedDisplayName.startsWith('Seeker_');
+              if (data.onboardingCompleted === true || hasRealName || localOnboardingDone) {
+                setNeedsOnboarding(false);
+                try {
+                  localStorage.setItem(`sanctuary_onboarding_done_${user.uid}`, 'true');
+                } catch {}
+              } else if (data.onboardingCompleted === false && !localOnboardingDone) {
                 setNeedsOnboarding(true);
               } else {
                 setNeedsOnboarding(false);
               }
+
+              try {
+                const existingLocal = JSON.parse(localStorage.getItem('sanctuary_local_user') || '{}');
+                localStorage.setItem('sanctuary_local_user', JSON.stringify({
+                  ...existingLocal,
+                  uid: user.uid,
+                  email: user.email || data.email || existingLocal?.email || null,
+                  displayName: updatedDisplayName || existingLocal?.displayName || 'Spiritual Seeker',
+                  photoURL: data.photoURL || (user as any).photoURL || existingLocal?.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.uid}`,
+                  role: data.role || existingLocal?.role,
+                  isPremium: finalPremium,
+                  onboardingCompleted: true,
+                  isAnonymous: (user as any).isAnonymous ?? false
+                }));
+                localStorage.setItem('local-session-active', 'true');
+                if (user.email) localStorage.setItem('saved-auth-email', user.email);
+              } catch {}
             } else {
               // Document doesn't exist? Create a minimal one to establish presence
               const savedEmailOrEmpty = savedEmail || '';
               const tempOnboardingName = localStorage.getItem('temp_onboarding_name');
-              const defaultDisplayName = tempOnboardingName || migratedLocalData?.displayName || (user as any).displayName || (user.email ? user.email.split('@')[0] : (savedEmailOrEmpty ? savedEmailOrEmpty.split('@')[0] : `Seeker_${user.uid.substring(0, 5)}`));
+              const existingCachedLocal = (() => {
+                try {
+                  const raw = localStorage.getItem('sanctuary_local_user');
+                  return raw ? JSON.parse(raw) : null;
+                } catch {
+                  return null;
+                }
+              })();
+              const localOnboardingDone = localStorage.getItem(`sanctuary_onboarding_done_${user.uid}`) === 'true';
+              const defaultDisplayName = tempOnboardingName || migratedLocalData?.displayName || (user as any).displayName || existingCachedLocal?.displayName || (user.email ? user.email.split('@')[0] : (savedEmailOrEmpty ? savedEmailOrEmpty.split('@')[0] : `Seeker_${user.uid.substring(0, 5)}`));
               
               if (tempOnboardingName) {
                 localStorage.removeItem('temp_onboarding_name');
               }
+
+              const completedBefore = Boolean(
+                localOnboardingDone ||
+                migratedLocalData?.onboardingCompleted ||
+                existingCachedLocal?.onboardingCompleted ||
+                (defaultDisplayName && !defaultDisplayName.startsWith('Seeker_'))
+              );
 
               const newProfile: any = {
                 uid: user.uid,
                 email: user.email || savedEmailOrEmpty,
                 emailVerified: (user as any).emailVerified || false,
                 displayName: defaultDisplayName,
-                photoURL: migratedLocalData?.photoURL || (user as any).photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.uid}`,
+                photoURL: migratedLocalData?.photoURL || (user as any).photoURL || existingCachedLocal?.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.uid}`,
                 hasanat: migratedLocalData?.hasanat || 0,
                 streak: migratedLocalData?.streak || 0,
                 versesRead: migratedLocalData?.versesRead || 0,
                 duaCount: migratedLocalData?.duaCount || 0,
                 bio: migratedLocalData?.bio || '',
                 isPremium: migratedLocalData?.isPremium || false,
-                onboardingCompleted: migratedLocalData?.onboardingCompleted || false
+                onboardingCompleted: completedBefore
               };
               
               if (user.uid.startsWith('local_')) {
@@ -1965,19 +2269,32 @@ export default function App() {
                 }
 
                 if (migratedLocalData) {
-                  localStorage.removeItem('local-session-active');
+                  localStorage.setItem('local-session-active', 'true');
                   setTimeout(() => {
                     notificationService.notify('Profile Secured', `Masha'Allah! Your temporary profile has been secured. Welcome to the Cloud Sanctuary!`, 'system');
                   }, 1000);
                 }
               }
+
+              try {
+                localStorage.setItem('local-session-active', 'true');
+                if (newProfile.email) localStorage.setItem('saved-auth-email', newProfile.email);
+                localStorage.setItem('sanctuary_local_user', JSON.stringify({
+                  ...newProfile,
+                  isAnonymous: (user as any).isAnonymous ?? false
+                }));
+                if (completedBefore) {
+                  localStorage.setItem(`sanctuary_onboarding_done_${user.uid}`, 'true');
+                }
+              } catch {}
+
               if (localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
                 localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
               }
               setHasanat(newProfile.hasanat || 0);
               setIsPremium(newProfile.isPremium || false);
               setPremiumActivatedAt(newProfile.premiumActivatedAt ? new Date(newProfile.premiumActivatedAt) : null);
-              setNeedsOnboarding(newProfile.onboardingCompleted === false);
+              setNeedsOnboarding(!completedBefore);
             }
      
             // Background update for lastSeen
@@ -2009,10 +2326,11 @@ export default function App() {
             if (!isCancelled) setAuthLoading(false);
           }
         } else {
-          // If there's an active local session flag but fbUser is null, double-check local user setup
-          const localSessionActive = localStorage.getItem('local-session-active') === 'true';
-          if (localSessionActive && localUser) {
-            setCurrentUser(localUser);
+          // Never auto-drop a previously signed-in local/cached session unless the user explicitly clicked Logout
+          const cachedSession = localUser || checkLocalSession();
+          if (cachedSession) {
+            setCurrentUser(cachedSession);
+            setNeedsOnboarding(false);
             if (!isCancelled) setAuthLoading(false);
           } else {
             setCurrentUser(null);
@@ -2064,9 +2382,16 @@ export default function App() {
 
   const handleLogout = async () => {
     try {
+      const uid = currentUser?.uid;
       localStorage.removeItem('local-session-active');
       localStorage.removeItem('saved-auth-email');
       localStorage.removeItem('sanctuary_local_user');
+      localStorage.removeItem('sanctuary_admin_logged_in');
+      localStorage.removeItem('sanctuary_admin_verified_uid');
+      localStorage.removeItem('sanctuary_admin_mode');
+      if (uid) {
+        localStorage.removeItem(`sanctuary_onboarding_done_${uid}`);
+      }
       authStatePersistence.clear();
       notificationService.clearOneSignalUser();
       if (restDbClient.isLoggedIn()) {
@@ -2085,8 +2410,8 @@ export default function App() {
   };
 
   useEffect(() => {
-    // Request notification permission on mount
-    if ('Notification' in window && Notification.permission === 'default') {
+    // Request notification permission on mount (always ask on Capacitor Android APK too)
+    if (Capacitor.isNativePlatform() || ('Notification' in window && Notification.permission === 'default')) {
       notificationService.requestPermission();
     }
 
@@ -2250,7 +2575,7 @@ export default function App() {
     }
   };
 
-  const isAdmin = AdminConfigService.isAdminUser(currentUser) || localStorage.getItem('sanctuary_admin_logged_in') === 'true';
+  const isAdmin = AdminConfigService.isAdminUser(currentUser);
 
   const tabsWithCompanion = useMemo(() => {
     const base = [
@@ -2427,7 +2752,7 @@ export default function App() {
             setPremiumGatewayFeature(undefined);
             notificationService.notify(
               tier === 'lifetime' ? 'Lifetime VIP Sanctuary Unlocked' : `Sanctuary Pass (${days} Days) Unlocked`,
-              `Masha'Allah! Your ${tier === 'standard_annual' ? 'Standard Pass ($3.00 USD)' : 'VIP Pass'} is now active.`,
+              `Masha'Allah! Your ${tier === 'standard_monthly' || tier === 'standard_annual' ? 'Standard Pass ($3.00 USD)' : 'VIP Pass'} is now active.`,
               'system'
             );
           }}
@@ -3643,6 +3968,129 @@ export default function App() {
         onClose={() => setShowHabibiVoiceModal(false)}
         onExecuteCommand={handleExecuteVoiceCommand}
       />
+
+      {/* APK / Web Pending PayTrust Verification Banner */}
+      <AnimatePresence>
+        {pendingCheckoutPrompt && !isPremium && (
+          <div className="fixed inset-0 z-[260] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="w-full max-w-md rounded-3xl bg-[#0B1726] border border-amber-400/35 p-6 shadow-2xl space-y-4 text-left"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                    PayTrust Checkout Verification
+                  </span>
+                  <h3 className="text-lg font-black text-white">
+                    {pendingCheckoutPrompt.title}
+                  </h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Once your <strong className="text-amber-300">{pendingCheckoutPrompt.price} USD</strong> ({pendingCheckoutPrompt.daysGranted} Days) payment finishes in PayTrust, return here and verify status or paste your PayTrust transaction reference.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.removeItem(PENDING_CHECKOUT_KEY);
+                    setPendingCheckoutPrompt(null);
+                    setCheckoutFeedback(null);
+                  }}
+                  className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer"
+                  aria-label="Cancel checkout verification"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {checkoutFeedback && (
+                <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs text-amber-200">
+                  {checkoutFeedback}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={checkoutCheckLoading}
+                onClick={async () => {
+                  setCheckoutFeedback(null);
+                  const res = await checkServerCheckoutStatus(pendingCheckoutPrompt.checkoutToken);
+                  if (res?.status === 'paid') {
+                    applyConfirmedPayment({
+                      txRef: res.transactionId || pendingCheckoutPrompt.checkoutToken,
+                      amount: res.amount ?? pendingCheckoutPrompt.amount,
+                      planId: res.planId ?? pendingCheckoutPrompt.planId,
+                      tier: res.tier ?? pendingCheckoutPrompt.tier,
+                      expiresAt: res.expiresAt,
+                      activatedAt: res.activatedAt,
+                    });
+                  } else if (res?.status === 'cancelled' || res?.status === 'failed') {
+                    localStorage.removeItem(PENDING_CHECKOUT_KEY);
+                    setPendingCheckoutPrompt(null);
+                  } else {
+                    setCheckoutFeedback('Payment has not been confirmed by PayTrust yet. Complete checkout or enter your receipt reference below.');
+                  }
+                }}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-wider cursor-pointer disabled:opacity-60"
+              >
+                {checkoutCheckLoading ? 'Checking PayTrust...' : 'Check Payment Status'}
+              </button>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!checkoutRefInput.trim()) return;
+                  setCheckoutCheckLoading(true);
+                  setCheckoutFeedback(null);
+                  try {
+                    const confirmRes = await verifyCheckoutWithReference(
+                      pendingCheckoutPrompt.checkoutToken,
+                      checkoutRefInput.trim()
+                    );
+                    if (confirmRes?.success && confirmRes.status === 'paid') {
+                      applyConfirmedPayment({
+                        txRef: confirmRes.transactionId || checkoutRefInput.trim(),
+                        amount: confirmRes.amount ?? pendingCheckoutPrompt.amount,
+                        planId: confirmRes.planId ?? pendingCheckoutPrompt.planId,
+                        tier: confirmRes.tier ?? pendingCheckoutPrompt.tier,
+                        expiresAt: confirmRes.expiresAt,
+                        activatedAt: confirmRes.activatedAt,
+                      });
+                    } else {
+                      setCheckoutFeedback(confirmRes?.message || 'Could not confirm that transaction reference yet.');
+                    }
+                  } finally {
+                    setCheckoutCheckLoading(false);
+                  }
+                }}
+                className="space-y-2 pt-2 border-t border-white/10"
+              >
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  PayTrust Receipt / Transaction Reference (if not redirected automatically)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={checkoutRefInput}
+                    onChange={(e) => setCheckoutRefInput(e.target.value)}
+                    placeholder="Enter PayTrust Receipt ID..."
+                    className="flex-1 px-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400 font-mono"
+                  />
+                  <button
+                    type="submit"
+                    disabled={checkoutCheckLoading || checkoutRefInput.trim().length < 6}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    Verify
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Floating Bottom Navigation Dock (Optimized for all phone screen sizes) */}
       <nav 

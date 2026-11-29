@@ -138,7 +138,7 @@ export default function PremiumView() {
         setUser(candidateUser);
         setIsSubscribed(isActivePaid);
         setSubscriptionExpiredNotice(!isActivePaid && status.subscriptionExpired);
-        setCurrentTier(isActivePaid ? (candidateUser.subscriptionTier || status.tier || 'standard_annual') : 'free');
+        setCurrentTier(isActivePaid ? (candidateUser.subscriptionTier || status.tier || 'standard_monthly') : 'free');
         if (isActivePaid && candidateUser.premiumActivatedAt) {
           setActivatedAtDate(candidateUser.premiumActivatedAt.toDate ? candidateUser.premiumActivatedAt.toDate() : new Date(candidateUser.premiumActivatedAt));
         } else {
@@ -157,7 +157,7 @@ export default function PremiumView() {
         setUser(parsed);
         setIsSubscribed(isActivePaid);
         setSubscriptionExpiredNotice(!isActivePaid && status.subscriptionExpired);
-        setCurrentTier(isActivePaid ? (parsed?.subscriptionTier || status.tier || 'standard_annual') : 'free');
+        setCurrentTier(isActivePaid ? (parsed?.subscriptionTier || status.tier || 'standard_monthly') : 'free');
         if (isActivePaid && parsed?.premiumActivatedAt) {
           setActivatedAtDate(new Date(parsed.premiumActivatedAt));
         } else {
@@ -341,14 +341,17 @@ export default function PremiumView() {
     }
     if (activatedAtDate) {
       const lowerTier = String(currentTier).toLowerCase();
-      const planDays = (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365') || lowerTier.includes('vip') || lowerTier.includes('standard')) ? 365 : 30;
+      const isVipUser = isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount'));
+      const planDays = isVipUser || (!lowerTier.includes('standard') && !lowerTier.includes('monthly') && (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365'))) ? 365 : 30;
       const expiryDate = new Date(activatedAtDate.getTime() + planDays * 24 * 60 * 60 * 1000);
       const diff = expiryDate.getTime() - Date.now();
       if (diff <= 0) return 'Subscription Expired — Plan Locked';
       const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
       return `${Math.min(planDays, Math.max(1, days))} Days Remaining (Expires ${expiryDate.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })})`;
     }
-    return '365 Days Remaining (Active VIP Access)';
+    return isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount'))
+      ? '365 Days Remaining (Active VIP Access)'
+      : '30 Days Remaining (Active Standard Access)';
   };
 
   const VIP_PERKS = [
@@ -526,7 +529,7 @@ export default function PremiumView() {
                 onClick={() => setActiveTab('plans')}
                 className="px-8 py-4 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
               >
-                View VIP Plans ($3.00/yr)
+                View VIP Plans ($3.00 / 30d)
               </button>
             </div>
           )}
@@ -611,7 +614,7 @@ export default function PremiumView() {
                         onClick={() => setActiveTab('plans')}
                         className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer"
                       >
-                        Unlock Feed ($3.00/yr)
+                        Unlock Feed ($3.00 / 30d)
                       </button>
                     </div>
                   </div>
@@ -661,7 +664,7 @@ export default function PremiumView() {
                         onClick={() => setActiveTab('plans')}
                         className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer"
                       >
-                        Unlock Feed ($3.00/yr)
+                        Unlock Feed ($3.00 / 30d)
                       </button>
                     </div>
                   </div>
@@ -847,7 +850,7 @@ export default function PremiumView() {
                     <p className="text-sm font-black text-white mt-1">
                       {isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount'))
                         ? 'VIP All-Access Sanctuary Pass (365 Days)'
-                        : 'Standard Sanctuary Pass (365 Days)'}
+                        : 'Standard Sanctuary Pass (30 Days)'}
                     </p>
                     <p className="text-xs text-amber-300/90 font-medium flex items-center gap-1.5 mt-0.5 tabular-nums">
                       <Clock size={12} />
@@ -969,9 +972,9 @@ export default function PremiumView() {
                 <div className="space-y-1">
                   <div className="flex items-baseline gap-1">
                     <span className="text-4xl font-black text-white font-mono tabular-nums">$3.00</span>
-                    <span className="text-xs text-amber-400 font-bold">/ 365 days</span>
+                    <span className="text-xs text-amber-400 font-bold">/ 30 days</span>
                   </div>
-                  <p className="text-xs text-slate-400">Standard 365-day spiritual access across all devices. Activates immediately after PayTrust confirmation.</p>
+                  <p className="text-xs text-slate-400">Standard 30-day spiritual access across all devices. Activates immediately after PayTrust confirmation.</p>
                 </div>
 
                 <div className="space-y-2.5 pt-3 border-t border-white/10 text-xs text-slate-300">
@@ -979,14 +982,14 @@ export default function PremiumView() {
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>Sacred Soundscapes Audio</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>Habibi Aliyah Voice AI</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>+1,000 Hasanat Welcome Bonus</span></div>
-                  <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>365 Days Uninterrupted Focus</span></div>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>30 Days Uninterrupted Focus</span></div>
                 </div>
               </div>
 
               <div className="space-y-2">
                 {isSubscribed && !isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount')) && (
                   <div className="w-full py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-black text-[10px] uppercase tracking-widest text-center">
-                    Current Plan • Standard $3.00 (365 Days)
+                    Current Plan • Standard $3.00 (30 Days)
                   </div>
                 )}
                 <button
@@ -994,7 +997,7 @@ export default function PremiumView() {
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedPlan('standard');
-                    redirectToPayTrust('standard');
+                    void redirectToPayTrust('standard', user);
                   }}
                   className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                 >
@@ -1051,7 +1054,7 @@ export default function PremiumView() {
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedPlan('vip');
-                    redirectToPayTrust('vip');
+                    void redirectToPayTrust('vip', user);
                   }}
                   className="w-full py-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
@@ -1070,14 +1073,14 @@ export default function PremiumView() {
               <span>Official PayTrust Gateway (Auto-Confirmed Redirect)</span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Once PayTrust confirms your $3.00 or $21.00 payment and redirects you back, your matching 365-day Sanctuary pass connects and unlocks automatically.
+              Once PayTrust confirms your $3.00 (30-day) or $21.00 (365-day) payment and returns you to Sanctuary, your matching pass connects and unlocks automatically.
             </p>
 
             {/* Direct PayTrust Links Quick Access */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left pt-2">
               <button
                 type="button"
-                onClick={() => redirectToPayTrust('vip')}
+                onClick={() => { void redirectToPayTrust('vip', user); }}
                 className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 flex items-center justify-between text-xs transition-all group cursor-pointer text-left"
               >
                 <div>
@@ -1089,7 +1092,7 @@ export default function PremiumView() {
 
               <button
                 type="button"
-                onClick={() => redirectToPayTrust('standard')}
+                onClick={() => { void redirectToPayTrust('standard', user); }}
                 className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 flex items-center justify-between text-xs transition-all group cursor-pointer text-left"
               >
                 <div>

@@ -48,6 +48,7 @@ import {
   Flag,
   AlertTriangle,
   AlertCircle,
+  Eye,
   ZoomIn
 } from 'lucide-react';
 import { db, auth } from '../lib/firebase';
@@ -57,6 +58,7 @@ import { shareService } from '../services/shareService';
 import { ActivityLoggerService } from '../services/activityLoggerService';
 import { MediaLightboxModal, LightboxMediaItem } from './MediaLightboxModal';
 import { notificationService } from '../services/notificationService';
+import { AdminConfigService } from '../services/adminConfigService';
 import { 
   collection, 
   addDoc, 
@@ -109,6 +111,7 @@ export interface Listing {
   downloadFileName?: string;
   downloadSize?: string;
   downloadCount?: number;
+  views?: number;
   isFlagged?: boolean;
   flagReason?: string;
   flaggedBy?: string;
@@ -235,12 +238,13 @@ export default function MarketView({
   });
 
   const activeUser = currentUser || auth.currentUser;
-  const isAdmin = currentUser?.email === 'admin@habibisanctuary.com' || 
-                  currentUser?.email === 'ssalilukia9@gmail.com' ||
-                  currentUser?.role === 'admin' || 
-                  currentUser?.role === 'superadmin' || 
-                  (typeof localStorage !== 'undefined' && localStorage.getItem('sanctuary_admin_mode') === 'true') ||
-                  (typeof localStorage !== 'undefined' && localStorage.getItem('sanctuary_admin_logged_in') === 'true');
+  const isAdmin = AdminConfigService.isAdminUser(activeUser);
+  const canModifyListing = (item?: Listing | null) => {
+    if (!item) return false;
+    if (isAdmin) return true;
+    const isStarter = item.id.startsWith('mock_') || item.id.startsWith('starter_');
+    return !isStarter && !!activeUser?.uid && item.sellerId === activeUser.uid;
+  };
 
   const [flaggingListing, setFlaggingListing] = useState<Listing | null>(null);
   const [flagReasonText, setFlagReasonText] = useState<string>('Inappropriate content or non-halal item');
@@ -279,6 +283,11 @@ export default function MarketView({
 
   const handleOpenEditListing = (product: Listing, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    if (!canModifyListing(product)) {
+      setPurchaseSuccessToast('Only administrators or the listing creator can edit this item.');
+      setTimeout(() => setPurchaseSuccessToast(null), 3500);
+      return;
+    }
     setEditingListing(product);
     setEditProductForm({
       title: product.title || '',
@@ -299,7 +308,10 @@ export default function MarketView({
 
   const handleSaveListingEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingListing) return;
+    if (!editingListing || !canModifyListing(editingListing)) {
+      setIsEditModalOpen(false);
+      return;
+    }
 
     const numPrice = Number(editProductForm.price) || 0;
     const numCoins = Number(editProductForm.coinPrice) || Math.round(numPrice * 100);
@@ -619,7 +631,8 @@ export default function MarketView({
     if (!file) return;
 
     if (file.size > 800000) {
-      alert("Image is too large. Please upload an image under 800KB.");
+      setPurchaseSuccessToast("Image is too large. Please upload an image under 800KB.");
+      setTimeout(() => setPurchaseSuccessToast(null), 3500);
       return;
     }
 
@@ -727,6 +740,43 @@ export default function MarketView({
 
     return () => unsubscribe();
   }, [productId, activeUser]);
+
+  const recordedListingViewsRef = useRef<Set<string>>(
+    (() => {
+      try {
+        const raw = sessionStorage.getItem('sanctuary_viewed_listings');
+        return raw ? new Set<string>(JSON.parse(raw)) : new Set<string>();
+      } catch {
+        return new Set<string>();
+      }
+    })()
+  );
+
+  // Record a deduplicated product view whenever product detail opens
+  useEffect(() => {
+    const prodId = activeProduct?.id;
+    if (!prodId || recordedListingViewsRef.current.has(prodId)) return;
+    recordedListingViewsRef.current.add(prodId);
+    try {
+      sessionStorage.setItem('sanctuary_viewed_listings', JSON.stringify(Array.from(recordedListingViewsRef.current)));
+    } catch {}
+
+    setListings(prev => {
+      const updated = prev.map(item =>
+        item.id === prodId ? { ...item, views: (item.views || 0) + 1 } : item
+      );
+      try {
+        localStorage.setItem('sanctuary_local_market_listings', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    setActiveProduct(prev => (prev && prev.id === prodId ? { ...prev, views: (prev.views || 0) + 1 } : prev));
+
+    const isStarter = (STARTER_MARKET_LISTINGS as Listing[]).some(s => s.id === prodId);
+    if (!isStarter && activeUser && !activeUser.uid?.startsWith('local_') && !activeUser.uid?.startsWith('rest_')) {
+      updateDoc(doc(db, 'listings', prodId), { views: increment(1) }).catch(() => {});
+    }
+  }, [activeProduct?.id]);
 
   const handleCreateListing = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -894,7 +944,12 @@ export default function MarketView({
 
   const handleDeleteListing = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    const itemToDelete = listings.find(p => p.id === id) || activeProduct;
+    const itemToDelete = listings.find(p => p.id === id) || (activeProduct?.id === id ? activeProduct : null);
+    if (!canModifyListing(itemToDelete)) {
+      setPurchaseSuccessToast('Only administrators or the listing creator can delete this item.');
+      setTimeout(() => setPurchaseSuccessToast(null), 3500);
+      return;
+    }
     const itemTitle = itemToDelete?.title || 'Market Item';
     const isOwner = itemToDelete?.sellerId === activeUser?.uid;
 
@@ -951,7 +1006,8 @@ export default function MarketView({
     e.preventDefault();
     if (!activeUser || !activeProduct) return;
     if (!reviewComment.trim()) {
-      alert("Please enter a review comment!");
+      setPurchaseSuccessToast("Please enter a review comment.");
+      setTimeout(() => setPurchaseSuccessToast(null), 3000);
       return;
     }
 
@@ -1075,9 +1131,9 @@ export default function MarketView({
             </div>
           </div>
 
-          {/* Quick Action: Edit & Delete if Owner/Admin, or Coin Shop */}
+          {/* Quick Action: Edit & Delete if authorized Owner/Admin, or Coin Shop */}
           <div className="flex items-center gap-2.5">
-            {(isOwner || isAdmin) && (
+            {canModifyListing(activeProduct) && (
               <>
                 <button
                   onClick={(e) => handleOpenEditListing(activeProduct, e)}
@@ -1226,9 +1282,12 @@ export default function MarketView({
               
               <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">{activeProduct.title}</h1>
               
-              <div className="flex items-center gap-3 tabular-nums">
+              <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <StarRating rating={activeProduct.rating || 5.0} />
                 <span className="text-xs text-slate-400 font-bold">| {productReviews.length} Community Reviews</span>
+                <span className="text-xs text-slate-400 font-bold flex items-center gap-1" title="Total listing views">
+                  · <Eye size={12} className="text-slate-400" /> {(activeProduct.views || 0).toLocaleString()} views
+                </span>
                 {activeProduct.downloadCount !== undefined && activeProduct.downloadCount > 0 && (
                   <span className="text-xs text-cyan-400 font-bold flex items-center gap-1">
                     <Download size={12} /> {activeProduct.downloadCount} Downloads
@@ -1432,13 +1491,15 @@ export default function MarketView({
                         <Share2 size={13} />
                         <span>Share</span>
                       </button>
-                      <button
-                        onClick={(e) => handleDeleteListing(activeProduct.id, e)}
-                        className="px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500 text-red-300 hover:text-white text-xs font-black uppercase tracking-wider transition-all cursor-pointer inline-flex items-center gap-2"
-                      >
-                        <Trash2 size={13} />
-                        <span>Delete Listing</span>
-                      </button>
+                      {canModifyListing(activeProduct) && (
+                        <button
+                          onClick={(e) => handleDeleteListing(activeProduct.id, e)}
+                          className="px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500 text-red-300 hover:text-white text-xs font-black uppercase tracking-wider transition-all cursor-pointer inline-flex items-center gap-2"
+                        >
+                          <Trash2 size={13} />
+                          <span>Delete Listing</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1843,7 +1904,7 @@ export default function MarketView({
                     >
                       <Flag size={11} />
                     </button>
-                    {(isOwner || isAdmin) && (
+                    {canModifyListing(p) && (
                       <>
                         <button 
                           type="button"
@@ -1928,7 +1989,7 @@ export default function MarketView({
                       {p.sellerName.split(' ')[0]}
                     </span>
 
-                    <div className="flex items-center gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center gap-2 shrink-0 tabular-nums" onClick={e => e.stopPropagation()}>
                       {waUrl && !p.isDigital && (
                         <a
                           href={waUrl}
@@ -1941,6 +2002,9 @@ export default function MarketView({
                           <span className="hidden sm:inline">Chat</span>
                         </a>
                       )}
+                      <span className="text-slate-400 font-semibold flex items-center gap-0.5" title="Total views">
+                        <Eye size={10} className="text-slate-400" /> {(p.views || 0).toLocaleString()}
+                      </span>
                       <span className="text-amber-400 font-bold">★ {p.rating || 5}</span>
                     </div>
                   </div>

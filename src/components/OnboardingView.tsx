@@ -205,6 +205,26 @@ export default function OnboardingView({ user, onComplete }: OnboardingViewProps
         }
       }
 
+      try {
+        localStorage.setItem(`sanctuary_onboarding_done_${user.uid}`, 'true');
+        localStorage.setItem('local-session-active', 'true');
+        if (emailResolved) {
+          localStorage.setItem('saved-auth-email', emailResolved);
+        }
+        const existingRaw = localStorage.getItem('sanctuary_local_user');
+        const existingUser = existingRaw ? JSON.parse(existingRaw) : {};
+        localStorage.setItem('sanctuary_local_user', JSON.stringify({
+          ...existingUser,
+          uid: user.uid,
+          email: emailResolved || existingUser?.email || null,
+          displayName,
+          photoURL,
+          bio,
+          onboardingCompleted: true,
+          isAnonymous: (user as any).isAnonymous ?? existingUser?.isAnonymous ?? false
+        }));
+      } catch (_) {}
+
       if (localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
         localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
       }

@@ -18,6 +18,7 @@ import android.webkit.WebView;
 
 import com.getcapacitor.BridgeActivity;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.HashMap;
@@ -29,6 +30,7 @@ public class MainActivity extends BridgeActivity {
     private volatile boolean ttsReady = false;
     private MediaPlayer nativePlayer;
     private final Object playerLock = new Object();
+    private volatile String pendingDeepLinkUrl = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,6 +47,8 @@ public class MainActivity extends BridgeActivity {
 
             webView.addJavascriptInterface(new AndroidAudioBridge(webView), "AndroidAudioBridge");
         }
+
+        handleIncomingIntent(getIntent());
 
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
@@ -71,6 +75,32 @@ public class MainActivity extends BridgeActivity {
                 });
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    private void handleIncomingIntent(Intent intent) {
+        if (intent == null) return;
+        String actionUrl = intent.getStringExtra(SanctuaryAlarmReceiver.EXTRA_ACTION_URL);
+        if (actionUrl != null && !actionUrl.trim().isEmpty()) {
+            String normalized = actionUrl.startsWith("sanctuary://")
+                ? actionUrl
+                : "sanctuary://route" + (actionUrl.startsWith("/") ? actionUrl : "/" + actionUrl);
+            pendingDeepLinkUrl = normalized;
+            notifyJsCallback("__onNativeDeepLink", normalized);
+        }
+        Uri data = intent.getData();
+        if (data == null) return;
+        String url = data.toString();
+        if (url.startsWith("sanctuary://")) {
+            pendingDeepLinkUrl = url;
+            notifyJsCallback("__onNativeDeepLink", url);
+        }
     }
 
     private void notifyJsCallback(final String fnName, final String arg) {
@@ -126,23 +156,63 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public boolean isSpeakReady() {
+            return tts != null && ttsReady;
+        }
+
+        @JavascriptInterface
+        public boolean isSpeaking() {
+            try {
+                return tts != null && ttsReady && tts.isSpeaking();
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean openExternalUrl(final String url) {
+            if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) {
+                return false;
+            }
+            try {
+                Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(browserIntent);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String consumePendingDeepLink() {
+            String url = pendingDeepLinkUrl;
+            pendingDeepLinkUrl = null;
+            return url;
+        }
+
+        @JavascriptInterface
         public boolean speak(final String text, final String lang, final float rate, final String sessionId) {
             if (tts == null || !ttsReady || text == null || text.trim().isEmpty()) {
                 return false;
             }
             try {
-                Locale targetLocale = "ar".equalsIgnoreCase(lang)
-                    ? Locale.forLanguageTag("ar-SA")
-                    : Locale.US;
-                int langResult = tts.setLanguage(targetLocale);
-                if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    if ("ar".equalsIgnoreCase(lang)) {
+                if ("ar".equalsIgnoreCase(lang)) {
+                    int langResult = tts.setLanguage(Locale.forLanguageTag("ar-SA"));
+                    if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                         int genericAr = tts.setLanguage(new Locale("ar"));
                         if (genericAr == TextToSpeech.LANG_MISSING_DATA || genericAr == TextToSpeech.LANG_NOT_SUPPORTED) {
-                            tts.setLanguage(Locale.US);
+                            // Do NOT speak Arabic text through an English voice; let JS fall back to clean MP3 stream
+                            return false;
                         }
-                    } else {
-                        tts.setLanguage(Locale.getDefault());
+                    }
+                } else {
+                    int langResult = tts.setLanguage(Locale.US);
+                    if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        int defResult = tts.setLanguage(Locale.getDefault());
+                        if (defResult == TextToSpeech.LANG_MISSING_DATA || defResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            return false;
+                        }
                     }
                 }
                 tts.setSpeechRate(Math.max(0.5f, Math.min(2.0f, rate)));
@@ -274,6 +344,23 @@ public class MainActivity extends BridgeActivity {
                     } catch (Exception ignored) {}
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void scheduleNativeAlarms(final String alarmsJson) {
+            if (alarmsJson == null || alarmsJson.trim().isEmpty()) return;
+            try {
+                JSONArray array = new JSONArray(alarmsJson);
+                SanctuaryAlarmReceiver.scheduleAlarmList(getApplicationContext(), array);
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void cancelNativeAlarmsByPrefix(final String prefix) {
+            if (prefix == null || prefix.trim().isEmpty()) return;
+            try {
+                SanctuaryAlarmReceiver.cancelByPrefix(getApplicationContext(), prefix);
+            } catch (Exception ignored) {}
         }
     }
 }

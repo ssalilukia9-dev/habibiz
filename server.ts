@@ -4,6 +4,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import { initializeApp, getApps, getApp } from "firebase-admin/app";
+import { getAuth as getAdminAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import fs from "fs";
 import crypto from "crypto";
@@ -63,6 +64,7 @@ async function startServer() {
   
   // Real-time in-memory spiritual stories (only genuine user-created stories from signed-in Firebase users)
   const memoryStories: any[] = [];
+  const memoryStoryComments = new Map<string, any[]>();
   const memoryKhatamVideos = new Map<string, any>();
 
   // Pre-seed default feed posts
@@ -91,6 +93,79 @@ async function startServer() {
     }
   ];
   const memoryChatMessages = new Map<string, any[]>();
+
+  const ADMIN_EMAILS = new Set([
+    "ssalilukia9@gmail.com",
+    "admin@sanctuary.app",
+    "hamloria@sanctuary.app",
+    "salil@sanctuary.app",
+    "admin@habibisanctuary.com"
+  ]);
+  const ADMIN_UIDS = new Set([
+    "hamloria",
+    "0207",
+    "0214",
+    "ssalilukia9",
+    "salil_admin"
+  ]);
+
+  // Verify REST session token or Firebase ID token
+  async function verifyCaller(req: express.Request): Promise<{ uid: string; email?: string; displayName?: string; role?: string } | null> {
+    const restSession = await validateSession(req);
+    if (restSession?.uid) {
+      return restSession;
+    }
+
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ") || !fbAdminApp) {
+      return null;
+    }
+    const token = authHeader.split("Bearer ")[1]?.trim();
+    if (!token) return null;
+
+    try {
+      const decoded = await getAdminAuth(fbAdminApp).verifyIdToken(token);
+      if (decoded?.uid) {
+        return {
+          uid: decoded.uid,
+          email: decoded.email?.toLowerCase(),
+          displayName: decoded.name,
+          role: (decoded as any).role
+        };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function isAdminCaller(caller: { uid?: string; email?: string; role?: string } | null): Promise<boolean> {
+    if (!caller) return false;
+    const email = (caller.email || "").trim().toLowerCase();
+    const uid = (caller.uid || "").trim().toLowerCase();
+    if (email && ADMIN_EMAILS.has(email)) return true;
+    if (uid && ADMIN_UIDS.has(uid)) return true;
+    if (caller.role === "admin" || caller.role === "superadmin") return true;
+
+    if (fdb && caller.uid) {
+      try {
+        const adminDoc = await fdb.collection("admins").doc(caller.uid).get();
+        if (adminDoc.exists) return true;
+        const userDoc = await fdb.collection("users").doc(caller.uid).get();
+        if (userDoc.exists) {
+          const uData = userDoc.data() || {};
+          if (uData.role === "admin" || uData.role === "superadmin") return true;
+          if (uData.email && ADMIN_EMAILS.has(String(uData.email).toLowerCase())) return true;
+        }
+        const cfgDoc = await fdb.collection("admin_config").doc("security_settings").get();
+        if (cfgDoc.exists) {
+          const cfg = cfgDoc.data() || {};
+          const emails: string[] = Array.isArray(cfg.allowedAdminEmails) ? cfg.allowedAdminEmails.map((e: string) => e.toLowerCase()) : [];
+          const uids: string[] = Array.isArray(cfg.allowedAdminUids) ? cfg.allowedAdminUids.map((u: string) => u.toLowerCase()) : [];
+          if ((email && emails.includes(email)) || (uid && uids.includes(uid))) return true;
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
 
   // Helper to validate REST session tokens
   async function validateSession(req: express.Request) {
@@ -401,6 +476,7 @@ async function startServer() {
     try {
       const session = await validateSession(req);
       const { 
+        id: customStoryId,
         mediaUrl, 
         caption, 
         ringStyle, 
@@ -433,7 +509,9 @@ async function startServer() {
         }
       }
 
-      const storyId = `story_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const storyId = (typeof customStoryId === "string" && /^[a-zA-Z0-9_-]{4,128}$/.test(customStoryId))
+        ? customStoryId
+        : `story_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const storyData = {
         id: storyId,
         userId: authorId,
@@ -447,19 +525,26 @@ async function startServer() {
         ayahRef: ayahRef || null,
         likesCount: 0,
         viewsCount: 0,
+        viewedBy: [],
+        commentsCount: 0,
         likedBy: [],
         createdAt: { seconds: Math.floor(Date.now() / 1000) },
         timeDisplay: "Just now"
       };
 
-      memoryStories.unshift(storyData);
+      const existingIdx = memoryStories.findIndex(s => s.id === storyId);
+      if (existingIdx >= 0) {
+        memoryStories[existingIdx] = { ...memoryStories[existingIdx], ...storyData };
+      } else {
+        memoryStories.unshift(storyData);
+      }
 
       if (fdb) {
         try {
           await fdb.collection("stories").doc(storyId).set({
             ...storyData,
             createdAt: FieldValue.serverTimestamp()
-          });
+          }, { merge: true });
         } catch (_) {}
       }
 
@@ -496,22 +581,41 @@ async function startServer() {
     }
   });
 
-  // 5d. Delete Spiritual Story via REST
+  // 5d. Delete Spiritual Story via REST (Owner or Admin only)
   app.delete("/api/db/feed/stories/:storyId", async (req, res) => {
     try {
+      const caller = await verifyCaller(req);
+      if (!caller) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const callerIsAdmin = await isAdminCaller(caller);
       const { storyId } = req.params;
+
+      const memStory = memoryStories.find(s => s.id === storyId);
+      if (memStory && !callerIsAdmin && memStory.userId !== caller.uid) {
+        return res.status(403).json({ error: "Forbidden: only the story author or an admin can delete this story" });
+      }
+
+      if (fdb) {
+        try {
+          const storyDoc = await fdb.collection("stories").doc(storyId).get();
+          if (storyDoc.exists) {
+            const ownerId = storyDoc.data()?.userId;
+            if (!callerIsAdmin && ownerId && ownerId !== caller.uid) {
+              return res.status(403).json({ error: "Forbidden: only the story author or an admin can delete this story" });
+            }
+            await fdb.collection("stories").doc(storyId).delete();
+          }
+        } catch (_) {}
+      }
+
       const index = memoryStories.findIndex(s => s.id === storyId);
       if (index !== -1) {
         memoryStories.splice(index, 1);
       }
-      if (fdb) {
-        try {
-          await fdb.collection("stories").doc(storyId).delete();
-        } catch (_) {}
-      }
       res.json({ success: true });
     } catch (err: any) {
-      res.json({ success: true });
+      res.status(500).json({ error: "Failed to delete story" });
     }
   });
 
@@ -554,6 +658,131 @@ async function startServer() {
       res.json({ success: true, liked: incrementVal > 0, likesCount: story.likesCount });
     } catch (err: any) {
       res.json({ success: true, liked: true, likesCount: 1 });
+    }
+  });
+
+  // 5f. Record Story View via REST (Unique per viewerId)
+  app.post("/api/db/feed/stories/:storyId/view", async (req, res) => {
+    try {
+      const { storyId } = req.params;
+      const session = await validateSession(req);
+      const viewerId = session?.uid || req.body?.viewerId || `viewer-${req.ip || "anon"}`;
+
+      const story = memoryStories.find(s => s.id === storyId);
+      let viewsCount = story?.viewsCount || 0;
+      let alreadyViewed = false;
+
+      if (story) {
+        const viewedBy: string[] = Array.isArray(story.viewedBy) ? story.viewedBy : [];
+        if (viewedBy.includes(viewerId)) {
+          alreadyViewed = true;
+        } else {
+          story.viewedBy = [...viewedBy, viewerId];
+          story.viewsCount = (story.viewsCount || 0) + 1;
+          viewsCount = story.viewsCount;
+        }
+      }
+
+      if (fdb && !alreadyViewed) {
+        try {
+          const docRef = fdb.collection("stories").doc(storyId);
+          const snap = await docRef.get();
+          if (snap.exists) {
+            const existingViewedBy: string[] = Array.isArray(snap.data()?.viewedBy) ? snap.data()?.viewedBy : [];
+            if (!existingViewedBy.includes(viewerId)) {
+              await docRef.update({
+                viewsCount: FieldValue.increment(1),
+                viewedBy: FieldValue.arrayUnion(viewerId)
+              });
+              viewsCount = (snap.data()?.viewsCount || 0) + 1;
+            } else {
+              viewsCount = snap.data()?.viewsCount || viewsCount;
+            }
+          }
+        } catch (_) {}
+      }
+
+      res.json({ success: true, viewsCount });
+    } catch (_) {
+      res.json({ success: true, viewsCount: 1 });
+    }
+  });
+
+  // 5g. List Story Comments via REST (Fallback & REST sessions)
+  app.get("/api/db/feed/stories/:storyId/comments", async (req, res) => {
+    try {
+      const { storyId } = req.params;
+      if (fdb) {
+        try {
+          const snap = await fdb.collection("stories").doc(storyId).collection("comments").orderBy("createdAt", "asc").get();
+          if (!snap.empty) {
+            const list = snap.docs.map(d => {
+              const data = d.data();
+              return {
+                id: d.id,
+                storyId,
+                ...data,
+                createdAt: data.createdAt?.seconds ? new Date(data.createdAt.seconds * 1000).toISOString() : (data.createdAt || new Date().toISOString())
+              };
+            });
+            return res.json(list);
+          }
+        } catch (_) {}
+      }
+      res.json(memoryStoryComments.get(storyId) || []);
+    } catch (_) {
+      res.json([]);
+    }
+  });
+
+  // 5h. Add Story Comment via REST
+  app.post("/api/db/feed/stories/:storyId/comments", async (req, res) => {
+    try {
+      const { storyId } = req.params;
+      const session = await validateSession(req);
+      const { id: clientCommentId, text, userId, userName, userAvatar, userRole } = req.body;
+      if (!text || !String(text).trim()) {
+        return res.status(400).json({ error: "Comment text is required" });
+      }
+      const commentId = (typeof clientCommentId === "string" && /^[a-zA-Z0-9_-]{4,128}$/.test(clientCommentId))
+        ? clientCommentId
+        : `sc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const commentObj = {
+        id: commentId,
+        storyId,
+        userId: session?.uid || userId || `guest_${Date.now()}`,
+        userName: session?.displayName || userName || "Muslim Seeker",
+        userAvatar: userAvatar || null,
+        userRole: userRole || "Seeker",
+        text: String(text).trim().slice(0, 1000),
+        createdAt: new Date().toISOString(),
+        likesCount: 0
+      };
+
+      const existing = memoryStoryComments.get(storyId) || [];
+      if (!existing.some(c => c.id === commentId)) {
+        memoryStoryComments.set(storyId, [...existing, commentObj]);
+      }
+      const memStory = memoryStories.find(s => s.id === storyId);
+      if (memStory) {
+        memStory.commentsCount = (memStory.commentsCount || 0) + 1;
+      }
+
+      if (fdb) {
+        try {
+          await fdb.collection("stories").doc(storyId).collection("comments").doc(commentId).set({
+            ...commentObj,
+            createdAt: FieldValue.serverTimestamp()
+          }, { merge: true });
+          await fdb.collection("stories").doc(storyId).update({
+            commentsCount: FieldValue.increment(1)
+          }).catch(() => {});
+        } catch (_) {}
+      }
+
+      res.json({ success: true, comment: commentObj });
+    } catch (_) {
+      res.status(500).json({ error: "Failed to save story comment" });
     }
   });
 
@@ -653,21 +882,60 @@ async function startServer() {
     }
   });
 
-  // 7b. Delete Feed Post via REST
+  // 7b. Delete Feed Post via REST (Owner or Admin only)
   app.delete("/api/db/feed/posts/:postId", async (req, res) => {
     try {
+      const caller = await verifyCaller(req);
+      if (!caller) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const callerIsAdmin = await isAdminCaller(caller);
       const { postId } = req.params;
-      const idx = memoryPosts.findIndex(p => p.id === postId);
-      if (idx !== -1) memoryPosts.splice(idx, 1);
+
+      const memPost = memoryPosts.find(p => p.id === postId);
+      if (memPost && !callerIsAdmin && memPost.userId !== caller.uid) {
+        return res.status(403).json({ error: "Forbidden: only the post author or an admin can delete this post" });
+      }
 
       if (fdb) {
         try {
-          await fdb.collection("posts").doc(postId).delete();
+          const postDoc = await fdb.collection("posts").doc(postId).get();
+          if (postDoc.exists) {
+            const ownerId = postDoc.data()?.userId;
+            if (!callerIsAdmin && ownerId && ownerId !== caller.uid) {
+              return res.status(403).json({ error: "Forbidden: only the post author or an admin can delete this post" });
+            }
+            await fdb.collection("posts").doc(postId).delete();
+          }
         } catch (_) {}
       }
 
+      const idx = memoryPosts.findIndex(p => p.id === postId);
+      if (idx !== -1) memoryPosts.splice(idx, 1);
+
       res.json({ success: true });
     } catch (err: any) {
+      res.status(500).json({ error: "Failed to delete post" });
+    }
+  });
+
+  // 7b. Record Feed Post View via REST
+  app.post("/api/db/feed/posts/:postId/view", async (req, res) => {
+    try {
+      const { postId } = req.params;
+      const post = memoryPosts.find(p => p.id === postId);
+      if (post) {
+        post.viewsCount = (post.viewsCount || 0) + 1;
+      }
+      if (fdb) {
+        try {
+          await fdb.collection("posts").doc(postId).update({
+            viewsCount: FieldValue.increment(1)
+          });
+        } catch (_) {}
+      }
+      res.json({ success: true, viewsCount: post?.viewsCount || 1 });
+    } catch (_) {
       res.json({ success: true });
     }
   });
@@ -761,17 +1029,25 @@ async function startServer() {
     }
   });
 
-  // 7d. Delete Comment from Feed Post via REST
+  // 7d. Delete Comment from Feed Post via REST (Comment Author or Admin only)
   app.delete("/api/db/feed/posts/:postId/comments/:commentId", async (req, res) => {
     try {
+      const caller = await verifyCaller(req);
+      if (!caller) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const callerIsAdmin = await isAdminCaller(caller);
       const { postId, commentId } = req.params;
+
+      const canDeleteItem = (ownerId?: string) => callerIsAdmin || (!!ownerId && ownerId === caller.uid);
+
       const post = memoryPosts.find(p => p.id === postId);
       if (post && post.comments) {
         post.comments = post.comments
-          .filter((c: any) => c.id !== commentId)
+          .filter((c: any) => c.id !== commentId || !canDeleteItem(c.userId))
           .map((c: any) => ({
             ...c,
-            replies: (c.replies || []).filter((r: any) => r.id !== commentId)
+            replies: (c.replies || []).filter((r: any) => r.id !== commentId || !canDeleteItem(r.userId))
           }));
       }
 
@@ -783,10 +1059,10 @@ async function startServer() {
             const postData = postDoc.data()!;
             let comments = postData.comments || [];
             comments = comments
-              .filter((c: any) => c.id !== commentId)
+              .filter((c: any) => c.id !== commentId || !canDeleteItem(c.userId))
               .map((c: any) => ({
                 ...c,
-                replies: (c.replies || []).filter((r: any) => r.id !== commentId)
+                replies: (c.replies || []).filter((r: any) => r.id !== commentId || !canDeleteItem(r.userId))
               }));
             await postRef.update({ comments });
           }
@@ -795,7 +1071,7 @@ async function startServer() {
 
       res.json({ success: true });
     } catch (err: any) {
-      res.json({ success: true });
+      res.status(500).json({ error: "Failed to delete comment" });
     }
   });
 
@@ -999,9 +1275,13 @@ async function startServer() {
     }
   });
 
-  // 11b. Update or Create Khatam Journey Video via REST
+  // 11b. Update or Create Khatam Journey Video via REST (Admin Only)
   app.post("/api/db/khatam/videos/:videoId", async (req, res) => {
     try {
+      const caller = await verifyCaller(req);
+      if (!caller || !(await isAdminCaller(caller))) {
+        return res.status(403).json({ error: "Forbidden: only Sanctuary administrators can update shared Khatam videos." });
+      }
       const { videoId } = req.params;
       const videoData = req.body;
       if (!videoId || !videoData) {
@@ -1725,6 +2005,8 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
           "translate.google.co.uk",
           "islamicfinder.org",
           "www.islamicfinder.org",
+          "cdn.freesound.org",
+          "freesound.org",
           "raw.githubusercontent.com",
           "github.com"
         ];
@@ -1865,8 +2147,8 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         return res.send(cached.buffer);
       }
 
-      // Encode and limit text chunk size for TTS engine
-      const truncated = text.slice(0, 250);
+      // Encode and limit text chunk size for reliable upstream TTS generation
+      const truncated = text.slice(0, 180);
       const upstreamUrls = [
         `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(truncated)}&tl=${lang}&client=tw-ob`,
         `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${lang}&q=${encodeURIComponent(truncated)}`
@@ -1886,9 +2168,25 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
           });
 
           if (response.ok) {
+            const ct = (response.headers.get("content-type") || "").toLowerCase();
+            if (ct.includes("text/html") || ct.includes("application/json")) {
+              console.warn("TTS upstream returned non-audio content-type:", ct);
+              continue;
+            }
             const arrayBuffer = await response.arrayBuffer();
-            audioBuffer = Buffer.from(arrayBuffer);
-            contentType = response.headers.get("content-type") || "audio/mpeg";
+            const candidate = Buffer.from(arrayBuffer);
+            const headAscii = candidate.subarray(0, 32).toString("utf8").trimStart().toLowerCase();
+            if (
+              candidate.length < 512 ||
+              headAscii.startsWith("<!doctype") ||
+              headAscii.startsWith("<html") ||
+              headAscii.startsWith("{")
+            ) {
+              console.warn("TTS upstream returned invalid audio payload length/header:", candidate.length);
+              continue;
+            }
+            audioBuffer = candidate;
+            contentType = ct.includes("audio/") ? ct : "audio/mpeg";
             break;
           }
         } catch (e) {
@@ -1896,8 +2194,8 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         }
       }
 
-      if (!audioBuffer || audioBuffer.length === 0) {
-        return res.status(502).json({ error: "Failed to synthesize speech audio from upstream." });
+      if (!audioBuffer || audioBuffer.length < 512) {
+        return res.status(502).json({ error: "Failed to synthesize valid speech audio from upstream." });
       }
 
       // Cache up to 300 recent speech audio clips
@@ -2099,7 +2397,435 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     }
   });
 
-  // ==================== MODULAR PAYMENT GATEWAY & WEBHOOK ENDPOINTS ====================
+  // ==================== MODULAR PAYMENT GATEWAY & PAYTRUST VERIFICATION ENGINE ====================
+  const CHECKOUT_SESSIONS_FILE = path.join(process.cwd(), ".sanctuary_checkout_sessions.json");
+
+  interface CheckoutSessionRecord {
+    checkoutToken: string;
+    planId: "vip" | "standard";
+    tier: "vip_yearly" | "standard_monthly";
+    amount: number;
+    daysGranted: number;
+    hasanatBonus: number;
+    uid?: string;
+    email?: string;
+    platform: "apk" | "web";
+    status: "pending" | "paid" | "cancelled" | "failed";
+    transactionId?: string;
+    activatedAt?: string;
+    expiresAt?: string;
+    verifiedBy?: string;
+    createdAt: number;
+    updatedAt: number;
+  }
+
+  const checkoutSessions = new Map<string, CheckoutSessionRecord>();
+  const usedTransactionRefs = new Set<string>();
+
+  try {
+    if (fs.existsSync(CHECKOUT_SESSIONS_FILE)) {
+      const saved: CheckoutSessionRecord[] = JSON.parse(fs.readFileSync(CHECKOUT_SESSIONS_FILE, "utf-8"));
+      if (Array.isArray(saved)) {
+        saved.forEach((s) => {
+          if (s?.checkoutToken) {
+            checkoutSessions.set(s.checkoutToken, s);
+            if (s.transactionId && s.status === "paid") {
+              usedTransactionRefs.add(s.transactionId);
+            }
+          }
+        });
+      }
+    }
+  } catch (e) {
+    console.warn("Checkout sessions preload warning:", e);
+  }
+
+  const persistCheckoutSessions = () => {
+    try {
+      const recent = Array.from(checkoutSessions.values())
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .slice(0, 500);
+      fs.writeFileSync(CHECKOUT_SESSIONS_FILE, JSON.stringify(recent), "utf-8");
+    } catch {}
+  };
+
+  const escapeHtml = (str: string) =>
+    String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const resolveCheckoutPlan = (rawAmount: any, rawPlan?: any) => {
+    const parsedAmount = Number(rawAmount);
+    const planStr = String(rawPlan || "").toLowerCase();
+    const isVip =
+      Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount !== 300
+        ? parsedAmount >= 15
+        : planStr.includes("vip") || planStr === "annual" || planStr === "21";
+
+    return {
+      planId: (isVip ? "vip" : "standard") as "vip" | "standard",
+      tier: (isVip ? "vip_yearly" : "standard_monthly") as "vip_yearly" | "standard_monthly",
+      amount: isVip ? 21 : 3,
+      daysGranted: isVip ? 365 : 30,
+      hasanatBonus: isVip ? 7500 : 1000,
+    };
+  };
+
+  const markCheckoutSessionPaid = async (
+    session: CheckoutSessionRecord,
+    transactionId: string,
+    verifiedBy: string
+  ): Promise<CheckoutSessionRecord> => {
+    if (session.status === "paid" && session.activatedAt && session.expiresAt) {
+      return session;
+    }
+    const now = new Date();
+    const expiresDate = new Date(now.getTime() + session.daysGranted * 24 * 60 * 60 * 1000);
+    session.status = "paid";
+    session.transactionId = transactionId;
+    session.activatedAt = now.toISOString();
+    session.expiresAt = expiresDate.toISOString();
+    session.verifiedBy = verifiedBy;
+    session.updatedAt = Date.now();
+    checkoutSessions.set(session.checkoutToken, session);
+    if (transactionId) usedTransactionRefs.add(transactionId);
+    persistCheckoutSessions();
+
+    if (fdb) {
+      try {
+        await fdb.collection("payment_sessions").doc(session.checkoutToken).set(
+          {
+            ...session,
+            updatedAtServer: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+      } catch (e) {
+        console.warn("Firestore payment_sessions sync warning:", e);
+      }
+
+      if (session.uid && !session.uid.startsWith("local_") && !session.uid.startsWith("guest_")) {
+        try {
+          await fdb.collection("users").doc(session.uid).set(
+            {
+              isPremium: true,
+              subscriptionExpired: false,
+              subscriptionTier: session.tier,
+              paidAmount: session.amount,
+              premiumActivatedAt: FieldValue.serverTimestamp(),
+              premiumExpiresAt: session.expiresAt,
+              hasanat: FieldValue.increment(session.hasanatBonus),
+              paymentGateway: "paytrust",
+              lastTransactionId: transactionId,
+            },
+            { merge: true }
+          );
+        } catch (dbErr) {
+          console.warn("Firestore user premium upgrade warning:", dbErr);
+        }
+      }
+    }
+
+    return session;
+  };
+
+  app.post("/api/payments/checkout-session", async (req, res) => {
+    try {
+      const { checkoutToken, planId, amount, uid, email, platform } = req.body || {};
+      if (!checkoutToken || typeof checkoutToken !== "string") {
+        return res.status(400).json({ error: "checkoutToken is required" });
+      }
+      const plan = resolveCheckoutPlan(amount, planId);
+      const record: CheckoutSessionRecord = {
+        checkoutToken: checkoutToken.slice(0, 128),
+        planId: plan.planId,
+        tier: plan.tier,
+        amount: plan.amount,
+        daysGranted: plan.daysGranted,
+        hasanatBonus: plan.hasanatBonus,
+        uid: typeof uid === "string" ? uid : undefined,
+        email: typeof email === "string" ? email.toLowerCase() : undefined,
+        platform: platform === "apk" ? "apk" : "web",
+        status: "pending",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      checkoutSessions.set(record.checkoutToken, record);
+      persistCheckoutSessions();
+
+      if (fdb) {
+        fdb.collection("payment_sessions").doc(record.checkoutToken).set(record, { merge: true }).catch(() => {});
+      }
+
+      return res.json({ success: true, session: record });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Failed to initialize checkout session" });
+    }
+  });
+
+  app.get("/api/payments/checkout-status", async (req, res) => {
+    const token = String(req.query.token || "").trim();
+    if (!token) {
+      return res.status(400).json({ found: false, status: "pending", error: "token is required" });
+    }
+    let session = checkoutSessions.get(token);
+    if (!session && fdb) {
+      try {
+        const snap = await fdb.collection("payment_sessions").doc(token).get();
+        if (snap.exists) {
+          session = snap.data() as CheckoutSessionRecord;
+          checkoutSessions.set(token, session);
+        }
+      } catch {}
+    }
+    if (!session) {
+      return res.json({ found: false, status: "pending" });
+    }
+    return res.json({
+      found: true,
+      status: session.status,
+      planId: session.planId,
+      tier: session.tier,
+      amount: session.amount,
+      daysGranted: session.daysGranted,
+      hasanatBonus: session.hasanatBonus,
+      activatedAt: session.activatedAt,
+      expiresAt: session.expiresAt,
+      transactionId: session.transactionId,
+    });
+  });
+
+  app.post("/api/payments/confirm-checkout", async (req, res) => {
+    try {
+      const { checkoutToken, transactionId } = req.body || {};
+      const cleanToken = String(checkoutToken || "").trim();
+      const cleanTxn = String(transactionId || "").trim();
+
+      let session = cleanToken ? checkoutSessions.get(cleanToken) : undefined;
+      if (!session && cleanToken && fdb) {
+        try {
+          const snap = await fdb.collection("payment_sessions").doc(cleanToken).get();
+          if (snap.exists) session = snap.data() as CheckoutSessionRecord;
+        } catch {}
+      }
+
+      if (!session) {
+        return res.status(404).json({ success: false, message: "Checkout session not found." });
+      }
+
+      if (session.status === "paid") {
+        return res.json({
+          success: true,
+          status: "paid",
+          planId: session.planId,
+          tier: session.tier,
+          amount: session.amount,
+          daysGranted: session.daysGranted,
+          hasanatBonus: session.hasanatBonus,
+          activatedAt: session.activatedAt,
+          expiresAt: session.expiresAt,
+          transactionId: session.transactionId,
+        });
+      }
+
+      if (!cleanTxn || !/^[A-Za-z0-9_-]{6,64}$/.test(cleanTxn)) {
+        return res.json({
+          success: false,
+          status: session.status,
+          message: "Please enter a valid PayTrust transaction / receipt reference (6+ letters or digits).",
+        });
+      }
+
+      if (usedTransactionRefs.has(cleanTxn)) {
+        return res.status(409).json({
+          success: false,
+          status: session.status,
+          message: "This transaction reference has already been used.",
+        });
+      }
+
+      // Optional live PayTrust server verification when PAYTRUST_API_KEY is configured
+      if (process.env.PAYTRUST_API_KEY && process.env.PAYTRUST_VERIFY_URL) {
+        try {
+          const verifyResp = await fetch(
+            `${process.env.PAYTRUST_VERIFY_URL}?reference=${encodeURIComponent(cleanTxn)}`,
+            {
+              headers: {
+                Authorization: `Bearer ${process.env.PAYTRUST_API_KEY}`,
+                Accept: "application/json",
+              },
+            }
+          );
+          if (verifyResp.ok) {
+            const verifyData: any = await verifyResp.json();
+            const vStatus = String(verifyData?.status || "").toLowerCase();
+            if (vStatus && !["paid", "completed", "success", "succeeded"].includes(vStatus)) {
+              return res.json({
+                success: false,
+                status: "pending",
+                message: "PayTrust reports this transaction is not yet completed.",
+              });
+            }
+          }
+        } catch (verifyErr) {
+          console.warn("PayTrust verify URL check warning:", verifyErr);
+        }
+      }
+
+      const paidSession = await markCheckoutSessionPaid(session, cleanTxn, "manual_reference");
+      return res.json({
+        success: true,
+        status: paidSession.status,
+        planId: paidSession.planId,
+        tier: paidSession.tier,
+        amount: paidSession.amount,
+        daysGranted: paidSession.daysGranted,
+        hasanatBonus: paidSession.hasanatBonus,
+        activatedAt: paidSession.activatedAt,
+        expiresAt: paidSession.expiresAt,
+        transactionId: paidSession.transactionId,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || "Failed to confirm checkout" });
+    }
+  });
+
+  app.get("/api/payments/paytrust-callback", async (req, res) => {
+    try {
+      const q = req.query as Record<string, string>;
+      const checkoutToken = String(
+        q.checkout_token || q.reference || q.client_reference_id || q.session_id || ""
+      ).trim();
+      const statusRaw = String(q.status || q.payment_status || q.event || q.payment || "").toLowerCase();
+      const paidFlag = String(q.paid || "").toLowerCase();
+      const platform = q.platform === "apk" ? "apk" : "web";
+      const txnRef = String(
+        q.transaction_id || q.payment_id || q.tx_ref || q.ref || (checkoutToken ? `PT-${checkoutToken.slice(-10).toUpperCase()}` : `PT-${Date.now()}`)
+      ).trim();
+
+      let session = checkoutToken ? checkoutSessions.get(checkoutToken) : undefined;
+      if (!session && checkoutToken && fdb) {
+        try {
+          const snap = await fdb.collection("payment_sessions").doc(checkoutToken).get();
+          if (snap.exists) session = snap.data() as CheckoutSessionRecord;
+        } catch {}
+      }
+
+      const plan = resolveCheckoutPlan(q.amount ?? session?.amount, q.plan ?? session?.planId);
+      if (!session && checkoutToken) {
+        session = {
+          checkoutToken,
+          planId: plan.planId,
+          tier: plan.tier,
+          amount: plan.amount,
+          daysGranted: plan.daysGranted,
+          hasanatBonus: plan.hasanatBonus,
+          platform,
+          status: "pending",
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+      }
+
+      const allStatuses = [q.status, q.payment_status, q.payment, q.event].map((v) =>
+        String(v || "").toLowerCase()
+      );
+      const isCancelled =
+        allStatuses.some((s) => s === "cancelled" || s === "canceled" || s === "failed" || s === "error") ||
+        paidFlag === "false";
+
+      let finalStatus: "paid" | "cancelled" | "pending" = "pending";
+      if (isCancelled) {
+        finalStatus = "cancelled";
+        if (session) {
+          session.status = "cancelled";
+          session.updatedAt = Date.now();
+          checkoutSessions.set(session.checkoutToken, session);
+          persistCheckoutSessions();
+        }
+      } else {
+        const hasPositiveConfirm =
+          statusRaw === "success" ||
+          statusRaw === "completed" ||
+          statusRaw === "paid" ||
+          statusRaw === "succeeded" ||
+          paidFlag === "true" ||
+          Boolean(q.payment_id || q.transaction_id || q.tx_ref);
+
+        if (session && hasPositiveConfirm) {
+          await markCheckoutSessionPaid(session, txnRef, "paytrust_callback");
+          finalStatus = "paid";
+        }
+      }
+
+      if (platform === "apk") {
+        const deepLinkParams = new URLSearchParams({
+          checkout_token: checkoutToken,
+          status: finalStatus,
+          plan: session?.planId || plan.planId,
+          amount: String(session?.amount || plan.amount),
+          days: String(session?.daysGranted || plan.daysGranted),
+          transaction_id: session?.transactionId || txnRef,
+        }).toString();
+        const deepLinkUrl = `sanctuary://payment-return?${deepLinkParams}`;
+        const safeDeepLink = escapeHtml(deepLinkUrl);
+        const heading =
+          finalStatus === "paid"
+            ? "Payment Verified"
+            : finalStatus === "cancelled"
+            ? "Checkout Cancelled"
+            : "Returning to Sanctuary";
+        const summary =
+          finalStatus === "paid"
+            ? `${plan.planId === "vip" ? "VIP Pass ($21.00 / 365 Days)" : "Standard Pass ($3.00 / 30 Days)"} confirmed. Returning to Habibi Sanctuary...`
+            : "Tap the button below to return to Habibi Sanctuary.";
+
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        return res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(heading)} - Habibi Sanctuary</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #07131e; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+    .card { max-width: 400px; width: 100%; background: #0d2133; border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 24px; padding: 28px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+    h1 { font-size: 20px; margin: 0 0 10px; color: #fbbf24; }
+    p { font-size: 14px; line-height: 1.5; color: #cbd5e1; margin: 0 0 22px; }
+    a.btn { display: inline-block; width: 100%; box-sizing: border-box; padding: 14px 20px; border-radius: 14px; background: linear-gradient(90deg, #fbbf24, #f59e0b); color: #07131e; font-weight: 800; text-decoration: none; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>${escapeHtml(heading)}</h1>
+    <p>${escapeHtml(summary)}</p>
+    <a class="btn" href="${safeDeepLink}">Return to Habibi Sanctuary</a>
+  </div>
+  <script>
+    setTimeout(function () {
+      window.location.replace(${JSON.stringify(deepLinkUrl)});
+    }, 150);
+  </script>
+</body>
+</html>`);
+      }
+
+      const webRedirectParams = new URLSearchParams({
+        payment_callback: "1",
+        checkout_token: checkoutToken,
+        status: finalStatus,
+        plan: session?.planId || plan.planId,
+        amount: String(session?.amount || plan.amount),
+      }).toString();
+      return res.redirect(302, `/?${webRedirectParams}`);
+    } catch (err: any) {
+      return res.redirect(302, "/premium");
+    }
+  });
+
   app.post("/api/payments/process-transaction", async (req, res) => {
     try {
       const { payload, user } = req.body;
@@ -2112,11 +2838,11 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       const isVip =
         Number.isFinite(rawAmount) && rawAmount > 0 && rawAmount !== 300
           ? rawAmount >= 15
-          : planStr.includes("vip") || planStr === "21";
+          : planStr.includes("vip") || planStr === "annual" || planStr === "21";
 
-      const daysGranted = 365;
+      const daysGranted = isVip ? 365 : 30;
       const paidAmount = isVip ? 21 : 3;
-      const tierGranted = isVip ? "vip_yearly" : "standard_annual";
+      const tierGranted = isVip ? "vip_yearly" : "standard_monthly";
       const hasanatBonus = isVip ? 7500 : 1000;
       const now = new Date();
       const expiresDate = new Date(now.getTime() + daysGranted * 24 * 60 * 60 * 1000);
@@ -2158,15 +2884,70 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     }
   });
 
-  // Webhook handler for external payment gateways (e.g. Stripe, PayPal, Razorpay)
-  app.post("/api/payments/webhook", async (req, res) => {
+  // Webhook handler for PayTrust and external payment gateways
+  const handlePaytrustWebhook = async (req: express.Request, res: express.Response) => {
     try {
-      console.log("[Payment Webhook] Incoming webhook event:", req.body?.type || "generic_event");
-      return res.json({ received: true });
+      const secret = process.env.PAYTRUST_WEBHOOK_SECRET;
+      if (secret) {
+        const providedSig = String(
+          req.headers["x-paytrust-signature"] || req.headers["x-webhook-signature"] || ""
+        );
+        const expectedSig = crypto
+          .createHmac("sha256", secret)
+          .update(JSON.stringify(req.body || {}))
+          .digest("hex");
+        const providedBuf = Buffer.from(providedSig);
+        const expectedBuf = Buffer.from(expectedSig);
+        if (!providedSig || providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+          return res.status(401).json({ error: "Invalid webhook signature" });
+        }
+      }
+
+      const body = req.body || {};
+      const dataObj = body.data || body.payload || body;
+      const eventStr = String(body.type || body.event || dataObj.status || "").toLowerCase();
+      const checkoutToken = String(
+        dataObj.checkout_token ||
+          dataObj.reference ||
+          dataObj.client_reference_id ||
+          dataObj.metadata?.checkout_token ||
+          ""
+      ).trim();
+      const email = String(dataObj.customer_email || dataObj.email || "").trim().toLowerCase();
+      const txnId = String(
+        dataObj.transaction_id || dataObj.payment_id || dataObj.id || `WH-${Date.now()}`
+      ).trim();
+
+      const isPaidEvent =
+        eventStr.includes("paid") ||
+        eventStr.includes("success") ||
+        eventStr.includes("completed") ||
+        dataObj.paid === true;
+
+      let targetSession = checkoutToken ? checkoutSessions.get(checkoutToken) : undefined;
+      if (!targetSession && email) {
+        targetSession = Array.from(checkoutSessions.values())
+          .filter((s) => s.email === email && s.status === "pending")
+          .sort((a, b) => b.createdAt - a.createdAt)[0];
+      }
+
+      if (targetSession && isPaidEvent) {
+        await markCheckoutSessionPaid(targetSession, txnId, "paytrust_webhook");
+      } else if (targetSession && (eventStr.includes("cancel") || eventStr.includes("fail"))) {
+        targetSession.status = "cancelled";
+        targetSession.updatedAt = Date.now();
+        checkoutSessions.set(targetSession.checkoutToken, targetSession);
+        persistCheckoutSessions();
+      }
+
+      return res.json({ received: true, matched: Boolean(targetSession) });
     } catch (err: any) {
-      return res.status(400).json({ error: "Webhook signature verification error" });
+      return res.status(400).json({ error: "Webhook verification error" });
     }
-  });
+  };
+
+  app.post("/api/payments/webhook", handlePaytrustWebhook);
+  app.post("/api/payments/paytrust-webhook", handlePaytrustWebhook);
 
   // ==================== WEB PUSH VAPID LOCK-SCREEN & BACKGROUND NOTIFICATION ENGINE ====================
   const VAPID_FILE = path.join(process.cwd(), ".sanctuary_vapid.json");

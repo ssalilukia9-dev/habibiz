@@ -221,7 +221,7 @@ export default function TrialExpiredPaywallModal({
                 id: 'standard' as const,
                 title: 'Standard Pass',
                 price: '$3.00',
-                sub: '365 Days • +1,000 Hasanat',
+                sub: '30 Days • +1,000 Hasanat',
               },
               {
                 id: 'vip' as const,
@@ -256,7 +256,7 @@ export default function TrialExpiredPaywallModal({
           <div className="space-y-2">
             <button
               type="button"
-              onClick={() => redirectToPayTrust(selectedPlan)}
+              onClick={() => { void redirectToPayTrust(selectedPlan, currentUser); }}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
             >
               <ExternalLink size={16} />

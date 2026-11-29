@@ -24,6 +24,7 @@ interface CardPaymentGatewayModalProps {
 export default function CardPaymentGatewayModal({
   plan,
   onClose,
+  currentUser,
 }: CardPaymentGatewayModalProps) {
   const [paymentStep, setPaymentStep] = useState<'checkout' | 'processing'>('checkout');
   const [copiedPaytrustLink, setCopiedPaytrustLink] = useState<boolean>(false);
@@ -34,7 +35,7 @@ export default function CardPaymentGatewayModal({
   const handleProceedToPayTrust = () => {
     setPaymentStep('processing');
     setTimeout(() => {
-      redirectToPayTrust(paytrustConfig.id);
+      void redirectToPayTrust(paytrustConfig.id, currentUser);
     }, 350);
   };
 
@@ -82,7 +83,7 @@ export default function CardPaymentGatewayModal({
                 <span className="text-xs font-black text-white uppercase tracking-wider">{paytrustConfig.title}</span>
               </div>
               <p className="text-[10px] text-amber-400/80 font-mono">
-                +{paytrustConfig.hasanatBonus.toLocaleString()} Hasanat • 365 Days Access
+                +{paytrustConfig.hasanatBonus.toLocaleString()} Hasanat • {paytrustConfig.daysGranted} Days Access
               </p>
             </div>
             <div className="text-right">
@@ -160,7 +161,7 @@ export default function CardPaymentGatewayModal({
               <div className="pt-2">
                 <button
                   type="button"
-                  onClick={() => redirectToPayTrust(paytrustConfig.id)}
+                  onClick={() => { void redirectToPayTrust(paytrustConfig.id, currentUser); }}
                   className="text-xs text-amber-400 hover:underline font-mono cursor-pointer"
                 >
                   If not redirected automatically, click here &rarr;

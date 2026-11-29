@@ -4,12 +4,15 @@ import {
   doc, 
   setDoc, 
   deleteDoc, 
+  updateDoc,
   onSnapshot, 
   query, 
   orderBy, 
-  serverTimestamp 
+  serverTimestamp,
+  increment
 } from 'firebase/firestore';
-import { db } from '../lib/firebase.ts';
+import { auth, db } from '../lib/firebase.ts';
+import { AdminConfigService } from './adminConfigService.ts';
 
 export interface IslamicTeachingItem {
   id: string;
@@ -403,6 +406,20 @@ export class IslamicWisdomService {
     }
   }
 
+  private static isCallerAdmin(): boolean {
+    if (auth.currentUser && AdminConfigService.isAdminUser(auth.currentUser)) {
+      return true;
+    }
+    try {
+      const cachedRaw = localStorage.getItem('sanctuary_local_user');
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && AdminConfigService.isAdminUser(cached)) return true;
+      }
+    } catch {}
+    return false;
+  }
+
   /**
    * Update an existing Islamic teaching card in Firestore & local cache (Admin action)
    * Realtime propagation to all user home screens instantly
@@ -412,6 +429,9 @@ export class IslamicWisdomService {
     data: Partial<IslamicTeachingItem>, 
     adminName?: string
   ): Promise<{ success: boolean; error?: string }> {
+    if (!this.isCallerAdmin()) {
+      return { success: false, error: 'Only Sanctuary administrators may modify shared wisdom cards.' };
+    }
     if (!teachingId) {
       return { success: false, error: 'Invalid teaching ID.' };
     }
@@ -490,6 +510,9 @@ export class IslamicWisdomService {
    * Delete ALL custom/admin-posted teachings from Firestore and reset to defaults
    */
   static async deleteAllCustomTeachings(): Promise<{ success: boolean; deletedCount: number }> {
+    if (!this.isCallerAdmin()) {
+      return { success: false, deletedCount: 0 };
+    }
     let count = 0;
     try {
       const colRef = collection(db, 'islamic_teachings');
@@ -518,6 +541,9 @@ export class IslamicWisdomService {
    * Add a single Islamic teaching (Admin action)
    */
   static async addTeaching(data: Partial<IslamicTeachingItem>, adminName?: string): Promise<{ success: boolean; id: string; error?: string }> {
+    if (!this.isCallerAdmin()) {
+      return { success: false, id: '', error: 'Only Sanctuary administrators may publish shared wisdom cards.' };
+    }
     if (!data.title?.trim() || !data.content?.trim()) {
       return { success: false, id: '', error: 'Please enter a title and teaching content.' };
     }
@@ -599,6 +625,7 @@ export class IslamicWisdomService {
    * Delete a teaching permanently (Admin action)
    */
   static async deleteTeaching(teachingId: string): Promise<boolean> {
+    if (!this.isCallerAdmin()) return false;
     // 1. Mark as permanently deleted
     this.markTeachingAsDeleted(teachingId);
 
@@ -622,6 +649,7 @@ export class IslamicWisdomService {
    * Toggle Featured status
    */
   static async toggleFeatured(teachingId: string, currentFeatured: boolean): Promise<boolean> {
+    if (!this.isCallerAdmin()) return false;
     const nextFeatured = !currentFeatured;
     const current = this.getLocalTeachings();
     const updated = current.map(t => t.id === teachingId ? { ...t, featured: nextFeatured } : t);
@@ -641,6 +669,7 @@ export class IslamicWisdomService {
    * Toggle Visibility status (Admin control)
    */
   static async toggleVisibility(teachingId: string, currentVisible: boolean): Promise<boolean> {
+    if (!this.isCallerAdmin()) return false;
     const nextVisible = !currentVisible;
     const current = this.getLocalTeachings();
     const updated = current.map(t => t.id === teachingId ? { ...t, isVisible: nextVisible } : t);
@@ -654,6 +683,32 @@ export class IslamicWisdomService {
       console.warn("Firestore visibility toggle fallback:", e);
       return true;
     }
+  }
+
+  /**
+   * Record a view on an Islamic wisdom teaching card
+   */
+  static async recordView(teachingId: string): Promise<void> {
+    if (!teachingId) return;
+    try {
+      const current = this.getLocalTeachings();
+      const updated = current.map(t =>
+        t.id === teachingId ? { ...t, views: (t.views || 0) + 1 } : t
+      );
+      this.saveLocalTeachings(updated);
+
+      try {
+        await updateDoc(doc(db, 'islamic_teachings', teachingId), {
+          views: increment(1)
+        });
+      } catch {
+        try {
+          await updateDoc(doc(db, 'informational_cards', teachingId), {
+            views: increment(1)
+          });
+        } catch {}
+      }
+    } catch {}
   }
 
   /**

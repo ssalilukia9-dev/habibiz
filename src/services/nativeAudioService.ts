@@ -6,23 +6,40 @@
 
 interface AndroidAudioBridgeInterface {
   isAvailable?: () => boolean;
+  isSpeakReady?: () => boolean;
+  isSpeaking?: () => boolean;
+  openExternalUrl?: (url: string) => boolean;
+  consumePendingDeepLink?: () => string | null;
   speak: (text: string, lang: string, rate: number, sessionId: string) => boolean;
   stopSpeak: () => void;
   playUrl: (url: string, volume: number, loop: boolean, sessionId: string) => void;
   setUrlVolume?: (volume: number) => void;
   stopUrl: () => void;
   playNotificationSound: () => void;
+  scheduleNativeAlarms?: (alarmsJson: string) => void;
+  cancelNativeAlarmsByPrefix?: (prefix: string) => void;
 }
 
 const ttsEndCallbacks = new Map<string, () => void>();
+const ttsWatchdogs = new Map<string, any>();
 const audioEndCallbacks = new Map<string, () => void>();
 const audioErrorCallbacks = new Map<string, () => void>();
+const deepLinkListeners = new Set<(url: string) => void>();
 
 let sharedAudioCtx: AudioContext | null = null;
 let sessionSeq = 0;
 
+function clearTtsWatchdog(sessionId: string) {
+  const timer = ttsWatchdogs.get(sessionId);
+  if (timer) {
+    clearInterval(timer);
+    ttsWatchdogs.delete(sessionId);
+  }
+}
+
 if (typeof window !== 'undefined') {
   (window as any).__onAndroidTtsEnd = (sessionId: string) => {
+    clearTtsWatchdog(sessionId);
     const cb = ttsEndCallbacks.get(sessionId);
     if (cb) {
       ttsEndCallbacks.delete(sessionId);
@@ -42,6 +59,17 @@ if (typeof window !== 'undefined') {
     audioEndCallbacks.delete(sessionId);
     audioErrorCallbacks.delete(sessionId);
     if (cb) cb();
+  };
+
+  (window as any).__onNativeDeepLink = (url: string) => {
+    if (!url) return;
+    deepLinkListeners.forEach((fn) => {
+      try {
+        fn(url);
+      } catch (e) {
+        console.warn('Deep link listener error:', e);
+      }
+    });
   };
 }
 
@@ -68,6 +96,57 @@ export class NativeAudioBridge {
       (window.location.hostname === 'localhost' && !window.location.port) ||
       (window.location.hostname === '127.0.0.1' && !window.location.port)
     );
+  }
+
+  static openExternalUrl(url: string): boolean {
+    if (!url || (!url.startsWith('https://') && !url.startsWith('http://'))) {
+      return false;
+    }
+    const bridge = this.getAndroidBridge();
+    if (bridge?.openExternalUrl) {
+      try {
+        return Boolean(bridge.openExternalUrl(url));
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  static onDeepLink(listener: (url: string) => void): () => void {
+    deepLinkListeners.add(listener);
+    const bridge = this.getAndroidBridge();
+    if (bridge?.consumePendingDeepLink) {
+      try {
+        const pending = bridge.consumePendingDeepLink();
+        if (pending && pending.startsWith('sanctuary://')) {
+          setTimeout(() => listener(pending), 0);
+        }
+      } catch {}
+    }
+    return () => {
+      deepLinkListeners.delete(listener);
+    };
+  }
+
+  static isSpeakReadyNative(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge) return false;
+    try {
+      return bridge.isSpeakReady ? Boolean(bridge.isSpeakReady()) : true;
+    } catch {
+      return false;
+    }
+  }
+
+  static isSpeakingNative(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge) return false;
+    try {
+      return bridge.isSpeaking ? Boolean(bridge.isSpeaking()) : false;
+    } catch {
+      return false;
+    }
   }
 
   static getSharedAudioContext(): AudioContext | null {
@@ -112,24 +191,42 @@ export class NativeAudioBridge {
         return false;
       }
 
-      // Safety fallback in case device TTS engine drops completion event
-      const estimatedMs = Math.max(4000, Math.min(30000, text.length * 110));
-      setTimeout(() => {
-        const pending = ttsEndCallbacks.get(sessionId);
-        if (pending) {
-          ttsEndCallbacks.delete(sessionId);
-          pending();
+      // Polling safety watchdog: NEVER interrupt while Android TTS reports active speaking
+      const startedAt = Date.now();
+      let seenSpeaking = false;
+      const timer = setInterval(() => {
+        if (!ttsEndCallbacks.has(sessionId)) {
+          clearTtsWatchdog(sessionId);
+          return;
         }
-      }, estimatedMs);
+        const elapsed = Date.now() - startedAt;
+        const currentlySpeaking = bridge.isSpeaking ? Boolean(bridge.isSpeaking()) : false;
+        if (currentlySpeaking) {
+          seenSpeaking = true;
+        }
+        const finishedQuietly = (seenSpeaking && !currentlySpeaking && elapsed > 1200) || (!currentlySpeaking && elapsed > 4500);
+        const hardTimeout = elapsed > 90000;
+        if (finishedQuietly || hardTimeout) {
+          clearTtsWatchdog(sessionId);
+          const pending = ttsEndCallbacks.get(sessionId);
+          if (pending) {
+            ttsEndCallbacks.delete(sessionId);
+            pending();
+          }
+        }
+      }, 650);
+      ttsWatchdogs.set(sessionId, timer);
 
       return true;
     } catch {
+      clearTtsWatchdog(sessionId);
       ttsEndCallbacks.delete(sessionId);
       return false;
     }
   }
 
   static stopNativeSpeak(): void {
+    Array.from(ttsWatchdogs.keys()).forEach((id) => clearTtsWatchdog(id));
     ttsEndCallbacks.clear();
     const bridge = this.getAndroidBridge();
     if (bridge) {
@@ -141,7 +238,7 @@ export class NativeAudioBridge {
 
   /**
    * Plays an audio URL through Android's native MediaPlayer inside APK/AAB bundles.
-   * Bypassed WebView CORS / autoplay restrictions cleanly.
+   * Bypasses WebView CORS / autoplay restrictions cleanly.
    */
   static playUrlNative(
     url: string,
@@ -191,6 +288,43 @@ export class NativeAudioBridge {
       try {
         bridge.stopUrl();
       } catch {}
+    }
+  }
+
+  static scheduleNativeAlarms(
+    alarms: Array<{
+      key: string;
+      requestCode?: number;
+      triggerAtMs: number;
+      title: string;
+      body: string;
+      channelId: string;
+      actionUrl?: string;
+      prayerName?: string;
+      prayerTime?: string;
+      isExactPrayerAdhan?: boolean;
+    }>
+  ): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.scheduleNativeAlarms || !Array.isArray(alarms) || alarms.length === 0) {
+      return false;
+    }
+    try {
+      bridge.scheduleNativeAlarms(JSON.stringify(alarms));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  static cancelNativeAlarmsByPrefix(prefix: string): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.cancelNativeAlarmsByPrefix || !prefix) return false;
+    try {
+      bridge.cancelNativeAlarmsByPrefix(prefix);
+      return true;
+    } catch {
+      return false;
     }
   }
 

@@ -52,10 +52,12 @@ export const storage = getStorage(app);
 
 import { authStatePersistence } from './authStatePersistence.ts';
 
-// Use browser local persistence as requested to ensure session survival across tabs and reloads
-setPersistence(auth, browserLocalPersistence).catch(err => {
-  console.error("Persistence setting failed", err);
-});
+// Prefer IndexedDB persistence (survives Android WebView storage clears) with browserLocalPersistence fallback
+setPersistence(auth, indexedDBLocalPersistence)
+  .catch(() => setPersistence(auth, browserLocalPersistence))
+  .catch(err => {
+    console.error("Persistence setting failed", err);
+  });
 
 // Silence internal transport / offline fallback warnings from polluting console
 setLogLevel('silent');

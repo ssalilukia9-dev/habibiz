@@ -8,17 +8,20 @@ import {
 import { 
   collection, 
   doc, 
-  addDoc, 
+  setDoc,
   deleteDoc, 
   updateDoc, 
   onSnapshot, 
   query, 
   orderBy, 
   serverTimestamp, 
-  increment 
+  increment,
+  arrayUnion
 } from 'firebase/firestore';
 import { db } from '../lib/firebase.ts';
+import { restDbClient } from '../lib/restDbClient.ts';
 import { UserStory, StoryComment } from '../types.ts';
+import { AdminConfigService } from '../services/adminConfigService.ts';
 
 const playHapticAudio = (type: 'like' | 'publish' | 'swipe' | 'send') => {
   try {
@@ -77,6 +80,8 @@ interface StoryViewerModalProps {
   currentUser: any;
   onDeleteStory?: (storyId: string) => void;
   onLikeStory?: (storyId: string) => void;
+  onStoryViewed?: (storyId: string, viewsCount: number, viewerId?: string) => void;
+  onStoryCommented?: (storyId: string, commentsCount: number) => void;
   addHasanat?: (amount: number) => void;
 }
 
@@ -98,6 +103,8 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   currentUser,
   onDeleteStory,
   onLikeStory,
+  onStoryViewed,
+  onStoryCommented,
   addHasanat
 }) => {
   const [currentIndex, setCurrentIndex] = useState<number>(initialIndex);
@@ -107,6 +114,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   const [hasSentReply, setHasSentReply] = useState<boolean>(false);
   const [likedStories, setLikedStories] = useState<Record<string, boolean>>({});
   const [localLikesCount, setLocalLikesCount] = useState<Record<string, number>>({});
+  const [localViewsCount, setLocalViewsCount] = useState<Record<string, number>>({});
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
 
   // Story Comments Sub-Collection State
@@ -118,6 +126,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   const progressIntervalRef = useRef<any>(null);
   const startTimeRef = useRef<number>(Date.now());
   const elapsedBeforePauseRef = useRef<number>(0);
+  const recordedStoryViewRef = useRef<Set<string>>(new Set());
 
   // Initialize and track seen stories
   useEffect(() => {
@@ -132,7 +141,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
 
   const currentStory: UserStory | undefined = stories[currentIndex];
 
-  // Real-time Firestore sync for comments sub-collection: /stories/{storyId}/comments
+  // Real-time Firestore + REST sync for comments sub-collection: /stories/{storyId}/comments
   useEffect(() => {
     if (!isOpen || !currentStory?.id) {
       setComments([]);
@@ -141,21 +150,55 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
 
     const storyId = currentStory.id;
     const cacheKey = `sanctuary_story_comments_${storyId}`;
+    let isMounted = true;
+
+    const mergeAndSetComments = (incomingList: StoryComment[]) => {
+      if (!isMounted) return;
+      setComments(prev => {
+        const map = new Map<string, StoryComment>();
+        [...prev, ...incomingList].forEach(c => {
+          if (c && c.id) map.set(c.id, c);
+        });
+        const merged = Array.from(map.values()).sort((a, b) => {
+          const ta = Date.parse(String(a.createdAt || '')) || 0;
+          const tb = Date.parse(String(b.createdAt || '')) || 0;
+          return ta - tb;
+        });
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(merged));
+        } catch {}
+        return merged;
+      });
+    };
 
     // 1. Initial load from local cache for instant responsiveness
     try {
       const cached = localStorage.getItem(cacheKey);
       if (cached) {
         setComments(JSON.parse(cached));
+      } else {
+        setComments([]);
       }
-    } catch {}
+    } catch {
+      setComments([]);
+    }
 
-    // 2. Real-time Firestore onSnapshot listener
+    // 2. REST comments fetch (works for all users including REST/APK sessions)
+    restDbClient.getStoryComments(storyId).then((restList) => {
+      if (isMounted && Array.isArray(restList) && restList.length > 0) {
+        mergeAndSetComments(restList);
+      }
+    }).catch(() => {});
+
+    // 3. Real-time Firestore onSnapshot listener for comments & parent story stats
+    let unsubComments: (() => void) | null = null;
+    let unsubStoryDoc: (() => void) | null = null;
+
     try {
       const commentsCollRef = collection(db, 'stories', storyId, 'comments');
       const q = query(commentsCollRef, orderBy('createdAt', 'asc'));
-      
-      const unsubscribe = onSnapshot(q, (snapshot) => {
+
+      unsubComments = onSnapshot(q, (snapshot) => {
         const fetched: StoryComment[] = [];
         snapshot.forEach((docSnap) => {
           const data = docSnap.data();
@@ -172,34 +215,77 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
             likedBy: data.likedBy || []
           });
         });
-        setComments(fetched);
-
-        try {
-          localStorage.setItem(cacheKey, JSON.stringify(fetched));
-        } catch {}
+        mergeAndSetComments(fetched);
       }, (err) => {
         console.warn("Real-time story comments listener warning:", err);
       });
 
-      return () => unsubscribe();
+      unsubStoryDoc = onSnapshot(doc(db, 'stories', storyId), (docSnap) => {
+        if (!isMounted || !docSnap.exists()) return;
+        const d = docSnap.data();
+        if (typeof d.viewsCount === 'number') {
+          setLocalViewsCount(prev => ({ ...prev, [storyId]: Math.max(prev[storyId] || 0, d.viewsCount) }));
+        }
+        if (typeof d.likesCount === 'number') {
+          setLocalLikesCount(prev => ({ ...prev, [storyId]: d.likesCount }));
+        }
+      }, () => {});
     } catch (err) {
       console.warn("Failed to subscribe to story comments sub-collection:", err);
     }
+
+    return () => {
+      isMounted = false;
+      if (unsubComments) unsubComments();
+      if (unsubStoryDoc) unsubStoryDoc();
+    };
   }, [isOpen, currentStory?.id]);
 
-  // Mark current story as seen in localStorage
+  // Mark current story as seen & record persistent view count across all users
   useEffect(() => {
-    if (currentStory && isOpen) {
-      try {
-        const raw = localStorage.getItem('sanctuary_seen_stories') || '[]';
-        const seenList: string[] = JSON.parse(raw);
-        if (!seenList.includes(currentStory.id)) {
-          seenList.push(currentStory.id);
-          localStorage.setItem('sanctuary_seen_stories', JSON.stringify(seenList));
-        }
-      } catch (e) {}
+    if (!currentStory || !isOpen) return;
+
+    const viewerId = currentUser?.uid || localStorage.getItem('guest_user_id') || 'sanctuary_guest';
+    const storyId = currentStory.id;
+
+    try {
+      const raw = localStorage.getItem('sanctuary_seen_stories') || '[]';
+      const seenList: string[] = JSON.parse(raw);
+      if (!seenList.includes(storyId)) {
+        seenList.push(storyId);
+        localStorage.setItem('sanctuary_seen_stories', JSON.stringify(seenList));
+      }
+    } catch {}
+
+    const viewKey = `${storyId}:${viewerId}`;
+    let alreadyCountedLocally = recordedStoryViewRef.current.has(viewKey);
+    try {
+      const viewedRaw = localStorage.getItem('sanctuary_viewed_story_keys') || '[]';
+      const viewedKeys: string[] = JSON.parse(viewedRaw);
+      if (viewedKeys.includes(viewKey) || (Array.isArray(currentStory.viewedBy) && currentStory.viewedBy.includes(viewerId))) {
+        alreadyCountedLocally = true;
+      } else {
+        viewedKeys.push(viewKey);
+        localStorage.setItem('sanctuary_viewed_story_keys', JSON.stringify(viewedKeys.slice(-500)));
+      }
+    } catch {}
+
+    if (alreadyCountedLocally) return;
+    recordedStoryViewRef.current.add(viewKey);
+
+    const nextCount = Math.max(localViewsCount[storyId] || 0, currentStory.viewsCount || 0) + 1;
+    setLocalViewsCount(prev => ({ ...prev, [storyId]: nextCount }));
+    if (onStoryViewed) onStoryViewed(storyId, nextCount, viewerId);
+
+    // Sync view increment to REST + Firestore
+    restDbClient.recordStoryView(storyId, viewerId).catch(() => {});
+    if (!currentUser?.isRest) {
+      updateDoc(doc(db, 'stories', storyId), {
+        viewsCount: increment(1),
+        viewedBy: arrayUnion(viewerId)
+      }).catch(() => {});
     }
-  }, [currentStory, isOpen]);
+  }, [currentStory?.id, isOpen, currentUser?.uid]);
 
   // Handle advancing to next story
   const handleNext = useCallback(() => {
@@ -324,11 +410,10 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
 
   if (!isOpen || !currentStory) return null;
 
+  const isAdmin = AdminConfigService.isAdminUser(currentUser);
   const isAuthor = currentUser && (
     currentUser.uid === currentStory.userId ||
-    currentUser.email === 'ssalilukia9@gmail.com' ||
-    currentUser.email === 'admin@habibisanctuary.com' ||
-    currentUser.role === 'admin'
+    isAdmin
   );
 
   const ringGradient = currentStory.ringStyle || 'from-amber-400 via-rose-500 to-emerald-400';
@@ -364,8 +449,9 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
     playHapticAudio('send');
     setIsSubmittingComment(true);
 
+    const unifiedCommentId = `sc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const newCommentObj: StoryComment = {
-      id: 'local_' + Date.now(),
+      id: unifiedCommentId,
       storyId: currentStory.id,
       userId: currentUser?.uid || 'guest_' + Date.now(),
       userName: currentUser?.displayName || currentUser?.name || 'Muslim Seeker',
@@ -377,9 +463,13 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
     };
 
     // Optimistic local state update
-    setComments(prev => [...prev, newCommentObj]);
+    setComments(prev => [...prev.filter(c => c.id !== unifiedCommentId), newCommentObj]);
     setReplyText('');
     setHasSentReply(true);
+
+    if (onStoryCommented) {
+      onStoryCommented(currentStory.id, comments.length + 1);
+    }
 
     if (addHasanat) addHasanat(10);
 
@@ -403,27 +493,37 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
       localStorage.setItem(cacheKey, JSON.stringify(list));
     } catch {}
 
-    // Synchronize to Firestore Sub-Collection: /stories/{storyId}/comments/{commentId}
+    // Synchronize to both REST & Firestore Sub-Collection with unified ID so all users see comments
     try {
-      const commentsCollRef = collection(db, 'stories', currentStory.id, 'comments');
-      await addDoc(commentsCollRef, {
-        storyId: currentStory.id,
+      restDbClient.addStoryComment(currentStory.id, {
+        id: unifiedCommentId,
+        text: textToSend,
         userId: newCommentObj.userId,
         userName: newCommentObj.userName,
-        userAvatar: newCommentObj.userAvatar || null,
-        userRole: newCommentObj.userRole || null,
-        text: textToSend,
-        createdAt: serverTimestamp(),
-        likesCount: 0
-      });
+        userAvatar: newCommentObj.userAvatar,
+        userRole: newCommentObj.userRole
+      }).catch(() => {});
 
-      // Update parent story commentsCount
-      try {
-        const storyDocRef = doc(db, 'stories', currentStory.id);
-        await updateDoc(storyDocRef, {
-          commentsCount: increment(1)
+      if (!currentUser?.isRest) {
+        const commentDocRef = doc(db, 'stories', currentStory.id, 'comments', unifiedCommentId);
+        await setDoc(commentDocRef, {
+          storyId: currentStory.id,
+          userId: newCommentObj.userId,
+          userName: newCommentObj.userName,
+          userAvatar: newCommentObj.userAvatar || null,
+          userRole: newCommentObj.userRole || null,
+          text: textToSend,
+          createdAt: serverTimestamp(),
+          likesCount: 0
         });
-      } catch {}
+
+        try {
+          const storyDocRef = doc(db, 'stories', currentStory.id);
+          await updateDoc(storyDocRef, {
+            commentsCount: increment(1)
+          });
+        } catch {}
+      }
     } catch (err) {
       console.warn("Firestore story comment write fallback:", err);
     } finally {
@@ -476,6 +576,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   };
 
   const totalCommentsCount = comments.length > 0 ? comments.length : (currentStory.commentsCount || 0);
+  const currentViews = Math.max(localViewsCount[currentStory.id] || 0, currentStory.viewsCount || 0);
 
   return (
     <AnimatePresence>
@@ -567,10 +668,15 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-300">
+                  <div className="flex items-center gap-2 text-[11px] text-slate-300 tabular-nums">
                     <span>{currentStory.timeDisplay || 'Recently'}</span>
-                    <span>•</span>
+                    <span aria-hidden="true">·</span>
                     <span className="text-amber-300 font-bold">{currentStory.category || 'Reflection'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 text-emerald-300 font-bold" title="Users who viewed this story">
+                      <Eye size={11} />
+                      <span>{currentViews.toLocaleString()}</span>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -705,8 +811,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
                     comments.map((comment) => {
                       const isCommentAuthor = currentUser && (
                         currentUser.uid === comment.userId ||
-                        currentUser.email === 'ssalilukia9@gmail.com' ||
-                        currentUser.role === 'admin'
+                        isAdmin
                       );
 
                       return (

@@ -1,4 +1,4 @@
-import { resolvePlanConfig } from '../config/paymentLinks';
+import { resolvePlanConfig, getPublicBackendOrigin } from '../config/paymentLinks';
 
 /**
  * Unified Modular Payment Gateway Interface & Integration Architecture
@@ -10,7 +10,7 @@ import { resolvePlanConfig } from '../config/paymentLinks';
 
 export interface PaymentMethodPayload {
   gateway?: 'paytrust' | 'stripe' | 'paypal' | 'apple_pay' | 'google_pay' | 'flutterwave' | 'paystack' | 'razorpay' | 'custom' | string;
-  planId: 'monthly' | 'vip_monthly' | 'annual' | 'standard' | 'standard_annual' | 'vip' | 'vip_yearly' | 'lifetime' | string;
+  planId: 'monthly' | 'vip_monthly' | 'annual' | 'standard' | 'standard_monthly' | 'standard_annual' | 'vip' | 'vip_yearly' | 'lifetime' | string;
   amount: number;
   currency: string;
   cardHolderName?: string;
@@ -25,7 +25,7 @@ export interface PaymentGatewayResponse {
   success: boolean;
   transactionId: string;
   receiptUrl?: string;
-  planGranted: 'standard_annual' | 'vip_yearly' | 'monthly' | 'vip_monthly' | 'annual' | 'lifetime';
+  planGranted: 'standard_monthly' | 'standard_annual' | 'vip_yearly' | 'monthly' | 'vip_monthly' | 'annual' | 'lifetime';
   paidAmount: number;
   daysGranted: number;
   hasanatBonus: number;
@@ -81,7 +81,7 @@ class PaymentGatewayService {
 
     // 2. Default Unified Server Execution
     try {
-      const resp = await fetch('/api/payments/process-transaction', {
+      const resp = await fetch(`${getPublicBackendOrigin()}/api/payments/process-transaction`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

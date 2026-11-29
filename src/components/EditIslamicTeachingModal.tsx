@@ -5,7 +5,8 @@ import {
   CheckCircle2, Eye, EyeOff, Star, UploadCloud, Download
 } from 'lucide-react';
 import { IslamicTeachingItem, IslamicWisdomService, compressImageFile } from '../services/islamicWisdomService';
-import { storage } from '../lib/firebase';
+import { AdminConfigService } from '../services/adminConfigService';
+import { auth, storage } from '../lib/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 interface EditIslamicTeachingModalProps {
@@ -14,6 +15,7 @@ interface EditIslamicTeachingModalProps {
   teaching: IslamicTeachingItem | null;
   onSaved?: (updatedTeaching: IslamicTeachingItem) => void;
   adminName?: string;
+  currentUser?: any;
 }
 
 export default function EditIslamicTeachingModal({
@@ -21,7 +23,8 @@ export default function EditIslamicTeachingModal({
   onClose,
   teaching,
   onSaved,
-  adminName = 'Sanctuary Master'
+  adminName = 'Sanctuary Master',
+  currentUser
 }: EditIslamicTeachingModalProps) {
   const [title, setTitle] = useState('');
   const [imageUrl, setImageUrl] = useState('');
@@ -34,6 +37,11 @@ export default function EditIslamicTeachingModal({
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const resolvedAdmin = currentUser || auth.currentUser || (() => {
+    try { return JSON.parse(localStorage.getItem('sanctuary_local_user') || 'null'); } catch { return null; }
+  })();
+  const isAuthorizedAdmin = AdminConfigService.isAdminUser(resolvedAdmin);
 
   useEffect(() => {
     if (teaching) {
@@ -49,7 +57,7 @@ export default function EditIslamicTeachingModal({
     }
   }, [teaching, isOpen]);
 
-  if (!isOpen || !teaching) return null;
+  if (!isOpen || !teaching || !isAuthorizedAdmin) return null;
 
   const handleImageFileChange = async (file: File) => {
     if (!file) return;
@@ -94,6 +102,10 @@ export default function EditIslamicTeachingModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthorizedAdmin) {
+      setFeedback('Only administrators may modify shared Islamic wisdom cards.');
+      return;
+    }
     if (!title.trim() || !content.trim()) {
       setFeedback('Please provide both a title and reflection content.');
       return;

@@ -1241,7 +1241,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
           <div className="space-y-1">
             <h4 className="text-base font-black text-white uppercase tracking-tight">Sanctuary Elite VIP</h4>
             <p className="text-xs text-slate-300">
-              Manage your subscription, 4K Haramain Live streams, 365-day annual pass, and cancel or downgrade anytime.
+              Manage your subscription, 4K Haramain Live streams, 30-day or 365-day passes, and cancel or downgrade anytime.
             </p>
           </div>
           <button

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { UserStory } from '../types.ts';
 import { db } from '../lib/firebase.ts';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { restDbClient } from '../lib/restDbClient.ts';
 
 interface CreateStoryModalProps {
@@ -190,8 +190,11 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
     const userId = currentUser?.uid || `guest-${Date.now().toString(36)}`;
     const userRole = currentUser?.role || 'Seeker';
     const userAvatar = currentUser?.photoURL || null;
+    const storyId = `story_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const createdIso = new Date().toISOString();
 
     const storyPayload = {
+      id: storyId,
       userId,
       userName: displayName,
       userAvatar,
@@ -202,49 +205,64 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
       category,
       ayahRef: ayahRef.trim() || undefined,
       likesCount: 0,
+      likedBy: [],
+      commentsCount: 0,
       viewsCount: 0,
-      createdAt: new Date().toISOString()
+      viewedBy: [],
+      createdAt: createdIso
     };
 
     try {
-      // 1. Try publishing via REST
-      let createdStory: any = null;
+      // 1. Publish via REST with unified ID so REST & Firestore share the exact same storyId
       try {
-        createdStory = await restDbClient.addStory(storyPayload);
+        await restDbClient.addStory(storyPayload);
       } catch (err) {
         console.warn('REST story publish fallback:', err);
       }
 
-      // 2. Try publishing via Firestore
-      if (!currentUser?.isRest) {
-        try {
-          const docRef = await addDoc(collection(db, 'stories'), {
-            ...storyPayload,
-            createdAt: serverTimestamp()
-          });
-          if (!createdStory) {
-            createdStory = { id: docRef.id, ...storyPayload };
-          }
-        } catch (firestoreErr) {
-          console.warn('Firestore story publish fallback:', firestoreErr);
+      // 2. Publish to Firestore global 'stories' collection with the same unified ID
+      try {
+        const firestorePayload: Record<string, any> = {
+          userId,
+          userName: displayName,
+          userAvatar: userAvatar || '',
+          userRole,
+          mediaUrl: storyPayload.mediaUrl,
+          caption: storyPayload.caption,
+          ringStyle: selectedRing,
+          category,
+          likesCount: 0,
+          likedBy: [],
+          commentsCount: 0,
+          viewsCount: 0,
+          viewedBy: [],
+          createdAt: serverTimestamp()
+        };
+        if (storyPayload.ayahRef) {
+          firestorePayload.ayahRef = storyPayload.ayahRef;
         }
+        await setDoc(doc(db, 'stories', storyId), firestorePayload);
+      } catch (firestoreErr) {
+        console.warn('Firestore story publish fallback:', firestoreErr);
       }
 
       const finalStory: UserStory = {
-        id: createdStory?.id || `story-${Date.now()}`,
+        id: storyId,
         userId,
         userName: displayName,
         userAvatar,
         userRole,
-        mediaUrl: mediaUrl || PRESET_SCENES[0].url,
-        caption: caption.trim() || 'Sacred moment & spiritual reflection 🌿✨',
+        mediaUrl: storyPayload.mediaUrl,
+        caption: storyPayload.caption,
         ringStyle: selectedRing,
         category,
-        ayahRef: ayahRef.trim() || undefined,
+        ayahRef: storyPayload.ayahRef,
         likesCount: 0,
         likedBy: [],
+        commentsCount: 0,
         viewsCount: 0,
-        createdAt: new Date().toISOString(),
+        viewedBy: [],
+        createdAt: createdIso,
         timeDisplay: 'Just now'
       };
 

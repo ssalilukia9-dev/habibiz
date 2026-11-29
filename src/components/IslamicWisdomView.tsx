@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   GraduationCap,
@@ -29,6 +29,7 @@ import {
   IslamicTeachingItem, 
   DEFAULT_ISLAMIC_TEACHINGS 
 } from '../services/islamicWisdomService.ts';
+import { AdminConfigService } from '../services/adminConfigService.ts';
 import quranMushafBg from '../assets/images/resource_quran_mushaf_1795771954829.jpg';
 
 interface IslamicWisdomViewProps {
@@ -73,6 +74,28 @@ export default function IslamicWisdomView({
     }
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const recordedWisdomViewsRef = useRef<Set<string>>(
+    (() => {
+      try {
+        const raw = sessionStorage.getItem('sanctuary_viewed_wisdom');
+        return raw ? new Set<string>(JSON.parse(raw)) : new Set<string>();
+      } catch {
+        return new Set<string>();
+      }
+    })()
+  );
+
+  const recordWisdomView = (teachingId: string) => {
+    if (!teachingId || recordedWisdomViewsRef.current.has(teachingId)) return;
+    recordedWisdomViewsRef.current.add(teachingId);
+    try {
+      sessionStorage.setItem('sanctuary_viewed_wisdom', JSON.stringify(Array.from(recordedWisdomViewsRef.current)));
+    } catch {}
+    setTeachings(prev =>
+      prev.map(t => (t.id === teachingId ? { ...t, views: (t.views || 0) + 1 } : t))
+    );
+    IslamicWisdomService.recordView(teachingId);
+  };
 
   // Subscribe to real-time teachings from Firestore
   useEffect(() => {
@@ -133,6 +156,42 @@ export default function IslamicWisdomView({
       return matchCat && matchQuery;
     });
   }, [teachings, activeCategory, query]);
+
+  useEffect(() => {
+    if (filteredTeachings.length === 0 || typeof IntersectionObserver === 'undefined') return;
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const wisdomId = entry.target.getAttribute('data-wisdom-id');
+          if (!wisdomId) return;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
+            if (!recordedWisdomViewsRef.current.has(wisdomId) && !timers.has(wisdomId)) {
+              const t = setTimeout(() => {
+                timers.delete(wisdomId);
+                recordWisdomView(wisdomId);
+              }, 500);
+              timers.set(wisdomId, t);
+            }
+          } else {
+            const existing = timers.get(wisdomId);
+            if (existing) {
+              clearTimeout(existing);
+              timers.delete(wisdomId);
+            }
+          }
+        });
+      },
+      { threshold: [0.45] }
+    );
+    const nodes = document.querySelectorAll('[data-wisdom-id]');
+    nodes.forEach(node => obs.observe(node));
+    return () => {
+      timers.forEach(t => clearTimeout(t));
+      timers.clear();
+      obs.disconnect();
+    };
+  }, [filteredTeachings]);
 
   const categories = [
     { id: 'all', label: 'All Wisdom' },
@@ -228,7 +287,7 @@ export default function IslamicWisdomView({
               </p>
             </div>
 
-            {onOpenAdmin && (
+            {onOpenAdmin && AdminConfigService.isAdminUser(currentUser) && (
               <button
                 onClick={onOpenAdmin}
                 className="px-5 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer w-full sm:w-auto justify-center"
@@ -294,10 +353,11 @@ export default function IslamicWisdomView({
               {filteredTeachings.filter(t => t.featured).slice(0, 2).map((item) => (
                 <div
                   key={item.id}
+                  data-wisdom-id={item.id}
                   className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-amber-400/20 hover:border-amber-400/40 shadow-xl space-y-4 flex flex-col justify-between group transition-all"
                 >
                   {item.imageUrl ? (
-                    <div className="relative h-52 w-full rounded-2xl overflow-hidden bg-slate-900 cursor-pointer" onClick={() => setSelectedImageModal(item.imageUrl)}>
+                    <div className="relative h-52 w-full rounded-2xl overflow-hidden bg-slate-900 cursor-pointer" onClick={() => { recordWisdomView(item.id); setSelectedImageModal(item.imageUrl); }}>
                       <img
                         src={item.imageUrl}
                         alt={item.title}
@@ -310,6 +370,7 @@ export default function IslamicWisdomView({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
+                          recordWisdomView(item.id);
                           setSelectedImageModal(item.imageUrl);
                         }}
                         className="absolute bottom-3 right-3 p-2 rounded-xl bg-black/60 hover:bg-black/90 text-white transition-colors"
@@ -322,10 +383,16 @@ export default function IslamicWisdomView({
 
                   <div className="space-y-3 flex-1 flex flex-col justify-between">
                     <div className="space-y-2.5">
-                      <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider">
-                        <span className="text-emerald-400">{item.categoryLabel || item.category}</span>
-                        <span className="text-slate-600" aria-hidden="true">·</span>
-                        <span className="text-amber-400 inline-flex items-center gap-1"><Sparkles size={10} /> Featured</span>
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider">
+                        <div className="flex items-center gap-2">
+                          <span className="text-emerald-400">{item.categoryLabel || item.category}</span>
+                          <span className="text-slate-600" aria-hidden="true">·</span>
+                          <span className="text-amber-400 inline-flex items-center gap-1"><Sparkles size={10} /> Featured</span>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-slate-400 font-semibold tabular-nums normal-case" title="Total views">
+                          <Eye size={12} className="text-slate-400" />
+                          {(item.views || 0).toLocaleString()} views
+                        </span>
                       </div>
                       <h3 className="text-lg font-black text-white group-hover:text-emerald-300 transition-colors">
                         {item.title}
@@ -434,12 +501,13 @@ export default function IslamicWisdomView({
                 return (
                   <div
                     key={item.id}
+                    data-wisdom-id={item.id}
                     className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 hover:border-emerald-400/35 shadow-xl flex flex-col justify-between group space-y-4 transition-all"
                   >
                     {item.imageUrl && (
                       <div 
                         className="relative h-44 w-full rounded-2xl overflow-hidden bg-slate-950 cursor-pointer"
-                        onClick={() => setSelectedImageModal(item.imageUrl)}
+                        onClick={() => { recordWisdomView(item.id); setSelectedImageModal(item.imageUrl); }}
                       >
                         <img
                           src={item.imageUrl}
@@ -453,6 +521,7 @@ export default function IslamicWisdomView({
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
+                            recordWisdomView(item.id);
                             setSelectedImageModal(item.imageUrl);
                           }}
                           className="absolute bottom-3 right-3 p-1.5 rounded-lg bg-black/60 hover:bg-black/90 text-white transition-colors"
@@ -465,9 +534,15 @@ export default function IslamicWisdomView({
 
                     <div className="space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-2">
-                        <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider block">
-                          {item.categoryLabel || item.category}
-                        </span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider truncate">
+                            {item.categoryLabel || item.category}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 font-semibold tabular-nums shrink-0" title="Total views">
+                            <Eye size={11} className="text-slate-400" />
+                            {(item.views || 0).toLocaleString()}
+                          </span>
+                        </div>
                         <h3 className="font-black text-white text-sm group-hover:text-emerald-300 transition-colors line-clamp-2">
                           {item.title}
                         </h3>

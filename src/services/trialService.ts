@@ -228,6 +228,18 @@ class TrialService {
     }
 
     const lowerTier = String(tier).toLowerCase();
+    const storedPaidAmount = (() => {
+      if (currentUser?.paidAmount !== undefined && currentUser?.paidAmount !== null) {
+        return Number(currentUser.paidAmount);
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_PAID_AMOUNT_KEY);
+        return raw ? Number(raw) : NaN;
+      } catch {
+        return NaN;
+      }
+    })();
+
     const isLifetimeTier =
       !explicitlyLockedServerSide &&
       (lowerTier === 'lifetime' ||
@@ -236,14 +248,20 @@ class TrialService {
         lowerTier.includes('special') ||
         currentUser?.unlimitedVip === true);
 
-    const inferredDays =
-      lowerTier.includes('annual') ||
-      lowerTier.includes('yearly') ||
-      lowerTier.includes('365') ||
-      lowerTier.includes('vip') ||
-      lowerTier.includes('standard')
-        ? 365
-        : 30;
+    const isExplicitStandard30 =
+      (Number.isFinite(storedPaidAmount) && storedPaidAmount > 0 && storedPaidAmount < 15) ||
+      lowerTier.includes('standard') ||
+      lowerTier.includes('monthly') ||
+      lowerTier.includes('30');
+
+    const inferredDays = isExplicitStandard30
+      ? 30
+      : lowerTier.includes('vip') ||
+        lowerTier.includes('annual') ||
+        lowerTier.includes('yearly') ||
+        lowerTier.includes('365')
+      ? 365
+      : 30;
     const totalMs = inferredDays * 86400000;
 
     const storedStartedMs = parseTimestampMs(localStorage.getItem(STORAGE_PREMIUM_STARTED_KEY));
@@ -499,7 +517,7 @@ class TrialService {
           : `You've Used Half of Your Free Trial (${status.percentUsed}%)`,
         message: status.isPremium
           ? `You are halfway through your ${status.totalDays}-day Sanctuary subscription (${remainingLabel}). Make full use of Khatam, Hifz & Aliyah AI, or extend anytime.`
-          : `Half of your 3-day free trial is used (${remainingLabel}). Enjoy every sacred tool now or Pay Premium early for a full 365-day VIP pass.`,
+          : `Half of your 3-day free trial is used (${remainingLabel}). Enjoy every sacred tool now or choose a 30-day ($3) or 365-day ($21) pass.`,
         shortPillText: `Half Used (${status.percentUsed}%) • ${remainingLabel}`,
         ctaLabel: status.isPremium ? 'Extend Pass' : 'Pay Premium',
         tone: 'amber',
@@ -516,7 +534,7 @@ class TrialService {
         : `3-Day Free Trial Active (${remainingLabel})`,
       message: status.isPremium
         ? `Your ${status.totalDays}-day pass is active (${status.percentUsed}% used). All VIP Quran, AI & Khatam features are unlocked.`
-        : `All Sanctuary tools are open during your trial (${status.percentUsed}% used). Pay Premium anytime to lock in 365-day access.`,
+        : `All Sanctuary tools are open during your trial (${status.percentUsed}% used). Choose the $3 (30-day) or $21 (365-day) pass anytime.`,
       shortPillText: status.isPremium
         ? `Premium • ${remainingLabel}`
         : `Trial • ${remainingLabel}`,

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, memo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Sparkles, Plus, Grid, Columns, Heart, Eye, 
-  Flame, Clock, ChevronRight, Compass, Filter, RefreshCw
+  Flame, Clock, ChevronRight, Compass, Filter, RefreshCw, MessageCircle
 } from 'lucide-react';
 import { UserStory } from '../types.ts';
 
@@ -159,12 +159,24 @@ const StoryGridCard = memo(({
             </span>
           </div>
 
-          {story.likesCount !== undefined && story.likesCount > 0 && (
-            <div className="flex items-center gap-1 text-[10px] font-bold text-rose-300 shrink-0 bg-black/40 px-1.5 py-0.5 rounded-lg border border-rose-500/20">
-              <Heart size={10} className="fill-rose-400 text-rose-400" />
-              <span>{story.likesCount}</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2 text-[10px] font-bold text-slate-300 shrink-0 tabular-nums">
+            <span className="inline-flex items-center gap-1 text-emerald-300" title="Views">
+              <Eye size={10} />
+              <span>{(story.viewsCount || 0).toLocaleString()}</span>
+            </span>
+            {(story.commentsCount || 0) > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-slate-300" title="Comments">
+                <MessageCircle size={10} />
+                <span>{story.commentsCount}</span>
+              </span>
+            )}
+            {story.likesCount !== undefined && story.likesCount > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-rose-300" title="Likes">
+                <Heart size={10} className="fill-rose-400 text-rose-400" />
+                <span>{story.likesCount}</span>
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </motion.div>
@@ -213,6 +225,10 @@ const StoryReelAvatar = memo(({
       </div>
       <span className="text-[10px] sm:text-[11px] font-bold text-slate-300 truncate max-w-[68px] sm:max-w-[76px] group-hover:text-amber-300 transition-colors">
         {isOwnStory ? 'Your Story' : story.userName}
+      </span>
+      <span className="text-[9px] text-slate-400 font-semibold tabular-nums flex items-center gap-1">
+        <Eye size={9} className="text-emerald-400" />
+        <span>{(story.viewsCount || 0).toLocaleString()}</span>
       </span>
     </button>
   );
@@ -355,6 +371,10 @@ export const SpiritualStoriesSection: React.FC<SpiritualStoriesSectionProps> = (
                 </button>
               </div>
               <span className="text-[10px] sm:text-[11px] font-bold text-emerald-300 group-hover:text-white">Your Story</span>
+              <span className="text-[9px] text-slate-400 font-semibold tabular-nums flex items-center gap-1">
+                <Eye size={9} className="text-emerald-400" />
+                <span>{(myStory.viewsCount || 0).toLocaleString()}</span>
+              </span>
             </div>
           ) : (
             <button

@@ -9,9 +9,12 @@ import {
   query, 
   orderBy, 
   serverTimestamp,
-  addDoc
+  addDoc,
+  increment
 } from 'firebase/firestore';
-import { db } from '../lib/firebase.ts';
+import { auth, db } from '../lib/firebase.ts';
+import { restDbClient } from '../lib/restDbClient.ts';
+import { AdminConfigService } from './adminConfigService.ts';
 import { notificationService } from './notificationService.ts';
 import { shareService, ShareablePayload } from './shareService.ts';
 
@@ -653,10 +656,31 @@ export class YoutubeBroadcastService {
     return this.getLocalVideos();
   }
 
+  private static isCallerAdmin(adminUser?: any): boolean {
+    if (adminUser && typeof adminUser === 'object') {
+      return AdminConfigService.isAdminUser(adminUser);
+    }
+    const activeFbUser = auth.currentUser;
+    if (activeFbUser && AdminConfigService.isAdminUser(activeFbUser)) {
+      return true;
+    }
+    try {
+      const cachedRaw = localStorage.getItem('sanctuary_local_user');
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && AdminConfigService.isAdminUser(cached)) return true;
+      }
+    } catch {}
+    return false;
+  }
+
   /**
    * Delete ALL custom/admin-posted videos from Firestore and reset to defaults
    */
   static async deleteAllCustomVideos(): Promise<{ success: boolean; deletedCount: number }> {
+    if (!this.isCallerAdmin()) {
+      return { success: false, deletedCount: 0 };
+    }
     let count = 0;
     try {
       const colRef = collection(db, 'khatam_videos');
@@ -700,6 +724,9 @@ export class YoutubeBroadcastService {
     },
     adminUser?: { uid?: string; displayName?: string; email?: string } | string
   ): Promise<{ success: boolean; id?: string; error?: string; video?: YoutubeBroadcastVideoItem }> {
+    if (!this.isCallerAdmin(adminUser)) {
+      return { success: false, error: 'Only administrators can publish or modify shared Khatam broadcasts.' };
+    }
     try {
       const parsed = this.parseVideoUrl(videoData.url);
       if (!parsed.isValid) {
@@ -810,6 +837,9 @@ export class YoutubeBroadcastService {
     },
     adminUser?: { uid?: string; displayName?: string; email?: string } | string
   ): Promise<{ success: boolean; video?: YoutubeBroadcastVideoItem; error?: string }> {
+    if (!this.isCallerAdmin(adminUser)) {
+      return { success: false, error: 'Only administrators can edit shared Khatam broadcasts.' };
+    }
     try {
       const parsed = this.parseVideoUrl(updatedData.url);
       if (!parsed.isValid) {
@@ -869,11 +899,18 @@ export class YoutubeBroadcastService {
         console.warn("Firestore setDoc update fallback to local cache:", err);
       }
 
-      // 1b. Redundant cloud REST persistence
+      // 1b. Redundant cloud REST persistence (authenticated)
       try {
+        let authToken = restDbClient.getToken();
+        if (!authToken && auth.currentUser) {
+          authToken = await auth.currentUser.getIdToken();
+        }
         await fetch(`/api/db/khatam/videos/${encodeURIComponent(videoId)}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
+          },
           body: JSON.stringify(updatedVideo)
         });
       } catch (_) {}
@@ -1035,7 +1072,16 @@ export class YoutubeBroadcastService {
   /**
    * Delete an admin-posted video from Firestore and local cache
    */
-  static async deleteBroadcastVideo(videoId: string, adminUser?: string): Promise<boolean> {
+  static async deleteBroadcastVideo(
+    videoId: string,
+    adminUser?: { uid?: string; displayName?: string; email?: string } | string
+  ): Promise<boolean> {
+    if (!this.isCallerAdmin(adminUser)) {
+      return false;
+    }
+    const deletedByName = typeof adminUser === 'string'
+      ? adminUser
+      : (adminUser?.displayName || adminUser?.email || 'Admin');
     try {
       this.markVideoAsDeleted(videoId);
       
@@ -1051,7 +1097,7 @@ export class YoutubeBroadcastService {
         await setDoc(doc(db, 'deleted_khatam_videos', videoId), {
           id: videoId,
           deletedAt: serverTimestamp(),
-          deletedBy: adminUser || 'Admin'
+          deletedBy: deletedByName
         });
       } catch (e) {
         console.warn("Firestore deleted_khatam_videos setDoc fallback:", e);
@@ -1069,14 +1115,24 @@ export class YoutubeBroadcastService {
   /**
    * Compatibility alias for deleteVideo
    */
-  static async deleteVideo(videoId: string, adminUser?: string): Promise<boolean> {
+  static async deleteVideo(
+    videoId: string,
+    adminUser?: { uid?: string; displayName?: string; email?: string } | string
+  ): Promise<boolean> {
     return this.deleteBroadcastVideo(videoId, adminUser);
   }
 
   /**
    * Toggle featured status of a video
    */
-  static async toggleFeatured(videoId: string, currentFeatured: boolean): Promise<boolean> {
+  static async toggleFeatured(
+    videoId: string,
+    currentFeatured: boolean,
+    adminUser?: { uid?: string; displayName?: string; email?: string } | string
+  ): Promise<boolean> {
+    if (!this.isCallerAdmin(adminUser)) {
+      return false;
+    }
     try {
       try {
         await updateDoc(doc(db, 'khatam_videos', videoId), {
@@ -1153,20 +1209,18 @@ export class YoutubeBroadcastService {
    * Record a video view
    */
   static async recordView(videoId: string): Promise<void> {
+    if (!videoId) return;
     try {
-      const local = this.getLocalVideos().map(v => 
+      const local = this.getLocalVideos().map(v =>
         v.id === videoId ? { ...v, views: (v.views || 0) + 1 } : v
       );
       this.saveLocalVideos(local);
 
       try {
         const docRef = doc(db, 'khatam_videos', videoId);
-        const item = local.find(v => v.id === videoId);
-        if (item) {
-          await updateDoc(docRef, {
-            views: (item.views || 0) + 1
-          });
-        }
+        await updateDoc(docRef, {
+          views: increment(1)
+        });
       } catch (e) {}
     } catch (e) {}
   }
