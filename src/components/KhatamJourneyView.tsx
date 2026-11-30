@@ -42,6 +42,7 @@ import {
 import { 
   YoutubeBroadcastService, 
   YoutubeBroadcastVideoItem, 
+  KhatamComment,
   DEFAULT_YOUTUBE_BROADCASTS 
 } from '../services/youtubeBroadcastService.ts';
 import { FULL_JUZ_LIST } from '../data/juzData.ts';
@@ -161,6 +162,11 @@ export default function KhatamJourneyView({
   );
   const [claimToast, setClaimToast] = useState<string | null>(null);
   const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [khatamComments, setKhatamComments] = useState<KhatamComment[]>([]);
+  const [commentText, setCommentText] = useState<string>('');
+  const [replyingToComment, setReplyingToComment] = useState<KhatamComment | null>(null);
+  const [isSubmittingComment, setIsSubmittingComment] = useState<boolean>(false);
+  const commentsSectionRef = useRef<HTMLDivElement | null>(null);
 
   // Track browser fullscreen exit (Escape / phone back)
   useEffect(() => {
@@ -184,11 +190,17 @@ export default function KhatamJourneyView({
   // Reset description expansion, scroll sheet to top, and record deduplicated view when switching active video
   useEffect(() => {
     setIsDescriptionExpanded(false);
+    setCommentText('');
+    setReplyingToComment(null);
     if (watchSheetRef.current) {
       watchSheetRef.current.scrollTop = 0;
     }
     const vidId = activeVideo?.id;
-    if (vidId && !recordedViewIdsRef.current.has(vidId)) {
+    if (!vidId) {
+      setKhatamComments([]);
+      return;
+    }
+    if (!recordedViewIdsRef.current.has(vidId)) {
       recordedViewIdsRef.current.add(vidId);
       try {
         sessionStorage.setItem('sanctuary_viewed_khatam_videos', JSON.stringify(Array.from(recordedViewIdsRef.current)));
@@ -197,6 +209,15 @@ export default function KhatamJourneyView({
       setActiveVideo(prev => (prev && prev.id === vidId ? { ...prev, views: (prev.views || 0) + 1 } : prev));
       YoutubeBroadcastService.recordView(vidId);
     }
+
+    const unsubComments = YoutubeBroadcastService.subscribeToComments(vidId, (list) => {
+      setKhatamComments(list);
+      setVideos(prev => prev.map(v => (v.id === vidId ? { ...v, commentsCount: list.length } : v)));
+      setActiveVideo(prev => (prev && prev.id === vidId ? { ...prev, commentsCount: list.length } : prev));
+    });
+    return () => {
+      unsubComments();
+    };
   }, [activeVideo?.id]);
 
   const handleToggleFullscreen = async () => {
@@ -279,6 +300,74 @@ export default function KhatamJourneyView({
   const showToast = (msg: string) => {
     setClaimToast(msg);
     setTimeout(() => setClaimToast(null), 3500);
+  };
+
+  const getVideoCommentsCount = (video: YoutubeBroadcastVideoItem): number => {
+    if (activeVideo?.id === video.id) {
+      return Math.max(khatamComments.length, video.commentsCount || 0);
+    }
+    const localCount = YoutubeBroadcastService.getLocalComments(video.id).length;
+    return Math.max(video.commentsCount || 0, localCount);
+  };
+
+  const handleSubmitVideoComment = async (e?: React.FormEvent, presetText?: string) => {
+    if (e) e.preventDefault();
+    if (!activeVideo) return;
+    const textVal = (presetText !== undefined ? presetText : commentText).trim();
+    if (!textVal || isSubmittingComment) return;
+    setIsSubmittingComment(true);
+    try {
+      const created = await YoutubeBroadcastService.addComment(activeVideo.id, {
+        text: textVal,
+        user: currentUser,
+        parentCommentId: replyingToComment ? (replyingToComment.parentCommentId || replyingToComment.id) : undefined,
+        replyToUser: replyingToComment?.userName
+      });
+      if (created) {
+        setKhatamComments(prev => [...prev.filter(c => c.id !== created.id), created]);
+        setCommentText('');
+        setReplyingToComment(null);
+        if (addHasanat) addHasanat(10);
+        showToast('Reflection comment posted! +10 Hasanat ✨');
+      }
+    } finally {
+      setIsSubmittingComment(false);
+    }
+  };
+
+  const handleReactVideoComment = async (commentId: string, type: 'like' | 'ameen') => {
+    if (!activeVideo) return;
+    const uid = currentUser?.uid || localStorage.getItem('guest_user_id') || 'guest';
+    setKhatamComments(prev => prev.map(c => {
+      if (c.id !== commentId) return c;
+      if (type === 'ameen') {
+        const list = c.ameenedBy || [];
+        const has = list.includes(uid);
+        return {
+          ...c,
+          ameenedBy: has ? list.filter(x => x !== uid) : [...list, uid],
+          ameensCount: Math.max(0, (c.ameensCount || 0) + (has ? -1 : 1))
+        };
+      } else {
+        const list = c.likedBy || [];
+        const has = list.includes(uid);
+        return {
+          ...c,
+          likedBy: has ? list.filter(x => x !== uid) : [...list, uid],
+          likesCount: Math.max(0, (c.likesCount || 0) + (has ? -1 : 1))
+        };
+      }
+    }));
+    await YoutubeBroadcastService.reactToComment(activeVideo.id, commentId, type, uid);
+  };
+
+  const handleDeleteVideoComment = async (commentId: string) => {
+    if (!activeVideo) return;
+    const ok = await YoutubeBroadcastService.deleteComment(activeVideo.id, commentId, currentUser);
+    if (ok) {
+      setKhatamComments(prev => prev.filter(c => c.id !== commentId && c.parentCommentId !== commentId));
+      showToast('Comment removed.');
+    }
   };
 
   // Save completed Juz
@@ -1037,6 +1126,10 @@ export default function KhatamJourneyView({
                               <Eye size={12} className="text-slate-400" />
                               {(video.views || 0).toLocaleString()}
                             </span>
+                            <span className="text-xs text-emerald-300/90 font-semibold flex items-center gap-1 tabular-nums" title="Total comments">
+                              <MessageCircle size={12} className="text-emerald-400" />
+                              {getVideoCommentsCount(video).toLocaleString()}
+                            </span>
                             {video.featured && (
                               <span className="text-xs text-amber-400 font-black flex items-center gap-1">
                                 <Star size={11} className="fill-amber-400" /> Featured
@@ -1302,13 +1395,17 @@ export default function KhatamJourneyView({
 
                         <div className="flex items-center justify-between text-xs text-slate-400 tabular-nums">
                           <div className="flex items-center gap-3">
-                            <span className="flex items-center gap-1.5 text-rose-300 font-semibold">
+                            <span className="flex items-center gap-1 text-rose-300 font-semibold">
                               <Heart size={13} className="fill-rose-400 text-rose-400" />
                               {((video.hearts || video.likes || 0) + (videoReactions[video.id] ? 1 : 0)).toLocaleString()}
                             </span>
                             <span className="flex items-center gap-1 text-slate-400 font-semibold" title="Total views">
                               <Eye size={13} className="text-slate-400" />
                               {(video.views || 0).toLocaleString()}
+                            </span>
+                            <span className="flex items-center gap-1 text-emerald-300 font-semibold" title="Total comments">
+                              <MessageCircle size={13} className="text-emerald-400" />
+                              {getVideoCommentsCount(video).toLocaleString()}
                             </span>
                           </div>
                           <span className="text-emerald-400 font-semibold">Beneficial</span>
@@ -1906,6 +2003,9 @@ export default function KhatamJourneyView({
                       <span className="inline-flex items-center gap-1 tabular-nums">
                         · <Eye size={12} className="text-slate-400" /> {(activeVideo.views || 0).toLocaleString()} views
                       </span>
+                      <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold tabular-nums">
+                        · <MessageCircle size={12} className="text-emerald-400" /> {khatamComments.length.toLocaleString()} comments
+                      </span>
                       {activeVideo.duration && (
                         <span className="font-mono">· {activeVideo.duration}</span>
                       )}
@@ -2012,6 +2112,15 @@ export default function KhatamJourneyView({
 
                     <button
                       type="button"
+                      onClick={() => commentsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                      className="min-h-[40px] px-3.5 py-2 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer tabular-nums"
+                    >
+                      <MessageCircle size={14} />
+                      <span>Comments ({khatamComments.length})</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={handleToggleFullscreen}
                       className="min-h-[40px] px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-white border border-white/10 text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
                     >
@@ -2062,6 +2171,212 @@ export default function KhatamJourneyView({
                       </>
                     )}
                   </div>
+                </div>
+
+                {/* Threaded Community Comments Section */}
+                <div ref={commentsSectionRef} className="p-3.5 sm:p-5 space-y-4 bg-white/[0.02]">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2 tabular-nums">
+                      <MessageCircle size={15} className="text-emerald-400" />
+                      <span>Ummah Comments & Duas ({khatamComments.length})</span>
+                    </h4>
+                    <span className="text-[11px] text-slate-400 tabular-nums">
+                      {(activeVideo.views || 0).toLocaleString()} views
+                    </span>
+                  </div>
+
+                  {/* Quick Dua Chips */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                    {['🤲 Ameen', '✨ MashaAllah', '🌿 SubhanAllah', '💫 JazakAllah Khair', '📖 Beneficial Tafsir'].map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => handleSubmitVideoComment(undefined, chip)}
+                        className="min-h-[34px] px-3 py-1 rounded-full bg-white/5 hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-[11px] font-bold text-slate-200 hover:text-emerald-300 shrink-0 transition-all cursor-pointer"
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Comment Input Form */}
+                  <form onSubmit={(e) => handleSubmitVideoComment(e)} className="space-y-2">
+                    {replyingToComment && (
+                      <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-300">
+                        <span>Replying to <strong>@{replyingToComment.userName}</strong></span>
+                        <button
+                          type="button"
+                          onClick={() => setReplyingToComment(null)}
+                          className="text-slate-400 hover:text-white cursor-pointer"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={commentText}
+                        onChange={(e) => setCommentText(e.target.value)}
+                        placeholder={replyingToComment ? `Write a reply to @${replyingToComment.userName}...` : 'Share your reflection or Dua on this broadcast...'}
+                        className="flex-1 min-h-[44px] bg-white/5 border border-white/15 focus:border-emerald-400 rounded-2xl px-4 py-2 text-xs sm:text-sm text-white placeholder-slate-500 outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!commentText.trim() || isSubmittingComment}
+                        className="min-h-[44px] px-4 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all"
+                      >
+                        <Send size={14} />
+                        <span>Post</span>
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Comments Thread List */}
+                  {khatamComments.length === 0 ? (
+                    <div className="py-6 text-center rounded-2xl bg-white/[0.02] border border-white/5 space-y-1">
+                      <p className="text-xs font-bold text-slate-300">No comments yet</p>
+                      <p className="text-[11px] text-slate-500">Be the first traveler to leave a beneficial note or Dua (+10 Hasanat).</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                      {khatamComments
+                        .filter(c => !c.parentCommentId)
+                        .map((comment) => {
+                          const uid = currentUser?.uid || localStorage.getItem('guest_user_id') || '';
+                          const canDelete = isAdmin || (uid && comment.userId === uid);
+                          const hasLiked = (comment.likedBy || []).includes(uid);
+                          const hasAmeened = (comment.ameenedBy || []).includes(uid);
+                          const replies = khatamComments.filter(r => r.parentCommentId === comment.id);
+
+                          return (
+                            <div key={comment.id} className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                  <div className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 flex items-center justify-center font-black text-xs shrink-0 overflow-hidden">
+                                    {comment.userAvatar ? (
+                                      <img src={comment.userAvatar} alt={comment.userName} className="w-full h-full object-cover" />
+                                    ) : (
+                                      (comment.userName || 'U').charAt(0).toUpperCase()
+                                    )}
+                                  </div>
+                                  <div className="min-w-0 space-y-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="text-xs font-black text-white">{comment.userName}</span>
+                                      {comment.userRole && (
+                                        <span className="text-[9px] font-bold uppercase tracking-wider text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">
+                                          {comment.userRole}
+                                        </span>
+                                      )}
+                                      <span className="text-[10px] text-slate-500">
+                                        {new Date(comment.createdAt).toLocaleDateString()}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed break-words">
+                                      {comment.text}
+                                    </p>
+                                    <div className="flex items-center gap-2 pt-1 flex-wrap">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleReactVideoComment(comment.id, 'ameen')}
+                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-all tabular-nums ${
+                                          hasAmeened ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-white/5 text-slate-400 hover:text-emerald-300'
+                                        }`}
+                                      >
+                                        <span>🤲 Ameen</span>
+                                        {(comment.ameensCount || 0) > 0 && <span>({comment.ameensCount})</span>}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleReactVideoComment(comment.id, 'like')}
+                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-all tabular-nums ${
+                                          hasLiked ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-white/5 text-slate-400 hover:text-rose-300'
+                                        }`}
+                                      >
+                                        <Heart size={10} className={hasLiked ? 'fill-rose-400' : ''} />
+                                        <span>{comment.likesCount || 0}</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setReplyingToComment(comment)}
+                                        className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-slate-400 hover:text-white bg-white/5 cursor-pointer"
+                                      >
+                                        Reply
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                                {canDelete && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteVideoComment(comment.id)}
+                                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                                    title="Delete comment"
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                )}
+                              </div>
+
+                              {/* Nested Replies */}
+                              {replies.length > 0 && (
+                                <div className="ml-6 pl-3 border-l border-emerald-500/25 space-y-2">
+                                  {replies.map((reply) => {
+                                    const canDeleteReply = isAdmin || (uid && reply.userId === uid);
+                                    const replyHasAmeen = (reply.ameenedBy || []).includes(uid);
+                                    const replyHasLike = (reply.likedBy || []).includes(uid);
+                                    return (
+                                      <div key={reply.id} className="p-2.5 rounded-xl bg-black/25 border border-white/5 flex items-start justify-between gap-2">
+                                        <div className="space-y-1 min-w-0">
+                                          <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="text-[11px] font-black text-white">{reply.userName}</span>
+                                            {reply.replyToUser && (
+                                              <span className="text-[10px] text-emerald-300 font-bold">@{reply.replyToUser}</span>
+                                            )}
+                                          </div>
+                                          <p className="text-xs text-slate-300 leading-relaxed break-words">{reply.text}</p>
+                                          <div className="flex items-center gap-2 pt-0.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleReactVideoComment(reply.id, 'ameen')}
+                                              className={`px-2 py-0.5 rounded text-[9px] font-bold cursor-pointer tabular-nums ${
+                                                replyHasAmeen ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-emerald-300'
+                                              }`}
+                                            >
+                                              🤲 {reply.ameensCount || 0}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleReactVideoComment(reply.id, 'like')}
+                                              className={`px-2 py-0.5 rounded text-[9px] font-bold cursor-pointer flex items-center gap-1 tabular-nums ${
+                                                replyHasLike ? 'bg-rose-500/20 text-rose-300' : 'text-slate-400 hover:text-rose-300'
+                                              }`}
+                                            >
+                                              <Heart size={9} className={replyHasLike ? 'fill-rose-400' : ''} />
+                                              {reply.likesCount || 0}
+                                            </button>
+                                          </div>
+                                        </div>
+                                        {canDeleteReply && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteVideoComment(reply.id)}
+                                            className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer shrink-0"
+                                            title="Delete reply"
+                                          >
+                                            <Trash2 size={12} />
+                                          </button>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
                 </div>
 
                 {/* YouTube-Style "Up Next" Video Queue */}
@@ -2121,9 +2436,17 @@ export default function KhatamJourneyView({
                                 <p className="text-[11px] text-slate-400 truncate">
                                   {nextVid.speaker || 'Sanctuary Scholar'}
                                 </p>
-                                <p className="text-[10px] font-semibold text-brand-primary uppercase tracking-wider truncate">
-                                  {nextVid.categoryLabel || nextVid.category}
-                                </p>
+                                <div className="flex items-center gap-2 text-[10px] text-slate-400 tabular-nums">
+                                  <span className="font-semibold text-brand-primary uppercase tracking-wider truncate">
+                                    {nextVid.categoryLabel || nextVid.category}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <Eye size={10} /> {(nextVid.views || 0).toLocaleString()}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 text-emerald-300">
+                                    <MessageCircle size={10} /> {getVideoCommentsCount(nextVid)}
+                                  </span>
+                                </div>
                               </div>
                             </button>
                           );

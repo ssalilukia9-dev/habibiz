@@ -256,17 +256,6 @@ export default function App() {
   const [userJoinedAt, setUserJoinedAt] = useState<Date | null>(null);
   const [trialState, setTrialState] = useState<TrialStatus>(() => trialService.getStatus());
   const [ramadanStatus, setRamadanStatus] = useState<RamadanStatus>(() => getRamadanStatus());
-  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
-  const [gmpQuotaDismissed, setGmpQuotaDismissed] = useState(false);
-
-  useEffect(() => {
-    const handleQuota = () => {
-      setGmpQuotaExceeded(true);
-      setGmpQuotaDismissed(false);
-    };
-    window.addEventListener('gmp-quota-exceeded', handleQuota);
-    return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
-  }, []);
 
   // Reactive listener for trial & premium updates + strict end-of-period expiration lock
   useEffect(() => {
@@ -458,6 +447,22 @@ export default function App() {
       setCheckoutFeedback(null);
 
       trialService.applyPremium(planConfig.tier, planConfig.daysGranted, planConfig.amount);
+
+      if (auth.currentUser && !auth.currentUser.uid.startsWith('local_') && !auth.currentUser.uid.startsWith('guest_')) {
+        setDoc(
+          doc(db, 'users', auth.currentUser.uid),
+          {
+            uid: auth.currentUser.uid,
+            isPremium: true,
+            subscriptionExpired: false,
+            subscriptionTier: planConfig.tier,
+            paidAmount: planConfig.amount,
+            premiumActivatedAt: serverTimestamp(),
+            premiumExpiresAt: expiryIso
+          },
+          { merge: true }
+        ).catch((err) => console.warn('Firestore PayTrust premium sync warning:', err));
+      }
 
       setIsPremium(true);
       setSubscriptionTier(planConfig.tier);
@@ -1814,9 +1819,18 @@ export default function App() {
 
       // 1. Complete the redirect-based authentication sign-in flow first to prevent race conditions
       try {
-        const user = await handleRedirectResult();
-        if (user) {
-          console.log("Logged in via robust redirect result:", user);
+        const redirectUser = await handleRedirectResult();
+        if (redirectUser) {
+          localStorage.setItem('sanctuary_local_user', JSON.stringify({
+            uid: redirectUser.uid,
+            email: redirectUser.email,
+            displayName: redirectUser.displayName || 'Sanctuary Pilgrim',
+            photoURL: redirectUser.photoURL
+          }));
+          localStorage.setItem('local-session-active', 'true');
+          if (redirectUser.email) {
+            localStorage.setItem('saved-auth-email', redirectUser.email);
+          }
         }
       } catch (err) {
         console.error("Firebase redirect auth failed to resolve:", err);
@@ -2032,6 +2046,22 @@ export default function App() {
             
             if (docSnap && docSnap.exists()) {
               const data = docSnap.data();
+
+              // Returning user in Firestore: mark tour permanently completed so it never re-activates
+              const isExistingUser =
+                data.tourCompleted === true ||
+                data.onboardingCompleted === true ||
+                (data.hasanat || 0) > 0 ||
+                (data.versesRead || 0) > 0 ||
+                (data.streak || 0) > 0;
+              if (isExistingUser) {
+                try {
+                  localStorage.setItem('sanctuary_tour_completed', 'true');
+                  localStorage.setItem(`sanctuary_tour_completed_${user.uid}`, 'true');
+                  localStorage.removeItem(`sanctuary_tour_pending_${user.uid}`);
+                  localStorage.removeItem(`sanctuary_is_new_user_${user.uid}`);
+                } catch {}
+              }
               
               let updatedHasanat = data.hasanat || 0;
               let updatedStreak = data.streak || 0;
@@ -2288,8 +2318,19 @@ export default function App() {
                 }
               } catch {}
 
-              if (localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
+              const isExplicitNewSignup =
+                typeof window !== 'undefined' &&
+                localStorage.getItem(`sanctuary_is_new_user_${user.uid}`) === 'true';
+              const hasEverCompletedTour =
+                localStorage.getItem('sanctuary_tour_completed') === 'true' ||
+                localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) === 'true';
+
+              if (!completedBefore && isExplicitNewSignup && !hasEverCompletedTour) {
                 localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
+              } else {
+                localStorage.setItem(`sanctuary_tour_completed_${user.uid}`, 'true');
+                localStorage.removeItem(`sanctuary_tour_pending_${user.uid}`);
+                localStorage.removeItem(`sanctuary_is_new_user_${user.uid}`);
               }
               setHasanat(newProfile.hasanat || 0);
               setIsPremium(newProfile.isPremium || false);
@@ -2470,18 +2511,29 @@ export default function App() {
   const [selectedHadithCollection, setSelectedHadithCollection] = useState('all');
   const [selectedReciter, setSelectedReciter] = useState(7); // Default: Alafasy
 
-  // Automatically launch guided tour for brand-new users once ready
+  // Automatically launch guided tour strictly once for genuinely brand-new users
   useEffect(() => {
     if (authLoading || showSplash || !currentUser || needsOnboarding) return;
     if (currentUser.uid === 'ssalilukia9' || currentUser.role === 'superadmin') return;
 
     const uidKey = `sanctuary_tour_completed_${currentUser.uid}`;
     const pendingKey = `sanctuary_tour_pending_${currentUser.uid}`;
+    const completedGlobally = localStorage.getItem('sanctuary_tour_completed') === 'true';
     const completedForUser = localStorage.getItem(uidKey) === 'true';
     const isPending = localStorage.getItem(pendingKey) === 'true';
 
-    if (!completedForUser && isPending) {
+    if (!completedGlobally && !completedForUser && isPending) {
       const timer = setTimeout(() => {
+        // Consume immediately on activation so closing/reloading never triggers the tour again
+        try {
+          localStorage.setItem('sanctuary_tour_completed', 'true');
+          localStorage.setItem(uidKey, 'true');
+          localStorage.removeItem(pendingKey);
+          localStorage.removeItem(`sanctuary_is_new_user_${currentUser.uid}`);
+        } catch {}
+        if (!currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_') && !currentUser.uid.startsWith('usr_')) {
+          setDoc(doc(db, 'users', currentUser.uid), { tourCompleted: true }, { merge: true }).catch(() => {});
+        }
         setShowTour(true);
       }, 900);
       return () => clearTimeout(timer);
@@ -2995,30 +3047,6 @@ export default function App() {
 
       {/* Content Scroll Area */}
         <div className="flex-1 min-w-0 pt-16 md:pt-0 pb-36 md:pb-12">
-          {gmpQuotaExceeded && !gmpQuotaDismissed && (
-            <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-16 md:top-20 z-50 shadow-sm flex items-center justify-center gap-3">
-              <span>
-                Google Maps Platform quota reached. If you are the app owner, visit{' '}
-                <a
-                  href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline font-semibold text-amber-950 hover:text-amber-800"
-                >
-                  maps developer site
-                </a>{' '}
-                for instructions to update your account.
-              </span>
-              <button
-                type="button"
-                onClick={() => setGmpQuotaDismissed(true)}
-                aria-label="Dismiss quota warning"
-                className="p-1 rounded-md hover:bg-amber-200/70 text-amber-950 shrink-0 cursor-pointer"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          )}
           <div className="max-w-6xl mx-auto px-3 py-3 sm:px-6 sm:py-6 md:p-10">
             {currentUser && (
               <AnimatePresence mode="wait">
@@ -3082,6 +3110,11 @@ export default function App() {
                             currentUser={currentUser}
                             currentHasanat={hasanat}
                             onHasanatDeducted={(amt) => setHasanat(prev => Math.max(0, prev - amt))}
+                            isPremium={isPremium}
+                            onShowPremium={() => {
+                              setPremiumGatewayFeature('Suq Al-Mubaraki Seller Storefront & Marketplace');
+                              setShowPremiumGateway(true);
+                            }}
                           />
                         </div>
                       ) : (
@@ -3108,6 +3141,11 @@ export default function App() {
                             currentUser={currentUser}
                             currentHasanat={hasanat}
                             onHasanatDeducted={(amt) => setHasanat(prev => Math.max(0, prev - amt))}
+                            isPremium={isPremium}
+                            onShowPremium={() => {
+                              setPremiumGatewayFeature('Suq Al-Mubaraki Seller Storefront & Marketplace');
+                              setShowPremiumGateway(true);
+                            }}
                           />
                         </div>
                       ) : (

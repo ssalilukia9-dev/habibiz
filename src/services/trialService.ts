@@ -565,6 +565,21 @@ class TrialService {
       const tier = days > 365 ? 'lifetime' : 'vip_yearly';
       if (result.success) {
         this.applyPremium(tier, days, 21);
+        if (currentUser && currentUser.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
+          try {
+            const userRef = doc(db, 'users', currentUser.uid);
+            await updateDoc(userRef, {
+              isPremium: true,
+              subscriptionExpired: false,
+              subscriptionTier: tier,
+              premiumActivatedAt: serverTimestamp(),
+              premiumExpiresAt: new Date(Date.now() + days * 86400000).toISOString(),
+              gatePassUsed: code
+            });
+          } catch (err) {
+            console.warn("Firestore gate pass sync warning:", err);
+          }
+        }
       }
       return {
         success: result.success,

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { 
   Sparkles, 
   CheckCircle2, 
@@ -704,6 +706,10 @@ export default function WalkthroughTour({
     if (userId) {
       localStorage.setItem(`sanctuary_tour_completed_${userId}`, 'true');
       localStorage.removeItem(`sanctuary_tour_pending_${userId}`);
+      localStorage.removeItem(`sanctuary_is_new_user_${userId}`);
+      if (!userId.startsWith('local_') && !userId.startsWith('guest_') && !userId.startsWith('usr_')) {
+        setDoc(doc(db, 'users', userId), { tourCompleted: true }, { merge: true }).catch(() => {});
+      }
     }
     onNavigateRef.current('home');
     onClose();

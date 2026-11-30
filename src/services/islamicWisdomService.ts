@@ -9,10 +9,27 @@ import {
   query, 
   orderBy, 
   serverTimestamp,
-  increment
+  increment,
+  arrayUnion,
+  arrayRemove
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase.ts';
 import { AdminConfigService } from './adminConfigService.ts';
+
+export interface WisdomComment {
+  id: string;
+  teachingId: string;
+  userId: string;
+  userName: string;
+  userAvatar?: string;
+  userRole?: string;
+  text: string;
+  parentCommentId?: string;
+  replyToUser?: string;
+  likesCount: number;
+  likedBy?: string[];
+  createdAt: string;
+}
 
 export interface IslamicTeachingItem {
   id: string;
@@ -29,6 +46,7 @@ export interface IslamicTeachingItem {
   isVisible?: boolean;
   likes?: number;
   views?: number;
+  commentsCount?: number;
   createdAt: string;
   addedBy?: string;
 }
@@ -709,6 +727,180 @@ export class IslamicWisdomService {
         } catch {}
       }
     } catch {}
+  }
+
+  static getLocalComments(teachingId: string): WisdomComment[] {
+    try {
+      const raw = localStorage.getItem(`sanctuary_wisdom_comments_${teachingId}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private static saveLocalComments(teachingId: string, comments: WisdomComment[]): void {
+    try {
+      localStorage.setItem(`sanctuary_wisdom_comments_${teachingId}`, JSON.stringify(comments));
+      const updated = this.getLocalTeachings().map(t =>
+        t.id === teachingId ? { ...t, commentsCount: comments.length } : t
+      );
+      this.saveLocalTeachings(updated);
+    } catch {}
+  }
+
+  static subscribeToComments(teachingId: string, callback: (comments: WisdomComment[]) => void): () => void {
+    if (!teachingId) {
+      callback([]);
+      return () => {};
+    }
+
+    const initialLocal = this.getLocalComments(teachingId);
+    callback(initialLocal);
+
+    let unsub: (() => void) | null = null;
+    try {
+      const q = query(collection(db, 'islamic_teachings', teachingId, 'comments'), orderBy('createdAt', 'asc'));
+      unsub = onSnapshot(q, (snapshot) => {
+        const remoteList: WisdomComment[] = [];
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          remoteList.push({
+            id: docSnap.id,
+            teachingId,
+            userId: d.userId || 'seeker',
+            userName: d.userName || 'Sanctuary Seeker',
+            userAvatar: d.userAvatar || undefined,
+            userRole: d.userRole || undefined,
+            text: d.text || '',
+            parentCommentId: d.parentCommentId || undefined,
+            replyToUser: d.replyToUser || undefined,
+            likesCount: Number(d.likesCount || 0),
+            likedBy: Array.isArray(d.likedBy) ? d.likedBy : [],
+            createdAt: d.createdAt?.toDate ? d.createdAt.toDate().toISOString() : (d.createdAt || new Date().toISOString())
+          });
+        });
+        const mergedMap = new Map<string, WisdomComment>();
+        this.getLocalComments(teachingId).forEach(c => mergedMap.set(c.id, c));
+        remoteList.forEach(c => mergedMap.set(c.id, c));
+        const merged = Array.from(mergedMap.values()).sort(
+          (a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)
+        );
+        this.saveLocalComments(teachingId, merged);
+        callback(merged);
+      }, () => {
+        callback(this.getLocalComments(teachingId));
+      });
+    } catch {
+      callback(initialLocal);
+    }
+
+    return () => {
+      if (unsub) unsub();
+    };
+  }
+
+  static async addComment(
+    teachingId: string,
+    payload: { text: string; user?: any; parentCommentId?: string; replyToUser?: string }
+  ): Promise<WisdomComment | null> {
+    const cleanText = payload.text?.trim();
+    if (!teachingId || !cleanText) return null;
+
+    const uid = payload.user?.uid || auth.currentUser?.uid || localStorage.getItem('guest_user_id') || `guest_${Date.now()}`;
+    const userName = payload.user?.displayName || auth.currentUser?.displayName || 'Sanctuary Seeker';
+    const userAvatar = payload.user?.photoURL || auth.currentUser?.photoURL || undefined;
+    const isAdmin = AdminConfigService.isAdminUser(payload.user || auth.currentUser);
+    const commentId = `wc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const commentObj: WisdomComment = {
+      id: commentId,
+      teachingId,
+      userId: uid,
+      userName,
+      userAvatar,
+      userRole: isAdmin ? 'Admin' : (payload.user?.role || 'Seeker'),
+      text: cleanText.slice(0, 2000),
+      parentCommentId: payload.parentCommentId,
+      replyToUser: payload.replyToUser,
+      likesCount: 0,
+      likedBy: [],
+      createdAt: new Date().toISOString()
+    };
+
+    const nextLocal = [...this.getLocalComments(teachingId), commentObj];
+    this.saveLocalComments(teachingId, nextLocal);
+
+    if (auth.currentUser) {
+      try {
+        await setDoc(doc(db, 'islamic_teachings', teachingId, 'comments', commentId), {
+          teachingId,
+          userId: uid,
+          userName,
+          userAvatar: userAvatar || null,
+          userRole: commentObj.userRole || null,
+          text: commentObj.text,
+          ...(payload.parentCommentId ? { parentCommentId: payload.parentCommentId } : {}),
+          ...(payload.replyToUser ? { replyToUser: payload.replyToUser } : {}),
+          likesCount: 0,
+          likedBy: [],
+          createdAt: serverTimestamp()
+        });
+        await updateDoc(doc(db, 'islamic_teachings', teachingId), {
+          commentsCount: increment(1)
+        }).catch(() => {});
+      } catch {}
+    }
+
+    return commentObj;
+  }
+
+  static async reactToComment(teachingId: string, commentId: string, userId?: string): Promise<void> {
+    const uid = userId || auth.currentUser?.uid || localStorage.getItem('guest_user_id') || 'guest';
+    let added = false;
+    const updated = this.getLocalComments(teachingId).map(c => {
+      if (c.id !== commentId) return c;
+      const list = c.likedBy || [];
+      const has = list.includes(uid);
+      added = !has;
+      const nextList = has ? list.filter(id => id !== uid) : [...list, uid];
+      return {
+        ...c,
+        likedBy: nextList,
+        likesCount: Math.max(0, (c.likesCount || 0) + (has ? -1 : 1))
+      };
+    });
+    this.saveLocalComments(teachingId, updated);
+
+    if (auth.currentUser) {
+      try {
+        await updateDoc(doc(db, 'islamic_teachings', teachingId, 'comments', commentId), {
+          likedBy: added ? arrayUnion(uid) : arrayRemove(uid),
+          likesCount: increment(added ? 1 : -1)
+        });
+      } catch {}
+    }
+  }
+
+  static async deleteComment(teachingId: string, commentId: string, currentUser?: any): Promise<boolean> {
+    const comments = this.getLocalComments(teachingId);
+    const target = comments.find(c => c.id === commentId);
+    const isAdmin = AdminConfigService.isAdminUser(currentUser || auth.currentUser);
+    const uid = currentUser?.uid || auth.currentUser?.uid;
+    if (target && target.userId !== uid && !isAdmin) return false;
+
+    const filtered = comments.filter(c => c.id !== commentId && c.parentCommentId !== commentId);
+    this.saveLocalComments(teachingId, filtered);
+
+    if (auth.currentUser) {
+      try {
+        await deleteDoc(doc(db, 'islamic_teachings', teachingId, 'comments', commentId));
+        await updateDoc(doc(db, 'islamic_teachings', teachingId), {
+          commentsCount: increment(-1)
+        }).catch(() => {});
+      } catch {}
+    }
+    return true;
   }
 
   /**

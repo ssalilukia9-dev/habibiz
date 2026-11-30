@@ -10,7 +10,9 @@ import {
   orderBy, 
   serverTimestamp,
   addDoc,
-  increment
+  increment,
+  arrayUnion,
+  arrayRemove
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase.ts';
 import { restDbClient } from '../lib/restDbClient.ts';
@@ -19,6 +21,23 @@ import { notificationService } from './notificationService.ts';
 import { shareService, ShareablePayload } from './shareService.ts';
 
 export type VideoReactionType = 'heart' | 'like' | 'sparkle' | 'dua';
+
+export interface KhatamComment {
+  id: string;
+  videoId: string;
+  userId: string;
+  userName: string;
+  userAvatar?: string;
+  userRole?: string;
+  text: string;
+  parentCommentId?: string;
+  replyToUser?: string;
+  likesCount: number;
+  ameensCount: number;
+  likedBy?: string[];
+  ameenedBy?: string[];
+  createdAt: string;
+}
 
 export interface YoutubeBroadcastVideoItem {
   id: string;
@@ -39,6 +58,7 @@ export interface YoutubeBroadcastVideoItem {
   hearts?: number;
   reactions?: Record<string, number>;
   shares?: number;
+  commentsCount?: number;
   createdAt: string;
   addedBy?: string;
   isBroadcast?: boolean;
@@ -1466,6 +1486,237 @@ export class YoutubeBroadcastService {
    */
   static async seedInitialVideosIfEmpty(): Promise<void> {
     return this.seedDefaultVideos();
+  }
+
+  private static getCommentsStorageKey(videoId: string): string {
+    return `sanctuary_khatam_comments_${videoId}`;
+  }
+
+  static getLocalComments(videoId: string): KhatamComment[] {
+    try {
+      const raw = localStorage.getItem(this.getCommentsStorageKey(videoId));
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private static saveLocalComments(videoId: string, comments: KhatamComment[]): void {
+    try {
+      localStorage.setItem(this.getCommentsStorageKey(videoId), JSON.stringify(comments));
+      const localVideos = this.getLocalVideos().map(v =>
+        v.id === videoId ? { ...v, commentsCount: comments.length } : v
+      );
+      this.saveLocalVideos(localVideos);
+    } catch {}
+  }
+
+  /**
+   * Real-time subscription to khatam_videos/{videoId}/comments
+   */
+  static subscribeToComments(videoId: string, callback: (comments: KhatamComment[]) => void): () => void {
+    if (!videoId) {
+      callback([]);
+      return () => {};
+    }
+
+    const initialLocal = this.getLocalComments(videoId);
+    callback(initialLocal);
+
+    let unsub: (() => void) | null = null;
+    try {
+      const q = query(collection(db, 'khatam_videos', videoId, 'comments'), orderBy('createdAt', 'asc'));
+      unsub = onSnapshot(q, (snapshot) => {
+        const remoteList: KhatamComment[] = [];
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          remoteList.push({
+            id: docSnap.id,
+            videoId,
+            userId: d.userId || 'seeker',
+            userName: d.userName || 'Sanctuary Seeker',
+            userAvatar: d.userAvatar || undefined,
+            userRole: d.userRole || undefined,
+            text: d.text || '',
+            parentCommentId: d.parentCommentId || undefined,
+            replyToUser: d.replyToUser || undefined,
+            likesCount: Number(d.likesCount || 0),
+            ameensCount: Number(d.ameensCount || 0),
+            likedBy: Array.isArray(d.likedBy) ? d.likedBy : [],
+            ameenedBy: Array.isArray(d.ameenedBy) ? d.ameenedBy : [],
+            createdAt: d.createdAt?.toDate ? d.createdAt.toDate().toISOString() : (d.createdAt || new Date().toISOString())
+          });
+        });
+        const mergedMap = new Map<string, KhatamComment>();
+        this.getLocalComments(videoId).forEach(c => mergedMap.set(c.id, c));
+        remoteList.forEach(c => mergedMap.set(c.id, c));
+        const merged = Array.from(mergedMap.values()).sort(
+          (a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)
+        );
+        this.saveLocalComments(videoId, merged);
+        callback(merged);
+      }, () => {
+        callback(this.getLocalComments(videoId));
+      });
+    } catch {
+      callback(initialLocal);
+    }
+
+    return () => {
+      if (unsub) unsub();
+    };
+  }
+
+  /**
+   * Add comment or nested reply to khatam_videos/{videoId}/comments
+   */
+  static async addComment(
+    videoId: string,
+    payload: {
+      text: string;
+      user?: any;
+      parentCommentId?: string;
+      replyToUser?: string;
+    }
+  ): Promise<KhatamComment | null> {
+    const cleanText = payload.text?.trim();
+    if (!videoId || !cleanText) return null;
+
+    const uid = payload.user?.uid || auth.currentUser?.uid || localStorage.getItem('guest_user_id') || `guest_${Date.now()}`;
+    const userName = payload.user?.displayName || auth.currentUser?.displayName || 'Sanctuary Seeker';
+    const userAvatar = payload.user?.photoURL || auth.currentUser?.photoURL || undefined;
+    const isAdmin = AdminConfigService.isAdminUser(payload.user || auth.currentUser);
+    const commentId = `kc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const commentObj: KhatamComment = {
+      id: commentId,
+      videoId,
+      userId: uid,
+      userName,
+      userAvatar,
+      userRole: isAdmin ? 'Admin' : (payload.user?.role || 'Seeker'),
+      text: cleanText.slice(0, 2000),
+      parentCommentId: payload.parentCommentId,
+      replyToUser: payload.replyToUser,
+      likesCount: 0,
+      ameensCount: 0,
+      likedBy: [],
+      ameenedBy: [],
+      createdAt: new Date().toISOString()
+    };
+
+    const nextLocal = [...this.getLocalComments(videoId), commentObj];
+    this.saveLocalComments(videoId, nextLocal);
+
+    if (auth.currentUser) {
+      try {
+        await setDoc(doc(db, 'khatam_videos', videoId, 'comments', commentId), {
+          videoId,
+          userId: uid,
+          userName,
+          userAvatar: userAvatar || null,
+          userRole: commentObj.userRole || null,
+          text: commentObj.text,
+          ...(payload.parentCommentId ? { parentCommentId: payload.parentCommentId } : {}),
+          ...(payload.replyToUser ? { replyToUser: payload.replyToUser } : {}),
+          likesCount: 0,
+          ameensCount: 0,
+          likedBy: [],
+          ameenedBy: [],
+          createdAt: serverTimestamp()
+        });
+        await updateDoc(doc(db, 'khatam_videos', videoId), {
+          commentsCount: increment(1),
+          updatedAt: serverTimestamp()
+        }).catch(() => {});
+      } catch (err) {
+        console.warn('Khatam comment Firestore write fallback:', err);
+      }
+    }
+
+    return commentObj;
+  }
+
+  /**
+   * Toggle like or Ameen on a Khatam video comment
+   */
+  static async reactToComment(
+    videoId: string,
+    commentId: string,
+    type: 'like' | 'ameen',
+    userId?: string
+  ): Promise<void> {
+    const uid = userId || auth.currentUser?.uid || localStorage.getItem('guest_user_id') || 'guest';
+    let added = false;
+
+    const updated = this.getLocalComments(videoId).map(c => {
+      if (c.id !== commentId) return c;
+      if (type === 'ameen') {
+        const list = c.ameenedBy || [];
+        const has = list.includes(uid);
+        added = !has;
+        const nextList = has ? list.filter(id => id !== uid) : [...list, uid];
+        return {
+          ...c,
+          ameenedBy: nextList,
+          ameensCount: Math.max(0, (c.ameensCount || 0) + (has ? -1 : 1))
+        };
+      } else {
+        const list = c.likedBy || [];
+        const has = list.includes(uid);
+        added = !has;
+        const nextList = has ? list.filter(id => id !== uid) : [...list, uid];
+        return {
+          ...c,
+          likedBy: nextList,
+          likesCount: Math.max(0, (c.likesCount || 0) + (has ? -1 : 1))
+        };
+      }
+    });
+    this.saveLocalComments(videoId, updated);
+
+    if (auth.currentUser) {
+      try {
+        const ref = doc(db, 'khatam_videos', videoId, 'comments', commentId);
+        if (type === 'ameen') {
+          await updateDoc(ref, {
+            ameenedBy: added ? arrayUnion(uid) : arrayRemove(uid),
+            ameensCount: increment(added ? 1 : -1)
+          });
+        } else {
+          await updateDoc(ref, {
+            likedBy: added ? arrayUnion(uid) : arrayRemove(uid),
+            likesCount: increment(added ? 1 : -1)
+          });
+        }
+      } catch {}
+    }
+  }
+
+  /**
+   * Delete a Khatam video comment (Owner or Admin only)
+   */
+  static async deleteComment(videoId: string, commentId: string, currentUser?: any): Promise<boolean> {
+    const comments = this.getLocalComments(videoId);
+    const target = comments.find(c => c.id === commentId);
+    const isAdmin = AdminConfigService.isAdminUser(currentUser || auth.currentUser);
+    const uid = currentUser?.uid || auth.currentUser?.uid;
+    if (target && target.userId !== uid && !isAdmin) return false;
+
+    const filtered = comments.filter(c => c.id !== commentId && c.parentCommentId !== commentId);
+    this.saveLocalComments(videoId, filtered);
+
+    if (auth.currentUser) {
+      try {
+        await deleteDoc(doc(db, 'khatam_videos', videoId, 'comments', commentId));
+        await updateDoc(doc(db, 'khatam_videos', videoId), {
+          commentsCount: increment(-1),
+          updatedAt: serverTimestamp()
+        }).catch(() => {});
+      } catch {}
+    }
+    return true;
   }
 }
 

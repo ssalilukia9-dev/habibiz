@@ -1,12 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import {
-  APIProvider,
-  Map as GoogleMap,
-  AdvancedMarker,
-  InfoWindow,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
+import L from 'leaflet';
 import {
   Navigation,
   Locate,
@@ -25,25 +18,30 @@ import {
   Check,
 } from 'lucide-react';
 import {
-  DEMO_MAP_ID,
-  GMP_ATTRIBUTION_IDS,
-  GoogleMapCameraController,
-  GoogleMapCircle,
-  GoogleMapPolyline,
-  getGoogleMapsApiKey,
-  searchNearbyPlacesGoogle,
-} from '../lib/googleMaps.ts';
+  OpenStreetMapView,
+  OsmMapStyle,
+  OsmMarkerItem,
+  OsmPolylineItem,
+  OsmCircleItem,
+  escapeOsmHtml,
+  getNativeGeoUri,
+  getOsmDirectionsUrl,
+} from '../lib/openStreetMap.tsx';
+import {
+  LANDMARK_CATEGORY_META,
+  LandmarkCategory,
+  MADINAH_CENTER,
+  MADINAH_CURATED_LANDMARKS,
+  MAKKAH_CENTER,
+  MAKKAH_CURATED_LANDMARKS,
+  SanctuaryLandmark,
+  fetchOsmLandmarksAround,
+  formatDistanceShort,
+  haversineDistanceKm,
+  materializeCuratedLandmarks,
+} from '../lib/sanctuaryLandmarks';
 
-export type PlaceCategory =
-  | 'all'
-  | 'restaurant'
-  | 'hotel'
-  | 'park'
-  | 'medical'
-  | 'barber'
-  | 'shop'
-  | 'finance'
-  | 'transit';
+export type PlaceCategory = 'all' | LandmarkCategory;
 
 export interface SacredSite {
   id: string;
@@ -60,25 +58,7 @@ export interface SacredSite {
   stepNumber?: number;
 }
 
-export interface ConvenientPlace {
-  id: string;
-  name: string;
-  arabicName?: string;
-  category: Exclude<PlaceCategory, 'all'>;
-  subLabel: string;
-  lat: number;
-  lng: number;
-  address: string;
-  distanceKm: number;
-  walkingMinutes: number;
-  drivingMinutes: number;
-  openingHours?: string;
-  phone?: string;
-  cuisine?: string;
-  wheelchair?: boolean;
-  isVerifiedHub?: boolean;
-  notes?: string;
-}
+export type ConvenientPlace = SanctuaryLandmark;
 
 export const SACRED_HISTORICAL_SITES: SacredSite[] = [
   {
@@ -276,119 +256,7 @@ export const SACRED_HISTORICAL_SITES: SacredSite[] = [
   },
 ];
 
-const VERIFIED_SOLO_HUBS: Array<Omit<ConvenientPlace, 'distanceKm' | 'walkingMinutes' | 'drivingMinutes'>> = [
-  {
-    id: 'hub_haramain_makkah',
-    name: 'Haramain High-Speed Rail Station (Makkah)',
-    arabicName: 'محطة قطار الحرمين - مكة',
-    category: 'transit',
-    subLabel: 'High-Speed Train Terminal',
-    lat: 21.4167,
-    lng: 39.7897,
-    address: 'Ar Rusayfah District, Makkah',
-    openingHours: '24/7 (Train departures scheduled daily)',
-    isVerifiedHub: true,
-    notes: 'Direct 2h 20m train to Madinah & 55m to Jeddah Airport. Dedicated shuttle buses to Masjid Al-Haram.',
-  },
-  {
-    id: 'hub_ajyad_hospital',
-    name: 'Ajyad Emergency Hospital (Haram Gate)',
-    arabicName: 'مستشفى أجياد للطوارئ',
-    category: 'medical',
-    subLabel: '24/7 Emergency Hospital',
-    lat: 21.4193,
-    lng: 39.8266,
-    address: 'Ajyad Street, steps from Masjid Al-Haram',
-    openingHours: 'Open 24 Hours',
-    phone: '937 / +966 12 574 2222',
-    wheelchair: true,
-    isVerifiedHub: true,
-    notes: 'Closest emergency care for solo pilgrims right beside King Abdulaziz Gate.',
-  },
-  {
-    id: 'hub_abraj_courtyard',
-    name: 'Abraj Al Bait & Clock Tower Food & Mall Concourse',
-    arabicName: 'ساحة أبراج البيت والمطاعم',
-    category: 'restaurant',
-    subLabel: 'Dining, Supermarket, Pharmacy & ATMs',
-    lat: 21.4186,
-    lng: 39.8256,
-    address: 'King Abdulaziz Endowment, facing Haram Courtyard',
-    openingHours: 'Open 24 Hours (varies by outlet)',
-    wheelchair: true,
-    isVerifiedHub: true,
-    notes: '24/7 Halal food courts, grocery stores, pharmacies, SIM kiosks, ATMs, and certified barbers in lower levels.',
-  },
-  {
-    id: 'hub_marwa_barbers',
-    name: 'Al-Marwa Certified Barber & Exit Plaza',
-    arabicName: 'منطقة الحلاقة - مخرج المروة',
-    category: 'barber',
-    subLabel: 'Halq / Taqsir Barber Zone',
-    lat: 21.4254,
-    lng: 39.8278,
-    address: 'North-East Exit beside Mount Marwa, Makkah',
-    openingHours: 'Open 24 Hours',
-    isVerifiedHub: true,
-    notes: "Licensed sanitary barbers using single-use blades right where Sa'i finishes.",
-  },
-  {
-    id: 'hub_haramain_madinah',
-    name: 'Haramain High-Speed Rail Station (Madinah)',
-    arabicName: 'محطة قطار الحرمين - المدينة',
-    category: 'transit',
-    subLabel: 'High-Speed Train Terminal',
-    lat: 24.4775,
-    lng: 39.7131,
-    address: 'King Abdulaziz Rd, East Madinah',
-    openingHours: '24/7',
-    isVerifiedHub: true,
-    notes: 'High-speed rail to Makkah and Jeddah Airport; metered taxis and shuttle buses outside main concourse.',
-  },
-  {
-    id: 'hub_king_fahd_park',
-    name: 'King Fahd Central Park (Madinah)',
-    arabicName: 'حديقة الملك فهد المركزية',
-    category: 'park',
-    subLabel: 'Major Public Park & Shaded Walkways',
-    lat: 24.4267,
-    lng: 39.5914,
-    address: 'Quba / Al-Aqiq Corridor, Madinah',
-    openingHours: 'Open 24 Hours',
-    wheelchair: true,
-    isVerifiedHub: true,
-    notes: 'Expansive green lawns, shaded benches, walking paths, and family cafés for quiet rest.',
-  },
-  {
-    id: 'hub_quba_boulevard',
-    name: 'Quba Walking Boulevard & Gardens',
-    arabicName: 'جادة قباء',
-    category: 'park',
-    subLabel: 'Pedestrian Parkway, Cafés & Shops',
-    lat: 24.4530,
-    lng: 39.6143,
-    address: 'Between Masjid An-Nabawi & Masjid Quba, Madinah',
-    openingHours: 'Open 24 Hours',
-    wheelchair: true,
-    isVerifiedHub: true,
-    notes: 'Safe, well-lit 3km solo-friendly pedestrian promenade with date shops, cafés, and rest benches.',
-  },
-  {
-    id: 'hub_king_fahad_hospital',
-    name: 'King Fahad General Hospital (Madinah)',
-    arabicName: 'مستشفى الملك فهد العام',
-    category: 'medical',
-    subLabel: 'Major Public Hospital',
-    lat: 24.4705,
-    lng: 39.6606,
-    address: 'Al Jamiat District, Madinah',
-    openingHours: 'Open 24 Hours',
-    phone: '937',
-    wheelchair: true,
-    isVerifiedHub: true,
-    notes: 'Full medical emergency and outpatient support.',
-  },
-];
+const VERIFIED_SOLO_HUBS = [...MAKKAH_CURATED_LANDMARKS, ...MADINAH_CURATED_LANDMARKS];
 
 const HAJJ_ROUTE_COORDS = [
   { lat: 21.4225, lng: 39.8262 },
@@ -400,88 +268,9 @@ const HAJJ_ROUTE_COORDS = [
   { lat: 21.4133, lng: 39.8933 },
 ];
 
-const PLACE_CATEGORY_META: Record<
-  Exclude<PlaceCategory, 'all'>,
-  { label: string; emoji: string; color: string; bgClass: string; textClass: string }
-> = {
-  restaurant: {
-    label: 'Restaurants & Cafés',
-    emoji: '🍽️',
-    color: '#f97316',
-    bgClass: 'bg-orange-500/15 border-orange-500/30',
-    textClass: 'text-orange-300',
-  },
-  hotel: {
-    label: 'Hotels & Stays',
-    emoji: '🏨',
-    color: '#3b82f6',
-    bgClass: 'bg-blue-500/15 border-blue-500/30',
-    textClass: 'text-blue-300',
-  },
-  park: {
-    label: 'Parks & Rest Areas',
-    emoji: '🌳',
-    color: '#22c55e',
-    bgClass: 'bg-emerald-500/15 border-emerald-500/30',
-    textClass: 'text-emerald-300',
-  },
-  medical: {
-    label: 'Medical & Pharmacy',
-    emoji: '🏥',
-    color: '#ef4444',
-    bgClass: 'bg-rose-500/15 border-rose-500/30',
-    textClass: 'text-rose-300',
-  },
-  barber: {
-    label: 'Barbers (Halq)',
-    emoji: '✂️',
-    color: '#a855f7',
-    bgClass: 'bg-purple-500/15 border-purple-500/30',
-    textClass: 'text-purple-300',
-  },
-  shop: {
-    label: 'Grocery & Water',
-    emoji: '🛒',
-    color: '#14b8a6',
-    bgClass: 'bg-teal-500/15 border-teal-500/30',
-    textClass: 'text-teal-300',
-  },
-  finance: {
-    label: 'ATMs & Exchange',
-    emoji: '💳',
-    color: '#eab308',
-    bgClass: 'bg-amber-500/15 border-amber-500/30',
-    textClass: 'text-amber-300',
-  },
-  transit: {
-    label: 'Train & Transit',
-    emoji: '🚆',
-    color: '#06b6d4',
-    bgClass: 'bg-cyan-500/15 border-cyan-500/30',
-    textClass: 'text-cyan-300',
-  },
-};
-
-function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(R * c * 100) / 100;
-}
-
-function formatDistanceLabel(km: number): string {
-  if (km < 1) {
-    return `${Math.max(20, Math.round(km * 1000))} m`;
-  }
-  return `${km.toFixed(1)} km`;
-}
+const PLACE_CATEGORY_META = LANDMARK_CATEGORY_META;
+const calculateDistanceKm = haversineDistanceKm;
+const formatDistanceLabel = formatDistanceShort;
 
 function getSiteBadgeStyle(site: SacredSite) {
   let emoji = '📍';
@@ -534,124 +323,6 @@ function getSiteBadgeStyle(site: SacredSite) {
   return { emoji, bgColor, borderColor };
 }
 
-function classifyGooglePlace(
-  primaryType: string,
-  types: string[]
-): { category: Exclude<PlaceCategory, 'all'>; subLabel: string } | null {
-  const all = [primaryType, ...types].map((t) => t.toLowerCase());
-  if (all.some((t) => t.includes('hotel') || t.includes('lodging') || t.includes('guest_house'))) {
-    return { category: 'hotel', subLabel: 'Hotel & Accommodation' };
-  }
-  if (all.some((t) => t.includes('restaurant') || t.includes('cafe') || t.includes('bakery') || t.includes('food'))) {
-    return { category: 'restaurant', subLabel: 'Dining & Café' };
-  }
-  if (all.some((t) => t.includes('park') || t.includes('garden'))) {
-    return { category: 'park', subLabel: 'Park & Rest Area' };
-  }
-  if (all.some((t) => t.includes('hospital') || t.includes('pharmacy') || t.includes('doctor') || t.includes('clinic'))) {
-    return { category: 'medical', subLabel: all.some((t) => t.includes('pharmacy')) ? 'Pharmacy' : 'Medical Care' };
-  }
-  if (all.some((t) => t.includes('barber') || t.includes('hair'))) {
-    return { category: 'barber', subLabel: 'Barber / Halq & Taqsir' };
-  }
-  if (all.some((t) => t.includes('supermarket') || t.includes('grocery') || t.includes('convenience') || t.includes('store'))) {
-    return { category: 'shop', subLabel: 'Grocery & Essentials' };
-  }
-  if (all.some((t) => t.includes('atm') || t.includes('bank') || t.includes('finance'))) {
-    return { category: 'finance', subLabel: 'ATM & Banking' };
-  }
-  if (all.some((t) => t.includes('station') || t.includes('transit'))) {
-    return { category: 'transit', subLabel: 'Transit Terminal' };
-  }
-  return null;
-}
-
-function classifyOsmElement(tags: Record<string, string>): {
-  category: Exclude<PlaceCategory, 'all'>;
-  subLabel: string;
-} | null {
-  const amenity = tags.amenity || '';
-  const tourism = tags.tourism || '';
-  const leisure = tags.leisure || '';
-  const shop = tags.shop || '';
-  const railway = tags.railway || '';
-  const publicTransport = tags.public_transport || '';
-
-  if (tourism === 'hotel' || tourism === 'guest_house' || tourism === 'hostel' || tourism === 'apartment') {
-    const labelMap: Record<string, string> = {
-      hotel: 'Hotel',
-      guest_house: 'Guest House',
-      hostel: 'Hostel',
-      apartment: 'Serviced Apartments',
-    };
-    return { category: 'hotel', subLabel: labelMap[tourism] || 'Accommodation' };
-  }
-  if (amenity === 'restaurant' || amenity === 'fast_food' || amenity === 'cafe' || amenity === 'food_court') {
-    const labelMap: Record<string, string> = {
-      restaurant: 'Halal Restaurant',
-      fast_food: 'Quick Dining',
-      cafe: 'Café & Beverages',
-      food_court: 'Food Court',
-    };
-    return { category: 'restaurant', subLabel: labelMap[amenity] || 'Dining' };
-  }
-  if (leisure === 'park' || leisure === 'garden' || leisure === 'recreation_ground') {
-    return { category: 'park', subLabel: leisure === 'garden' ? 'Garden & Rest Area' : 'Public Park' };
-  }
-  if (amenity === 'hospital' || amenity === 'clinic' || amenity === 'pharmacy' || amenity === 'doctors') {
-    const labelMap: Record<string, string> = {
-      hospital: 'Hospital',
-      clinic: 'Medical Clinic',
-      pharmacy: 'Pharmacy',
-      doctors: 'Medical Center',
-    };
-    return { category: 'medical', subLabel: labelMap[amenity] || 'Medical Care' };
-  }
-  if (shop === 'hairdresser') {
-    return { category: 'barber', subLabel: 'Barber / Halq & Taqsir' };
-  }
-  if (shop === 'supermarket' || shop === 'convenience' || shop === 'bakery' || shop === 'department_store') {
-    return {
-      category: 'shop',
-      subLabel: shop === 'supermarket' ? 'Supermarket' : shop === 'bakery' ? 'Bakery' : 'Minimarket & Essentials',
-    };
-  }
-  if (amenity === 'atm' || amenity === 'bank' || amenity === 'bureau_de_change') {
-    return {
-      category: 'finance',
-      subLabel: amenity === 'bureau_de_change' ? 'Currency Exchange' : amenity === 'bank' ? 'Bank' : 'ATM',
-    };
-  }
-  if (railway === 'station' || railway === 'halt' || amenity === 'bus_station' || publicTransport === 'station') {
-    return {
-      category: 'transit',
-      subLabel: railway ? 'Train / Metro Station' : 'Bus & Shuttle Terminal',
-    };
-  }
-  return null;
-}
-
-function HajjMapBridge({
-  onMapReady,
-  onPlacesReady,
-}: {
-  onMapReady: (map: google.maps.Map | null) => void;
-  onPlacesReady: (places: google.maps.PlacesLibrary | null) => void;
-}) {
-  const map = useMap();
-  const placesLib = useMapsLibrary('places');
-
-  useEffect(() => {
-    onMapReady(map);
-  }, [map, onMapReady]);
-
-  useEffect(() => {
-    onPlacesReady(placesLib);
-  }, [placesLib, onPlacesReady]);
-
-  return null;
-}
-
 export default function HajjMap({
   initialMapMode = 'both',
 }: {
@@ -659,47 +330,44 @@ export default function HajjMap({
   onShowPremium?: () => void;
   initialMapMode?: 'sacred' | 'convenient' | 'both';
 }) {
-  const apiKey = getGoogleMapsApiKey();
-  const googleMapRef = useRef<google.maps.Map | null>(null);
-  const placesLibRef = useRef<google.maps.PlacesLibrary | null>(null);
+  const leafletMapRef = useRef<L.Map | null>(null);
 
   const [mapMode, setMapMode] = useState<'sacred' | 'convenient' | 'both'>(initialMapMode);
-  const [tileStyle, setTileStyle] = useState<'roadmap' | 'terrain' | 'satellite'>('roadmap');
-  const [cityFilter, setCityFilter] = useState<'Makkah' | 'Madinah' | 'all'>('Makkah');
+  const [tileStyle, setTileStyle] = useState<OsmMapStyle>('roadmap');
+  const [cityFilter, setCityFilter] = useState<'Makkah' | 'Madinah' | 'local' | 'all'>('Makkah');
   const [placeCategory, setPlaceCategory] = useState<PlaceCategory>('all');
   const [searchRadiusKm, setSearchRadiusKm] = useState<number>(3);
   const [showHajjRoute, setShowHajjRoute] = useState<boolean>(true);
 
-  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number }>({ lat: 21.4225, lng: 39.8262 });
-  const [currentViewCenter, setCurrentViewCenter] = useState<{ lat: number; lng: number }>({
-    lat: 21.4225,
-    lng: 39.8262,
-  });
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number }>(MAKKAH_CENTER);
+  const [currentViewCenter, setCurrentViewCenter] = useState<{ lat: number; lng: number }>(MAKKAH_CENTER);
   const [zoomLevel, setZoomLevel] = useState<number>(14);
   const [flyTrigger, setFlyTrigger] = useState<number>(0);
 
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [locatingGps, setLocatingGps] = useState<boolean>(false);
   const [locationStatus, setLocationStatus] = useState<string>(
-    'Centered on Masjid Al-Haram · Tap My Live GPS for distance from you'
+    'Centered on Masjid Al-Haram · Tap My Live GPS to scan your area + Makkah landmarks'
   );
 
   const [selectedSite, setSelectedSite] = useState<SacredSite | null>(SACRED_HISTORICAL_SITES[0]);
   const [selectedPlace, setSelectedPlace] = useState<ConvenientPlace | null>(null);
   const [infoTarget, setInfoTarget] = useState<'site' | 'place' | 'user' | null>(null);
 
-  const [livePlaces, setLivePlaces] = useState<ConvenientPlace[]>([]);
+  const [livePlaces, setLivePlaces] = useState<ConvenientPlace[]>(() =>
+    materializeCuratedLandmarks(MAKKAH_CURATED_LANDMARKS, MAKKAH_CENTER)
+  );
   const [loadingPlaces, setLoadingPlaces] = useState<boolean>(false);
   const [placesStatus, setPlacesStatus] = useState<string>(
-    'Loading nearby restaurants, hotels, parks & services...'
+    'Loading mosques, hotels, restaurants, parks, medical & transit...'
   );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedCoords, setCopiedCoords] = useState<string | null>(null);
 
   const activeOrigin = useMemo(() => {
     if (userLocation) return userLocation;
-    if (cityFilter === 'Madinah') return { lat: 24.4672, lng: 39.6111 };
-    return { lat: 21.4225, lng: 39.8262 };
+    if (cityFilter === 'Madinah') return MADINAH_CENTER;
+    return MAKKAH_CENTER;
   }, [userLocation, cityFilter]);
 
   const flyToLocation = useCallback((lat: number, lng: number, zoom: number) => {
@@ -709,207 +377,117 @@ export default function HajjMap({
   }, []);
 
   const fetchConvenientPlaces = useCallback(
-    async (lat: number, lng: number, radiusKm: number) => {
+    async (
+      lat: number,
+      lng: number,
+      radiusKm: number,
+      options?: { includeMakkahHubs?: boolean; appendToExisting?: boolean }
+    ) => {
       setLoadingPlaces(true);
-      setPlacesStatus(`Searching within ${radiusKm} km for solo-travel essentials...`);
+      setPlacesStatus(`Scanning within ${radiusKm} km for mosques, hotels, dining, parks, medical & transit...`);
 
-      const parsedPlaces: ConvenientPlace[] = [];
-      const seenKeys: Record<string, boolean> = {};
-      let succeeded = false;
+      const isMakkahScan =
+        Math.abs(lat - MAKKAH_CENTER.lat) < 0.12 && Math.abs(lng - MAKKAH_CENTER.lng) < 0.12;
+      const isMadinahScan =
+        Math.abs(lat - MADINAH_CENTER.lat) < 0.12 && Math.abs(lng - MADINAH_CENTER.lng) < 0.12;
+      const zone: 'Makkah' | 'Madinah' | 'Local' = isMakkahScan
+        ? 'Makkah'
+        : isMadinahScan
+          ? 'Madinah'
+          : 'Local';
 
-      // 1. Primary: Google Maps Places API (New) Search Nearby via JS SDK
-      if (placesLibRef.current) {
-        try {
-          const gmpPlaces = await searchNearbyPlacesGoogle(placesLibRef.current, {
-            center: { lat, lng },
-            radiusMeters: Math.round(radiusKm * 1000),
-            includedTypes: [
-              'restaurant',
-              'cafe',
-              'hotel',
-              'park',
-              'hospital',
-              'pharmacy',
-              'barber_shop',
-              'supermarket',
-              'atm',
-              'train_station',
-              'bus_station',
-            ],
-            maxResultCount: 20,
-          });
+      const { items: osmItems, succeeded } = await fetchOsmLandmarksAround(
+        lat,
+        lng,
+        radiusKm,
+        activeOrigin,
+        { includeExtras: true, cityZone: zone }
+      );
 
-          if (gmpPlaces.length > 0) {
-            succeeded = true;
-            for (const p of gmpPlaces) {
-              const classified = classifyGooglePlace(p.primaryType, p.types);
-              if (!classified) continue;
+      const includeMakkahHubs = options?.includeMakkahHubs ?? true;
+      const curatedSeeds = includeMakkahHubs
+        ? VERIFIED_SOLO_HUBS
+        : VERIFIED_SOLO_HUBS.filter(
+            (hub) => calculateDistanceKm(lat, lng, hub.lat, hub.lng) <= Math.max(radiusKm + 4, 8)
+          );
+      const curatedItems = materializeCuratedLandmarks(curatedSeeds, activeOrigin);
 
-              const dedupeKey = `${classified.category}_${p.name.toLowerCase().trim()}_${p.lat.toFixed(3)}_${p.lng.toFixed(3)}`;
-              if (seenKeys[dedupeKey]) continue;
-              seenKeys[dedupeKey] = true;
-
-              const distKm = calculateDistanceKm(activeOrigin.lat, activeOrigin.lng, p.lat, p.lng);
-              parsedPlaces.push({
-                id: p.id,
-                name: p.name,
-                category: classified.category,
-                subLabel: p.primaryTypeDisplay || classified.subLabel,
-                lat: p.lat,
-                lng: p.lng,
-                address: p.address,
-                distanceKm: distKm,
-                walkingMinutes: Math.max(1, Math.round(distKm * 12)),
-                drivingMinutes: Math.max(1, Math.round(distKm * 2.5)),
-                phone: p.phone,
-              });
-            }
-          }
-        } catch {
-          // Gracefully fall back to Overpass + verified civic hubs if quota reached
-        }
-      }
-
-      // 2. Fallback / Supplement: Overpass mirrors if Google Places returned fewer results or unavailable
-      if (parsedPlaces.length < 8) {
-        const radiusMeters = Math.round(radiusKm * 1000);
-        const query = `[out:json][timeout:14];
-(
-  nwr(around:${radiusMeters},${lat},${lng})["amenity"~"restaurant|fast_food|cafe|hospital|clinic|pharmacy|atm|bank|bureau_de_change|bus_station"];
-  nwr(around:${radiusMeters},${lat},${lng})["tourism"~"hotel|guest_house|hostel|apartment"];
-  nwr(around:${radiusMeters},${lat},${lng})["leisure"~"park|garden"];
-  nwr(around:${radiusMeters},${lat},${lng})["shop"~"supermarket|convenience|hairdresser|bakery"];
-  nwr(around:${radiusMeters},${lat},${lng})["railway"~"station|halt"];
-);
-out center 90;`;
-
-        const mirrors = [
-          'https://overpass-api.de/api/interpreter',
-          'https://overpass.kumi.systems/api/interpreter',
-          'https://lz4.overpass-api.de/api/interpreter',
-        ];
-
-        let elements: any[] = [];
-        for (const mirror of mirrors) {
-          try {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 5500);
-            const res = await fetch(`${mirror}?data=${encodeURIComponent(query)}`, {
-              signal: controller.signal,
-            });
-            clearTimeout(timer);
-            if (res.ok) {
-              const json = await res.json();
-              if (Array.isArray(json.elements)) {
-                elements = json.elements;
-                succeeded = true;
-                break;
-              }
-            }
-          } catch {
-            // Try next mirror
+      setLivePlaces((prev) => {
+        const seedBase = options?.appendToExisting ? [...osmItems, ...curatedItems, ...prev] : [...osmItems, ...curatedItems];
+        const seen = new Set<string>();
+        const merged: ConvenientPlace[] = [];
+        for (const item of seedBase) {
+          const k = `${item.category}_${item.name.toLowerCase().slice(0, 20)}_${item.lat.toFixed(3)}_${item.lng.toFixed(3)}`;
+          if (!seen.has(k)) {
+            seen.add(k);
+            merged.push(item);
           }
         }
-
-        for (const el of elements) {
-          const tags = el.tags || {};
-          const name = tags['name:en'] || tags.name || tags['name:ar'];
-          if (!name) continue;
-
-          const elLat: number | undefined = el.lat ?? el.center?.lat;
-          const elLng: number | undefined = el.lon ?? el.center?.lon;
-          if (typeof elLat !== 'number' || typeof elLng !== 'number') continue;
-
-          const classified = classifyOsmElement(tags);
-          if (!classified) continue;
-
-          const dedupeKey = `${classified.category}_${name.toLowerCase().trim()}_${elLat.toFixed(3)}_${elLng.toFixed(3)}`;
-          if (seenKeys[dedupeKey]) continue;
-          seenKeys[dedupeKey] = true;
-
-          const distKm = calculateDistanceKm(activeOrigin.lat, activeOrigin.lng, elLat, elLng);
-          const streetParts = [tags['addr:street'], tags['addr:district'], tags['addr:city']].filter(Boolean);
-
-          parsedPlaces.push({
-            id: `osm_${el.type}_${el.id}`,
-            name,
-            arabicName: tags['name:ar'] && tags['name:ar'] !== name ? tags['name:ar'] : undefined,
-            category: classified.category,
-            subLabel: classified.subLabel,
-            lat: elLat,
-            lng: elLng,
-            address:
-              streetParts.length > 0 ? streetParts.join(', ') : `${classified.subLabel} · ${formatDistanceLabel(distKm)}`,
-            distanceKm: distKm,
-            walkingMinutes: Math.max(1, Math.round(distKm * 12)),
-            drivingMinutes: Math.max(1, Math.round(distKm * 2.5)),
-            openingHours: tags.opening_hours,
-            phone: tags.phone || tags['contact:phone'],
-            cuisine: tags.cuisine ? tags.cuisine.replace(/;/g, ', ') : undefined,
-            wheelchair: tags.wheelchair === 'yes',
-          });
-        }
-      }
-
-      // 3. Merge verified civic/pilgrim hubs within range
-      VERIFIED_SOLO_HUBS.forEach((hub) => {
-        const distFromSearch = calculateDistanceKm(lat, lng, hub.lat, hub.lng);
-        if (distFromSearch <= Math.max(radiusKm + 2, 6)) {
-          const distFromOrigin = calculateDistanceKm(activeOrigin.lat, activeOrigin.lng, hub.lat, hub.lng);
-          parsedPlaces.push({
-            ...hub,
-            distanceKm: distFromOrigin,
-            walkingMinutes: Math.max(1, Math.round(distFromOrigin * 12)),
-            drivingMinutes: Math.max(1, Math.round(distFromOrigin * 2.5)),
-          });
-        }
+        merged.sort((a, b) => a.distanceKm - b.distanceKm);
+        setPlacesStatus(
+          succeeded
+            ? `Showing ${merged.length} landmarks across your area & Makkah`
+            : `Showing ${merged.length} verified landmarks (tap Search Area to refresh)`
+        );
+        return merged;
       });
-
-      parsedPlaces.sort((a, b) => a.distanceKm - b.distanceKm);
-      setLivePlaces(parsedPlaces);
-
-      if (succeeded) {
-        setPlacesStatus(`Showing ${parsedPlaces.length} nearby places within ${radiusKm} km`);
-      } else if (parsedPlaces.length > 0) {
-        setPlacesStatus(`Showing ${parsedPlaces.length} verified pilgrim hubs (tap Search Area to refresh)`);
-      } else {
-        setPlacesStatus('No nearby places loaded yet. Tap Search Area or zoom into a city.');
-      }
 
       setLoadingPlaces(false);
     },
-    [activeOrigin.lat, activeOrigin.lng]
+    [activeOrigin]
   );
 
   useEffect(() => {
-    fetchConvenientPlaces(21.4225, 39.8262, searchRadiusKm);
+    fetchConvenientPlaces(MAKKAH_CENTER.lat, MAKKAH_CENTER.lng, searchRadiusKm, {
+      includeMakkahHubs: true,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleCitySelect = (city: 'Makkah' | 'Madinah' | 'all') => {
+  const handleCitySelect = (city: 'Makkah' | 'Madinah' | 'local' | 'all') => {
     setCityFilter(city);
     setSelectedPlace(null);
     setInfoTarget(null);
     if (city === 'Makkah') {
-      flyToLocation(21.4225, 39.8262, 14);
+      flyToLocation(MAKKAH_CENTER.lat, MAKKAH_CENTER.lng, 14);
       setSelectedSite(SACRED_HISTORICAL_SITES[0]);
-      setLocationStatus('Centered on Makkah · Masjid Al-Haram');
-      fetchConvenientPlaces(21.4225, 39.8262, searchRadiusKm);
+      setLocationStatus('Centered on Makkah · Masjid Al-Haram & Surrounding Landmarks');
+      fetchConvenientPlaces(MAKKAH_CENTER.lat, MAKKAH_CENTER.lng, searchRadiusKm, {
+        includeMakkahHubs: true,
+      });
     } else if (city === 'Madinah') {
-      flyToLocation(24.4672, 39.6111, 14);
+      flyToLocation(MADINAH_CENTER.lat, MADINAH_CENTER.lng, 14);
       const nabawi = SACRED_HISTORICAL_SITES.find((s) => s.id === 'nabawi') || SACRED_HISTORICAL_SITES[0];
       setSelectedSite(nabawi);
-      setLocationStatus('Centered on Madinah · Masjid An-Nabawi');
-      fetchConvenientPlaces(24.4672, 39.6111, searchRadiusKm);
+      setLocationStatus('Centered on Madinah · Masjid An-Nabawi & Landmarks');
+      fetchConvenientPlaces(MADINAH_CENTER.lat, MADINAH_CENTER.lng, searchRadiusKm, {
+        includeMakkahHubs: true,
+      });
+    } else if (city === 'local') {
+      if (userLocation) {
+        flyToLocation(userLocation.lat, userLocation.lng, 14);
+        setLocationStatus(`Centered on Your Live GPS (${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)})`);
+        fetchConvenientPlaces(userLocation.lat, userLocation.lng, searchRadiusKm, {
+          includeMakkahHubs: true,
+          appendToExisting: true,
+        });
+      } else {
+        locatePilgrim();
+      }
     } else {
-      flyToLocation(22.9, 39.7, 7);
-      setLocationStatus('Viewing both Makkah & Madinah sanctuaries');
+      const target = userLocation || { lat: 22.9, lng: 39.7 };
+      flyToLocation(target.lat, target.lng, userLocation ? 14 : 7);
+      setLocationStatus(
+        userLocation
+          ? 'Viewing Your Location + Makkah & Madinah Landmarks'
+          : 'Viewing both Makkah & Madinah sanctuaries & landmarks'
+      );
     }
   };
 
   const locatePilgrim = () => {
     if (!navigator.geolocation) {
-      setLocationStatus('Geolocation is not supported in this browser.');
+      setLocationStatus('Geolocation is not supported in this browser. Showing Makkah landmarks.');
       return;
     }
     setLocatingGps(true);
@@ -918,10 +496,14 @@ out center 90;`;
       (pos) => {
         const { latitude, longitude } = pos.coords;
         setUserLocation({ lat: latitude, lng: longitude });
-        flyToLocation(latitude, longitude, 15);
-        setLocationStatus(`Live GPS active (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`);
+        setCityFilter('all');
+        flyToLocation(latitude, longitude, 14);
+        setLocationStatus(`Live GPS active (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) + Makkah Landmarks`);
         setLocatingGps(false);
-        fetchConvenientPlaces(latitude, longitude, searchRadiusKm);
+        fetchConvenientPlaces(latitude, longitude, searchRadiusKm, {
+          includeMakkahHubs: true,
+          appendToExisting: true,
+        });
       },
       () => {
         setLocationStatus('GPS unavailable — showing Makkah & Madinah landmarks and nearby essentials.');
@@ -955,7 +537,7 @@ out center 90;`;
   const filteredSites = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return SACRED_HISTORICAL_SITES.filter((site) => {
-      const matchesCity = cityFilter === 'all' || site.city === cityFilter;
+      const matchesCity = cityFilter === 'all' || cityFilter === 'local' || site.city === cityFilter;
       const matchesSearch =
         !q ||
         site.name.toLowerCase().includes(q) ||
@@ -970,6 +552,11 @@ out center 90;`;
     const q = searchQuery.trim().toLowerCase();
     return livePlaces.filter((p) => {
       const matchesCat = placeCategory === 'all' || p.category === placeCategory;
+      const matchesZone =
+        cityFilter === 'all' ||
+        (cityFilter === 'Makkah' && (p.cityZone === 'Makkah' || !p.cityZone)) ||
+        (cityFilter === 'Madinah' && p.cityZone === 'Madinah') ||
+        (cityFilter === 'local' && p.cityZone === 'Local');
       const matchesSearch =
         !q ||
         p.name.toLowerCase().includes(q) ||
@@ -977,20 +564,147 @@ out center 90;`;
         p.subLabel.toLowerCase().includes(q) ||
         p.address.toLowerCase().includes(q) ||
         (p.cuisine && p.cuisine.toLowerCase().includes(q));
-      return matchesCat && matchesSearch;
+      return matchesCat && matchesZone && matchesSearch;
     });
-  }, [livePlaces, placeCategory, searchQuery]);
+  }, [livePlaces, placeCategory, cityFilter, searchQuery]);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: livePlaces.length };
-    livePlaces.forEach((p) => {
+    const scoped = livePlaces.filter(
+      (p) =>
+        cityFilter === 'all' ||
+        (cityFilter === 'Makkah' && (p.cityZone === 'Makkah' || !p.cityZone)) ||
+        (cityFilter === 'Madinah' && p.cityZone === 'Madinah') ||
+        (cityFilter === 'local' && p.cityZone === 'Local')
+    );
+    const counts: Record<string, number> = { all: scoped.length };
+    scoped.forEach((p) => {
       counts[p.category] = (counts[p.category] || 0) + 1;
     });
     return counts;
-  }, [livePlaces]);
+  }, [livePlaces, cityFilter]);
 
   const showSacredMarkers = mapMode === 'sacred' || mapMode === 'both';
   const showPlaceMarkers = mapMode === 'convenient' || mapMode === 'both';
+
+  const activePopupId = useMemo(() => {
+    if (infoTarget === 'user') return '__user__';
+    if (infoTarget === 'site' && selectedSite) return `site_${selectedSite.id}`;
+    if (infoTarget === 'place' && selectedPlace) return `place_${selectedPlace.id}`;
+    return null;
+  }, [infoTarget, selectedSite, selectedPlace]);
+
+  const osmPolylines = useMemo<OsmPolylineItem[]>(() => {
+    if (!showHajjRoute) return [];
+    return [
+      {
+        points: HAJJ_ROUTE_COORDS,
+        color: '#10b981',
+        weight: 4,
+        opacity: 0.9,
+        dashArray: '8 8',
+      },
+    ];
+  }, [showHajjRoute]);
+
+  const osmCircles = useMemo<OsmCircleItem[]>(() => {
+    if (!userLocation) return [];
+    return [{ center: userLocation, radiusMeters: searchRadiusKm * 1000, fillOpacity: 0.06 }];
+  }, [userLocation, searchRadiusKm]);
+
+  const osmMarkers = useMemo<OsmMarkerItem[]>(() => {
+    const list: OsmMarkerItem[] = [];
+
+    if (userLocation) {
+      list.push({
+        id: '__user__',
+        lat: userLocation.lat,
+        lng: userLocation.lng,
+        title: 'Your Live Location',
+        iconSize: [22, 22],
+        zIndexOffset: 900,
+        html: `<div style="width:20px;height:20px;background:#3b82f6;border:3px solid #ffffff;border-radius:50%;box-shadow:0 0 0 8px rgba(59,130,246,0.35);"></div>`,
+        popupHtml: `<div style="padding:4px 2px;text-align:center;color:#0f172a;"><p style="font-weight:700;font-size:12px;margin:0 0 2px;">Your Live Location</p><p style="font-size:11px;color:#475569;margin:0;">Distances calculated from here</p></div>`,
+        onClick: () => setInfoTarget('user'),
+      });
+    }
+
+    if (showSacredMarkers) {
+      for (const site of filteredSites) {
+        const isSelected = selectedSite?.id === site.id;
+        const badge = getSiteBadgeStyle(site);
+        const size = isSelected ? 46 : 36;
+        const distLabel = formatDistanceLabel(
+          calculateDistanceKm(activeOrigin.lat, activeOrigin.lng, site.lat, site.lng)
+        );
+        const dirUrl = getOsmDirectionsUrl(site.lat, site.lng, userLocation);
+
+        list.push({
+          id: `site_${site.id}`,
+          lat: site.lat,
+          lng: site.lng,
+          title: site.name,
+          iconSize: [size, size],
+          zIndexOffset: isSelected ? 1000 : 50,
+          html: `<div style="width:${size}px;height:${size}px;background:${badge.bgColor};border:3px solid ${badge.borderColor};border-radius:50%;box-shadow:0 4px 14px rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;font-size:${isSelected ? 22 : 17}px;cursor:pointer;">${badge.emoji}</div>`,
+          popupHtml: `
+            <div style="padding:4px 2px;max-width:240px;color:#0f172a;">
+              <p style="font-size:10px;font-weight:700;text-transform:uppercase;color:#b45309;margin:0 0 2px;">${escapeOsmHtml(site.city)} · ${escapeOsmHtml(site.category)}</p>
+              <p style="font-weight:700;font-size:13px;margin:0 0 2px;line-height:1.3;">${escapeOsmHtml(site.name)}</p>
+              <p style="font-size:11px;font-weight:700;color:#334155;margin:0 0 4px;">${distLabel} away</p>
+              <p style="font-size:11px;color:#475569;margin:0 0 6px;">${escapeOsmHtml(site.significance.slice(0, 110))}...</p>
+              <a href="${dirUrl}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;background:#0f172a;color:#ffffff;font-weight:700;padding:6px 8px;border-radius:8px;font-size:11px;text-decoration:none;">
+                OpenStreetMap Route
+              </a>
+            </div>
+          `,
+          onClick: () => handleSelectSite(site),
+        });
+      }
+    }
+
+    if (showPlaceMarkers) {
+      for (const place of filteredPlaces) {
+        const isSelected = selectedPlace?.id === place.id;
+        const meta = PLACE_CATEGORY_META[place.category];
+        const size = isSelected ? 42 : 32;
+        const dirUrl = getOsmDirectionsUrl(place.lat, place.lng, userLocation);
+
+        list.push({
+          id: `place_${place.id}`,
+          lat: place.lat,
+          lng: place.lng,
+          title: place.name,
+          iconSize: [size, size],
+          zIndexOffset: isSelected ? 1000 : 25,
+          html: `<div style="width:${size}px;height:${size}px;background:${meta.color};border:${isSelected ? '3px solid #ffffff' : '2px solid rgba(255,255,255,0.9)'};border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;font-size:${isSelected ? 20 : 15}px;cursor:pointer;">${meta.emoji}</div>`,
+          popupHtml: `
+            <div style="padding:4px 2px;max-width:240px;color:#0f172a;">
+              <p style="font-size:10px;font-weight:700;text-transform:uppercase;color:#475569;margin:0 0 2px;">${meta.emoji} ${escapeOsmHtml(place.subLabel)}</p>
+              <p style="font-weight:700;font-size:13px;margin:0 0 2px;line-height:1.3;">${escapeOsmHtml(place.name)}</p>
+              <p style="font-size:11px;color:#475569;margin:0 0 4px;">${escapeOsmHtml(place.address)}</p>
+              <p style="font-size:11px;font-weight:700;color:#047857;margin:0 0 6px;">${formatDistanceLabel(place.distanceKm)} · ~${place.walkingMinutes} min walk</p>
+              <a href="${dirUrl}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;background:#0f172a;color:#ffffff;font-weight:700;padding:6px 8px;border-radius:8px;font-size:11px;text-decoration:none;">
+                OpenStreetMap Route
+              </a>
+            </div>
+          `,
+          onClick: () => handleSelectPlace(place),
+        });
+      }
+    }
+
+    return list;
+  }, [
+    userLocation,
+    showSacredMarkers,
+    showPlaceMarkers,
+    filteredSites,
+    filteredPlaces,
+    selectedSite?.id,
+    selectedPlace?.id,
+    activeOrigin.lat,
+    activeOrigin.lng,
+  ]);
 
   return (
     <div className="space-y-5">
@@ -1015,17 +729,24 @@ out center 90;`;
               <span>{locatingGps ? 'Locating...' : 'My Live GPS'}</span>
             </button>
 
-            <div className="flex items-center gap-1 p-1 bg-white/5 rounded-xl border border-white/10">
-              {(['Makkah', 'Madinah', 'all'] as const).map((city) => (
+            <div className="flex items-center gap-1 p-1 bg-white/5 rounded-xl border border-white/10 overflow-x-auto scrollbar-hide">
+              {(
+                [
+                  { id: 'Makkah', label: 'Makkah' },
+                  { id: 'Madinah', label: 'Madinah' },
+                  { id: 'local', label: 'My Location' },
+                  { id: 'all', label: 'Location + Makkah' },
+                ] as const
+              ).map((city) => (
                 <button
-                  key={city}
+                  key={city.id}
                   type="button"
-                  onClick={() => handleCitySelect(city)}
-                  className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    cityFilter === city ? 'bg-brand-primary text-brand-depth' : 'text-slate-300 hover:text-white'
+                  onClick={() => handleCitySelect(city.id)}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    cityFilter === city.id ? 'bg-brand-primary text-brand-depth' : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  {city === 'all' ? 'Both Cities' : city}
+                  {city.label}
                 </button>
               ))}
             </div>
@@ -1073,7 +794,7 @@ out center 90;`;
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
               <input
                 type="text"
-                placeholder="Search restaurants, hotels, parks, clinics, Kaaba..."
+                placeholder="Search mosques, hotels, dining, parks, medical, transit..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full min-h-[44px] bg-white/5 border border-white/10 rounded-xl pl-10 pr-3 py-2 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-brand-primary"
@@ -1098,7 +819,12 @@ out center 90;`;
 
               <button
                 type="button"
-                onClick={() => fetchConvenientPlaces(currentViewCenter.lat, currentViewCenter.lng, searchRadiusKm)}
+                onClick={() =>
+                  fetchConvenientPlaces(currentViewCenter.lat, currentViewCenter.lng, searchRadiusKm, {
+                    includeMakkahHubs: true,
+                    appendToExisting: true,
+                  })
+                }
                 disabled={loadingPlaces}
                 className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
               >
@@ -1148,223 +874,30 @@ out center 90;`;
         )}
       </div>
 
-      {/* Interactive Google Map + Details & Directory Grid */}
+      {/* Interactive Free OpenStreetMap + Details & Directory Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-7 h-[420px] sm:h-[480px] lg:h-[600px] rounded-3xl overflow-hidden border border-brand-border shadow-2xl relative bg-slate-900">
-          {apiKey ? (
-            <APIProvider apiKey={apiKey} language="en">
-              <GoogleMap
-                defaultCenter={mapCenter}
-                defaultZoom={zoomLevel}
-                mapId={DEMO_MAP_ID}
-                mapTypeId={tileStyle}
-                gestureHandling="greedy"
-                disableDefaultUI
-                clickableIcons={false}
-                internalUsageAttributionIds={GMP_ATTRIBUTION_IDS}
-                style={{ width: '100%', height: '100%' }}
-                onClick={() => setInfoTarget(null)}
-              >
-                <HajjMapBridge
-                  onMapReady={(m) => {
-                    googleMapRef.current = m;
-                  }}
-                  onPlacesReady={(lib) => {
-                    const wasNull = !placesLibRef.current;
-                    placesLibRef.current = lib;
-                    if (wasNull && lib) {
-                      fetchConvenientPlaces(currentViewCenter.lat, currentViewCenter.lng, searchRadiusKm);
-                    }
-                  }}
-                />
-                <GoogleMapCameraController
-                  center={mapCenter}
-                  zoom={zoomLevel}
-                  flyNonce={flyTrigger}
-                  onCameraChanged={(c) => setCurrentViewCenter(c)}
-                />
-
-                {showHajjRoute && (
-                  <GoogleMapPolyline path={HAJJ_ROUTE_COORDS} strokeColor="#10b981" strokeWeight={4} dashed />
-                )}
-
-                {userLocation && (
-                  <>
-                    <AdvancedMarker
-                      position={userLocation}
-                      title="Your Live Location"
-                      zIndex={900}
-                      onClick={() => setInfoTarget('user')}
-                    >
-                      <div
-                        style={{
-                          width: 20,
-                          height: 20,
-                          background: '#3b82f6',
-                          border: '3px solid #ffffff',
-                          borderRadius: '50%',
-                          boxShadow: '0 0 0 8px rgba(59, 130, 246, 0.35)',
-                        }}
-                      />
-                    </AdvancedMarker>
-                    <GoogleMapCircle center={userLocation} radiusMeters={searchRadiusKm * 1000} fillOpacity={0.06} />
-                    {infoTarget === 'user' && (
-                      <InfoWindow
-                        position={userLocation}
-                        pixelOffset={[0, -14]}
-                        onCloseClick={() => setInfoTarget(null)}
-                      >
-                        <div className="p-1 text-center text-slate-900">
-                          <p className="font-bold text-xs">Your Live Location</p>
-                          <p className="text-[11px] text-slate-600">Distances calculated from here</p>
-                        </div>
-                      </InfoWindow>
-                    )}
-                  </>
-                )}
-
-                {showSacredMarkers &&
-                  filteredSites.map((site) => {
-                    const isSelected = selectedSite?.id === site.id;
-                    const badge = getSiteBadgeStyle(site);
-                    const size = isSelected ? 46 : 36;
-                    return (
-                      <AdvancedMarker
-                        key={site.id}
-                        position={{ lat: site.lat, lng: site.lng }}
-                        title={site.name}
-                        zIndex={isSelected ? 1000 : 50}
-                        onClick={() => handleSelectSite(site)}
-                      >
-                        <div
-                          style={{
-                            width: size,
-                            height: size,
-                            background: badge.bgColor,
-                            border: `3px solid ${badge.borderColor}`,
-                            borderRadius: '50%',
-                            boxShadow: '0 4px 14px rgba(0,0,0,0.55)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: isSelected ? '22px' : '17px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {badge.emoji}
-                        </div>
-                      </AdvancedMarker>
-                    );
-                  })}
-
-                {showPlaceMarkers &&
-                  filteredPlaces.map((place) => {
-                    const isSelected = selectedPlace?.id === place.id;
-                    const meta = PLACE_CATEGORY_META[place.category];
-                    const size = isSelected ? 42 : 32;
-                    return (
-                      <AdvancedMarker
-                        key={place.id}
-                        position={{ lat: place.lat, lng: place.lng }}
-                        title={place.name}
-                        zIndex={isSelected ? 1000 : 25}
-                        onClick={() => handleSelectPlace(place)}
-                      >
-                        <div
-                          style={{
-                            width: size,
-                            height: size,
-                            background: meta.color,
-                            border: isSelected ? '3px solid #ffffff' : '2px solid rgba(255,255,255,0.9)',
-                            borderRadius: 12,
-                            boxShadow: '0 4px 12px rgba(0,0,0,0.45)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: isSelected ? '20px' : '15px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {meta.emoji}
-                        </div>
-                      </AdvancedMarker>
-                    );
-                  })}
-
-                {infoTarget === 'site' && selectedSite && (
-                  <InfoWindow
-                    position={{ lat: selectedSite.lat, lng: selectedSite.lng }}
-                    pixelOffset={[0, -26]}
-                    onCloseClick={() => setInfoTarget(null)}
-                  >
-                    <div className="p-1.5 max-w-[240px] space-y-1.5 text-slate-900">
-                      <p className="text-[10px] font-bold uppercase text-amber-700">
-                        {selectedSite.city} · {selectedSite.category}
-                      </p>
-                      <h4 className="font-bold text-sm leading-snug">{selectedSite.name}</h4>
-                      <p className="text-xs font-semibold text-slate-700 tabular-nums">
-                        {formatDistanceLabel(
-                          calculateDistanceKm(activeOrigin.lat, activeOrigin.lng, selectedSite.lat, selectedSite.lng)
-                        )}{' '}
-                        away
-                      </p>
-                      <p className="text-xs text-slate-600 line-clamp-2">{selectedSite.significance}</p>
-                      <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${selectedSite.lat},${selectedSite.lng}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 w-full bg-slate-900 text-white font-bold py-1.5 px-2.5 rounded-lg flex items-center justify-center gap-1.5 text-[11px] no-underline"
-                      >
-                        <Navigation size={12} />
-                        Directions
-                      </a>
-                    </div>
-                  </InfoWindow>
-                )}
-
-                {infoTarget === 'place' && selectedPlace && (
-                  <InfoWindow
-                    position={{ lat: selectedPlace.lat, lng: selectedPlace.lng }}
-                    pixelOffset={[0, -24]}
-                    onCloseClick={() => setInfoTarget(null)}
-                  >
-                    <div className="p-1.5 max-w-[240px] space-y-1.5 text-slate-900">
-                      <p className="text-[10px] font-bold uppercase text-slate-600">
-                        {PLACE_CATEGORY_META[selectedPlace.category].emoji} {selectedPlace.subLabel}
-                      </p>
-                      <h4 className="font-bold text-sm leading-snug">{selectedPlace.name}</h4>
-                      <p className="text-[11px] text-slate-600">{selectedPlace.address}</p>
-                      <p className="text-xs font-bold text-emerald-700 tabular-nums">
-                        {formatDistanceLabel(selectedPlace.distanceKm)} · ~{selectedPlace.walkingMinutes} min walk
-                      </p>
-                      <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${selectedPlace.lat},${selectedPlace.lng}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 w-full bg-slate-900 text-white font-bold py-1.5 px-2.5 rounded-lg flex items-center justify-center gap-1.5 text-[11px] no-underline"
-                      >
-                        <Navigation size={12} />
-                        Directions
-                      </a>
-                    </div>
-                  </InfoWindow>
-                )}
-              </GoogleMap>
-            </APIProvider>
-          ) : (
-            <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center space-y-2 bg-slate-950/90">
-              <p className="text-sm font-bold text-white">Google Maps Key Required</p>
-              <p className="text-xs text-slate-400 max-w-xs">
-                Set <code className="text-amber-300">VITE_GOOGLE_MAPS_API_KEY</code> to display the Hajj &amp; Umrah Google Map.
-              </p>
-            </div>
-          )}
+          <OpenStreetMapView
+            center={mapCenter}
+            zoom={zoomLevel}
+            flyNonce={flyTrigger}
+            tileStyle={tileStyle}
+            markers={osmMarkers}
+            polylines={osmPolylines}
+            circles={osmCircles}
+            activePopupId={activePopupId}
+            onMapReady={(m) => {
+              leafletMapRef.current = m;
+            }}
+            onCameraChanged={(c) => setCurrentViewCenter(c)}
+            onMapClick={() => setInfoTarget(null)}
+          />
 
           {/* Top-Left Map Style Switcher */}
-          <div className="absolute top-3 left-3 z-10 flex items-center gap-1 p-1 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-lg">
+          <div className="absolute top-3 left-3 z-[800] flex items-center gap-1 p-1 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-lg">
             {(
               [
-                { id: 'roadmap', label: 'Map' },
+                { id: 'roadmap', label: 'Street' },
                 { id: 'terrain', label: 'Terrain' },
                 { id: 'satellite', label: 'Satellite' },
               ] as const
@@ -1383,7 +916,7 @@ out center 90;`;
           </div>
 
           {/* Top-Right Status Count */}
-          <div className="absolute top-3 right-3 z-10 bg-slate-950/85 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-xl shadow-lg pointer-events-none">
+          <div className="absolute top-3 right-3 z-[800] bg-slate-950/85 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-xl shadow-lg pointer-events-none">
             <p className="text-[11px] font-semibold text-white tabular-nums">
               {showSacredMarkers ? `${filteredSites.length} Sites` : ''}
               {showSacredMarkers && showPlaceMarkers ? ' · ' : ''}
@@ -1392,7 +925,7 @@ out center 90;`;
           </div>
 
           {/* Bottom-Left Floating Interactive Service Icons Overlay */}
-          <div className="absolute bottom-4 left-3 right-16 z-10 flex items-center gap-1.5 overflow-x-auto scrollbar-hide p-1.5 rounded-2xl bg-slate-950/88 backdrop-blur-md border border-white/15 shadow-xl">
+          <div className="absolute bottom-7 left-3 right-16 z-[800] flex items-center gap-1.5 overflow-x-auto scrollbar-hide p-1.5 rounded-2xl bg-slate-950/88 backdrop-blur-md border border-white/15 shadow-xl">
             <button
               type="button"
               onClick={() => {
@@ -1436,12 +969,12 @@ out center 90;`;
           </div>
 
           {/* Bottom-Right Custom Touch Zoom Controls */}
-          <div className="absolute bottom-4 right-3 z-10 flex flex-col gap-1.5">
+          <div className="absolute bottom-7 right-3 z-[800] flex flex-col gap-1.5">
             <button
               type="button"
               aria-label="Zoom in"
               onClick={() => {
-                const m = googleMapRef.current;
+                const m = leafletMapRef.current;
                 if (m) m.setZoom((m.getZoom() ?? zoomLevel) + 1);
               }}
               className="w-11 h-11 rounded-xl bg-slate-950/90 hover:bg-slate-900 border border-white/15 text-white flex items-center justify-center shadow-lg cursor-pointer"
@@ -1452,7 +985,7 @@ out center 90;`;
               type="button"
               aria-label="Zoom out"
               onClick={() => {
-                const m = googleMapRef.current;
+                const m = leafletMapRef.current;
                 if (m) m.setZoom(Math.max(3, (m.getZoom() ?? zoomLevel) - 1));
               }}
               className="w-11 h-11 rounded-xl bg-slate-950/90 hover:bg-slate-900 border border-white/15 text-white flex items-center justify-center shadow-lg cursor-pointer"
@@ -1464,8 +997,20 @@ out center 90;`;
               aria-label="Recenter map"
               onClick={() =>
                 flyToLocation(
-                  userLocation ? userLocation.lat : cityFilter === 'Madinah' ? 24.4672 : 21.4225,
-                  userLocation ? userLocation.lng : cityFilter === 'Madinah' ? 39.6111 : 39.8262,
+                  cityFilter === 'Makkah'
+                    ? MAKKAH_CENTER.lat
+                    : cityFilter === 'Madinah'
+                      ? MADINAH_CENTER.lat
+                      : userLocation
+                        ? userLocation.lat
+                        : MAKKAH_CENTER.lat,
+                  cityFilter === 'Makkah'
+                    ? MAKKAH_CENTER.lng
+                    : cityFilter === 'Madinah'
+                      ? MADINAH_CENTER.lng
+                      : userLocation
+                        ? userLocation.lng
+                        : MAKKAH_CENTER.lng,
                   14
                 )
               }
@@ -1551,22 +1096,20 @@ out center 90;`;
 
               <div className="grid grid-cols-2 gap-2.5">
                 <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${selectedPlace.lat},${selectedPlace.lng}`}
+                  href={getOsmDirectionsUrl(selectedPlace.lat, selectedPlace.lng, userLocation)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="min-h-[44px] bg-brand-primary text-brand-depth font-bold rounded-xl flex items-center justify-center gap-2 text-xs uppercase tracking-wider hover:brightness-110 transition-all"
                 >
                   <Navigation size={14} />
-                  Google Maps
+                  OSM Route
                 </a>
                 <a
-                  href={`https://maps.apple.com/?daddr=${selectedPlace.lat},${selectedPlace.lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={getNativeGeoUri(selectedPlace.lat, selectedPlace.lng, selectedPlace.name)}
                   className="min-h-[44px] bg-white/10 hover:bg-white/15 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-xs uppercase tracking-wider border border-white/10 transition-all"
                 >
                   <ExternalLink size={14} />
-                  Apple Maps
+                  Device Map
                 </a>
               </div>
             </div>
@@ -1598,22 +1141,20 @@ out center 90;`;
 
               <div className="grid grid-cols-2 gap-2.5">
                 <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${selectedSite.lat},${selectedSite.lng}`}
+                  href={getOsmDirectionsUrl(selectedSite.lat, selectedSite.lng, userLocation)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="min-h-[44px] bg-brand-primary text-brand-depth font-bold rounded-xl flex items-center justify-center gap-2 text-xs uppercase tracking-wider hover:brightness-110 transition-all"
                 >
                   <Navigation size={14} />
-                  Google Maps
+                  OSM Route
                 </a>
                 <a
-                  href={`https://maps.apple.com/?daddr=${selectedSite.lat},${selectedSite.lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={getNativeGeoUri(selectedSite.lat, selectedSite.lng, selectedSite.name)}
                   className="min-h-[44px] bg-white/10 hover:bg-white/15 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-xs uppercase tracking-wider border border-white/10 transition-all"
                 >
                   <ExternalLink size={14} />
-                  Apple Maps
+                  Device Map
                 </a>
               </div>
             </div>

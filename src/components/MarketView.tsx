@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -49,7 +49,14 @@ import {
   AlertTriangle,
   AlertCircle,
   Eye,
-  ZoomIn
+  ZoomIn,
+  Store,
+  Crown,
+  Globe,
+  Clock,
+  Lock,
+  ClipboardCheck,
+  ArrowUpDown
 } from 'lucide-react';
 import { db, auth } from '../lib/firebase';
 import CoinShopModal, { getStoredCoins, deductStoredCoins } from './CoinShopModal';
@@ -59,6 +66,14 @@ import { ActivityLoggerService } from '../services/activityLoggerService';
 import { MediaLightboxModal, LightboxMediaItem } from './MediaLightboxModal';
 import { notificationService } from '../services/notificationService';
 import { AdminConfigService } from '../services/adminConfigService';
+import {
+  SellerQuestionnaireModal,
+  SellerProfile,
+  SUPERMARKET_AISLES,
+  SHIPPING_COUNTRIES_CATALOG,
+  getLocalSellerProfile
+} from './SellerQuestionnaireModal';
+import { MarketCartDrawer, CartItem } from './MarketCartDrawer';
 import { 
   collection, 
   addDoc, 
@@ -112,6 +127,14 @@ export interface Listing {
   downloadSize?: string;
   downloadCount?: number;
   views?: number;
+  aisle?: string;
+  stockCount?: number;
+  unitLabel?: string;
+  sellerStoreName?: string;
+  fulfillmentLeadTime?: string;
+  shippingCountries?: string[];
+  deliveryMethods?: string[];
+  reviewsCount?: number;
   isFlagged?: boolean;
   flagReason?: string;
   flaggedBy?: string;
@@ -133,6 +156,8 @@ interface MarketViewProps {
   currentUser?: any;
   currentHasanat?: number;
   onHasanatDeducted?: (amount: number) => void;
+  isPremium?: boolean;
+  onShowPremium?: () => void;
 }
 
 const StarRating = ({ rating }: { rating: number }) => {
@@ -160,16 +185,21 @@ export default function MarketView({
   setSearchQuery,
   currentUser,
   currentHasanat = 0,
-  onHasanatDeducted
+  onHasanatDeducted,
+  isPremium = false,
+  onShowPremium
 }: MarketViewProps) {
   const navigate = useNavigate();
   const { productId } = useParams<{ productId: string }>();
   const [activeTab, setActiveTab] = useState<'all' | 'my' | 'digital'>('all');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedCountryFilter, setSelectedCountryFilter] = useState('All Countries');
+  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'rating' | 'popular'>('newest');
   const [activeProduct, setActiveProduct] = useState<Listing | null>(null);
   const [listings, setListings] = useState<Listing[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createFormError, setCreateFormError] = useState<string | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
@@ -200,7 +230,9 @@ export default function MarketView({
     pricingMode: 'both' as 'both' | 'coins' | 'cash',
     price: '',
     coinPrice: '',
-    category: 'Worship',
+    category: 'Worship & Prayer',
+    stockCount: '25',
+    unitLabel: '1 unit',
     imageUrl: '',
     images: ['', '', ''], // 3 additional images
     videoUrl: '',
@@ -239,6 +271,29 @@ export default function MarketView({
 
   const activeUser = currentUser || auth.currentUser;
   const isAdmin = AdminConfigService.isAdminUser(activeUser);
+  const isEligibleSeller = Boolean(isPremium || currentUser?.isPremium || isAdmin);
+
+  const [sellerProfilesMap, setSellerProfilesMap] = useState<Record<string, SellerProfile>>({});
+  const [mySellerProfile, setMySellerProfile] = useState<SellerProfile | null>(() =>
+    getLocalSellerProfile(activeUser?.uid)
+  );
+  const [showPremiumSellerGate, setShowPremiumSellerGate] = useState(false);
+  const [showSellerQuestionnaire, setShowSellerQuestionnaire] = useState(false);
+  const [pendingCreateAfterOnboarding, setPendingCreateAfterOnboarding] = useState(false);
+  const [pendingDeleteListing, setPendingDeleteListing] = useState<{ id: string; title: string } | null>(null);
+
+  // Supermarket Cart State
+  const cartStorageKey = `sanctuary_market_cart_${activeUser?.uid || 'guest'}`;
+  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(`sanctuary_market_cart_${(currentUser || auth.currentUser)?.uid || 'guest'}`);
+      return raw ? (JSON.parse(raw) as CartItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
   const canModifyListing = (item?: Listing | null) => {
     if (!item) return false;
     if (isAdmin) return true;
@@ -262,6 +317,8 @@ export default function MarketView({
     brand: string;
     condition: string;
     cityLocation: string;
+    stockCount: number;
+    unitLabel: string;
     halalCertified: boolean;
     isDigital: boolean;
     downloadUrl: string;
@@ -271,10 +328,12 @@ export default function MarketView({
     description: '',
     price: 0,
     coinPrice: 0,
-    category: 'Worship',
+    category: 'Worship & Prayer',
     brand: '',
     condition: 'New',
     cityLocation: '',
+    stockCount: 25,
+    unitLabel: '1 unit',
     halalCertified: true,
     isDigital: false,
     downloadUrl: '',
@@ -294,10 +353,12 @@ export default function MarketView({
       description: product.description || '',
       price: product.price || 0,
       coinPrice: product.coinPrice || Math.round((product.price || 0) * 100),
-      category: product.category || 'Worship',
+      category: resolveListingAisle(product),
       brand: product.brand || '',
       condition: product.condition || 'New',
       cityLocation: product.cityLocation || '',
+      stockCount: product.stockCount ?? (product.isDigital ? 999 : 25),
+      unitLabel: product.unitLabel || (product.isDigital ? 'Digital Pack' : '1 unit'),
       halalCertified: product.halalCertified !== false,
       isDigital: !!product.isDigital,
       downloadUrl: product.downloadUrl || '',
@@ -322,9 +383,12 @@ export default function MarketView({
       price: numPrice,
       coinPrice: numCoins,
       category: editProductForm.category,
+      aisle: editProductForm.category,
       brand: editProductForm.brand.trim(),
       condition: editProductForm.condition as any,
       cityLocation: editProductForm.cityLocation.trim(),
+      stockCount: editProductForm.isDigital ? 999 : Math.max(0, Number(editProductForm.stockCount) || 0),
+      unitLabel: editProductForm.unitLabel.trim() || (editProductForm.isDigital ? 'Digital Pack' : '1 unit'),
       halalCertified: editProductForm.halalCertified,
       isDigital: editProductForm.isDigital,
       downloadUrl: editProductForm.downloadUrl.trim(),
@@ -623,7 +687,163 @@ export default function MarketView({
     setActiveDetailTab('details');
   }, [activeProduct?.id]);
 
-  const categories = ['All', 'Worship', 'Books', 'Fragrance', 'Decor', 'Clothing', 'Instruments', 'Other'];
+  // Persist supermarket cart per user
+  useEffect(() => {
+    try {
+      localStorage.setItem(cartStorageKey, JSON.stringify(cartItems));
+    } catch {}
+  }, [cartItems, cartStorageKey]);
+
+  // Sync seller_profiles from Firestore so buyers can inspect store SLA, countries & delivery methods
+  useEffect(() => {
+    const localProf = getLocalSellerProfile(activeUser?.uid);
+    if (localProf) {
+      setMySellerProfile(localProf);
+      setSellerProfilesMap((prev) => ({ ...prev, [localProf.sellerId]: localProf }));
+    }
+
+    if (!activeUser || activeUser.uid?.startsWith('local_') || activeUser.uid?.startsWith('rest_') || !auth.currentUser) {
+      return;
+    }
+
+    const unsubProfiles = onSnapshot(
+      collection(db, 'seller_profiles'),
+      (snapshot) => {
+        const nextMap: Record<string, SellerProfile> = {};
+        snapshot.docs.forEach((docSnap) => {
+          const data = docSnap.data() as SellerProfile;
+          nextMap[docSnap.id] = { ...data, sellerId: docSnap.id };
+        });
+        setSellerProfilesMap(nextMap);
+        if (activeUser?.uid && nextMap[activeUser.uid]) {
+          setMySellerProfile(nextMap[activeUser.uid]);
+          try {
+            localStorage.setItem(`sanctuary_seller_profile_${activeUser.uid}`, JSON.stringify(nextMap[activeUser.uid]));
+          } catch {}
+        }
+      },
+      () => {}
+    );
+
+    return () => unsubProfiles();
+  }, [activeUser?.uid]);
+
+  const openPrefilledCreateModal = (profile: SellerProfile | null) => {
+    if (profile) {
+      setNewListing((prev) => ({
+        ...prev,
+        whatsappNumber: prev.whatsappNumber || profile.whatsappNumber || '',
+        cityLocation: prev.cityLocation || `${profile.dispatchCity}, ${profile.dispatchCountry}`,
+        category: profile.primaryAisle || prev.category,
+        shippingEstimate:
+          prev.shippingEstimate === 'Standard Shipping (3-5 business days)'
+            ? `${profile.prepTime} prep · Local ${profile.localDeliveryTime}`
+            : prev.shippingEstimate
+      }));
+    }
+    setCreateFormError(null);
+    setShowCreateModal(true);
+  };
+
+  // Strict Premium + Seller Onboarding Gate when trying to sell/post
+  const handleBecomeSellerOrPost = () => {
+    if (!isEligibleSeller) {
+      setShowPremiumSellerGate(true);
+      return;
+    }
+    if (!mySellerProfile) {
+      setPendingCreateAfterOnboarding(true);
+      setShowSellerQuestionnaire(true);
+      return;
+    }
+    openPrefilledCreateModal(mySellerProfile);
+  };
+
+  const resolveListingAisle = (p: Listing): string => {
+    if (p.aisle) return p.aisle;
+    const mapLegacy: Record<string, string> = {
+      Worship: 'Worship & Prayer',
+      Books: 'Quran & Books',
+      Fragrance: 'Attar & Fragrance',
+      Clothing: 'Modest Fashion',
+      Decor: 'Home & Decor',
+      Instruments: 'Gifts & Hampers',
+      Other: 'Wellness & Sunnah Care'
+    };
+    if (p.isDigital && p.category !== 'Books' && p.category !== 'Decor') return 'Digital Resources';
+    return mapLegacy[p.category] || p.category || 'Gifts & Hampers';
+  };
+
+  const handleAddToCart = (product: Listing, qty: number = 1, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    const maxStock = product.stockCount ?? (product.isDigital ? 999 : 25);
+    if (maxStock <= 0) {
+      setPurchaseSuccessToast(`Sorry, "${product.title}" is currently out of stock.`);
+      setTimeout(() => setPurchaseSuccessToast(null), 3500);
+      return;
+    }
+
+    const sellerProf = sellerProfilesMap[product.sellerId];
+    const shippingCountries =
+      product.shippingCountries?.length
+        ? product.shippingCountries
+        : sellerProf?.countriesServed?.length
+          ? sellerProf.countriesServed
+          : ['Worldwide'];
+    const deliveryMethods =
+      product.deliveryMethods?.length
+        ? product.deliveryMethods
+        : sellerProf?.deliveryMethods?.length
+          ? sellerProf.deliveryMethods
+          : [product.shippingEstimate || 'Standard Shipping'];
+
+    setCartItems((prev) => {
+      const existing = prev.find((i) => i.listingId === product.id);
+      if (existing) {
+        const nextQty = Math.min(maxStock, existing.quantity + qty);
+        return prev.map((i) => (i.listingId === product.id ? { ...i, quantity: nextQty } : i));
+      }
+      return [
+        ...prev,
+        {
+          listingId: product.id,
+          title: product.title,
+          price: Number(product.price || 0),
+          coinPrice: Number(product.coinPrice || Math.round(Number(product.price || 0) * 100)),
+          pricingMode: product.pricingMode || 'both',
+          quantity: Math.min(maxStock, qty),
+          stockCount: maxStock,
+          unitLabel: product.unitLabel || (product.isDigital ? 'Digital License' : '1 unit'),
+          aisle: resolveListingAisle(product),
+          imageUrl: product.imageUrl,
+          sellerId: product.sellerId,
+          sellerName: product.sellerStoreName || sellerProf?.storeName || product.sellerName,
+          whatsappNumber: product.whatsappNumber || product.contactInfo || sellerProf?.whatsappNumber,
+          shippingCountries,
+          deliveryMethods,
+          isDigital: product.isDigital
+        }
+      ];
+    });
+
+    setPurchaseSuccessToast(`Added "${product.title}" to your Supermarket Cart.`);
+    setTimeout(() => setPurchaseSuccessToast(null), 3000);
+  };
+
+  const handleUpdateCartQty = (listingId: string, delta: number) => {
+    setCartItems((prev) =>
+      prev
+        .map((item) => {
+          if (item.listingId !== listingId) return item;
+          const next = item.quantity + delta;
+          if (next <= 0) return null;
+          return { ...item, quantity: Math.min(item.stockCount || 50, next) };
+        })
+        .filter(Boolean) as CartItem[]
+    );
+  };
+
+  const categories = ['All', ...SUPERMARKET_AISLES];
 
   // Handle upload for any slot index (0 = main cover, 1 = image 2, etc.)
   const handleImageUploadForSlot = (e: React.ChangeEvent<HTMLInputElement>, slotIdx: number) => {
@@ -781,27 +1001,41 @@ export default function MarketView({
   const handleCreateListing = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeUser) return;
+    setCreateFormError(null);
+
+    if (!isEligibleSeller) {
+      setShowCreateModal(false);
+      setShowPremiumSellerGate(true);
+      return;
+    }
+    if (!mySellerProfile) {
+      setShowCreateModal(false);
+      setPendingCreateAfterOnboarding(true);
+      setShowSellerQuestionnaire(true);
+      return;
+    }
     
     const allImages = [newListing.imageUrl, ...newListing.images].filter(url => url && url.trim() !== '');
     
     // Digital items only require 1 preview image; physical items require 2 images
     if (!newListing.isDigital && allImages.length < 2) {
-      alert("⚠️ Listing Standard: To protect buyers and ensure authenticity (Amazon & Suq Al-Mubaraki guidelines), you are required to provide at least 2 different pictures of physical products. Please upload or paste at least 1 more image.");
+      setCreateFormError('Please provide at least 2 photos of physical products so buyers can inspect them before ordering.');
       return;
     } else if (newListing.isDigital && allImages.length < 1) {
-      alert("Please provide at least 1 cover/preview image for your downloadable digital resource.");
+      setCreateFormError('Please provide at least 1 cover/preview image for your downloadable digital resource.');
       return;
     }
 
     const numericPrice = parseFloat(newListing.price) || 0;
     const numericCoins = parseInt(newListing.coinPrice, 10) || Math.round(numericPrice * 100);
+    const numericStock = Math.max(1, parseInt(newListing.stockCount, 10) || (newListing.isDigital ? 999 : 25));
 
     if (newListing.pricingMode === 'cash' && numericPrice < 0) {
-      alert("Please enter a valid USD Cash Price for this item.");
+      setCreateFormError('Please enter a valid USD Cash Price for this item.');
       return;
     }
     if (newListing.pricingMode === 'coins' && numericCoins < 0) {
-      alert("Please enter a valid Noor Coin Price for this item.");
+      setCreateFormError('Please enter a valid Noor Coin Price for this item.');
       return;
     }
 
@@ -810,21 +1044,29 @@ export default function MarketView({
       const payload: any = {
         title: newListing.title.trim(),
         description: newListing.description.trim(),
-        brand: newListing.brand.trim() || (newListing.isDigital ? 'Digital Sanctuary' : 'Generic/Unbranded'),
+        brand: newListing.brand.trim() || mySellerProfile.storeName || (newListing.isDigital ? 'Digital Sanctuary' : 'Halal Pantry & Goods'),
         price: numericPrice,
         coinPrice: numericCoins,
         pricingMode: newListing.pricingMode,
         category: newListing.category,
+        aisle: newListing.category,
+        stockCount: newListing.isDigital ? 999 : numericStock,
+        unitLabel: newListing.unitLabel.trim() || (newListing.isDigital ? 'Digital Resource' : '1 unit'),
         imageUrl: allImages[0] || '',
         images: allImages,
         videoUrl: newListing.videoUrl?.trim() || '',
-        contactInfo: newListing.contactInfo?.trim() || '',
-        whatsappNumber: newListing.whatsappNumber?.trim() || '',
-        cityLocation: newListing.cityLocation?.trim() || (newListing.isDigital ? 'Instant Digital Download' : 'Sanctuary Global Ummah'),
+        contactInfo: newListing.contactInfo?.trim() || mySellerProfile.whatsappNumber || '',
+        whatsappNumber: newListing.whatsappNumber?.trim() || mySellerProfile.whatsappNumber || '',
+        cityLocation: newListing.cityLocation?.trim() || `${mySellerProfile.dispatchCity}, ${mySellerProfile.dispatchCountry}`,
         isNegotiable: newListing.isNegotiable,
         condition: newListing.condition,
         specifications: newListing.specifications?.trim() || (newListing.isDigital ? `${newListing.downloadFormat} Format • Instant Download` : ''),
-        shippingEstimate: newListing.isDigital ? 'Instant Digital Download (0s)' : (newListing.shippingEstimate || 'Standard Shipping (3-5 business days)'),
+        shippingEstimate: newListing.isDigital
+          ? 'Instant Digital Download (0s)'
+          : (newListing.shippingEstimate || `${mySellerProfile.prepTime} prep · Local ${mySellerProfile.localDeliveryTime}`),
+        fulfillmentLeadTime: newListing.isDigital ? 'Instant (0s)' : mySellerProfile.prepTime,
+        shippingCountries: newListing.isDigital ? ['Worldwide'] : mySellerProfile.countriesServed,
+        deliveryMethods: newListing.isDigital ? ['Instant Digital Delivery (0s)'] : mySellerProfile.deliveryMethods,
         features: newListing.features.filter(f => f && f.trim() !== ''),
         isDigital: newListing.isDigital,
         downloadUrl: newListing.downloadUrl.trim(),
@@ -833,7 +1075,8 @@ export default function MarketView({
         downloadSize: newListing.downloadSize.trim() || 'Direct Download',
         downloadCount: 0,
         sellerId: activeUser.uid,
-        sellerName: activeUser.displayName || 'Anonymous Merchant',
+        sellerName: activeUser.displayName || mySellerProfile.sellerName || 'Verified Merchant',
+        sellerStoreName: mySellerProfile.storeName,
         sellerPhoto: activeUser.photoURL || '',
         status: 'active',
         createdAt: serverTimestamp(),
@@ -867,17 +1110,19 @@ export default function MarketView({
         pricingMode: 'both',
         price: '', 
         coinPrice: '',
-        category: 'Worship', 
+        category: mySellerProfile.primaryAisle || 'Worship & Prayer',
+        stockCount: '25',
+        unitLabel: '1 unit',
         imageUrl: '', 
         images: ['', '', ''], 
         videoUrl: '', 
         contactInfo: '',
-        whatsappNumber: '',
-        cityLocation: '',
+        whatsappNumber: mySellerProfile.whatsappNumber || '',
+        cityLocation: `${mySellerProfile.dispatchCity}, ${mySellerProfile.dispatchCountry}`,
         isNegotiable: true,
         condition: 'New',
         specifications: '',
-        shippingEstimate: 'Standard Shipping (3-5 business days)',
+        shippingEstimate: `${mySellerProfile.prepTime} prep · Local ${mySellerProfile.localDeliveryTime}`,
         features: ['', '', ''],
         isDigital: false,
         downloadUrl: '',
@@ -885,18 +1130,19 @@ export default function MarketView({
         downloadFileName: '',
         downloadSize: ''
       });
-      setPurchaseSuccessToast(newListing.isDigital ? '📥 Alhamdulillah! Your downloadable digital resource is now live in the marketplace.' : '✨ Alhamdulillah! Your listing has been published to Suq Al-Mubaraki.');
+      setPurchaseSuccessToast(newListing.isDigital ? '📥 Alhamdulillah! Your downloadable digital resource is now live in the marketplace.' : '✨ Alhamdulillah! Your product is now stocked in Suq Al-Mubaraki Supermarket.');
       setTimeout(() => setPurchaseSuccessToast(null), 4500);
 
       // Trigger notification signal for new marketplace product
       notificationService.notifyNewMarketProduct(
         payload.title,
         payload.price ? `$${payload.price}` : `${payload.coinPrice || 0} Coins`,
-        payload.sellerName || 'Verified Merchant',
+        payload.sellerStoreName || payload.sellerName || 'Verified Merchant',
         newLocalItem.id
       );
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, 'listings');
+      setCreateFormError('Could not publish listing to Firestore. Ensure your Premium Seller profile is saved and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -951,10 +1197,15 @@ export default function MarketView({
       return;
     }
     const itemTitle = itemToDelete?.title || 'Market Item';
-    const isOwner = itemToDelete?.sellerId === activeUser?.uid;
+    setPendingDeleteListing({ id, title: itemTitle });
+  };
 
-    if (!confirm(`Are you certain you want to permanently remove "${itemTitle}" from Suq Al-Mubaraki?`)) return;
-    
+  const executeConfirmDeleteListing = async () => {
+    if (!pendingDeleteListing) return;
+    const { id, title: itemTitle } = pendingDeleteListing;
+    const itemToDelete = listings.find(p => p.id === id) || (activeProduct?.id === id ? activeProduct : null);
+    setPendingDeleteListing(null);
+
     try {
       // 1. Mark as permanently deleted so it NEVER respawns
       const deletedKey = 'sanctuary_deleted_market_ids';
@@ -995,7 +1246,7 @@ export default function MarketView({
         sellerName: itemToDelete?.sellerName
       }, isAdmin ? (currentUser?.displayName || 'Admin') : (currentUser?.displayName || 'Seller'));
       
-      setPurchaseSuccessToast('🗑️ Listing permanently deleted from Suq Al-Mubaraki.');
+      setPurchaseSuccessToast('Listing permanently removed from Suq Al-Mubaraki.');
       setTimeout(() => setPurchaseSuccessToast(null), 3500);
     } catch (error) {
       console.warn("Error deleting listing:", error);
@@ -1048,29 +1299,67 @@ export default function MarketView({
     }
   };
 
-  const filteredProducts = listings.filter(p => {
-    const matchesCategory = selectedCategory === 'All' || p.category === selectedCategory;
-    const q = searchQuery.toLowerCase().trim();
-    const matchesSearch = !q || 
-                         p.title?.toLowerCase().includes(q) || 
-                         p.description?.toLowerCase().includes(q) ||
-                         p.category?.toLowerCase().includes(q) ||
-                         p.cityLocation?.toLowerCase().includes(q) ||
-                         p.brand?.toLowerCase().includes(q) ||
-                         (p.downloadFormat && p.downloadFormat.toLowerCase().includes(q));
-    
-    let matchesTab = true;
-    if (activeTab === 'my') {
-      matchesTab = p.sellerId === activeUser?.uid;
-    } else if (activeTab === 'digital') {
-      matchesTab = !!p.isDigital;
-    }
+  const totalCartUnits = useMemo(
+    () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
+    [cartItems]
+  );
 
-    return matchesCategory && matchesSearch && matchesTab;
-  });
+  const filteredProducts = useMemo(() => {
+    const matched = listings.filter((p) => {
+      const aisle = resolveListingAisle(p);
+      const matchesCategory =
+        selectedCategory === 'All' ||
+        aisle === selectedCategory ||
+        p.category === selectedCategory;
 
-  // Render Product Detail Mode
-  if (detailMode && activeProduct) {
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        p.title?.toLowerCase().includes(q) ||
+        p.description?.toLowerCase().includes(q) ||
+        p.category?.toLowerCase().includes(q) ||
+        aisle.toLowerCase().includes(q) ||
+        p.cityLocation?.toLowerCase().includes(q) ||
+        p.brand?.toLowerCase().includes(q) ||
+        (p.sellerStoreName && p.sellerStoreName.toLowerCase().includes(q)) ||
+        (p.downloadFormat && p.downloadFormat.toLowerCase().includes(q));
+
+      let matchesTab = true;
+      if (activeTab === 'my') {
+        matchesTab = p.sellerId === activeUser?.uid;
+      } else if (activeTab === 'digital') {
+        matchesTab = !!p.isDigital;
+      }
+
+      const sellerProf = sellerProfilesMap[p.sellerId];
+      const shipCountries = p.shippingCountries?.length
+        ? p.shippingCountries
+        : sellerProf?.countriesServed?.length
+          ? sellerProf.countriesServed
+          : ['Worldwide'];
+      const matchesCountry =
+        selectedCountryFilter === 'All Countries' ||
+        !!p.isDigital ||
+        shipCountries.includes('Worldwide') ||
+        shipCountries.some((c) => c.toLowerCase() === selectedCountryFilter.toLowerCase());
+
+      return matchesCategory && matchesSearch && matchesTab && matchesCountry;
+    });
+
+    return [...matched].sort((a, b) => {
+      if (sortBy === 'price_asc') return (a.price || 0) - (b.price || 0);
+      if (sortBy === 'price_desc') return (b.price || 0) - (a.price || 0);
+      if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
+      if (sortBy === 'popular') return (b.views || 0) - (a.views || 0);
+      const tA = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
+      const tB = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
+      return tB - tA;
+    });
+  }, [listings, selectedCategory, searchQuery, activeTab, activeUser?.uid, sellerProfilesMap, selectedCountryFilter, sortBy]);
+
+  // Build detail mode variables cleanly when viewing a single item
+  const detailViewNode = (() => {
+    if (!detailMode || !activeProduct) return null;
     const allProductPhotos = [activeProduct.imageUrl, ...(activeProduct.images || [])].filter(url => url && url.trim() !== '');
     const currentMainPhoto = allProductPhotos[actionImageIndex] || activeProduct.imageUrl || '';
     const productReviews = activeProduct.reviews || [];
@@ -1156,11 +1445,20 @@ export default function MarketView({
             )}
 
             <button
+              onClick={() => setIsCartOpen(true)}
+              className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer tabular-nums"
+              title="Open Supermarket Cart"
+            >
+              <ShoppingCart size={15} className="text-amber-400" />
+              <span>Cart ({totalCartUnits})</span>
+            </button>
+
+            <button
               onClick={() => setIsCoinShopOpen(true)}
               className="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
             >
               <Coins size={14} />
-              <span className="font-mono">{userCoins.toLocaleString()} Coins</span>
+              <span className="font-mono tabular-nums">{userCoins.toLocaleString()} Coins</span>
             </button>
           </div>
         </header>
@@ -1384,6 +1682,21 @@ export default function MarketView({
 
                 {!isOwner ? (
                   <>
+                    {/* Add to Supermarket Cart Primary CTA */}
+                    <button
+                      type="button"
+                      onClick={(e) => handleAddToCart(activeProduct, 1, e)}
+                      className="w-full min-h-[48px] bg-gradient-to-r from-emerald-400 to-teal-500 hover:brightness-105 text-slate-950 rounded-2xl font-black text-xs uppercase tracking-wider shadow-xl shadow-emerald-500/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                    >
+                      <ShoppingCart size={18} />
+                      <span>
+                        Add to Supermarket Cart · {activeProduct.unitLabel || (activeProduct.isDigital ? 'Digital Pack' : '1 unit')}
+                        {activeProduct.stockCount !== undefined && !activeProduct.isDigital
+                          ? ` (${activeProduct.stockCount} in stock)`
+                          : ''}
+                      </span>
+                    </button>
+
                     {/* WhatsApp 1-Tap Contact Button */}
                     {waUrl && (
                       <a
@@ -1542,6 +1855,66 @@ export default function MarketView({
                         ))}
                       </ul>
                     </div>
+
+                    {/* Verified Seller Order Workflow, Time-Bounds & Delivery Channels */}
+                    {(() => {
+                      const sellerProf = sellerProfilesMap[activeProduct.sellerId];
+                      const countries = activeProduct.shippingCountries?.length
+                        ? activeProduct.shippingCountries
+                        : sellerProf?.countriesServed || ['Worldwide'];
+                      const methods = activeProduct.deliveryMethods?.length
+                        ? activeProduct.deliveryMethods
+                        : sellerProf?.deliveryMethods || [activeProduct.shippingEstimate || 'Standard Shipping'];
+
+                      return (
+                        <div className="pt-4 border-t border-white/10 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="text-[10px] font-black text-amber-300 uppercase tracking-widest flex items-center gap-1.5">
+                              <Store size={12} />
+                              <span>{activeProduct.sellerStoreName || sellerProf?.storeName || activeProduct.sellerName} · Store Logistics</span>
+                            </h4>
+                            <span className="text-[10px] font-bold text-emerald-400">
+                              {sellerProf ? 'Premium Verified Store' : 'Sanctuary Trade Shield'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300">
+                            <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                              <span className="text-slate-400 font-bold block">Time-Bounds & SLA</span>
+                              <span className="text-white font-semibold">
+                                {sellerProf
+                                  ? `Confirm ${sellerProf.confirmationSla} · Prep ${sellerProf.prepTime} · Local ${sellerProf.localDeliveryTime}`
+                                  : (activeProduct.fulfillmentLeadTime || activeProduct.shippingEstimate || '1–3 business days')}
+                              </span>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                              <span className="text-slate-400 font-bold block">Countries Served</span>
+                              <span className="text-white font-semibold">{countries.join(', ')}</span>
+                            </div>
+                          </div>
+
+                          {sellerProf?.howOrdersMade && (
+                            <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5 text-[11px]">
+                              <span className="text-slate-400 font-bold block">How Orders Are Made</span>
+                              <span className="text-slate-200 whitespace-pre-line">{sellerProf.howOrdersMade}</span>
+                            </div>
+                          )}
+
+                          <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5 text-[11px] space-y-1">
+                            <div>
+                              <span className="text-slate-400 font-bold">How Goods Reach You: </span>
+                              <span className="text-white font-semibold">{methods.join(' · ')}</span>
+                            </div>
+                            {sellerProf?.partners && (
+                              <div>
+                                <span className="text-slate-400 font-bold">Fulfillment Partners: </span>
+                                <span className="text-slate-200">{sellerProf.partners}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -1666,46 +2039,82 @@ export default function MarketView({
         </div>
       </motion.div>
     );
-  }
+  })();
 
-  // Main Marketplace Feed View
+  // Unified render so all drawers, modals, lightbox, coin shop, and toasts mount in both /market and /market/:productId
   return (
-    <div className="space-y-4 sm:space-y-5 pb-20">
-      {/* Header Section */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="relative">
+      {detailViewNode ?? (
+        <div className="space-y-4 sm:space-y-5 pb-20">
+          {/* Supermarket Header Section */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-xl md:text-2xl font-black text-white tracking-tight italic">Suq Al-Mubaraki</h2>
-            <span className="text-[10px] font-black text-amber-400 uppercase tracking-wider">
-              · Halal Trade Hub
+            <span className="text-[11px] font-black text-amber-400 uppercase tracking-wider">
+              · Halal Supermarket & Verified Storefronts
             </span>
           </div>
           <p className="text-slate-400 font-medium text-xs mt-0.5 line-clamp-1">
-            Prayer essentials, digital Islamic resources, books, and community trade.
+            Browse curated supermarket aisles, bundle multi-vendor orders in your cart, or become a verified Premium seller.
           </p>
         </div>
         
         <div className="flex flex-wrap items-center gap-2">
+          {/* Supermarket Cart Drawer Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            className="min-h-[44px] px-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer tabular-nums"
+            title="Open Supermarket Cart"
+          >
+            <ShoppingCart size={16} className="text-emerald-400" />
+            <span>Cart ({totalCartUnits})</span>
+          </button>
+
           {/* Quick Hasanat Exchange / Noor Coin Shop Button */}
           <button
             onClick={() => setIsCoinShopOpen(true)}
-            className="min-h-[42px] px-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-amber-500/20 hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+            className="min-h-[44px] px-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-amber-500/20 hover:brightness-105 active:scale-95 transition-all cursor-pointer"
             title="Open Noor Coin Shop & Hasanat Exchange"
           >
             <Coins size={15} />
-            <span>Coin Shop</span>
-            <span className="px-1.5 py-0.5 rounded bg-black/20 text-black font-mono text-[11px] font-black">
+            <span>Coins</span>
+            <span className="px-1.5 py-0.5 rounded bg-black/20 text-black font-mono text-[11px] font-black tabular-nums">
               {userCoins.toLocaleString()}
             </span>
           </button>
 
-          {/* Create Listing Button */}
+          {/* Seller Settings for Completed Premium Sellers */}
+          {isEligibleSeller && mySellerProfile && (
+            <button
+              type="button"
+              onClick={() => {
+                setPendingCreateAfterOnboarding(false);
+                setShowSellerQuestionnaire(true);
+              }}
+              className="min-h-[44px] px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Update store logistics, delivery countries & partners"
+            >
+              <Store size={15} />
+              <span className="hidden sm:inline">Store Profile</span>
+            </button>
+          )}
+
+          {/* Become a Seller / Post Product CTA */}
           <button 
-            onClick={() => setShowCreateModal(true)}
-            className="bg-amber-400 hover:bg-amber-300 text-black min-h-[42px] px-4 rounded-xl flex items-center gap-1.5 font-black text-xs uppercase tracking-wider hover:brightness-105 active:scale-95 transition-all shadow-lg shadow-amber-400/20 cursor-pointer"
+            type="button"
+            onClick={handleBecomeSellerOrPost}
+            className="bg-amber-400 hover:bg-amber-300 text-black min-h-[44px] px-4 rounded-xl flex items-center gap-1.5 font-black text-xs uppercase tracking-wider hover:brightness-105 active:scale-95 transition-all shadow-lg shadow-amber-400/20 cursor-pointer"
           >
-            <Plus size={16} />
-            <span>Post Listing</span>
+            {!isEligibleSeller ? <Lock size={14} /> : !mySellerProfile ? <ClipboardCheck size={15} /> : <Plus size={16} />}
+            <span>
+              {!isEligibleSeller
+                ? 'Become a Seller'
+                : !mySellerProfile
+                  ? 'Seller Onboarding'
+                  : 'Post Product'}
+            </span>
           </button>
         </div>
       </div>
@@ -1780,24 +2189,59 @@ export default function MarketView({
           </div>
         </div>
 
-        {/* Categories Bar */}
-        <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
-          <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 shrink-0 flex items-center gap-1">
-            <Filter size={11} />
-          </span>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`py-1.5 text-[11px] whitespace-nowrap transition-all border-b-2 cursor-pointer ${
-                selectedCategory === cat 
-                ? 'border-amber-400 text-amber-400 font-black' 
-                : 'border-transparent text-slate-400 font-bold hover:text-white'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        {/* Supermarket Aisles Bar + Country Shipping & Sort Filters */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
+          <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
+            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 shrink-0 flex items-center gap-1">
+              <Filter size={11} /> Aisles
+            </span>
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`py-1.5 text-[11px] whitespace-nowrap transition-all border-b-2 cursor-pointer shrink-0 ${
+                  selectedCategory === cat 
+                  ? 'border-amber-400 text-amber-400 font-black' 
+                  : 'border-transparent text-slate-400 font-bold hover:text-white'
+                }`}
+              >
+                {cat === 'All' ? 'All Aisles' : cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5">
+              <Globe size={12} className="text-emerald-400 shrink-0" />
+              <select
+                value={selectedCountryFilter}
+                onChange={(e) => setSelectedCountryFilter(e.target.value)}
+                aria-label="Filter by delivery country"
+                className="bg-transparent text-[11px] font-bold text-white outline-none cursor-pointer"
+              >
+                <option value="All Countries" className="bg-slate-950">All Countries</option>
+                {SHIPPING_COUNTRIES_CATALOG.filter((c) => c !== 'Worldwide').map((c) => (
+                  <option key={c} value={c} className="bg-slate-950">{c}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5">
+              <ArrowUpDown size={12} className="text-amber-400 shrink-0" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                aria-label="Sort products"
+                className="bg-transparent text-[11px] font-bold text-white outline-none cursor-pointer"
+              >
+                <option value="newest" className="bg-slate-950">Newest</option>
+                <option value="popular" className="bg-slate-950">Most Viewed</option>
+                <option value="rating" className="bg-slate-950">Top Rated</option>
+                <option value="price_asc" className="bg-slate-950">Price: Low to High</option>
+                <option value="price_desc" className="bg-slate-950">Price: High to Low</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1950,16 +2394,16 @@ export default function MarketView({
                     </h3>
                     
                     <p className="text-[11px] text-slate-400 line-clamp-1 leading-snug">
-                      {p.description}
+                      {p.unitLabel || (p.isDigital ? 'Digital Pack' : '1 unit')} · {p.isDigital ? 'Instant Delivery' : `${p.stockCount ?? 25} in stock`}
                     </p>
                   </div>
 
-                  {/* Compact Unlock / Download Trigger */}
-                  <div onClick={(e) => e.stopPropagation()}>
+                  {/* Compact Supermarket Add to Cart & Unlock Row */}
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                     {p.isDigital ? (
                       <button
                         onClick={(e) => handleTriggerDownload(p, e)}
-                        className={`w-full min-h-[34px] py-1.5 px-2 rounded-xl font-black text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                        className={`flex-1 min-h-[36px] py-1.5 px-2 rounded-xl font-black text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 transition-all cursor-pointer ${
                           isUnlocked
                             ? 'bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-black border border-cyan-500/40'
                             : 'bg-amber-400 hover:bg-amber-300 text-black'
@@ -1970,15 +2414,11 @@ export default function MarketView({
                       </button>
                     ) : (
                       <button
-                        onClick={(e) => isUnlocked ? navigate(`/market/${p.id}`) : handleBuyWithCoins(p, e)}
-                        className={`w-full min-h-[34px] py-1.5 px-2 rounded-xl font-black text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 transition-all cursor-pointer ${
-                          isUnlocked
-                            ? 'bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/40'
-                            : 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-black'
-                        }`}
+                        onClick={(e) => handleAddToCart(p, 1, e)}
+                        className="flex-1 min-h-[36px] py-1.5 px-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 transition-all cursor-pointer"
                       >
-                        {isUnlocked ? <CheckCircle2 size={11} /> : <Coins size={11} />}
-                        <span className="truncate">{isUnlocked ? 'View Item' : `Unlock · ${coinCost}`}</span>
+                        <ShoppingCart size={11} />
+                        <span className="truncate">Add to Cart</span>
                       </button>
                     )}
                   </div>
@@ -1986,7 +2426,7 @@ export default function MarketView({
                   {/* Compact Footer Row */}
                   <div className="pt-1.5 border-t border-white/5 flex items-center justify-between gap-1 text-[10px]">
                     <span className="font-semibold text-slate-400 truncate">
-                      {p.sellerName.split(' ')[0]}
+                      {(p.sellerStoreName || p.sellerName).split(' ')[0]}
                     </span>
 
                     <div className="flex items-center gap-2 shrink-0 tabular-nums" onClick={e => e.stopPropagation()}>
@@ -2018,14 +2458,17 @@ export default function MarketView({
           <ShoppingBag size={40} className="text-amber-400 mb-5 opacity-80" />
           <h3 className="text-xl font-black text-white mb-2 uppercase italic">No Listings Found</h3>
           <p className="text-slate-400 max-w-sm mx-auto text-xs font-medium leading-relaxed mb-6">
-            {searchQuery ? `No listings match "${searchQuery}" in Suq Al-Mubaraki.` : "The marketplace is quiet. Be the first to list a spiritual essential or downloadable digital resource!"}
+            {searchQuery ? `No listings match "${searchQuery}" in Suq Al-Mubaraki.` : "No products match the selected supermarket aisle or destination filter."}
           </p>
           <button 
-            onClick={() => setShowCreateModal(true)}
+            type="button"
+            onClick={handleBecomeSellerOrPost}
             className="px-6 py-3.5 bg-amber-400 text-black rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all cursor-pointer"
           >
-            Create First Listing
+            {!isEligibleSeller ? 'Upgrade to Premium to Sell' : !mySellerProfile ? 'Complete Seller Questionnaire' : 'Create First Listing'}
           </button>
+        </div>
+      )}
         </div>
       )}
 
@@ -2062,6 +2505,12 @@ export default function MarketView({
                 
                 {/* Modal Form Content */}
                 <div className="overflow-y-auto p-6 md:p-8 no-scrollbar space-y-6">
+                  {createFormError && (
+                    <div className="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-xs font-bold text-rose-200 flex items-center gap-2">
+                      <AlertCircle size={15} className="text-rose-400 shrink-0" />
+                      <span>{createFormError}</span>
+                    </div>
+                  )}
                   <form onSubmit={handleCreateListing} className="space-y-6">
                      
                      {/* Item Type: Physical or Downloadable Digital */}
@@ -2259,16 +2708,16 @@ export default function MarketView({
                         />
                      </div>
 
-                     {/* Category & Condition & Location */}
-                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                     {/* Supermarket Aisle, Stock, Unit & Condition */}
+                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Category</label>
+                          <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Supermarket Aisle *</label>
                           <select 
-                            value={newListing.category || 'Worship'}
+                            value={newListing.category || 'Worship & Prayer'}
                             onChange={(e) => setNewListing({...newListing, category: e.target.value})}
                             className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white outline-none focus:border-amber-400/50"
                           >
-                             {categories.filter(c => c !== 'All').map(c => <option key={c} value={c}>{c}</option>)}
+                             {SUPERMARKET_AISLES.map(c => <option key={c} value={c}>{c}</option>)}
                           </select>
                         </div>
 
@@ -2283,13 +2732,40 @@ export default function MarketView({
                            </select>
                         </div>
 
-                        <div className="space-y-1.5">
-                           <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">City / Region</label>
+                        {!newListing.isDigital && (
+                          <>
+                            <div className="space-y-1.5">
+                              <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Stock Available *</label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={newListing.stockCount || '25'}
+                                onChange={(e) => setNewListing({...newListing, stockCount: e.target.value})}
+                                placeholder="25"
+                                className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white font-mono outline-none focus:border-amber-400/50"
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Unit Size / Pack Label *</label>
+                              <input
+                                type="text"
+                                value={newListing.unitLabel || ''}
+                                onChange={(e) => setNewListing({...newListing, unitLabel: e.target.value})}
+                                placeholder="e.g. 1 kg box, 500 ml bottle, 1 piece"
+                                className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white outline-none focus:border-amber-400/50"
+                              />
+                            </div>
+                          </>
+                        )}
+
+                        <div className="space-y-1.5 sm:col-span-2">
+                           <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Dispatch City / Region</label>
                            <input 
                              type="text" 
                              value={newListing.cityLocation || ''}
                              onChange={(e) => setNewListing({...newListing, cityLocation: e.target.value})}
-                             placeholder={newListing.isDigital ? "Instant Digital Download" : "e.g. Dubai, UAE or Global"}
+                             placeholder={newListing.isDigital ? "Instant Digital Download" : "e.g. Dubai, UAE or Kampala, Uganda"}
                              className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white outline-none focus:border-amber-400/50"
                            />
                         </div>
@@ -2494,13 +2970,13 @@ export default function MarketView({
                   {/* Category & Condition & City */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Category</label>
+                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Supermarket Aisle</label>
                       <select 
-                        value={editProductForm.category || 'Worship'}
+                        value={editProductForm.category || 'Worship & Prayer'}
                         onChange={(e) => setEditProductForm({...editProductForm, category: e.target.value})}
                         className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white outline-none focus:border-amber-400/50"
                       >
-                        {categories.filter(c => c !== 'All').map(c => <option key={c} value={c}>{c}</option>)}
+                        {SUPERMARKET_AISLES.map(c => <option key={c} value={c}>{c}</option>)}
                       </select>
                     </div>
 
@@ -2525,6 +3001,31 @@ export default function MarketView({
                       />
                     </div>
                   </div>
+
+                  {!editProductForm.isDigital && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Stock Available</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={editProductForm.stockCount ?? 25}
+                          onChange={(e) => setEditProductForm({...editProductForm, stockCount: parseInt(e.target.value, 10) || 0})}
+                          className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white font-mono outline-none focus:border-amber-400/50"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Unit Size / Label</label>
+                        <input
+                          type="text"
+                          value={editProductForm.unitLabel || ''}
+                          onChange={(e) => setEditProductForm({...editProductForm, unitLabel: e.target.value})}
+                          placeholder="e.g. 1 kg box, 1 piece"
+                          className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white outline-none focus:border-amber-400/50"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   {/* Halal Certified Checkbox */}
                   <label className="flex items-center gap-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl cursor-pointer">
@@ -2680,6 +3181,168 @@ export default function MarketView({
         onClose={() => setIsLightboxOpen(false)}
         media={lightboxMediaItems}
         initialIndex={lightboxIndex}
+      />
+
+      {/* Premium Seller Upgrade Gate Modal */}
+      <AnimatePresence>
+        {showPremiumSellerGate && (
+          <div className="fixed inset-0 z-[210] flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-md bg-slate-950 border border-amber-500/40 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
+                    <Crown size={22} />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black text-amber-400 uppercase tracking-widest">
+                      Premium Seller Requirement
+                    </p>
+                    <h3 className="text-lg font-black text-white">Become a Verified Seller</h3>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPremiumSellerGate(false)}
+                  className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-white/5 cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-300 leading-relaxed">
+                To protect buyers and maintain authentic halal supermarket quality, opening a storefront and listing products is reserved exclusively for active <strong className="text-white">Premium Members</strong>.
+              </p>
+
+              <ul className="space-y-2 text-xs text-slate-300">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                  <span>Complete the Storefront Onboarding & Fulfillment Questionnaire</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                  <span>Set delivery countries, SLA time-bounds & optional partners</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                  <span>Receive supermarket cart orders, Noor Coins & WhatsApp leads</span>
+                </li>
+              </ul>
+
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPremiumSellerGate(false)}
+                  className="flex-1 min-h-[44px] rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 font-bold text-xs uppercase tracking-wider cursor-pointer"
+                >
+                  Keep Browsing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPremiumSellerGate(false);
+                    onShowPremium?.();
+                  }}
+                  className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg cursor-pointer"
+                >
+                  Upgrade to Premium
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* In-UI Delete Confirmation Modal */}
+      <AnimatePresence>
+        {pendingDeleteListing && (
+          <div className="fixed inset-0 z-[215] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-sm bg-slate-950 border border-rose-500/35 rounded-3xl p-6 shadow-2xl space-y-4 text-center"
+            >
+              <AlertTriangle size={28} className="text-rose-400 mx-auto" />
+              <div className="space-y-1">
+                <h4 className="text-base font-black text-white">Remove Product Listing?</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Are you sure you want to permanently remove <strong className="text-white">"{pendingDeleteListing.title}"</strong> from Suq Al-Mubaraki?
+                </p>
+              </div>
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteListing(null)}
+                  className="flex-1 min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={executeConfirmDeleteListing}
+                  className="flex-1 min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs cursor-pointer"
+                >
+                  Remove Item
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Seller Onboarding Questionnaire Modal */}
+      <SellerQuestionnaireModal
+        isOpen={showSellerQuestionnaire}
+        onClose={() => {
+          setShowSellerQuestionnaire(false);
+          setPendingCreateAfterOnboarding(false);
+        }}
+        currentUser={activeUser}
+        isPremiumUser={isEligibleSeller}
+        isAdmin={isAdmin}
+        existingProfile={mySellerProfile}
+        onCompleted={(profile) => {
+          setMySellerProfile(profile);
+          setSellerProfilesMap((prev) => ({ ...prev, [profile.sellerId]: profile }));
+          setShowSellerQuestionnaire(false);
+          setPurchaseSuccessToast(`Storefront "${profile.storeName}" verified! You can now publish products.`);
+          setTimeout(() => setPurchaseSuccessToast(null), 4000);
+          if (pendingCreateAfterOnboarding) {
+            setPendingCreateAfterOnboarding(false);
+            openPrefilledCreateModal(profile);
+          }
+        }}
+      />
+
+      {/* Supermarket Cart & Checkout Slide-Over Drawer */}
+      <MarketCartDrawer
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        items={cartItems}
+        currentUser={activeUser}
+        userCoins={userCoins}
+        onUpdateQty={handleUpdateCartQty}
+        onRemoveItem={(listingId) => setCartItems((prev) => prev.filter((i) => i.listingId !== listingId))}
+        onClearCart={() => setCartItems([])}
+        onOrderCompleted={(summary) => {
+          setUserCoins(getStoredCoins());
+          setListings((prev) =>
+            prev.map((item) => {
+              const upd = summary.stockUpdates.find((u) => u.listingId === item.id);
+              if (!upd || item.isDigital) return item;
+              return { ...item, stockCount: Math.max(0, (item.stockCount ?? 25) - upd.qty) };
+            })
+          );
+          setPurchaseSuccessToast(
+            `Order #${summary.orderId.slice(-6).toUpperCase()} placed! (${summary.itemsCount} items)`
+          );
+          setTimeout(() => setPurchaseSuccessToast(null), 5000);
+        }}
       />
     </div>
   );

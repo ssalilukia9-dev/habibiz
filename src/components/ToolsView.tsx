@@ -32,6 +32,7 @@ import { VoiceTasbihService, RecognizedSupplication } from '../services/voiceTas
 import InteractiveTasbihBeads from './InteractiveTasbihBeads.tsx';
 import AddCustomSupplicationModal from './AddCustomSupplicationModal.tsx';
 import { Plus, Trash2 } from 'lucide-react';
+import { getOsmPinUrl } from '../lib/openStreetMap.tsx';
 
 interface Mosque {
   name: string;
@@ -703,11 +704,11 @@ export default function ToolsView({
                            </div>
                         </div>
                         <a 
-                          href={`https://www.google.com/maps/search/?api=1&query=${mosque.lat},${mosque.lon}`}
+                          href={getOsmPinUrl(mosque.lat, mosque.lon)}
                           target="_blank"
                           rel="noreferrer"
                           className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-brand-primary/15 text-slate-400 hover:text-brand-primary transition-colors shrink-0"
-                          title="Open in Maps"
+                          title="Open in OpenStreetMap"
                         >
                            <ExternalLink size={18} />
                         </a>

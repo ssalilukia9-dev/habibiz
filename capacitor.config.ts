@@ -19,12 +19,19 @@ const config: CapacitorConfig = {
       presentationOptions: ['badge', 'sound', 'banner', 'list']
     },
     CapacitorHttp: {
-      enabled: true
+      enabled: false
     }
   },
   server: {
     androidScheme: 'https',
-    cleartext: true
+    cleartext: true,
+    allowNavigation: [
+      'gen-lang-client-0470481673.firebaseapp.com',
+      'accounts.google.com',
+      '*.googleapis.com',
+      '*.firebaseio.com',
+      'dulcet-taffy-dd152b.netlify.app'
+    ]
   }
 };
 

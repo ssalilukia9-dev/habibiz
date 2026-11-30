@@ -168,10 +168,10 @@ export default function MindEasingHopeBeacon({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -12 }}
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="relative w-full z-20 border-y border-emerald-400/25 py-5 my-1"
+      className="relative w-full z-20 bg-[#06151e] border-2 border-emerald-400/50 rounded-2xl p-4 sm:p-5 my-1 shadow-[0_24px_64px_rgba(0,0,0,0.95)] ring-1 ring-white/15 overflow-hidden"
     >
       {/* 15-Second Spotlight Animated Progress Bar */}
-      <div className="absolute top-0 left-0 right-0 h-1 bg-white/5 overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-1.5 bg-[#0c2736] overflow-hidden">
         <motion.div 
           className="h-full bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300"
           initial={{ width: '100%' }}
@@ -180,16 +180,16 @@ export default function MindEasingHopeBeacon({
         />
       </div>
 
-      <div className="space-y-4 pt-1">
+      <div className="space-y-4 pt-1.5">
         {/* Header: Title, 15-Second Spotlight Timer & Skip Action */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-400/20 pb-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-400/15 flex items-center justify-center text-emerald-300 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#0d2a38] border border-emerald-400/35 flex items-center justify-center text-emerald-300 shrink-0">
               <Sparkles size={16} />
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">
-                Heart At Ease &bull; سكينة القلب &bull; Today's Solace
+                Heart At Ease &bull; سكينة القلب &bull; Daily Dua
               </p>
               <h3 className="text-sm sm:text-base font-black text-white tracking-tight">
                 {dailyItem.title}
@@ -199,14 +199,14 @@ export default function MindEasingHopeBeacon({
 
           {/* 15s Timer & Controls */}
           <div className="flex items-center gap-2 self-end sm:self-center flex-wrap">
-            <span className="flex items-center gap-1.5 text-emerald-300 text-xs font-mono font-bold tabular-nums">
+            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0d2a38] border border-emerald-400/30 text-emerald-300 text-xs font-mono font-bold tabular-nums">
               <Clock size={12} className="text-emerald-400" />
               <span>{timeLeft}s</span>
             </span>
 
             <button
               onClick={() => setIsPaused(!isPaused)}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+              className="p-2 rounded-lg bg-[#0c2330] border border-white/10 text-slate-200 hover:text-white hover:bg-[#143344] transition-all cursor-pointer"
               title={isPaused ? "Resume auto-timer" : "Pause auto-timer to read longer"}
             >
               {isPaused ? <Play size={13} className="text-emerald-400" /> : <Pause size={13} />}
@@ -214,7 +214,7 @@ export default function MindEasingHopeBeacon({
 
             <button
               onClick={handleDismiss}
-              className="px-3 py-1 rounded-lg text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10 text-[11px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-[#0c2330] border border-emerald-400/30 text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/20 text-[11px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer"
               title="Skip directly to Ayah of the Day"
             >
               <span>Ayah of Day</span>
@@ -223,7 +223,7 @@ export default function MindEasingHopeBeacon({
 
             <button 
               onClick={handleDismiss}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+              className="p-2 rounded-lg bg-[#0c2330] border border-white/10 text-slate-300 hover:text-white hover:bg-[#143344] transition-all cursor-pointer"
               title="Close Heart at Ease"
             >
               <X size={15} />

@@ -215,23 +215,29 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
         try {
           user = await signUpWithEmail(cleanEmail, password, displayName.trim() || undefined);
         } catch (fbErr: any) {
-          console.warn("Firebase Auth signup fallback:", fbErr);
-          const localUid = 'usr_' + btoa(cleanEmail).replace(/[^a-zA-Z0-9]/g, '').substring(0, 14);
-          const resolvedName = displayName.trim() || cleanEmail.split('@')[0] || 'Sanctuary Pilgrim';
-          user = {
-            uid: localUid,
-            email: cleanEmail,
-            displayName: resolvedName,
-            photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${localUid}`,
-            isAnonymous: false
-          };
+          if (fbErr?.code === 'auth/network-request-failed') {
+            setError(fbErr.message || 'Network unavailable. You can enter using Instant Offline Mode below.');
+            setOfflineCandidateEmail(cleanEmail);
+            return;
+          }
+          throw fbErr;
         }
 
         if (user) {
-          localStorage.setItem('sanctuary_local_user', JSON.stringify(user));
+          localStorage.setItem('sanctuary_local_user', JSON.stringify({
+            uid: user.uid,
+            email: user.email || cleanEmail,
+            displayName: user.displayName || displayName.trim() || cleanEmail.split('@')[0] || 'Sanctuary Pilgrim',
+            photoURL: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.uid}`,
+            isAnonymous: false
+          }));
           localStorage.setItem('local-session-active', 'true');
           localStorage.setItem('saved-auth-email', cleanEmail);
-          if (localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
+          if (
+            localStorage.getItem('sanctuary_tour_completed') !== 'true' &&
+            localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true'
+          ) {
+            localStorage.setItem(`sanctuary_is_new_user_${user.uid}`, 'true');
             localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
           }
           // Initialize user document in Firestore if available
@@ -257,26 +263,22 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
         try {
           user = await signInWithEmail(cleanEmail, password);
         } catch (fbErr: any) {
-          console.warn("Firebase Auth signin notice:", fbErr);
-          // If account does not exist or provider is offline, auto-attempt sign up or generate resilient session
-          try {
-            user = await signUpWithEmail(cleanEmail, password, displayName.trim() || undefined);
-          } catch (signupErr: any) {
-            console.warn("Auto-signup fallback:", signupErr);
-            const localUid = 'usr_' + btoa(cleanEmail).replace(/[^a-zA-Z0-9]/g, '').substring(0, 14);
-            const resolvedName = displayName.trim() || cleanEmail.split('@')[0] || 'Sanctuary Pilgrim';
-            user = {
-              uid: localUid,
-              email: cleanEmail,
-              displayName: resolvedName,
-              photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${localUid}`,
-              isAnonymous: false
-            };
+          if (fbErr?.code === 'auth/network-request-failed') {
+            setError(fbErr.message || 'Network unavailable. You can enter using Instant Offline Mode below.');
+            setOfflineCandidateEmail(cleanEmail);
+            return;
           }
+          throw fbErr;
         }
 
         if (user) {
-          localStorage.setItem('sanctuary_local_user', JSON.stringify(user));
+          localStorage.setItem('sanctuary_local_user', JSON.stringify({
+            uid: user.uid,
+            email: user.email || cleanEmail,
+            displayName: user.displayName || cleanEmail.split('@')[0] || 'Sanctuary Pilgrim',
+            photoURL: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.uid}`,
+            isAnonymous: false
+          }));
           localStorage.setItem('local-session-active', 'true');
           localStorage.setItem('saved-auth-email', cleanEmail);
           try {
@@ -296,9 +298,13 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
         }
       }
     } catch (err: any) {
-      const msg = err.message || 'Authentication failed. Please verify your email and password.';
+      const msg = err?.message || 'Authentication failed. Please verify your email and password.';
       setError(msg);
-      setOfflineCandidateEmail(cleanEmail);
+      if (err?.code === 'auth/network-request-failed') {
+        setOfflineCandidateEmail(cleanEmail);
+      } else {
+        setOfflineCandidateEmail(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -320,7 +326,9 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
           photoURL: user.photoURL
         }));
         localStorage.setItem('local-session-active', 'true');
-        localStorage.setItem('saved-auth-email', user.email || '');
+        if (user.email) {
+          localStorage.setItem('saved-auth-email', user.email);
+        }
         try {
           const userRef = doc(db, 'users', user.uid);
           await setDoc(userRef, {
@@ -337,11 +345,11 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
         onSuccess(user);
       }
     } catch (err: any) {
-      if (err.message === 'Sign-in was cancelled.') {
+      if (err?.message === 'Sign-in was cancelled.' || err?.code === 'auth/popup-closed-by-user') {
         setError(null);
       } else {
-        console.warn("Google Auth notice:", err.message || err);
-        setError(err.message || "Google authentication was blocked in this preview sandbox. Please use Email & Password or 1-Tap entry below.");
+        console.warn("Google Auth notice:", err?.message || err);
+        setError(err?.message || "Google authentication could not complete. Please use Email & Password or Guest Entry below.");
       }
     } finally {
       setLoading(false);
@@ -375,7 +383,12 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
 
       localStorage.setItem('sanctuary_local_user', JSON.stringify(user));
       localStorage.setItem('local-session-active', 'true');
-      if (user?.uid && localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
+      if (
+        user?.uid &&
+        localStorage.getItem('sanctuary_tour_completed') !== 'true' &&
+        localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true'
+      ) {
+        localStorage.setItem(`sanctuary_is_new_user_${user.uid}`, 'true');
         localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
       }
       window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user } }));
@@ -392,7 +405,11 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
       };
       localStorage.setItem('sanctuary_local_user', JSON.stringify(user));
       localStorage.setItem('local-session-active', 'true');
-      if (localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
+      if (
+        localStorage.getItem('sanctuary_tour_completed') !== 'true' &&
+        localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true'
+      ) {
+        localStorage.setItem(`sanctuary_is_new_user_${user.uid}`, 'true');
         localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
       }
       window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user } }));

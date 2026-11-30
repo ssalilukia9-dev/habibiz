@@ -135,6 +135,14 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
   const [activeReplyUserName, setActiveReplyUserName] = useState<string | null>(null);
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [commentFeedbackMsg, setCommentFeedbackMsg] = useState<string | null>(null);
+  const [commentErrorMsg, setCommentErrorMsg] = useState<string | null>(null);
+
+  const countTotalComments = useCallback((commentsList?: any[]) => {
+    return (commentsList || []).reduce(
+      (sum: number, c: any) => sum + 1 + ((c?.replies && c.replies.length) || 0),
+      0
+    );
+  }, []);
 
   // Pan / Drag State
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -311,12 +319,14 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
     if (!commentInputText.trim() || !postId || !onAddComment) return;
     try {
       setIsSubmittingComment(true);
+      setCommentErrorMsg(null);
       await onAddComment(postId, commentInputText.trim());
       setCommentInputText('');
       setCommentFeedbackMsg('✨ Reflection comment posted (+10 Hasanat)!');
       setTimeout(() => setCommentFeedbackMsg(null), 3500);
     } catch (e: any) {
-      alert("Failed to submit comment: " + (e.message || 'Error'));
+      setCommentErrorMsg(e?.message ? `Could not submit comment: ${e.message}` : 'Could not submit comment. Please try again.');
+      setTimeout(() => setCommentErrorMsg(null), 4500);
     } finally {
       setIsSubmittingComment(false);
     }
@@ -326,6 +336,7 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
     if (!replyInputText.trim() || !postId || !parentCommentId || !onAddReply) return;
     try {
       setIsSubmittingComment(true);
+      setCommentErrorMsg(null);
       await onAddReply(postId, parentCommentId, replyInputText.trim(), replyToUser);
       setReplyInputText('');
       setActiveReplyCommentId(null);
@@ -333,7 +344,8 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
       setCommentFeedbackMsg('✨ Spiritual reply shared!');
       setTimeout(() => setCommentFeedbackMsg(null), 3500);
     } catch (e: any) {
-      alert("Failed to submit reply: " + (e.message || 'Error'));
+      setCommentErrorMsg(e?.message ? `Could not submit reply: ${e.message}` : 'Could not submit reply. Please try again.');
+      setTimeout(() => setCommentErrorMsg(null), 4500);
     } finally {
       setIsSubmittingComment(false);
     }
@@ -394,7 +406,7 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
                 title="Scroll down to view spiritual comments"
               >
                 <MessageCircle size={13} />
-                <span>Comments ({((currentItem.comments || []).length)})</span>
+                <span className="tabular-nums">Comments ({countTotalComments(currentItem.comments)})</span>
               </button>
             )}
           </div>
@@ -627,7 +639,7 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
 
                         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-xs font-bold">
                           <MessageCircle size={14} className="text-noor-emerald" />
-                          <span>{(item.comments || []).length} Comments</span>
+                          <span className="tabular-nums">{countTotalComments(item.comments)} Comments</span>
                         </div>
                       </div>
                     </div>
@@ -922,7 +934,7 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
 
                     <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-noor-emerald/10 border border-noor-emerald/30 text-noor-emerald font-black text-xs uppercase tracking-wider">
                       <MessageCircle size={16} />
-                      <span>{((currentItem.comments || []).length)} Comments</span>
+                      <span className="tabular-nums">{countTotalComments(currentItem.comments)} Comments</span>
                     </div>
                   </div>
 
@@ -967,6 +979,19 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
                   )}
                 </AnimatePresence>
 
+                <AnimatePresence>
+                  {commentErrorMsg && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      className="p-3 bg-rose-500/20 border border-rose-500/40 rounded-xl text-xs font-bold text-rose-200 text-center"
+                    >
+                      {commentErrorMsg}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
                 {/* Comment Input Composer */}
                 {currentItem.postId && onAddComment && (
                   <div className="space-y-2 pt-1">
@@ -1005,7 +1030,7 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
                 <div className="space-y-4 pt-4 border-t border-white/10">
                   <h4 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-2">
                     <MessageCircle size={14} className="text-noor-emerald" />
-                    <span>Reflection Threads ({(currentItem.comments || []).length})</span>
+                    <span className="tabular-nums">Reflection Threads ({countTotalComments(currentItem.comments)})</span>
                   </h4>
 
                   {(!currentItem.comments || currentItem.comments.length === 0) ? (

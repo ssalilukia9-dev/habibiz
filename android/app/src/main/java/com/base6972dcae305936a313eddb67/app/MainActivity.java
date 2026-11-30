@@ -12,6 +12,7 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -42,8 +43,13 @@ public class MainActivity extends BridgeActivity {
             // Unlock programmatic <audio>, Web Audio, Adhan & alarms inside Android APK/AAB WebView
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setDomStorageEnabled(true);
+            settings.setDatabaseEnabled(true);
             settings.setJavaScriptEnabled(true);
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+
+            CookieManager cookieManager = CookieManager.getInstance();
+            cookieManager.setAcceptCookie(true);
+            cookieManager.setAcceptThirdPartyCookies(webView, true);
 
             webView.addJavascriptInterface(new AndroidAudioBridge(webView), "AndroidAudioBridge");
         }

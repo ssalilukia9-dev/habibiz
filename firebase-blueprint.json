@@ -68,30 +68,94 @@
     },
     "Listing": {
       "title": "Listing",
-      "description": "A marketplace listing",
+      "description": "A marketplace listing in the Halal Supermarket",
       "type": "object",
       "properties": {
         "title": { "type": "string" },
         "description": { "type": "string" },
         "price": { "type": "number" },
+        "coinPrice": { "type": "number" },
+        "pricingMode": { "type": "string", "enum": ["both", "coins", "cash"] },
         "category": { "type": "string" },
+        "aisle": { "type": "string" },
         "imageUrl": { "type": "string" },
         "images": { "type": "array", "items": { "type": "string" } },
         "brand": { "type": "string" },
         "condition": { "type": "string" },
         "videoUrl": { "type": "string" },
         "contactInfo": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "cityLocation": { "type": "string" },
         "features": { "type": "array", "items": { "type": "string" } },
         "specifications": { "type": "string" },
         "shippingEstimate": { "type": "string" },
+        "fulfillmentLeadTime": { "type": "string" },
+        "shippingCountries": { "type": "array", "items": { "type": "string" } },
+        "deliveryMethods": { "type": "array", "items": { "type": "string" } },
+        "stockCount": { "type": "number" },
+        "unitLabel": { "type": "string" },
         "sellerId": { "type": "string" },
         "sellerName": { "type": "string" },
+        "sellerStoreName": { "type": "string" },
         "sellerPhoto": { "type": "string" },
         "status": { "type": "string", "enum": ["active", "sold", "deleted"] },
         "createdAt": { "type": "string", "format": "date-time" },
-        "rating": { "type": "number" }
+        "rating": { "type": "number" },
+        "reviewsCount": { "type": "number" },
+        "views": { "type": "number" },
+        "likes": { "type": "number" },
+        "downloadCount": { "type": "number" }
       },
       "required": ["title", "price", "sellerId", "status", "createdAt"]
+    },
+    "SellerProfile": {
+      "title": "SellerProfile",
+      "description": "Verified Premium Supermarket Seller onboarding profile and fulfillment SLA",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string" },
+        "storeName": { "type": "string" },
+        "primaryAisle": { "type": "string" },
+        "howOrdersMade": { "type": "string" },
+        "confirmationSla": { "type": "string" },
+        "prepTime": { "type": "string" },
+        "localDeliveryTime": { "type": "string" },
+        "intlDeliveryTime": { "type": "string" },
+        "worldwideShipping": { "type": "boolean" },
+        "countriesServed": { "type": "array", "items": { "type": "string" } },
+        "dispatchCity": { "type": "string" },
+        "dispatchCountry": { "type": "string" },
+        "partners": { "type": "string" },
+        "deliveryMethods": { "type": "array", "items": { "type": "string" } },
+        "packagingPolicy": { "type": "string" },
+        "returnPolicy": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "verifiedPremium": { "type": "boolean" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "storeName", "howOrdersMade", "confirmationSla", "deliveryMethods", "countriesServed"]
+    },
+    "MarketplaceOrder": {
+      "title": "MarketplaceOrder",
+      "description": "Supermarket checkout order placed by a buyer",
+      "type": "object",
+      "properties": {
+        "buyerId": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "buyerPhone": { "type": "string" },
+        "deliveryCountry": { "type": "string" },
+        "deliveryCity": { "type": "string" },
+        "deliveryAddress": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["coins", "cash_delivery", "whatsapp_escrow"] },
+        "totalUsd": { "type": "number" },
+        "totalCoins": { "type": "number" },
+        "sellerIds": { "type": "array", "items": { "type": "string" } },
+        "items": { "type": "array", "items": { "type": "object" } },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "dispatched", "delivered", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerId", "deliveryCountry", "paymentMethod", "items", "status", "createdAt"]
     },
     "FriendRequest": {
       "title": "FriendRequest",
@@ -247,10 +311,35 @@
         "duration": { "type": "string" },
         "juzNumber": { "type": "number" },
         "featured": { "type": "boolean" },
+        "likes": { "type": "number" },
+        "hearts": { "type": "number" },
+        "views": { "type": "number" },
+        "commentsCount": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "addedBy": { "type": "string" }
       },
       "required": ["title", "url", "createdAt"]
+    },
+    "KhatamComment": {
+      "title": "KhatamComment",
+      "description": "User comment or threaded reply on a Khatam Journey video",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userAvatar": { "type": "string" },
+        "userRole": { "type": "string" },
+        "text": { "type": "string" },
+        "parentCommentId": { "type": "string" },
+        "replyToUser": { "type": "string" },
+        "likesCount": { "type": "number" },
+        "ameensCount": { "type": "number" },
+        "likedBy": { "type": "array", "items": { "type": "string" } },
+        "ameenedBy": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["videoId", "userId", "userName", "text", "createdAt"]
     },
     "IslamicTeaching": {
       "title": "IslamicTeaching",
@@ -267,10 +356,30 @@
         "featured": { "type": "boolean" },
         "likes": { "type": "number" },
         "views": { "type": "number" },
+        "commentsCount": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "addedBy": { "type": "string" }
       },
       "required": ["title", "content", "createdAt"]
+    },
+    "WisdomComment": {
+      "title": "WisdomComment",
+      "description": "User comment or threaded reply on an Islamic Wisdom teaching card",
+      "type": "object",
+      "properties": {
+        "teachingId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userAvatar": { "type": "string" },
+        "userRole": { "type": "string" },
+        "text": { "type": "string" },
+        "parentCommentId": { "type": "string" },
+        "replyToUser": { "type": "string" },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teachingId", "userId", "userName", "text", "createdAt"]
     },
     "Follow": {
       "title": "Follow",
@@ -470,17 +579,33 @@
       "schema": "IslamicTeaching",
       "description": "Admin-curated visual teachings and Hadith picture cards"
     },
+    "/islamic_teachings/{teachingId}/comments/{commentId}": {
+      "schema": "WisdomComment",
+      "description": "Comments left on Islamic Wisdom teaching cards"
+    },
     "/informational_cards/{cardId}": {
       "schema": "IslamicTeaching",
       "description": "Admin-curated informational wisdom cards"
+    },
+    "/informational_cards/{cardId}/comments/{commentId}": {
+      "schema": "WisdomComment",
+      "description": "Comments left on informational wisdom cards"
     },
     "/wisdom_cards/{cardId}": {
       "schema": "IslamicTeaching",
       "description": "Admin-curated prophetic wisdom cards"
     },
+    "/wisdom_cards/{cardId}/comments/{commentId}": {
+      "schema": "WisdomComment",
+      "description": "Comments left on prophetic wisdom cards"
+    },
     "/khatam_videos/{videoId}": {
       "schema": "KhatamVideo",
       "description": "Admin-curated videos for the Khatam Journey"
+    },
+    "/khatam_videos/{videoId}/comments/{commentId}": {
+      "schema": "KhatamComment",
+      "description": "Comments and threaded replies on Khatam Journey videos"
     },
     "/deleted_khatam_videos/{videoId}": {
       "schema": "DeletedKhatamVideo",
@@ -565,6 +690,14 @@
     "/listings/{listingId}": {
       "schema": "Listing",
       "description": "Marketplace listings"
+    },
+    "/seller_profiles/{sellerId}": {
+      "schema": "SellerProfile",
+      "description": "Verified premium marketplace seller storefront and onboarding profiles"
+    },
+    "/marketplace_orders/{orderId}": {
+      "schema": "MarketplaceOrder",
+      "description": "Marketplace supermarket orders"
     },
     "/chat_requests/{requestId}": {
       "schema": "ChatRequest",

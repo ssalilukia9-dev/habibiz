@@ -73,6 +73,7 @@ async function startServer() {
   const memoryUsers = /* @__PURE__ */ new Map();
   const memorySessions = /* @__PURE__ */ new Map();
   const memoryStories = [];
+  const memoryStoryComments = /* @__PURE__ */ new Map();
   const memoryKhatamVideos = /* @__PURE__ */ new Map();
   const memoryPosts = [];
   const memoryChatRooms = [
@@ -438,6 +439,7 @@ async function startServer() {
     try {
       const session = await validateSession(req);
       const {
+        id: customStoryId,
         mediaUrl,
         caption,
         ringStyle,
@@ -466,7 +468,7 @@ async function startServer() {
           authorName = session.displayName;
         }
       }
-      const storyId = `story_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const storyId = typeof customStoryId === "string" && /^[a-zA-Z0-9_-]{4,128}$/.test(customStoryId) ? customStoryId : `story_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const storyData = {
         id: storyId,
         userId: authorId,
@@ -480,17 +482,24 @@ async function startServer() {
         ayahRef: ayahRef || null,
         likesCount: 0,
         viewsCount: 0,
+        viewedBy: [],
+        commentsCount: 0,
         likedBy: [],
         createdAt: { seconds: Math.floor(Date.now() / 1e3) },
         timeDisplay: "Just now"
       };
-      memoryStories.unshift(storyData);
+      const existingIdx = memoryStories.findIndex((s) => s.id === storyId);
+      if (existingIdx >= 0) {
+        memoryStories[existingIdx] = { ...memoryStories[existingIdx], ...storyData };
+      } else {
+        memoryStories.unshift(storyData);
+      }
       if (fdb) {
         try {
           await fdb.collection("stories").doc(storyId).set({
             ...storyData,
             createdAt: import_firestore.FieldValue.serverTimestamp()
-          });
+          }, { merge: true });
         } catch (_) {
         }
       }
@@ -590,6 +599,120 @@ async function startServer() {
       res.json({ success: true, liked: incrementVal > 0, likesCount: story.likesCount });
     } catch (err) {
       res.json({ success: true, liked: true, likesCount: 1 });
+    }
+  });
+  app.post("/api/db/feed/stories/:storyId/view", async (req, res) => {
+    try {
+      const { storyId } = req.params;
+      const session = await validateSession(req);
+      const viewerId = session?.uid || req.body?.viewerId || `viewer-${req.ip || "anon"}`;
+      const story = memoryStories.find((s) => s.id === storyId);
+      let viewsCount = story?.viewsCount || 0;
+      let alreadyViewed = false;
+      if (story) {
+        const viewedBy = Array.isArray(story.viewedBy) ? story.viewedBy : [];
+        if (viewedBy.includes(viewerId)) {
+          alreadyViewed = true;
+        } else {
+          story.viewedBy = [...viewedBy, viewerId];
+          story.viewsCount = (story.viewsCount || 0) + 1;
+          viewsCount = story.viewsCount;
+        }
+      }
+      if (fdb && !alreadyViewed) {
+        try {
+          const docRef = fdb.collection("stories").doc(storyId);
+          const snap = await docRef.get();
+          if (snap.exists) {
+            const existingViewedBy = Array.isArray(snap.data()?.viewedBy) ? snap.data()?.viewedBy : [];
+            if (!existingViewedBy.includes(viewerId)) {
+              await docRef.update({
+                viewsCount: import_firestore.FieldValue.increment(1),
+                viewedBy: import_firestore.FieldValue.arrayUnion(viewerId)
+              });
+              viewsCount = (snap.data()?.viewsCount || 0) + 1;
+            } else {
+              viewsCount = snap.data()?.viewsCount || viewsCount;
+            }
+          }
+        } catch (_) {
+        }
+      }
+      res.json({ success: true, viewsCount });
+    } catch (_) {
+      res.json({ success: true, viewsCount: 1 });
+    }
+  });
+  app.get("/api/db/feed/stories/:storyId/comments", async (req, res) => {
+    try {
+      const { storyId } = req.params;
+      if (fdb) {
+        try {
+          const snap = await fdb.collection("stories").doc(storyId).collection("comments").orderBy("createdAt", "asc").get();
+          if (!snap.empty) {
+            const list = snap.docs.map((d) => {
+              const data = d.data();
+              return {
+                id: d.id,
+                storyId,
+                ...data,
+                createdAt: data.createdAt?.seconds ? new Date(data.createdAt.seconds * 1e3).toISOString() : data.createdAt || (/* @__PURE__ */ new Date()).toISOString()
+              };
+            });
+            return res.json(list);
+          }
+        } catch (_) {
+        }
+      }
+      res.json(memoryStoryComments.get(storyId) || []);
+    } catch (_) {
+      res.json([]);
+    }
+  });
+  app.post("/api/db/feed/stories/:storyId/comments", async (req, res) => {
+    try {
+      const { storyId } = req.params;
+      const session = await validateSession(req);
+      const { id: clientCommentId, text, userId, userName, userAvatar, userRole } = req.body;
+      if (!text || !String(text).trim()) {
+        return res.status(400).json({ error: "Comment text is required" });
+      }
+      const commentId = typeof clientCommentId === "string" && /^[a-zA-Z0-9_-]{4,128}$/.test(clientCommentId) ? clientCommentId : `sc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const commentObj = {
+        id: commentId,
+        storyId,
+        userId: session?.uid || userId || `guest_${Date.now()}`,
+        userName: session?.displayName || userName || "Muslim Seeker",
+        userAvatar: userAvatar || null,
+        userRole: userRole || "Seeker",
+        text: String(text).trim().slice(0, 1e3),
+        createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+        likesCount: 0
+      };
+      const existing = memoryStoryComments.get(storyId) || [];
+      if (!existing.some((c) => c.id === commentId)) {
+        memoryStoryComments.set(storyId, [...existing, commentObj]);
+      }
+      const memStory = memoryStories.find((s) => s.id === storyId);
+      if (memStory) {
+        memStory.commentsCount = (memStory.commentsCount || 0) + 1;
+      }
+      if (fdb) {
+        try {
+          await fdb.collection("stories").doc(storyId).collection("comments").doc(commentId).set({
+            ...commentObj,
+            createdAt: import_firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+          await fdb.collection("stories").doc(storyId).update({
+            commentsCount: import_firestore.FieldValue.increment(1)
+          }).catch(() => {
+          });
+        } catch (_) {
+        }
+      }
+      res.json({ success: true, comment: commentObj });
+    } catch (_) {
+      res.status(500).json({ error: "Failed to save story comment" });
     }
   });
   app.get("/api/db/feed/posts", async (req, res) => {
@@ -708,6 +831,26 @@ async function startServer() {
       res.json({ success: true });
     } catch (err) {
       res.status(500).json({ error: "Failed to delete post" });
+    }
+  });
+  app.post("/api/db/feed/posts/:postId/view", async (req, res) => {
+    try {
+      const { postId } = req.params;
+      const post = memoryPosts.find((p) => p.id === postId);
+      if (post) {
+        post.viewsCount = (post.viewsCount || 0) + 1;
+      }
+      if (fdb) {
+        try {
+          await fdb.collection("posts").doc(postId).update({
+            viewsCount: import_firestore.FieldValue.increment(1)
+          });
+        } catch (_) {
+        }
+      }
+      res.json({ success: true, viewsCount: post?.viewsCount || 1 });
+    } catch (_) {
+      res.json({ success: true });
     }
   });
   app.post("/api/db/feed/posts/:postId/comments", async (req, res) => {
@@ -1732,6 +1875,40 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     } catch (err) {
       console.warn(`Quran page proxy error for ${req.params.page}/${req.params.edition}:`, err.message);
       return res.status(502).json({ error: "Failed to fetch Quran page from upstream", details: err.message });
+    }
+  });
+  const ALLOWED_STADIA_STYLES = /* @__PURE__ */ new Set([
+    "alidade_smooth",
+    "alidade_smooth_dark",
+    "osm_bright",
+    "stamen_terrain",
+    "alidade_satellite"
+  ]);
+  app.get("/api/proxy/stadia-tiles/:style/:z/:x/:tileFile", async (req, res) => {
+    try {
+      const { style, z, x, tileFile } = req.params;
+      if (!ALLOWED_STADIA_STYLES.has(style) || !/^\d{1,2}$/.test(z) || !/^\d{1,7}$/.test(x)) {
+        return res.status(400).json({ error: "Invalid tile parameters" });
+      }
+      if (!/^\d{1,7}(@2x)?\.(png|jpg)$/.test(tileFile)) {
+        return res.status(400).json({ error: "Invalid tile filename" });
+      }
+      const stadiaKey = (process.env.STADIA_MAPS_API_KEY || process.env.VITE_STADIA_MAPS_API_KEY || "").trim();
+      const keyQuery = stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : "";
+      const upstreamUrl = `https://tiles.stadiamaps.com/tiles/${style}/${z}/${x}/${tileFile}${keyQuery}`;
+      const upstreamRes = await fetch(upstreamUrl, {
+        headers: { "User-Agent": "Habibi-Sanctuary/2.0" }
+      });
+      if (!upstreamRes.ok) {
+        return res.status(upstreamRes.status).end();
+      }
+      const ct = upstreamRes.headers.get("content-type") || "image/png";
+      const buf = Buffer.from(await upstreamRes.arrayBuffer());
+      res.setHeader("Content-Type", ct);
+      res.setHeader("Cache-Control", "public, max-age=86400");
+      return res.send(buf);
+    } catch (err) {
+      return res.status(502).json({ error: "Stadia tile proxy failed", details: err?.message });
     }
   });
   const ttsCache = /* @__PURE__ */ new Map();

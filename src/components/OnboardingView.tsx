@@ -225,7 +225,11 @@ export default function OnboardingView({ user, onComplete }: OnboardingViewProps
         }));
       } catch (_) {}
 
-      if (localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true') {
+      if (
+        localStorage.getItem('sanctuary_tour_completed') !== 'true' &&
+        localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true'
+      ) {
+        localStorage.setItem(`sanctuary_is_new_user_${user.uid}`, 'true');
         localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
       }
       notificationService.notify('Welcome to Sanctuary', `Peace be upon you, ${displayName}. Your profile is ready.`, 'system');

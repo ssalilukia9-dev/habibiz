@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Heart, 
@@ -79,16 +79,17 @@ import { UserStory } from '../types.ts';
 import { CreateStoryModal } from './CreateStoryModal.tsx';
 import { StoryViewerModal } from './StoryViewerModal.tsx';
 import { SpiritualStoriesSection } from './SpiritualStoriesSection.tsx';
+import { YoutubeBroadcastService } from '../services/youtubeBroadcastService.ts';
 
 const SIDEBAR_TOPICS = [
-  { name: 'General & Life', icon: SmilePlus, count: '3.8k' },
-  { name: 'How I Feel', icon: Heart, count: '2.9k' },
-  { name: 'Spiritual Reminders', icon: Sparkles, count: '2.4k' },
-  { name: 'Quran & Tafsir', icon: BookOpen, count: '1.2k' },
-  { name: 'Hadith Studies', icon: ShieldCheck, count: '850' },
-  { name: 'Halal Lifestyle', icon: Users, count: '3.1k' },
-  { name: 'Gratitude & Joy', icon: SunMedium, count: '1.9k' },
-  { name: 'Charity & Relief', icon: HandHeart, count: '500' }
+  { name: 'General & Life', icon: SmilePlus },
+  { name: 'How I Feel', icon: Heart },
+  { name: 'Spiritual Reminders', icon: Sparkles },
+  { name: 'Quran & Tafsir', icon: BookOpen },
+  { name: 'Hadith Studies', icon: ShieldCheck },
+  { name: 'Halal Lifestyle', icon: Users },
+  { name: 'Gratitude & Joy', icon: SunMedium },
+  { name: 'Charity & Relief', icon: HandHeart }
 ];
 
 const TRENDING_DUAS = [
@@ -97,23 +98,17 @@ const TRENDING_DUAS = [
   { title: 'Dua for Knowledge & Strength', text: 'Rabbi Zidni Ilma wa arzuqni fahma' }
 ];
 
-const ACTIVE_SCHOLARS = [
-  { name: 'Dr. Yasir', tag: 'Aalim' },
-  { name: 'Sr. Fatima', tag: 'Scholar' },
-  { name: 'Ustad Abu Bakr', tag: 'Imam' }
-];
-
 export const TRENDING_HASHTAGS = [
-  { tag: '#Alhamdulillah', label: 'Alhamdulillah', count: '1.4k', icon: '🤲' },
-  { tag: '#QuranReflection', label: 'Quran Reflection', count: '980', icon: '📖' },
-  { tag: '#DailyDua', label: 'Daily Dua', count: '850', icon: '✨' },
-  { tag: '#JummahMubarak', label: 'Jummah Mubarak', count: '720', icon: '🕌' },
-  { tag: '#Tawakkul', label: 'Tawakkul & Trust', count: '640', icon: '🌿' },
-  { tag: '#SeekForgiveness', label: 'Istighfar', count: '590', icon: '💧' },
-  { tag: '#FajrClub', label: 'Fajr Club', count: '480', icon: '🌅' },
-  { tag: '#DuaForPalestine', label: 'Dua for Palestine', count: '890', icon: '🇵🇸' },
-  { tag: '#HalalLiving', label: 'Halal Living', count: '410', icon: '🕊️' },
-  { tag: '#SunnahHabits', label: 'Sunnah Habits', count: '360', icon: '🌱' }
+  { tag: '#Alhamdulillah', label: 'Alhamdulillah', count: '0', icon: '🤲' },
+  { tag: '#QuranReflection', label: 'Quran Reflection', count: '0', icon: '📖' },
+  { tag: '#DailyDua', label: 'Daily Dua', count: '0', icon: '✨' },
+  { tag: '#JummahMubarak', label: 'Jummah Mubarak', count: '0', icon: '🕌' },
+  { tag: '#Tawakkul', label: 'Tawakkul & Trust', count: '0', icon: '🌿' },
+  { tag: '#SeekForgiveness', label: 'Istighfar', count: '0', icon: '💧' },
+  { tag: '#FajrClub', label: 'Fajr Club', count: '0', icon: '🌅' },
+  { tag: '#DuaForPalestine', label: 'Dua for Palestine', count: '0', icon: '🇵🇸' },
+  { tag: '#HalalLiving', label: 'Halal Living', count: '0', icon: '🕊️' },
+  { tag: '#SunnahHabits', label: 'Sunnah Habits', count: '0', icon: '🌱' }
 ];
 
 export const QUICK_ISLAMIC_REACTIONS = [
@@ -459,22 +454,19 @@ export default function FeedView({
   const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
   const [bookmarkedPosts, setBookmarkedPosts] = useState<Record<string, boolean>>({});
 
-  // 🌟 Follows & Creator Subscriptions State
+  // 🌟 Follows & Creator Subscriptions State (real live data only)
   const [followedUserIds, setFollowedUserIds] = useState<Set<string>>(() => {
     try {
       const saved = localStorage.getItem('sanctuary_followed_creators');
-      return saved ? new Set(JSON.parse(saved)) : new Set(['Dr. Tariq', 'Ustadh Omar', 'Fatima Z.']);
+      return saved ? new Set(JSON.parse(saved)) : new Set<string>();
     } catch (e) {
-      return new Set(['Dr. Tariq', 'Ustadh Omar', 'Fatima Z.']);
+      return new Set<string>();
     }
   });
 
-  const [followerCounts, setFollowerCounts] = useState<Record<string, number>>({
-    'Dr. Tariq': 428,
-    'Ustadh Omar': 312,
-    'Fatima Z.': 256,
-    'Hafiz Bilal': 189
-  });
+  const [followerCounts, setFollowerCounts] = useState<Record<string, number>>({});
+  const userFollowsIdsRef = useRef<Set<string>>(new Set());
+  const followsIdsRef = useRef<Set<string>>(new Set());
 
   // Selected author profile modal state
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState<{
@@ -928,6 +920,17 @@ export default function FeedView({
     const activeUser = getActiveUser();
     if (!activeUser || activeUser.isRest || !auth.currentUser) return;
 
+    const syncCombinedFollows = () => {
+      const combined = new Set<string>([
+        ...Array.from(userFollowsIdsRef.current),
+        ...Array.from(followsIdsRef.current)
+      ]);
+      setFollowedUserIds(combined);
+      try {
+        localStorage.setItem('sanctuary_followed_creators', JSON.stringify(Array.from(combined)));
+      } catch (e) {}
+    };
+
     // Listen to user_follows where followerId == activeUser.uid
     const qUserFollows = query(
       collection(db, 'user_follows'),
@@ -941,13 +944,8 @@ export default function FeedView({
         if (data.creatorId) ids.add(data.creatorId);
         if (data.creatorName) ids.add(data.creatorName);
       });
-      setFollowedUserIds(prev => {
-        const combined = new Set([...prev, ...ids]);
-        try {
-          localStorage.setItem('sanctuary_followed_creators', JSON.stringify(Array.from(combined)));
-        } catch (e) {}
-        return combined;
-      });
+      userFollowsIdsRef.current = ids;
+      syncCombinedFollows();
     }, (err) => {
       console.warn("[FeedView] User follows listener error:", err);
     });
@@ -965,38 +963,65 @@ export default function FeedView({
         if (data.creatorId) ids.add(data.creatorId);
         if (data.creatorName) ids.add(data.creatorName);
       });
-      setFollowedUserIds(prev => {
-        const combined = new Set([...prev, ...ids]);
-        try {
-          localStorage.setItem('sanctuary_followed_creators', JSON.stringify(Array.from(combined)));
-        } catch (e) {}
-        return combined;
-      });
+      followsIdsRef.current = ids;
+      syncCombinedFollows();
     }, () => {});
 
-    // Aggregate counts from user_follows
-    const unsubAllFollows = onSnapshot(collection(db, 'user_follows'), (snapshot) => {
-      const counts: Record<string, number> = {
-        'Dr. Tariq': 428,
-        'Ustadh Omar': 312,
-        'Fatima Z.': 256,
-        'Hafiz Bilal': 189
+    // Aggregate authoritative follower counts across user_follows & follows (deduped by follower+creator)
+    const userFollowPairs = new Map<string, { followerId: string; creatorId?: string; creatorName?: string }>();
+    const followPairs = new Map<string, { followerId: string; creatorId?: string; creatorName?: string }>();
+
+    const recomputeFollowerCounts = () => {
+      const seenPairs = new Set<string>();
+      const counts: Record<string, number> = {};
+      const processEntries = (entries: Iterable<{ followerId: string; creatorId?: string; creatorName?: string }>) => {
+        for (const item of entries) {
+          const targetKey = item.creatorId || item.creatorName || '';
+          if (!targetKey) continue;
+          const pairKey = `${item.followerId || 'anon'}::${targetKey}`;
+          if (seenPairs.has(pairKey)) continue;
+          seenPairs.add(pairKey);
+          if (item.creatorId) counts[item.creatorId] = (counts[item.creatorId] || 0) + 1;
+          if (item.creatorName && item.creatorName !== item.creatorId) {
+            counts[item.creatorName] = (counts[item.creatorName] || 0) + 1;
+          }
+        }
       };
+      processEntries(userFollowPairs.values());
+      processEntries(followPairs.values());
+      setFollowerCounts(counts);
+    };
+
+    const unsubAllUserFollows = onSnapshot(collection(db, 'user_follows'), (snapshot) => {
+      userFollowPairs.clear();
       snapshot.docs.forEach(docSnap => {
         const data = docSnap.data();
-        if (data.creatorId) {
-          counts[data.creatorId] = (counts[data.creatorId] || 0) + 1;
-        }
-        if (data.creatorName) {
-          counts[data.creatorName] = (counts[data.creatorName] || 0) + 1;
-        }
+        userFollowPairs.set(docSnap.id, {
+          followerId: data.followerId || docSnap.id,
+          creatorId: data.creatorId,
+          creatorName: data.creatorName
+        });
       });
-      setFollowerCounts(counts);
+      recomputeFollowerCounts();
+    }, () => {});
+
+    const unsubAllFollows = onSnapshot(collection(db, 'follows'), (snapshot) => {
+      followPairs.clear();
+      snapshot.docs.forEach(docSnap => {
+        const data = docSnap.data();
+        followPairs.set(docSnap.id, {
+          followerId: data.followerId || docSnap.id,
+          creatorId: data.creatorId,
+          creatorName: data.creatorName
+        });
+      });
+      recomputeFollowerCounts();
     }, () => {});
 
     return () => {
       unsubUserFollows();
       unsubFollows();
+      unsubAllUserFollows();
       unsubAllFollows();
     };
   }, [authTrigger]);
@@ -2041,6 +2066,253 @@ export default function FeedView({
   const currentUser: any = getActiveUser();
   const isAdmin = AdminConfigService.isAdminUser(currentUser);
 
+  // Live Khatam Journey aggregate stats from Firebase/Local broadcasts
+  const [khatamAggregate, setKhatamAggregate] = useState({ videos: 0, views: 0, comments: 0 });
+  useEffect(() => {
+    const unsub = YoutubeBroadcastService.subscribeToVideos((videos) => {
+      const stats = videos.reduce(
+        (acc, v) => {
+          acc.videos += 1;
+          acc.views += Number(v.views || 0);
+          acc.comments += Number(v.commentsCount ?? YoutubeBroadcastService.getLocalComments(v.id).length);
+          return acc;
+        },
+        { videos: 0, views: 0, comments: 0 }
+      );
+      setKhatamAggregate(stats);
+    });
+    return () => unsub();
+  }, []);
+
+  // Compute live sidebar topic counts from actual posts
+  const liveSidebarTopics = useMemo(() => {
+    return SIDEBAR_TOPICS.map((topic) => {
+      const count = posts.filter((p) => p.category === topic.name).length;
+      return { ...topic, count };
+    });
+  }, [posts]);
+
+  // Compute live trending hashtags (combines base hashtags + real tags used inside posts)
+  const liveTrendingHashtags = useMemo(() => {
+    const countsByTag = new Map<string, { tag: string; label: string; count: number; icon: string }>();
+    for (const item of TRENDING_HASHTAGS) {
+      const matchCount = posts.filter((p) => {
+        const text = `${p.content || ''} ${p.caption || ''} ${p.category || ''}`.toLowerCase();
+        return text.includes(item.tag.toLowerCase()) || text.includes(item.label.toLowerCase());
+      }).length;
+      countsByTag.set(item.tag.toLowerCase(), {
+        tag: item.tag,
+        label: item.label,
+        count: matchCount,
+        icon: item.icon
+      });
+    }
+    // Extract any organic #hashtags directly typed by users in posts
+    for (const p of posts) {
+      const rawText = `${p.content || ''} ${p.caption || ''}`;
+      const matches = rawText.match(/#[A-Za-z0-9_]{2,32}/g) || [];
+      const seenInPost = new Set<string>();
+      for (const m of matches) {
+        const key = m.toLowerCase();
+        if (seenInPost.has(key)) continue;
+        seenInPost.add(key);
+        const existing = countsByTag.get(key);
+        if (existing) {
+          if (!rawText.toLowerCase().includes(existing.label.toLowerCase()) && existing.count === 0) {
+            existing.count += 1;
+          }
+        } else {
+          countsByTag.set(key, { tag: m, label: m.slice(1), count: 1, icon: '#' });
+        }
+      }
+    }
+    return Array.from(countsByTag.values()).sort((a, b) => b.count - a.count);
+  }, [posts]);
+
+  // Compute real active contributors & scholars dynamically from live posts & stories
+  const liveActiveCreators = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; name: string; isScholar: boolean; isVerified: boolean; postCount: number; totalViews: number; followers: number }
+    >();
+    const upsert = (id: string, name: string, isScholar: boolean, isVerified: boolean, views: number, countDelta: number) => {
+      if (!name) return;
+      const key = id || name;
+      const existing = map.get(key);
+      const followers = followerCounts[id] ?? followerCounts[name] ?? 0;
+      if (existing) {
+        existing.postCount += countDelta;
+        existing.totalViews += views;
+        existing.isScholar = existing.isScholar || isScholar;
+        existing.isVerified = existing.isVerified || isVerified;
+        existing.followers = Math.max(existing.followers, followers);
+      } else {
+        map.set(key, { id: key, name, isScholar, isVerified, postCount: countDelta, totalViews: views, followers });
+      }
+    };
+    for (const p of posts) {
+      upsert(p.userId || p.user, p.user, !!p.isScholar, !!p.isVerified, Number(p.viewsCount || 0), 1);
+    }
+    for (const s of userStories) {
+      upsert(s.userId || s.userName, s.userName, false, !!(s as any).isVerified, Number(s.viewsCount || 0), 1);
+    }
+    return Array.from(map.values())
+      .sort((a, b) => (b.isScholar ? 1 : 0) - (a.isScholar ? 1 : 0) || b.postCount - a.postCount || b.totalViews - a.totalViews)
+      .slice(0, 6);
+  }, [posts, userStories, followerCounts]);
+
+  // Live Sanctuary Community Telemetry across NoorTalk, Stories & Khatam
+  const liveCommunityStats = useMemo(() => {
+    const postComments = posts.reduce(
+      (sum, p) => sum + (p.comments || []).reduce((cSum: number, c: any) => cSum + 1 + ((c.replies && c.replies.length) || 0), 0),
+      0
+    );
+    const postViews = posts.reduce((sum, p) => sum + Number(p.viewsCount || 0), 0);
+    const postSupports = posts.reduce((sum, p) => sum + Number(p.supportCount || 0), 0);
+    const storyViews = userStories.reduce((sum, s) => sum + Number(s.viewsCount || 0), 0);
+    const storyComments = userStories.reduce((sum, s) => sum + Number(s.commentsCount || 0), 0);
+    return {
+      totalPosts: posts.length,
+      totalPostViews: postViews,
+      totalPostComments: postComments,
+      totalPostSupports: postSupports,
+      totalStories: userStories.length,
+      totalStoryViews: storyViews,
+      totalStoryComments: storyComments,
+      totalCombinedViews: postViews + storyViews + khatamAggregate.views,
+      totalCombinedComments: postComments + storyComments + khatamAggregate.comments
+    };
+  }, [posts, userStories, khatamAggregate]);
+
+  // Track unique view counts per post in the current session across Stream & Reels
+  const recordPostView = useCallback((postId: string) => {
+    if (!postId || viewedPostsRef.current.has(postId)) return;
+    viewedPostsRef.current.add(postId);
+    try {
+      sessionStorage.setItem('sanctuary_viewed_posts', JSON.stringify(Array.from(viewedPostsRef.current)));
+    } catch {}
+
+    setPosts(prev =>
+      prev.map(p => (p.id === postId ? { ...p, viewsCount: (p.viewsCount || 0) + 1 } : p))
+    );
+
+    if (!postId.startsWith('sample-')) {
+      updateDoc(doc(db, 'posts', postId), {
+        viewsCount: increment(1)
+      }).catch(() => {});
+      restDbClient.recordPostView(postId).catch(() => {});
+    }
+  }, []);
+
+  // Increment post views automatically when posts stay visible in Stream mode
+  useEffect(() => {
+    if (feedViewMode !== 'stream' || typeof IntersectionObserver === 'undefined') return;
+    const dwellTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const postId = (entry.target as HTMLElement).dataset.postCardId;
+          if (!postId) return;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
+            if (!dwellTimers.has(postId) && !viewedPostsRef.current.has(postId)) {
+              const t = setTimeout(() => {
+                recordPostView(postId);
+                dwellTimers.delete(postId);
+              }, 600);
+              dwellTimers.set(postId, t);
+            }
+          } else {
+            const existing = dwellTimers.get(postId);
+            if (existing) {
+              clearTimeout(existing);
+              dwellTimers.delete(postId);
+            }
+          }
+        });
+      },
+      { threshold: [0.45] }
+    );
+
+    const nodes = document.querySelectorAll('[data-post-card-id]');
+    nodes.forEach((el) => observer.observe(el));
+
+    return () => {
+      dwellTimers.forEach((t) => clearTimeout(t));
+      observer.disconnect();
+    };
+  }, [feedViewMode, filteredPosts, recordPostView]);
+
+  // Sync active reel index & record view on vertical swipe in Noor Reels mode
+  useEffect(() => {
+    if (feedViewMode !== 'reels' || !reelsContainerRef.current || typeof IntersectionObserver === 'undefined') return;
+    const container = reelsContainerRef.current;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            const idxStr = (entry.target as HTMLElement).dataset.reelIndex;
+            const postId = (entry.target as HTMLElement).dataset.postCardId;
+            if (idxStr !== undefined) {
+              const parsed = parseInt(idxStr, 10);
+              if (!Number.isNaN(parsed)) {
+                setReelsActiveIndex(parsed);
+              }
+            }
+            if (postId) {
+              recordPostView(postId);
+            }
+          }
+        });
+      },
+      { root: container, threshold: [0.6] }
+    );
+
+    const slides = container.querySelectorAll('[data-reel-index]');
+    slides.forEach((el) => observer.observe(el));
+
+    return () => observer.disconnect();
+  }, [feedViewMode, filteredPosts, recordPostView]);
+
+  const scrollToReelIndex = useCallback(
+    (targetIdx: number) => {
+      if (!reelsContainerRef.current) return;
+      const clamped = Math.max(0, Math.min(filteredPosts.length - 1, targetIdx));
+      const slide = reelsContainerRef.current.querySelector(`[data-reel-index="${clamped}"]`) as HTMLElement | null;
+      if (slide) {
+        slide.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setReelsActiveIndex(clamped);
+        playHapticAudio('swipe');
+      }
+    },
+    [filteredPosts.length]
+  );
+
+  // Keyboard navigation for Noor Reels (ArrowDown / ArrowUp / Escape)
+  useEffect(() => {
+    if (feedViewMode !== 'reels') return;
+    const handleKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (reelsCommentsPostId) {
+        if (e.key === 'Escape') setReelsCommentsPostId(null);
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+        e.preventDefault();
+        scrollToReelIndex(reelsActiveIndex + 1);
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault();
+        scrollToReelIndex(reelsActiveIndex - 1);
+      } else if (e.key === 'Escape' && reelsFullscreen) {
+        setReelsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [feedViewMode, reelsActiveIndex, reelsCommentsPostId, reelsFullscreen, scrollToReelIndex]);
+
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:grid lg:grid-cols-12 gap-8 pb-32">
       {/* 🌟 Dedicated 'Create Post' Modal */}
@@ -2070,6 +2342,35 @@ export default function FeedView({
         currentUser={currentUser}
         onDeleteStory={handleDeleteStory}
         onLikeStory={handleLikeStory}
+        onStoryViewed={(storyId, viewsCount, viewerId) => {
+          setSeenStoryIds(prev => {
+            if (prev.has(storyId)) return prev;
+            const next = new Set(prev);
+            next.add(storyId);
+            try {
+              localStorage.setItem('sanctuary_seen_stories', JSON.stringify(Array.from(next)));
+            } catch {}
+            return next;
+          });
+          const updateList = (list: UserStory[]) =>
+            list.map(s => {
+              if (s.id !== storyId) return s;
+              const nextViewedBy = viewerId
+                ? Array.from(new Set([...(s.viewedBy || []), viewerId]))
+                : s.viewedBy;
+              return { ...s, viewsCount, viewedBy: nextViewedBy };
+            });
+          restStoriesRef.current = updateList(restStoriesRef.current);
+          firestoreStoriesRef.current = updateList(firestoreStoriesRef.current);
+          setUserStories(prev => updateList(prev));
+        }}
+        onStoryCommented={(storyId, commentsCount) => {
+          const updateList = (list: UserStory[]) =>
+            list.map(s => (s.id === storyId ? { ...s, commentsCount } : s));
+          restStoriesRef.current = updateList(restStoriesRef.current);
+          firestoreStoriesRef.current = updateList(firestoreStoriesRef.current);
+          setUserStories(prev => updateList(prev));
+        }}
         addHasanat={addHasanat}
       />
 
@@ -2085,8 +2386,9 @@ export default function FeedView({
             >
               <div className="relative aspect-video w-full bg-black overflow-hidden">
                 <img
-                  src={previewingWisdomCard.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'}
+                  src={previewingWisdomCard.imageUrl || '/src/assets/images/resource_quran_mushaf_1795771954829.jpg'}
                   alt={previewingWisdomCard.title}
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent" />
@@ -2386,19 +2688,19 @@ export default function FeedView({
              <div className="space-y-3">
                 <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Islamic Topics</h4>
                 <div className="space-y-1">
-                    {SIDEBAR_TOPICS.map((topic) => (
+                    {liveSidebarTopics.map((topic) => (
                       <button 
                         key={topic.name}
-                        onClick={() => setActiveCategory(topic.name.split(' ')[0])}
+                        onClick={() => setActiveCategory(topic.name)}
                         className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-3 cursor-pointer ${
-                          activeCategory === topic.name.split(' ')[0]
+                          activeCategory === topic.name
                             ? 'text-white bg-white/5 border-l-2 border-noor-gold'
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
                         <topic.icon size={15} className="text-noor-gold/70" />
                         <span className="flex-1 truncate">{topic.name}</span>
-                        <span className="text-[10px] opacity-40 font-mono tabular-nums">{topic.count}</span>
+                        <span className="text-[10px] opacity-65 font-mono tabular-nums">{topic.count.toLocaleString()}</span>
                       </button>
                     ))}
                 </div>
@@ -2460,6 +2762,46 @@ export default function FeedView({
             <Plus size={14} />
             <span>Create Post</span>
           </button>
+        </div>
+
+        {/* Live Sanctuary Engagement Metrics Strip (100% Real-Time Computed Totals) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Feed Posts</p>
+            <p className="text-base font-black text-white font-mono tabular-nums mt-0.5">
+              {liveCommunityStats.totalPosts.toLocaleString()}
+            </p>
+            <p className="text-[10px] text-slate-400 tabular-nums">
+              {liveCommunityStats.totalPostViews.toLocaleString()} views
+            </p>
+          </div>
+          <div className="px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Comments & Replies</p>
+            <p className="text-base font-black text-noor-emerald font-mono tabular-nums mt-0.5">
+              {liveCommunityStats.totalPostComments.toLocaleString()}
+            </p>
+            <p className="text-[10px] text-slate-400 tabular-nums">
+              {liveCommunityStats.totalPostSupports.toLocaleString()} hearts
+            </p>
+          </div>
+          <div className="px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Stories Live</p>
+            <p className="text-base font-black text-amber-300 font-mono tabular-nums mt-0.5">
+              {liveCommunityStats.totalStories.toLocaleString()}
+            </p>
+            <p className="text-[10px] text-slate-400 tabular-nums">
+              {liveCommunityStats.totalStoryViews.toLocaleString()} views · {liveCommunityStats.totalStoryComments.toLocaleString()} comments
+            </p>
+          </div>
+          <div className="px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Khatam Broadcasts</p>
+            <p className="text-base font-black text-sky-300 font-mono tabular-nums mt-0.5">
+              {khatamAggregate.videos.toLocaleString()}
+            </p>
+            <p className="text-[10px] text-slate-400 tabular-nums">
+              {khatamAggregate.views.toLocaleString()} views · {khatamAggregate.comments.toLocaleString()} comments
+            </p>
+          </div>
         </div>
 
         {/* 👑 ADMIN ONLY: Dedicated Islamic Wisdom & Visual Teaching Studio in Post Management */}
@@ -2764,7 +3106,7 @@ export default function FeedView({
                               className="w-16 h-16 rounded-xl overflow-hidden bg-black/60 border border-white/10 shrink-0 relative cursor-pointer group/timg"
                               title="Click to expand sacred visual"
                             >
-                              <img src={teaching.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=800'} alt={teaching.title} className="w-full h-full object-cover group-hover/timg:scale-110 transition-transform duration-300" />
+                              <img src={teaching.imageUrl || '/src/assets/images/resource_quran_mushaf_1795771954829.jpg'} alt={teaching.title} referrerPolicy="no-referrer" className="w-full h-full object-cover group-hover/timg:scale-110 transition-transform duration-300" />
                               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/timg:opacity-100 transition-opacity flex items-center justify-center text-white">
                                 <Sparkles size={14} className="text-amber-300" />
                               </div>
@@ -2964,7 +3306,7 @@ export default function FeedView({
           </div>
 
           <div className="flex items-center gap-4 overflow-x-auto pb-1 no-scrollbar">
-            {TRENDING_HASHTAGS.map((item) => {
+            {liveTrendingHashtags.map((item) => {
               const isSelected = selectedHashtag?.toLowerCase() === item.tag.toLowerCase();
               return (
                 <button
@@ -2984,7 +3326,7 @@ export default function FeedView({
                 >
                   <span className="text-sm">{item.icon}</span>
                   <span>{item.tag}</span>
-                  <span className="text-[10px] opacity-55 font-mono tabular-nums">
+                  <span className="text-[10px] opacity-70 font-mono tabular-nums">
                     {item.count}
                   </span>
                 </button>
@@ -3537,50 +3879,57 @@ export default function FeedView({
                         </p>
                       </div>
 
-                      {/* Suggested Creators to Follow */}
+                      {/* Real Active Contributors from Live Feed & Stories */}
                       <div className="max-w-md mx-auto space-y-2.5 text-left pt-2">
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Suggested Scholars & Creators</span>
-                        {[
-                          { name: 'Dr. Tariq', role: 'Islamic Scholar & Author', isScholar: true, id: 'Dr. Tariq' },
-                          { name: 'Ustadh Omar', role: 'Quran & Tafsir Teacher', isScholar: true, id: 'Ustadh Omar' },
-                          { name: 'Fatima Z.', role: 'Daily Islamic Reminders', isScholar: false, id: 'Fatima Z.' },
-                          { name: 'Hafiz Bilal', role: 'Hadith Studies & Tajweed', isScholar: true, id: 'Hafiz Bilal' }
-                        ].map((sugg) => (
-                          <div key={sugg.name} className="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/5">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-300 font-black flex items-center justify-center text-sm">
-                                {sugg.name[0]}
-                              </div>
-                              <div>
-                                <div className="text-xs font-black text-white flex items-center gap-1.5">
-                                  <span>{sugg.name}</span>
-                                  {sugg.isScholar && <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[8px] font-bold">Scholar</span>}
-                                </div>
-                                <div className="text-[10px] text-slate-400">{sugg.role}</div>
-                              </div>
-                            </div>
-                            <button
-                              onClick={() => handleToggleFollow(sugg.id, sugg.name, sugg.isScholar)}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
-                                followedUserIds.has(sugg.id) || followedUserIds.has(sugg.name)
-                                  ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/30'
-                                  : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-slate-950'
-                              }`}
-                            >
-                              {followedUserIds.has(sugg.id) || followedUserIds.has(sugg.name) ? (
-                                <>
-                                  <UserCheck size={12} />
-                                  <span>Following</span>
-                                </>
-                              ) : (
-                                <>
-                                  <UserPlus size={12} />
-                                  <span>Follow</span>
-                                </>
-                              )}
-                            </button>
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">
+                          Active Sanctuary Contributors
+                        </span>
+                        {liveActiveCreators.length === 0 ? (
+                          <div className="p-4 rounded-2xl bg-white/5 border border-white/5 text-center text-xs text-slate-400">
+                            No creators have posted reflections yet. Explore the Global Feed or share the first reflection.
                           </div>
-                        ))}
+                        ) : (
+                          liveActiveCreators.map((sugg) => (
+                            <div key={sugg.id} className="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/5">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-300 font-black flex items-center justify-center text-sm shrink-0">
+                                  {sugg.name[0]?.toUpperCase() || 'U'}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-black text-white flex items-center gap-1.5 truncate">
+                                    <span className="truncate">{sugg.name}</span>
+                                    {sugg.isScholar && (
+                                      <span className="text-amber-300 text-[10px] font-bold">· Scholar</span>
+                                    )}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400 tabular-nums">
+                                    {sugg.postCount} posts · {sugg.totalViews.toLocaleString()} views · {sugg.followers} followers
+                                  </div>
+                                </div>
+                              </div>
+                              <button
+                                onClick={() => handleToggleFollow(sugg.id, sugg.name, sugg.isScholar)}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
+                                  followedUserIds.has(sugg.id) || followedUserIds.has(sugg.name)
+                                    ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/30'
+                                    : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-slate-950'
+                                }`}
+                              >
+                                {followedUserIds.has(sugg.id) || followedUserIds.has(sugg.name) ? (
+                                  <>
+                                    <UserCheck size={12} />
+                                    <span>Following</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserPlus size={12} />
+                                    <span>Follow</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          ))
+                        )}
                       </div>
 
                       <button
@@ -4891,45 +5240,56 @@ export default function FeedView({
                </div>
 
                <div>
-                  <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2.5">Active Scholars & Teachers</h4>
-                  <div className="divide-y divide-white/[0.06]">
-                     {ACTIVE_SCHOLARS.map((scholar) => (
-                       <div 
-                         key={scholar.name} 
-                         onClick={() => setSelectedAuthorProfile({
-                           id: scholar.name,
-                           name: scholar.name,
-                           isScholar: true,
-                           isVerified: true
-                         })}
-                         className="flex items-center justify-between py-2.5 transition-all cursor-pointer group"
-                       >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-8 h-8 rounded-full bg-noor-gold/15 flex items-center justify-center text-noor-gold font-black text-xs shrink-0">
-                               {scholar.name[0]}
-                            </div>
-                            <div className="min-w-0">
-                               <p className="text-xs font-black text-white group-hover:text-noor-gold transition-colors truncate">{scholar.name}</p>
-                               <span className="text-[8px] font-black text-noor-gold uppercase tracking-tighter">{scholar.tag}</span>
-                            </div>
-                          </div>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleFollow(scholar.name, scholar.name, true);
-                            }}
-                            className={`px-2 py-1 rounded-lg text-[9px] font-black transition-all cursor-pointer shrink-0 ${
-                              followedUserIds.has(scholar.name)
-                                ? 'text-noor-emerald'
-                                : 'text-slate-300 hover:text-noor-emerald'
-                            }`}
-                            title={followedUserIds.has(scholar.name) ? 'Following • Click to unfollow' : 'Follow scholar for post alerts'}
+                  <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2.5">Active Contributors & Scholars</h4>
+                  {liveActiveCreators.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-2">
+                      Active community contributors appear here as reflections are posted.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-white/[0.06]">
+                      {liveActiveCreators.map((creator) => {
+                        const isFollowed = followedUserIds.has(creator.id) || followedUserIds.has(creator.name);
+                        return (
+                          <div 
+                            key={creator.id} 
+                            onClick={() => setSelectedAuthorProfile({
+                              id: creator.id,
+                              name: creator.name,
+                              isScholar: creator.isScholar,
+                              isVerified: creator.isVerified
+                            })}
+                            className="flex items-center justify-between py-2.5 transition-all cursor-pointer group"
                           >
-                            {followedUserIds.has(scholar.name) ? 'Following' : '+ Follow'}
-                          </button>
-                       </div>
-                     ))}
-                  </div>
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-8 h-8 rounded-full bg-noor-gold/15 flex items-center justify-center text-noor-gold font-black text-xs shrink-0">
+                                {creator.name[0]?.toUpperCase() || 'U'}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-black text-white group-hover:text-noor-gold transition-colors truncate">{creator.name}</p>
+                                <span className="text-[10px] text-slate-400 tabular-nums">
+                                  {creator.postCount} posts · {creator.followers} followers
+                                </span>
+                              </div>
+                            </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleFollow(creator.id, creator.name, creator.isScholar);
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[9px] font-black transition-all cursor-pointer shrink-0 ${
+                                isFollowed
+                                  ? 'text-noor-emerald'
+                                  : 'text-slate-300 hover:text-noor-emerald'
+                              }`}
+                              title={isFollowed ? 'Following • Click to unfollow' : 'Follow creator for post alerts'}
+                            >
+                              {isFollowed ? 'Following' : '+ Follow'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                </div>
             </div>
          </div>

@@ -2126,6 +2126,44 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     }
   });
 
+  // Stadia Maps Raster Tile Proxy (uses server env STADIA_MAPS_API_KEY when available)
+  const ALLOWED_STADIA_STYLES = new Set([
+    "alidade_smooth",
+    "alidade_smooth_dark",
+    "osm_bright",
+    "stamen_terrain",
+    "alidade_satellite",
+  ]);
+  app.get("/api/proxy/stadia-tiles/:style/:z/:x/:tileFile", async (req, res) => {
+    try {
+      const { style, z, x, tileFile } = req.params;
+      if (!ALLOWED_STADIA_STYLES.has(style) || !/^\d{1,2}$/.test(z) || !/^\d{1,7}$/.test(x)) {
+        return res.status(400).json({ error: "Invalid tile parameters" });
+      }
+      if (!/^\d{1,7}(@2x)?\.(png|jpg)$/.test(tileFile)) {
+        return res.status(400).json({ error: "Invalid tile filename" });
+      }
+
+      const stadiaKey = (process.env.STADIA_MAPS_API_KEY || process.env.VITE_STADIA_MAPS_API_KEY || "").trim();
+      const keyQuery = stadiaKey ? `?api_key=${encodeURIComponent(stadiaKey)}` : "";
+      const upstreamUrl = `https://tiles.stadiamaps.com/tiles/${style}/${z}/${x}/${tileFile}${keyQuery}`;
+
+      const upstreamRes = await fetch(upstreamUrl, {
+        headers: { "User-Agent": "Habibi-Sanctuary/2.0" },
+      });
+      if (!upstreamRes.ok) {
+        return res.status(upstreamRes.status).end();
+      }
+      const ct = upstreamRes.headers.get("content-type") || "image/png";
+      const buf = Buffer.from(await upstreamRes.arrayBuffer());
+      res.setHeader("Content-Type", ct);
+      res.setHeader("Cache-Control", "public, max-age=86400");
+      return res.send(buf);
+    } catch (err: any) {
+      return res.status(502).json({ error: "Stadia tile proxy failed", details: err?.message });
+    }
+  });
+
   // High-Fidelity Universal Text-To-Speech (TTS) Proxy for Arabic Athkar, Hadiths & 99 Names
   const ttsCache = new Map<string, { buffer: Buffer; contentType: string }>();
 
