@@ -328,7 +328,7 @@ export default function ResourcesView({
     {
       title: 'PREMIUM',
       cards: [
-        { id: 'companion', title: 'Habibi Aliyah AI', arabic: 'الرفيق الذكي', subtitle: 'Talk & Journal', icon: Sparkles, image: habibiFocusBg, premium: true },
+        { id: 'companion', title: 'Aliyah AI', arabic: 'علياء الذكية', subtitle: 'Talk & Journal', icon: Sparkles, image: habibiFocusBg, premium: false },
         { id: 'finance', title: 'Islamic Finance', arabic: 'التمويل الإسلامي', subtitle: 'Halal Wealth', icon: BarChart3, image: islamicGeometryBg, premium: true },
         { id: 'hadith', title: 'Hadith Library', arabic: 'مكتبة الحديث', subtitle: 'Authentic Sunnah', icon: Library, image: quranMushafBg, premium: true },
         { id: 'calendar', title: 'Hijri Calendar', arabic: 'التقويم الهجري', subtitle: 'Sacred Months', icon: CalendarDays, image: sanctuaryClockBg, premium: false },

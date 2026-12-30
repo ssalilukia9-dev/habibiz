@@ -72,7 +72,7 @@ export const MOBILE_TOUR_STEPS: TourStep[] = [
     targetTab: "home",
     title: "Welcome to Sanctuary 🌟",
     subtitle: "Your Mobile Spiritual Haven",
-    description: "Assalamu Alaikum! Sanctuary is your digital home for daily worship—precise prayer calculations, Holy Quran recitations, Tahajjud vigil alarms, and AI companion Habibi Aliyah.",
+    description: "Assalamu Alaikum! Sanctuary is your digital home for daily worship—precise prayer calculations, Holy Quran recitations, Tahajjud vigil alarms, and AI companion Aliyah.",
     mobileTip: "Swipe left or tap 'Next' to tour every console, page, and sacred feature across the app.",
     badge: "Overview • 1/17",
     icon: Smartphone,

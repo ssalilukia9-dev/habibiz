@@ -86,7 +86,7 @@ import { lazyWithRetry } from './lib/lazyWithRetry.ts';
 // Lazy-loaded Routes & Conditional Modals with automatic retry & stale-chunk recovery
 const BookmarksView = lazyWithRetry(() => import('./components/BookmarksView.tsx'));
 const SettingsView = lazyWithRetry(() => import('./components/SettingsView.tsx'));
-const CompanionView = lazyWithRetry(() => import('./components/CompanionView.tsx'));
+const NoorAIView = lazyWithRetry(() => import('./components/NoorAIView.tsx'));
 const MarketView = lazyWithRetry(() => import('./components/MarketView.tsx'));
 const ResourcesView = lazyWithRetry(() => import('./components/ResourcesView.tsx'));
 const ChatView = lazyWithRetry(() => import('./components/ChatView.tsx'));
@@ -1243,7 +1243,7 @@ export default function App() {
       void import('./components/FeedView.tsx');
       void import('./components/MarketView.tsx');
       void import('./components/ChatView.tsx');
-      void import('./components/CompanionView.tsx');
+      void import('./components/NoorAIView.tsx');
       void import('./components/KhatamJourneyView.tsx');
       void import('./components/AdminView.tsx');
     };
@@ -3373,7 +3373,7 @@ export default function App() {
   const tabsWithCompanion = useMemo(() => {
     const base = [
       ...NAVIGATION_TABS.filter(t => t.id !== 'admin' && t.id !== 'leaderboard' && t.id !== 'notifications' && t.id !== 'profile' && t.id !== 'ummah'),
-      { id: 'companion', label: 'Aliyah (Talk Pal)', icon: 'Sparkles' },
+      { id: 'companion', label: 'Aliyah AI', icon: 'Sparkles' },
       { id: 'about-creators', label: 'About App Creators', icon: 'Heart' }
     ];
     // Guarantee unique IDs across all tabs
@@ -4186,61 +4186,29 @@ export default function App() {
                     } />
                     <Route path="/notifications" element={<div id="tour-notifications-container"><NotificationsView /></div>} />
                     <Route path="/companion" element={
-                      (isPremium || !trialExpired) ? (
-                        <div id="tour-companion-container">
-                          <CompanionView currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} addHasanat={addHasanat} />
-                        </div>
-                      ) : (
-                        <TrialExpiredPaywallModal
-                          currentUser={currentUser}
-                          featureName="Aliyah AI 24/7 Talk Pal"
-                          onUnlocked={() => {
-                            setIsPremium(true);
-                            setPremiumActivatedAt(new Date());
-                          }}
-                          onOpenFullGateway={() => setShowPremiumGateway(true)}
-                          onContinueFree={() => navigate('/home')}
-                          onClose={() => navigate('/home')}
-                        />
-                      )
+                      <div id="tour-companion-container">
+                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
+                      </div>
                     } />
                     <Route path="/talk" element={
-                      (isPremium || !trialExpired) ? (
-                        <div id="tour-companion-container">
-                          <CompanionView currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} addHasanat={addHasanat} />
-                        </div>
-                      ) : (
-                        <TrialExpiredPaywallModal
-                          currentUser={currentUser}
-                          featureName="Aliyah AI 24/7 Talk Pal"
-                          onUnlocked={() => {
-                            setIsPremium(true);
-                            setPremiumActivatedAt(new Date());
-                          }}
-                          onOpenFullGateway={() => setShowPremiumGateway(true)}
-                          onContinueFree={() => navigate('/home')}
-                          onClose={() => navigate('/home')}
-                        />
-                      )
+                      <div id="tour-companion-container">
+                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
+                      </div>
                     } />
                     <Route path="/talk-pal" element={
-                      (isPremium || !trialExpired) ? (
-                        <div id="tour-companion-container">
-                          <CompanionView currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} addHasanat={addHasanat} />
-                        </div>
-                      ) : (
-                        <TrialExpiredPaywallModal
-                          currentUser={currentUser}
-                          featureName="Aliyah AI 24/7 Talk Pal"
-                          onUnlocked={() => {
-                            setIsPremium(true);
-                            setPremiumActivatedAt(new Date());
-                          }}
-                          onOpenFullGateway={() => setShowPremiumGateway(true)}
-                          onContinueFree={() => navigate('/home')}
-                          onClose={() => navigate('/home')}
-                        />
-                      )
+                      <div id="tour-companion-container">
+                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
+                      </div>
+                    } />
+                    <Route path="/noor" element={
+                      <div id="tour-companion-container">
+                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
+                      </div>
+                    } />
+                    <Route path="/aliyah-ai" element={
+                      <div id="tour-companion-container">
+                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
+                      </div>
                     } />
                     <Route path="/premium" element={<PremiumView currentUser={currentUser} addHasanat={addHasanat} />} />
                     <Route path="/qibla" element={<div id="tour-qibla-container"><QiblaView addHasanat={addHasanat} incrementDua={incrementDua} /></div>} />

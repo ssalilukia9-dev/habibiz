@@ -2504,6 +2504,269 @@ async function startServer() {
     return { sources, searchQueries };
   }
 
+  // Standalone, app-owned Noor AI endpoints (Interactions API with streaming, Google Search grounding & multimodal input)
+  const NOOR_ALLOWED_MODELS = new Set([
+    "gemini-helium",
+    "gemini-3.5-flash-lite",
+    "gemini-4-hydrogen",
+  ]);
+
+  const extractNoorSourcesFromSteps = (steps: any[]): Array<{ title: string; url: string; domain: string }> => {
+    const seen = new Set<string>();
+    const out: Array<{ title: string; url: string; domain: string }> = [];
+    for (const step of steps || []) {
+      if (step?.type === "model_output") {
+        for (const block of step?.content || []) {
+          if (block?.type === "text") {
+            for (const ann of block?.annotations || []) {
+              if (ann?.type === "url_citation" && typeof ann?.url === "string" && ann.url.startsWith("http")) {
+                const cleanUrl = ann.url.trim();
+                if (seen.has(cleanUrl)) continue;
+                seen.add(cleanUrl);
+                let domain = "source";
+                try {
+                  domain = new URL(cleanUrl).hostname.replace(/^www\./, "");
+                } catch {}
+                out.push({
+                  title: typeof ann.title === "string" && ann.title.trim() ? ann.title.trim().slice(0, 110) : domain,
+                  url: cleanUrl,
+                  domain,
+                });
+                if (out.length >= 8) return out;
+              }
+            }
+          }
+        }
+      }
+    }
+    return out;
+  };
+
+  const mapNoorApiError = (err: any): { status: number; message: string; code: string } => {
+    const rawStatus = Number(err?.status || err?.statusCode || 500);
+    const status = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
+    const rawMsg = String(err?.message || "");
+    if (/reported as leaked/i.test(rawMsg)) {
+      return {
+        status: 403,
+        message: "The server Gemini API key was blocked because it was reported as leaked. Create a new key and update GEMINI_API_KEY in AI Studio Settings > Secrets.",
+        code: "API_KEY_LEAKED",
+      };
+    }
+    if (status === 403 || (status === 400 && /api[_\s]?key/i.test(rawMsg))) {
+      return {
+        status,
+        message: "The server Gemini API key was rejected or invalid. Check GEMINI_API_KEY in AI Studio Settings > Secrets.",
+        code: "API_KEY_INVALID",
+      };
+    }
+    if (status === 429 || status === 503) {
+      return {
+        status,
+        message: "Aliyah is temporarily rate-limited or busy. Please wait a moment and try again.",
+        code: "RATE_LIMITED",
+      };
+    }
+    return {
+      status,
+      message: rawMsg || "Unable to reach Aliyah right now.",
+      code: "NOOR_ERROR",
+    };
+  };
+
+  app.get("/api/noor/status", (_req, res) => {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    return res.json({
+      configured: Boolean(apiKey),
+      endpoint: "/api/noor/chat",
+      sdkMode: "interactions-api",
+      models: Array.from(NOOR_ALLOWED_MODELS),
+      defaultModel: "gemini-helium",
+    });
+  });
+
+  app.post("/api/noor/chat", async (req, res) => {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) {
+      return res.status(503).json({
+        error: "Aliyah is not configured yet because GEMINI_API_KEY is missing in Settings > Secrets.",
+        code: "MISSING_API_KEY",
+      });
+    }
+
+    const { messages, systemInstruction, model, responseLength, webSearch, stream } = req.body || {};
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return res.status(400).json({ error: "Please provide at least one message." });
+    }
+
+    const selectedModel =
+      typeof model === "string" && NOOR_ALLOWED_MODELS.has(model.trim())
+        ? model.trim()
+        : "gemini-helium";
+
+    const depthMode =
+      responseLength === "short" || responseLength === "long" ? responseLength : "balanced";
+
+    const depthGuidance =
+      depthMode === "short"
+        ? "\n\nDepth preference: Quick — give a crisp, direct answer (2–4 concise sentences or short bullets)."
+        : depthMode === "long"
+          ? "\n\nDepth preference: Deep — give a thorough, well-structured answer with rich context, nuances, references, and practical next steps."
+          : "\n\nDepth preference: Auto — give a clear, balanced, complete answer tailored to the question.";
+
+    const baseSystem =
+      typeof systemInstruction === "string" && systemInstruction.trim()
+        ? systemInstruction.trim().slice(0, 4500)
+        : "You are Aliyah, a sharp, warm, and trustworthy AI assistant inside Habibi Sanctuary guided by Islamic ethics. Help with everyday topics, web research, learning, coding, and authentic Islamic guidance grounded in the Holy Quran and authentic Hadith without inventing quotes or references.";
+
+    const sanitizedSystem = `${baseSystem}${depthGuidance}`;
+
+    // Build Interactions API input steps preserving any inline image/document attachments
+    const normalizedSteps = messages
+      .slice(-18)
+      .map((m: any) => {
+        if (!m || typeof m !== "object") return null;
+        const blocks: any[] = [];
+        if (typeof m.content === "string" && m.content.trim()) {
+          blocks.push({ type: "text", text: m.content.trim().slice(0, 12000) });
+        }
+        if (Array.isArray(m.attachments)) {
+          for (const att of m.attachments.slice(0, 4)) {
+            if (!att || typeof att.base64 !== "string" || !att.base64) continue;
+            const rawB64 = att.base64.includes(",") ? att.base64.split(",")[1] : att.base64;
+            const mime = typeof att.mimeType === "string" && att.mimeType ? att.mimeType : "image/jpeg";
+            if (mime.startsWith("image/")) {
+              blocks.push({ type: "image", mime_type: mime, data: rawB64 });
+            } else if (mime === "application/pdf" || mime.startsWith("text/")) {
+              blocks.push({ type: "document", mime_type: mime, data: rawB64 });
+            }
+          }
+        }
+        if (blocks.length === 0) return null;
+        return {
+          type: m.role === "model" ? "model_output" : "user_input",
+          content: blocks,
+        };
+      })
+      .filter(Boolean) as any[];
+
+    if (normalizedSteps.length === 0) {
+      return res.status(400).json({ error: "Message content cannot be empty." });
+    }
+
+    const aiClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+
+    const useSingleInput =
+      normalizedSteps.length === 1 &&
+      normalizedSteps[0].content.length === 1 &&
+      normalizedSteps[0].content[0].type === "text";
+
+    const requestPayload: any = {
+      model: selectedModel,
+      input: useSingleInput ? normalizedSteps[0].content[0].text : normalizedSteps,
+      system_instruction: sanitizedSystem,
+      store: false,
+    };
+
+    if (webSearch !== false) {
+      requestPayload.tools = [{ type: "google_search" }];
+    }
+
+    if (depthMode === "short") {
+      requestPayload.generation_config = { thinking_level: "low" };
+    } else if (depthMode === "long") {
+      requestPayload.generation_config = { thinking_level: "high" };
+    }
+
+    if (stream) {
+      res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("Connection", "keep-alive");
+
+      const writeEvent = (obj: Record<string, any>) => {
+        if (!res.writableEnded) {
+          res.write(`${JSON.stringify(obj)}\n`);
+        }
+      };
+
+      try {
+        const aiStream = await aiClient.interactions.create({
+          ...requestPayload,
+          stream: true,
+        });
+
+        let accumulatedText = "";
+        let finalSteps: any[] = [];
+
+        for await (const event of aiStream as any) {
+          if (event?.event_type === "step.delta" && event?.delta?.type === "text" && event?.delta?.text) {
+            accumulatedText += event.delta.text;
+            writeEvent({ type: "delta", text: event.delta.text });
+          } else if (event?.event_type === "interaction.completed" && Array.isArray(event?.interaction?.steps)) {
+            finalSteps = event.interaction.steps;
+          }
+        }
+
+        const sources = extractNoorSourcesFromSteps(finalSteps);
+        if (sources.length > 0) {
+          writeEvent({ type: "sources", sources, webSearchUsed: true });
+        }
+
+        if (!accumulatedText.trim()) {
+          writeEvent({ type: "error", error: "Aliyah returned an empty response. Please try again." });
+        } else {
+          writeEvent({
+            type: "done",
+            text: accumulatedText.trim(),
+            sources,
+            webSearchUsed: sources.length > 0,
+            model: selectedModel,
+          });
+        }
+      } catch (err: any) {
+        const mapped = mapNoorApiError(err);
+        if (!res.headersSent) {
+          return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
+        }
+        writeEvent({ type: "error", error: mapped.message, code: mapped.code });
+      } finally {
+        if (!res.writableEnded) res.end();
+      }
+      return;
+    }
+
+    try {
+      const interaction = await aiClient.interactions.create(requestPayload);
+      const text = (interaction?.output_text || "").trim();
+      const sources = extractNoorSourcesFromSteps((interaction as any)?.steps || []);
+      if (!text) {
+        return res.status(502).json({
+          error: "Aliyah returned an empty response. Please try again.",
+          code: "EMPTY_RESPONSE",
+        });
+      }
+      return res.json({
+        text,
+        sources,
+        webSearchUsed: sources.length > 0,
+        model: selectedModel,
+      });
+    } catch (err: any) {
+      const mapped = mapNoorApiError(err);
+      return res.status(mapped.status).json({
+        error: mapped.message,
+        code: mapped.code,
+      });
+    }
+  });
+
   // Server-side Aliyah AI Chat Proxy (Gemini 4 Hydrogen + live Google Search grounding & multi-source web retrieval)
   app.post("/api/ai/chat", async (req, res) => {
     try {
