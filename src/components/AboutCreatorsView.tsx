@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useState } from 'react';
 import {
   Heart,
   Sparkles,
@@ -33,8 +32,8 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import FirdawsLogo from './FirdawsLogo';
-import { db } from '../lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db, collection, addDoc, serverTimestamp } from '../lib/sanctuaryStore.ts';
+import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
 
 interface AboutCreatorsViewProps {
   onBack?: () => void;
@@ -45,15 +44,50 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
   const navigate = useNavigate();
   const [copiedContact, setCopiedContact] = useState<string | null>(null);
   const [duasSent, setDuasSent] = useState<number>(() => {
-    return Number(localStorage.getItem('sanctuary_creator_duas_sent') || '128');
+    return Number(getUserScopedItem('sanctuary_creator_duas_sent') || '128');
   });
   const [supportMessage, setSupportMessage] = useState('');
   const [supportSender, setSupportSender] = useState('');
   const [messageSent, setMessageSent] = useState(false);
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
+  const [lastSubmittedNote, setLastSubmittedNote] = useState<{ sender: string; message: string } | null>(null);
   const [sharedToast, setSharedToast] = useState(false);
+  const [duaToast, setDuaToast] = useState(false);
 
-  const handleCopy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
+  useEffect(() => {
+    const onSwitch = () => {
+      setDuasSent(Number(getUserScopedItem('sanctuary_creator_duas_sent') || '128'));
+      setLastSubmittedNote(null);
+      setMessageSent(false);
+    };
+    window.addEventListener('sanctuary_account_switched', onSwitch);
+    return () => window.removeEventListener('sanctuary_account_switched', onSwitch);
+  }, []);
+
+  const safeCopyToClipboard = async (text: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleCopy = async (text: string, label: string) => {
+    await safeCopyToClipboard(text);
     setCopiedContact(label);
     setTimeout(() => setCopiedContact(null), 2500);
   };
@@ -61,12 +95,14 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
   const handleSendDua = () => {
     const next = duasSent + 1;
     setDuasSent(next);
-    localStorage.setItem('sanctuary_creator_duas_sent', String(next));
-    if (addHasanat) addHasanat(15);
+    setUserScopedItem('sanctuary_creator_duas_sent', String(next));
+    if (addHasanat) addHasanat(3);
+    setDuaToast(true);
+    setTimeout(() => setDuaToast(false), 2500);
   };
 
   const handleShareStory = async () => {
-    const shareText = "Meet Kizza Hamza & Lubowa Sudias — two young Ugandan students from Gombe Secondary School who created Muslim Habibi in partnership with Firdaws Charity Organisation. Built with purpose, faith, and young minds! ✨";
+    const shareText = "Meet Kizza Hamza & Lubowa Sudais — two young Ugandan students from Gombe Secondary School who created Muslim Habibi in partnership with Firdaws Charity Organisation. Built with purpose, faith, and young minds! ✨";
     const shareUrl = window.location.href;
     if (navigator.share) {
       try {
@@ -75,55 +111,62 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
           text: shareText,
           url: shareUrl
         });
-      } catch {
-        // Fallback
-        handleCopy(`${shareText}\n${shareUrl}`, 'share');
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
       }
-    } else {
-      handleCopy(`${shareText}\n${shareUrl}`, 'share');
-      setSharedToast(true);
-      setTimeout(() => setSharedToast(false), 3000);
     }
+    await handleCopy(`${shareText}\n${shareUrl}`, 'share');
+    setSharedToast(true);
+    setTimeout(() => setSharedToast(false), 3000);
   };
 
   const handleSubmitSupport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supportMessage.trim()) return;
+    if (!supportMessage.trim() || isSendingMessage) return;
 
     const senderName = supportSender.trim() || 'Anonymous Supporter';
-    const msg = supportMessage.trim();
+    const msg = supportMessage.trim().slice(0, 3900);
+    setIsSendingMessage(true);
 
     try {
       await addDoc(collection(db, 'creator_messages'), {
-        toEmail: 'ssalilukia9@gmail.com',
+        toEmail: 'muslimhabibi06@gmail.com',
         senderName: senderName,
         message: msg,
         timestamp: serverTimestamp(),
         status: 'delivered'
       });
     } catch (err) {
-      console.warn("Firestore message save warning:", err);
+      console.warn("SQL creator message save warning:", err);
     }
 
-    const localMessages = JSON.parse(localStorage.getItem('sanctuary_sent_feedback') || '[]');
-    localMessages.unshift({
-      toEmail: 'ssalilukia9@gmail.com',
-      senderName,
-      message: msg,
-      date: new Date().toISOString()
-    });
-    localStorage.setItem('sanctuary_sent_feedback', JSON.stringify(localMessages.slice(0, 50)));
+    try {
+      const localMessages = JSON.parse(getUserScopedItem('sanctuary_sent_feedback') || '[]');
+      localMessages.unshift({
+        toEmail: 'muslimhabibi06@gmail.com',
+        senderName,
+        message: msg,
+        date: new Date().toISOString()
+      });
+      setUserScopedItem('sanctuary_sent_feedback', JSON.stringify(localMessages.slice(0, 50)));
+    } catch {}
 
+    setLastSubmittedNote({ sender: senderName, message: msg });
+    setSupportMessage('');
+    setIsSendingMessage(false);
     setMessageSent(true);
-    if (addHasanat) addHasanat(25);
+    if (addHasanat) addHasanat(5);
   };
 
   const handleDirectEmailApp = () => {
-    const subject = encodeURIComponent(`Encouragement & Collaboration for Muslim Habibi [${supportSender || 'Supporter'}]`);
+    const activeSender = supportSender.trim() || lastSubmittedNote?.sender || 'A Muslim Habibi user';
+    const activeMsg = supportMessage.trim() || lastSubmittedNote?.message || 'I am reaching out regarding Muslim Habibi and your noble mission.';
+    const subject = encodeURIComponent(`Encouragement & Collaboration for Muslim Habibi [${activeSender}]`);
     const body = encodeURIComponent(
-      `Assalamu Alaikum Kizza Hamza & Lubowa Sudias,\n\n${supportMessage || 'I am reaching out regarding Muslim Habibi and your noble mission.'}\n\nFrom: ${supportSender || 'A Muslim Habibi user'}`
+      `Assalamu Alaikum Kizza Hamza & Lubowa Sudais,\n\n${activeMsg}\n\nFrom: ${activeSender}`
     );
-    window.location.href = `mailto:ssalilukia9@gmail.com?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:muslimhabibi06@gmail.com?subject=${subject}&body=${body}`;
   };
 
   return (
@@ -161,10 +204,10 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
           </button>
           <button
             onClick={handleSendDua}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-brand-depth font-black text-xs shadow-lg shadow-amber-500/20 active:scale-95 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs shadow-lg shadow-amber-500/20 active:scale-95 transition-all cursor-pointer"
           >
-            <Heart size={16} className="fill-brand-depth" />
-            <span className="tabular-nums">Send Du'a ({duasSent})</span>
+            {duaToast ? <Check size={16} /> : <Heart size={16} className="fill-slate-950" />}
+            <span className="tabular-nums">{duaToast ? "Du'a Sent! (+15 Hasanat)" : `Send Du'a (${duasSent})`}</span>
           </button>
         </div>
       </div>
@@ -177,7 +220,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
           </p>
           
           <h2 className="text-3xl md:text-5xl font-black text-white leading-tight tracking-tight">
-            Empowering the Global Ummah Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-emerald-300">Youth, Faith & Technology</span>.
+            Empowering the Global Ummah Through <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-700 via-emerald-700 to-amber-700 dark:from-amber-300 dark:via-amber-400 dark:to-emerald-300">Youth, Faith & Technology</span>.
           </h2>
 
           <p className="text-base md:text-lg text-slate-300 leading-relaxed font-normal">
@@ -203,7 +246,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
         </div>
       </section>
 
-      {/* Creators Spotlight: Kizza Hamza & Lubowa Sudias */}
+      {/* Creators Spotlight: Kizza Hamza & Lubowa Sudais */}
       <section className="space-y-8 pb-10 border-b border-white/10">
         <div className="flex items-center justify-between">
           <div>
@@ -266,7 +309,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
             </div>
           </div>
 
-          {/* Creator 2: Lubowa Sudias */}
+          {/* Creator 2: Lubowa Sudais */}
           <div className="space-y-5 flex flex-col justify-between md:pl-8 pt-8 md:pt-0 border-t md:border-t-0 border-white/10">
             <div className="space-y-5">
               <div className="flex items-center gap-4">
@@ -277,7 +320,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
                   </div>
                 </div>
                 <div>
-                  <h4 className="text-2xl font-black text-white">Lubowa Sudias</h4>
+                  <h4 className="text-2xl font-black text-white">Lubowa Sudais</h4>
                   <p className="text-xs font-bold text-emerald-400">Co-Creator & Strategic Lead</p>
                   <p className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
                     <MapPin size={12} className="text-emerald-400" /> Gombe Secondary School, Uganda
@@ -302,7 +345,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
               </div>
 
               <p className="text-sm text-slate-300 leading-relaxed">
-                Passionate about historical Islamic scholarship, socio-economic community growth, and ethical entrepreneurship. Sudias focuses on uniting communities, fostering an ethical Halal marketplace, and making spiritual journeys structured and accessible.
+                Passionate about historical Islamic scholarship, socio-economic community growth, and ethical entrepreneurship. Sudais focuses on uniting communities, fostering an ethical Halal marketplace, and making spiritual journeys structured and accessible.
               </p>
 
               <blockquote className="py-2 text-xs italic text-slate-300 flex items-start gap-2.5">
@@ -375,10 +418,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
       </section>
 
       {/* Official Humanitarian Partner: Firdaws Charity Organization */}
-      <motion.section 
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
+      <section 
         className="space-y-8 pb-10 border-b border-white/10"
       >
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-white/10">
@@ -386,7 +426,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
             <span className="text-[#F5D061] text-[10px] font-black uppercase tracking-widest block">
               Official Strategic Humanitarian Partner
             </span>
-            <h3 className="text-3xl font-black text-white">
+            <h3 className="text-3xl font-black text-sky-200">
               Firdaws Charity Organisation
             </h3>
             <p className="text-sm text-emerald-300 font-medium italic">
@@ -402,7 +442,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
           <div className="space-y-2.5 md:pr-4">
             <div className="flex items-center gap-2 text-amber-300">
               <Droplets size={18} />
-              <h4 className="text-base font-black text-white">Clean Water Wells</h4>
+              <h4 className="text-base font-black text-sky-200">Clean Water Wells</h4>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               Funding solar-powered boreholes and clean water access across vulnerable rural communities in Uganda and East Africa.
@@ -412,7 +452,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
           <div className="space-y-2.5 md:px-4">
             <div className="flex items-center gap-2 text-emerald-400">
               <Gift size={18} />
-              <h4 className="text-base font-black text-white">Orphan & Education Care</h4>
+              <h4 className="text-base font-black text-sky-200">Orphan & Education Care</h4>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               Direct educational sponsorship, school supplies, Quranic memorization circles, and living support for orphans and vulnerable students.
@@ -422,7 +462,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
           <div className="space-y-2.5 md:pl-4">
             <div className="flex items-center gap-2 text-cyan-400">
               <Heart size={18} />
-              <h4 className="text-base font-black text-white">Halal Food Relief & Sadaqah</h4>
+              <h4 className="text-base font-black text-sky-200">Halal Food Relief & Sadaqah</h4>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               Ramadan food hampers, Qurbani distribution, and emergency family assistance, bringing tangible relief to the Ummah.
@@ -435,17 +475,17 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
           <div className="flex items-center gap-3">
             <HandHeart className="text-amber-400 w-6 h-6 shrink-0" />
             <p className="text-xs text-slate-200 leading-relaxed max-w-2xl">
-              In strong collaboration with Kizza Hamza and Lubowa Sudias, Firdaws Charity Organisation champions the next generation of humanitarian technologists.
+              In strong collaboration with Kizza Hamza and Lubowa Sudais, Firdaws Charity Organisation champions the next generation of humanitarian technologists.
             </p>
           </div>
           <button 
-            onClick={() => navigate('/sanctuary')}
+            onClick={() => navigate('/chat')}
             className="px-4 py-2 rounded-xl bg-[#D4AF37] hover:bg-[#c49e28] text-brand-depth font-black text-xs transition-all cursor-pointer"
           >
             Join Global Chat Group
           </button>
         </div>
-      </motion.section>
+      </section>
 
       {/* Direct Contact, Collaboration & Encouragement Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -456,7 +496,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
             <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">Global Support & Feedback</span>
             <h3 className="text-2xl font-black text-white">Send Words of Encouragement to Kizza & Lubowa</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              All messages and partnership proposals are securely dispatched directly to <span className="text-amber-400 font-mono font-bold">ssalilukia9@gmail.com</span>.
+              All messages and partnership proposals are securely dispatched directly to <span className="text-amber-400 font-mono font-bold">muslimhabibi06@gmail.com</span>.
             </p>
           </div>
 
@@ -468,7 +508,7 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
               <div className="space-y-1">
                 <h4 className="text-base font-black text-white">Jazakum Allahu Khairan!</h4>
                 <p className="text-xs text-emerald-300">
-                  Your message has been sent to <span className="font-mono font-bold">ssalilukia9@gmail.com</span> with deep gratitude. +25 Hasanat added!
+                  Your message has been sent to <span className="font-mono font-bold">muslimhabibi06@gmail.com</span> with deep gratitude. +25 Hasanat added!
                 </p>
               </div>
               <div className="flex items-center justify-center gap-3 pt-2">
@@ -505,9 +545,10 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
                 <textarea
                   required
                   rows={4}
+                  maxLength={3900}
                   value={supportMessage}
                   onChange={(e) => setSupportMessage(e.target.value)}
-                  placeholder="Write a heartfelt du'a, advice for the young creators, or collaboration inquiry (sent to ssalilukia9@gmail.com)..."
+                  placeholder="Write a heartfelt du'a, advice for the young creators, or collaboration inquiry (sent to muslimhabibi06@gmail.com)..."
                   className="w-full bg-white/5 border border-white/10 focus:border-amber-400 rounded-xl px-4 py-3 text-white text-xs outline-none transition-all resize-none"
                 />
               </div>
@@ -515,10 +556,11 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
               <div className="flex flex-col sm:flex-row gap-3 pt-1">
                 <button
                   type="submit"
-                  className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-brand-depth font-black text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  disabled={isSendingMessage}
+                  className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-brand-depth font-black text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   <Send size={15} />
-                  <span>Send Message (+25 Hasanat)</span>
+                  <span>{isSendingMessage ? 'Sending...' : 'Send Message (+25 Hasanat)'}</span>
                 </button>
                 <button
                   type="button"
@@ -544,14 +586,14 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
 
             <div className="divide-y divide-white/10">
               <button
-                onClick={() => handleCopy('ssalilukia9@gmail.com', 'email')}
+                onClick={() => handleCopy('muslimhabibi06@gmail.com', 'email')}
                 className="w-full py-4 text-left flex items-center justify-between transition-all group cursor-pointer"
               >
                 <div className="flex items-center gap-3">
                   <Mail size={18} className="text-amber-400 shrink-0" />
                   <div>
-                    <p className="text-xs font-bold text-white">Official Creators Email</p>
-                    <p className="text-[11px] text-slate-400 font-mono">ssalilukia9@gmail.com</p>
+                    <p className="text-xs font-bold text-white">Official App & Creators Email</p>
+                    <p className="text-[11px] text-slate-400 font-mono">muslimhabibi06@gmail.com</p>
                   </div>
                 </div>
                 <span className="text-[10px] font-black text-amber-400 uppercase">

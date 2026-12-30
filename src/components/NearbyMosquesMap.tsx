@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import L from 'leaflet';
 import {
   Navigation,
   Search,
@@ -16,14 +15,20 @@ import {
 } from 'lucide-react';
 import {
   OpenStreetMapView,
+  OsmMapController,
   OsmMapStyle,
   OsmMarkerItem,
   OsmCircleItem,
   escapeOsmHtml,
   geocodePlaceOsm,
-  getNativeGeoUri,
   getOsmDirectionsUrl,
 } from '../lib/openStreetMap.tsx';
+import { NativeAudioBridge } from '../services/nativeAudioService.ts';
+import {
+  getSavedGpsLocation,
+  openMapDirectionsOrPin,
+  resolveCurrentLocation,
+} from '../services/geolocationService.ts';
 import {
   CoreLandmarkCategory,
   CORE_LANDMARK_CATEGORIES,
@@ -34,13 +39,20 @@ import {
   MAKKAH_CENTER,
   MAKKAH_CURATED_LANDMARKS,
   SanctuaryLandmark,
+  WORLD_COUNTRIES_DIRECTORY,
+  WORLD_COUNTRY_LANDMARKS,
+  WORLD_REGION_META,
+  WorldRegionId,
+  fetchNearbyMosquesGlobal,
   fetchOsmLandmarksAround,
   formatDistanceShort,
+  getAllCuratedGlobalLandmarks,
+  getCountryPresetByName,
   materializeCuratedLandmarks,
 } from '../lib/sanctuaryLandmarks';
 
 type FilterCategory = 'all' | CoreLandmarkCategory;
-type LocationViewMode = 'both' | 'local' | 'makkah';
+type LocationViewMode = 'both' | 'local' | 'makkah' | 'madinah' | 'city' | 'world';
 
 const CORE_MAKKAH_SEEDS = MAKKAH_CURATED_LANDMARKS.filter((item) =>
   (CORE_LANDMARK_CATEGORIES as string[]).includes(item.category)
@@ -200,8 +212,18 @@ const POPULAR_CITY_PRESETS: Record<
   },
 };
 
+function computeSmartZoomForMosques(items: SanctuaryLandmark[], fallback = 14): number {
+  const nearestMosque = items.find((i) => i.category === 'mosque') || items[0];
+  if (!nearestMosque) return fallback;
+  if (nearestMosque.distanceKm <= 2.5) return 14;
+  if (nearestMosque.distanceKm <= 8) return 13;
+  if (nearestMosque.distanceKm <= 20) return 11;
+  if (nearestMosque.distanceKm <= 45) return 10;
+  return 9;
+}
+
 export default function NearbyMosquesMap() {
-  const leafletMapRef = useRef<L.Map | null>(null);
+  const leafletMapRef = useRef<OsmMapController | null>(null);
 
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [selectedCity, setSelectedCity] = useState<string>('Makkah & Haramain');
@@ -210,27 +232,39 @@ export default function NearbyMosquesMap() {
   const [zoomLevel, setZoomLevel] = useState<number>(14);
   const [flyNonce, setFlyNonce] = useState<number>(0);
   const [mapStyle, setMapStyle] = useState<OsmMapStyle>('roadmap');
+  const [scanRadiusKm, setScanRadiusKm] = useState<number>(6);
 
   const [localLandmarks, setLocalLandmarks] = useState<SanctuaryLandmark[]>([]);
   const [makkahLandmarks, setMakkahLandmarks] = useState<SanctuaryLandmark[]>(() =>
     materializeCuratedLandmarks(CORE_MAKKAH_SEEDS, MAKKAH_CENTER)
   );
+  const [madinahLandmarks, setMadinahLandmarks] = useState<SanctuaryLandmark[]>(() =>
+    materializeCuratedLandmarks(CORE_MADINAH_SEEDS, MADINAH_CENTER)
+  );
   const [cityLandmarks, setCityLandmarks] = useState<SanctuaryLandmark[]>(() =>
     materializeCuratedLandmarks(CORE_MAKKAH_SEEDS, MAKKAH_CENTER)
   );
 
-  const [selectedCategory, setSelectedCategory] = useState<FilterCategory>('all');
+  const [selectedCategory, setSelectedCategory] = useState<FilterCategory>('mosque');
+  const [selectedRegion, setSelectedRegion] = useState<WorldRegionId>('all');
+  const [selectedCountry, setSelectedCountry] = useState<string>('__all_countries__');
+  const [worldLandmarks, setWorldLandmarks] = useState<SanctuaryLandmark[]>(() =>
+    materializeCuratedLandmarks(getAllCuratedGlobalLandmarks(), MAKKAH_CENTER)
+  );
   const [selectedLandmark, setSelectedLandmark] = useState<SanctuaryLandmark | null>(
     () => materializeCuratedLandmarks(CORE_MAKKAH_SEEDS, MAKKAH_CENTER)[0] || null
   );
   const [activePopupId, setActivePopupId] = useState<string | null>(null);
-  const [loadingLocation, setLoadingLocation] = useState<boolean>(false);
+  const [loadingLocation, setLoadingLocation] = useState<boolean>(true);
   const [searchingCity, setSearchingCity] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [filterJumuahOnly, setFilterJumuahOnly] = useState<boolean>(false);
   const [filterWomensOnly, setFilterWomensOnly] = useState<boolean>(false);
+  const [cameraCenter, setCameraCenter] = useState<{ lat: number; lng: number } | null>(null);
+  const [showAreaSearchBtn, setShowAreaSearchBtn] = useState<boolean>(false);
+  const hasAutoLocatedRef = useRef<boolean>(false);
   const [liveLocationStatus, setLiveLocationStatus] = useState<string>(
-    "Stadia Maps · OpenStreetMap — Explore mosques, hotels, dining, parks, medical & transit in Makkah or your GPS area"
+    'MapLibre Native · Locating your current area worldwide to find nearby mosques...'
   );
 
   const mergeCuratedAndOsm = useCallback(
@@ -262,80 +296,182 @@ export default function NearbyMosquesMap() {
     return combined;
   }, [mergeCuratedAndOsm]);
 
+  const loadMadinahFull = useCallback(async () => {
+    const curated = materializeCuratedLandmarks(CORE_MADINAH_SEEDS, MADINAH_CENTER);
+    setMadinahLandmarks(curated);
+    const { items } = await fetchOsmLandmarksAround(MADINAH_CENTER.lat, MADINAH_CENTER.lng, 4, MADINAH_CENTER, {
+      includeExtras: false,
+      cityZone: 'Madinah',
+    });
+    const combined = mergeCuratedAndOsm(curated, items);
+    setMadinahLandmarks(combined);
+    return combined;
+  }, [mergeCuratedAndOsm]);
+
   useEffect(() => {
     loadMakkahFull().then((combined) => {
       setCityLandmarks(combined);
     });
-  }, [loadMakkahFull]);
+    void loadMadinahFull();
+  }, [loadMakkahFull, loadMadinahFull]);
 
   const scanLandmarksAround = useCallback(
     async (
       lat: number,
       lng: number,
       presetSeeds: CuratedLandmarkSeed[] = [],
-      zone: 'Makkah' | 'Madinah' | 'Local' = 'Local'
+      zone: 'Makkah' | 'Madinah' | 'Local' | 'Global' = 'Local',
+      radiusKm = scanRadiusKm,
+      autoWidenIfEmpty = false
     ) => {
-      const curated = materializeCuratedLandmarks(presetSeeds, { lat, lng });
-      const { items, succeeded } = await fetchOsmLandmarksAround(lat, lng, 4, { lat, lng }, {
+      const result = await fetchNearbyMosquesGlobal(lat, lng, {
+        initialRadiusKm: radiusKm,
+        maxRadiusKm: autoWidenIfEmpty ? Math.max(radiusKm, 50) : radiusKm,
         includeExtras: false,
         cityZone: zone,
+        distanceOrigin: { lat, lng },
+        presetSeeds,
       });
-      const combined = mergeCuratedAndOsm(curated, items);
-      return { combined, succeeded };
+      const filtered = result.items.filter((i) => (CORE_LANDMARK_CATEGORIES as string[]).includes(i.category));
+      return {
+        combined: filtered,
+        succeeded: result.succeeded,
+        usedRadiusKm: result.usedRadiusKm,
+        usedOfflineCache: result.usedOfflineCache,
+      };
     },
-    [mergeCuratedAndOsm]
+    [scanRadiusKm]
   );
 
-  const detectLiveLocation = () => {
-    setLoadingLocation(true);
-    setLiveLocationStatus('Triangulating live GPS coordinates...');
+  const applyResolvedArea = useCallback(
+    async (coords: { lat: number; lng: number }, sourceLabel: string) => {
+      setUserLocation(coords);
+      setViewMode('local');
+      setMapCenter(coords);
+      setZoomLevel(14);
+      setFlyNonce((n) => n + 1);
+      setShowAreaSearchBtn(false);
+      setLiveLocationStatus(
+        `${sourceLabel} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}) · Scanning nearby mosques worldwide...`
+      );
 
-    if (!navigator.geolocation) {
-      setLiveLocationStatus('Geolocation not supported by this browser.');
+      const isNearMakkah =
+        Math.abs(coords.lat - MAKKAH_CENTER.lat) < 0.04 && Math.abs(coords.lng - MAKKAH_CENTER.lng) < 0.04;
+      const isNearMadinah =
+        Math.abs(coords.lat - MADINAH_CENTER.lat) < 0.04 && Math.abs(coords.lng - MADINAH_CENTER.lng) < 0.04;
+
+      const seeds = isNearMakkah ? CORE_MAKKAH_SEEDS : isNearMadinah ? CORE_MADINAH_SEEDS : [];
+      const zone = isNearMakkah ? 'Makkah' : isNearMadinah ? 'Madinah' : 'Local';
+
+      const { combined, succeeded, usedRadiusKm, usedOfflineCache } = await scanLandmarksAround(
+        coords.lat,
+        coords.lng,
+        seeds,
+        zone,
+        scanRadiusKm,
+        true
+      );
+      const mosquesFirst = combined.filter((item) => item.category === 'mosque');
+      const primaryItem = mosquesFirst[0] || combined[0] || null;
+      const smartZoom = computeSmartZoomForMosques(combined, 14);
+      if (smartZoom !== 14) {
+        setZoomLevel(smartZoom);
+        setFlyNonce((n) => n + 1);
+      }
+
+      setLocalLandmarks(combined);
+      if (primaryItem) {
+        setSelectedLandmark(primaryItem);
+        setActivePopupId(primaryItem.id);
+      }
+
+      setLiveLocationStatus(
+        usedOfflineCache
+          ? `Showing ${mosquesFirst.length} cached nearby mosques in ${sourceLabel}`
+          : succeeded || combined.length > 0
+            ? `Showing ${mosquesFirst.length} mosques within ${usedRadiusKm} km (${combined.length} total landmarks) in ${sourceLabel}`
+            : `Centered on ${sourceLabel} · Pan map or tap Expand Radius to discover mosques`
+      );
       setLoadingLocation(false);
+    },
+    [scanLandmarksAround, scanRadiusKm]
+  );
+
+  const detectLiveLocation = useCallback(async () => {
+    const cached = getSavedGpsLocation();
+    let hydratedFromCache = false;
+    if (cached) {
+      hydratedFromCache = true;
+      void applyResolvedArea({ lat: cached.lat, lng: cached.lng }, 'Saved Area');
+    } else {
+      setLoadingLocation(true);
+      setLiveLocationStatus('Locating your current area on the world map...');
+    }
+
+    const resolved = await resolveCurrentLocation({
+      timeoutMs: 5000,
+      allowCachedFallback: true,
+      allowIpFallback: true,
+      promptPermissionIfNeeded: true,
+    });
+
+    if (resolved) {
+      const shiftedSignificantly =
+        !hydratedFromCache ||
+        !cached ||
+        Math.abs(resolved.lat - cached.lat) > 0.003 ||
+        Math.abs(resolved.lng - cached.lng) > 0.003;
+
+      if (shiftedSignificantly) {
+        const label =
+          resolved.source === 'native-android' || resolved.source === 'browser-gps'
+            ? 'Your Live GPS Area'
+            : resolved.source === 'cached'
+              ? 'Last Known Area'
+              : 'Your Region';
+        await applyResolvedArea({ lat: resolved.lat, lng: resolved.lng }, label);
+      } else {
+        setLoadingLocation(false);
+      }
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        const coords = { lat: latitude, lng: longitude };
-        setUserLocation(coords);
-        setMapCenter(coords);
-        setZoomLevel(14);
-        setFlyNonce((n) => n + 1);
-        setLiveLocationStatus(
-          `GPS locked (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) · Scanning mosques, hotels, dining, parks, medical & transit...`
-        );
+    if (!hydratedFromCache) {
+      setViewMode('world');
+      setLiveLocationStatus('Could not read live GPS. Select your country/city below or search to find mosques near you.');
+      setLoadingLocation(false);
+    }
+  }, [applyResolvedArea]);
 
-        const isNearMakkah =
-          Math.abs(latitude - MAKKAH_CENTER.lat) < 0.04 && Math.abs(longitude - MAKKAH_CENTER.lng) < 0.04;
+  useEffect(() => {
+    if (hasAutoLocatedRef.current) return;
+    hasAutoLocatedRef.current = true;
+    detectLiveLocation();
+  }, [detectLiveLocation]);
 
-        const { combined, succeeded } = await scanLandmarksAround(
-          latitude,
-          longitude,
-          isNearMakkah ? CORE_MAKKAH_SEEDS : [],
-          isNearMakkah ? 'Makkah' : 'Local'
-        );
-
-        setLocalLandmarks(combined);
-        if (combined.length > 0) {
-          setSelectedLandmark(combined[0]);
-          setActivePopupId(combined[0].id);
-        }
-        setLiveLocationStatus(
-          succeeded || combined.length > 0
-            ? `Showing ${combined.length} landmarks near your GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) + Makkah`
-            : `GPS locked (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) · Tap Search City or Makkah landmarks`
-        );
-        setLoadingLocation(false);
-      },
-      () => {
-        setLiveLocationStatus('Location permission not granted. Showing Makkah & Holy Sanctuaries landmarks.');
-        setLoadingLocation(false);
-      },
-      { timeout: 10000, enableHighAccuracy: true }
+  const handleScanMapArea = async (radiusKm = scanRadiusKm) => {
+    const target = cameraCenter || mapCenter;
+    setSearchingCity(true);
+    setScanRadiusKm(radiusKm);
+    setShowAreaSearchBtn(false);
+    setUserLocation(target);
+    setViewMode('local');
+    setLiveLocationStatus(
+      `Scanning mosques & sanctuaries within ${radiusKm} km of (${target.lat.toFixed(4)}, ${target.lng.toFixed(4)})...`
     );
+    const { combined, usedRadiusKm } = await scanLandmarksAround(target.lat, target.lng, [], 'Local', radiusKm, true);
+    setLocalLandmarks(combined);
+    setZoomLevel(computeSmartZoomForMosques(combined, radiusKm >= 20 ? 11 : 13));
+    setFlyNonce((n) => n + 1);
+    const firstMosque = combined.find((item) => item.category === 'mosque') || combined[0];
+    if (firstMosque) {
+      setSelectedLandmark(firstMosque);
+      setActivePopupId(firstMosque.id);
+    }
+    setLiveLocationStatus(
+      `Found ${combined.filter((i) => i.category === 'mosque').length} mosques within ${usedRadiusKm} km (${combined.length} landmarks)`
+    );
+    setSearchingCity(false);
   };
 
   const handleCitySelect = async (cityName: string) => {
@@ -343,25 +479,115 @@ export default function NearbyMosquesMap() {
     const preset = POPULAR_CITY_PRESETS[cityName];
     if (!preset) return;
 
-    setMapCenter(preset.center);
-    setZoomLevel(14);
-    setFlyNonce((n) => n + 1);
+    const nextMode: LocationViewMode = cityName.startsWith('Makkah')
+      ? 'makkah'
+      : cityName.startsWith('Madinah')
+        ? 'madinah'
+        : 'city';
     const zone = cityName.startsWith('Makkah')
       ? 'Makkah'
       : cityName.startsWith('Madinah')
         ? 'Madinah'
         : 'Local';
+
+    setViewMode(nextMode);
+    setMapCenter(preset.center);
+    setZoomLevel(14);
+    setFlyNonce((n) => n + 1);
     const initial = materializeCuratedLandmarks(preset.seeds, preset.center);
     setCityLandmarks(initial);
     setSelectedLandmark(initial[0] || null);
-    setActivePopupId(null);
+    setActivePopupId(initial[0]?.id || null);
     setLiveLocationStatus(`Loaded ${cityName} landmarks · Refreshing live OpenStreetMap POIs...`);
 
-    const { combined } = await scanLandmarksAround(preset.center.lat, preset.center.lng, preset.seeds, zone);
+    const { combined } = await scanLandmarksAround(preset.center.lat, preset.center.lng, preset.seeds, zone, 5, true);
     if (combined.length > 0) {
       setCityLandmarks(combined);
+      if (nextMode === 'makkah') setMakkahLandmarks(combined);
+      if (nextMode === 'madinah') setMadinahLandmarks(combined);
+      const firstMosque = combined.find((item) => item.category === 'mosque') || combined[0];
+      if (firstMosque) {
+        setSelectedLandmark(firstMosque);
+        setActivePopupId(firstMosque.id);
+      }
       setLiveLocationStatus(`Showing ${combined.length} landmarks in ${cityName}`);
     }
+  };
+
+  const handleWorldCountrySelect = async (countryName: string) => {
+    setViewMode('world');
+    setSelectedCountry(countryName);
+    setActivePopupId(null);
+
+    if (countryName === '__all_countries__') {
+      const allGlobal = materializeCuratedLandmarks(
+        getAllCuratedGlobalLandmarks(),
+        userLocation || MAKKAH_CENTER
+      );
+      setWorldLandmarks(allGlobal);
+      setSelectedLandmark(allGlobal[0] || null);
+      setMapCenter({ lat: 24.5, lng: 22.0 });
+      setZoomLevel(2);
+      setFlyNonce((n) => n + 1);
+      setLiveLocationStatus(
+        `Showing ${allGlobal.length} curated mosques, hotels, dining, parks, medical & transit across all world regions. Pick any country below to zoom & scan!`
+      );
+      return;
+    }
+
+    const preset = getCountryPresetByName(countryName);
+    const dirEntry = WORLD_COUNTRIES_DIRECTORY.find(
+      (c) => c.country.toLowerCase() === countryName.toLowerCase()
+    );
+
+    let coords =
+      preset?.center ||
+      (dirEntry?.lat !== undefined && dirEntry?.lng !== undefined
+        ? { lat: dirEntry.lat, lng: dirEntry.lng }
+        : null);
+
+    setSearchingCity(true);
+    if (!coords) {
+      setLiveLocationStatus(`Locating ${countryName} via OpenStreetMap...`);
+      const geo = await geocodePlaceOsm(countryName);
+      if (geo) {
+        coords = { lat: geo.lat, lng: geo.lng };
+      }
+    }
+
+    if (!coords) {
+      setLiveLocationStatus(`Could not locate ${countryName}. Try typing a city name in Search.`);
+      setSearchingCity(false);
+      return;
+    }
+
+    setMapCenter(coords);
+    setZoomLevel(13);
+    setFlyNonce((n) => n + 1);
+
+    const seeds = preset?.landmarks || [];
+    const initial = materializeCuratedLandmarks(seeds, coords);
+    setWorldLandmarks(initial);
+    if (initial.length > 0) {
+      setSelectedLandmark(initial[0]);
+    }
+    setLiveLocationStatus(
+      `Centered on ${dirEntry?.flag || '🌍'} ${countryName}${dirEntry?.capital ? ` (${dirEntry.capital})` : ''} · Scanning live mosques, hotels, dining, parks, medical & transit...`
+    );
+
+    const { combined } = await scanLandmarksAround(coords.lat, coords.lng, seeds, 'Global', scanRadiusKm, true);
+    setWorldLandmarks(combined);
+    setZoomLevel(computeSmartZoomForMosques(combined, 12));
+    setFlyNonce((n) => n + 1);
+    if (combined.length > 0) {
+      const firstMosque = combined.find((i) => i.category === 'mosque') || combined[0];
+      setSelectedLandmark(firstMosque);
+      setActivePopupId(firstMosque.id);
+    }
+    setLiveLocationStatus(
+      `Showing ${combined.filter((i) => i.category === 'mosque').length} mosques (${combined.length} landmarks) in ${countryName}`
+    );
+    setSearchingCity(false);
   };
 
   const handleGlobalOsmSearch = async (e: React.FormEvent) => {
@@ -369,25 +595,37 @@ export default function NearbyMosquesMap() {
     const q = searchQuery.trim();
     if (!q) return;
     setSearchingCity(true);
-    setLiveLocationStatus(`Searching OpenStreetMap for "${q}"...`);
+    setLiveLocationStatus(`Searching global mosques & cities for "${q}"...`);
+    const presetMatch = getCountryPresetByName(q);
+    if (presetMatch) {
+      await handleWorldCountrySelect(presetMatch.country);
+      setSearchQuery('');
+      setSearchingCity(false);
+      return;
+    }
     const geo = await geocodePlaceOsm(q);
     if (geo) {
       const coords = { lat: geo.lat, lng: geo.lng };
       setUserLocation(coords);
+      setViewMode('local');
       setMapCenter(coords);
-      setZoomLevel(14);
+      setZoomLevel(13);
       setFlyNonce((n) => n + 1);
-      const { combined } = await scanLandmarksAround(geo.lat, geo.lng, [], 'Local');
+      setShowAreaSearchBtn(false);
+      const { combined, usedRadiusKm } = await scanLandmarksAround(geo.lat, geo.lng, [], 'Local', scanRadiusKm, true);
       setLocalLandmarks(combined);
-      if (combined.length > 0) {
-        setSelectedLandmark(combined[0]);
-        setActivePopupId(combined[0].id);
+      setZoomLevel(computeSmartZoomForMosques(combined, 13));
+      setFlyNonce((n) => n + 1);
+      const primaryMosque = combined.find((item) => item.category === 'mosque') || combined[0];
+      if (primaryMosque) {
+        setSelectedLandmark(primaryMosque);
+        setActivePopupId(primaryMosque.id);
         setSearchQuery('');
       }
       setLiveLocationStatus(
         combined.length > 0
-          ? `Found ${combined.length} landmarks around ${geo.displayName.split(',')[0]}`
-          : `Centered on ${geo.displayName.split(',')[0]} · No POIs tagged within 4 km yet`
+          ? `Found ${combined.filter((i) => i.category === 'mosque').length} mosques within ${usedRadiusKm} km (${combined.length} landmarks) around ${geo.displayName.split(',')[0]}`
+          : `Centered on ${geo.displayName.split(',')[0]} · Tap Expand Radius to scan wider`
       );
     } else {
       setLiveLocationStatus(`Filtered current landmarks for "${q}"`);
@@ -408,6 +646,21 @@ export default function NearbyMosquesMap() {
       }
     };
 
+    if (viewMode === 'world') {
+      addItems(worldLandmarks);
+      return baseList;
+    }
+
+    if (viewMode === 'madinah') {
+      addItems(madinahLandmarks);
+      return baseList;
+    }
+
+    if (viewMode === 'city') {
+      addItems(cityLandmarks);
+      return baseList;
+    }
+
     if (userLocation) {
       if (viewMode === 'local') {
         addItems(localLandmarks);
@@ -425,7 +678,7 @@ export default function NearbyMosquesMap() {
     }
 
     return baseList;
-  }, [userLocation, viewMode, localLandmarks, makkahLandmarks, cityLandmarks, selectedCity]);
+  }, [userLocation, viewMode, localLandmarks, makkahLandmarks, madinahLandmarks, cityLandmarks, worldLandmarks, selectedCity]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { all: activeLandmarks.length };
@@ -463,7 +716,7 @@ export default function NearbyMosquesMap() {
         title: 'Your Active Location',
         iconSize: [22, 22],
         zIndexOffset: 900,
-        html: `<div style="width:20px;height:20px;background:#3b82f6;border:3px solid #ffffff;border-radius:50%;box-shadow:0 0 0 8px rgba(59,130,246,0.3);"></div>`,
+        html: `<div style="width:20px;height:20px;background:#2563eb;border:3px solid #bae6fd;border-radius:50%;box-shadow:0 0 0 8px rgba(59,130,246,0.3);"></div>`,
         popupHtml: `<div style="padding:4px 6px;color:#0f172a;font-size:12px;"><strong>Your Active Location</strong><br/><span style="color:#475569;font-size:11px;">${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}</span></div>`,
       });
     }
@@ -481,18 +734,18 @@ export default function NearbyMosquesMap() {
         title: item.name,
         iconSize: [size, size],
         zIndexOffset: isSelected ? 1000 : 15,
-        html: `<div style="width:${size}px;height:${size}px;background:${isSelected ? '#a855f7' : meta.color};border:${isSelected ? '3px solid #ffffff' : '2px solid rgba(255,255,255,0.92)'};border-radius:${item.category === 'mosque' ? '50%' : '12px'};box-shadow:0 4px 14px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;font-size:${isSelected ? 20 : 16}px;cursor:pointer;">${meta.emoji}</div>`,
+        html: `<div style="width:${size}px;height:${size}px;background:${isSelected ? '#a855f7' : meta.color};border:${isSelected ? '3px solid #bae6fd' : '2px solid rgba(186,230,253,0.92)'};border-radius:${item.category === 'mosque' ? '50%' : '12px'};box-shadow:0 4px 14px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;font-size:${isSelected ? 20 : 16}px;cursor:pointer;">${meta.emoji}</div>`,
         popupHtml: `
           <div style="padding:4px 2px;max-width:230px;color:#0f172a;font-family:inherit;">
             <div style="font-weight:800;font-size:10px;text-transform:uppercase;color:#475569;margin-bottom:2px;">
-              ${meta.emoji} ${escapeOsmHtml(item.subLabel)}${item.cityZone === 'Makkah' ? ' · Makkah' : ''}
+              ${meta.emoji} ${escapeOsmHtml(item.subLabel)}${item.cityZone === 'Makkah' ? ' · Makkah' : item.cityZone === 'Madinah' ? ' · Madinah' : item.cityZone === 'Global' ? ' · Global' : ''}
             </div>
             <div style="font-weight:800;font-size:12px;color:#0f172a;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin-bottom:4px;">
               ${escapeOsmHtml(item.name)}
             </div>
             <div style="font-size:11px;color:#475569;margin-bottom:4px;">${escapeOsmHtml(item.address)}</div>
             <div style="font-size:10px;font-weight:700;color:#047857;margin-bottom:6px;">${formatDistanceShort(item.distanceKm)} away (~${item.walkingMinutes} min walk)</div>
-            <a href="${dirUrl}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;background:#0f172a;color:#ffffff;font-weight:700;padding:6px 8px;border-radius:8px;font-size:10px;text-decoration:none;text-transform:uppercase;letter-spacing:0.05em;">
+            <a href="${dirUrl}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;background:#0f172a;color:#bae6fd;font-weight:700;padding:6px 8px;border-radius:8px;font-size:10px;text-decoration:none;text-transform:uppercase;letter-spacing:0.05em;">
               OpenStreetMap Route
             </a>
           </div>
@@ -512,8 +765,24 @@ export default function NearbyMosquesMap() {
 
   const osmCircles = useMemo<OsmCircleItem[]>(() => {
     const circles: OsmCircleItem[] = [];
+    if (viewMode === 'world') return circles;
+    if (viewMode === 'city') {
+      const presetCenter = POPULAR_CITY_PRESETS[selectedCity]?.center || mapCenter;
+      circles.push({ center: presetCenter, radiusMeters: 3000, fillOpacity: 0.05 });
+      return circles;
+    }
+    if (viewMode === 'madinah') {
+      circles.push({
+        center: MADINAH_CENTER,
+        radiusMeters: 3500,
+        color: '#10b981',
+        fillColor: '#10b981',
+        fillOpacity: 0.05,
+      });
+      return circles;
+    }
     if (userLocation && viewMode !== 'makkah') {
-      circles.push({ center: userLocation, radiusMeters: 1500 });
+      circles.push({ center: userLocation, radiusMeters: Math.min(scanRadiusKm, 15) * 1000 });
     }
     if (viewMode !== 'local') {
       circles.push({
@@ -525,7 +794,7 @@ export default function NearbyMosquesMap() {
       });
     }
     return circles;
-  }, [userLocation, viewMode]);
+  }, [userLocation, viewMode, selectedCity, mapCenter, scanRadiusKm]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -540,7 +809,7 @@ export default function NearbyMosquesMap() {
       <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
         <div className="space-y-1.5">
           <span className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-400 block">
-            Stadia Maps · Live Sanctuaries &amp; Landmarks
+            MapLibre Native · Global Mosques &amp; Sanctuaries
           </span>
           <h2 className="text-2xl md:text-4xl font-black text-white tracking-tight">
             Sanctuaries &amp; Landmarks
@@ -569,53 +838,75 @@ export default function NearbyMosquesMap() {
           </button>
 
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-            {Object.keys(POPULAR_CITY_PRESETS).map((city) => (
-              <button
-                key={city}
-                type="button"
-                onClick={() => handleCitySelect(city)}
-                className={`px-3 py-1.5 text-[11px] font-black uppercase tracking-wider transition-all whitespace-nowrap border-b-2 cursor-pointer ${
-                  selectedCity === city && !userLocation
-                    ? 'border-brand-primary text-brand-primary'
-                    : 'border-transparent text-slate-400 hover:text-white'
-                }`}
-              >
-                {city.split('&')[0]}
-              </button>
-            ))}
+            {Object.keys(POPULAR_CITY_PRESETS).map((city) => {
+              const isCityActive =
+                selectedCity === city &&
+                (viewMode === 'city' ||
+                  (viewMode === 'makkah' && city.startsWith('Makkah')) ||
+                  (viewMode === 'madinah' && city.startsWith('Madinah')) ||
+                  !userLocation);
+              return (
+                <button
+                  key={city}
+                  type="button"
+                  onClick={() => handleCitySelect(city)}
+                  className={`px-3 py-1.5 text-[11px] font-black uppercase tracking-wider transition-all whitespace-nowrap border-b-2 cursor-pointer ${
+                    isCityActive
+                      ? 'border-brand-primary text-brand-primary'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {city.split('&')[0]}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* Location Scope Switcher when GPS is detected */}
-      {userLocation && (
-        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl bg-brand-sidebar/75 border border-white/10">
+      {/* Always-Visible Location & All-Countries Scope Switcher */}
+      <div className="space-y-3 p-3 rounded-2xl bg-brand-sidebar/75 border border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
             {(
               [
                 { id: 'both', label: '🌐 My Location + Makkah' },
-                { id: 'local', label: '📍 My GPS Area Only' },
+                ...(userLocation ? ([{ id: 'local', label: '📍 My GPS Area Only' }] as const) : []),
                 { id: 'makkah', label: '🕋 Makkah Landmarks' },
+                { id: 'madinah', label: '🕌 Madinah Landmarks' },
+                { id: 'world', label: '🌍 All Countries of the World' },
               ] as const
             ).map((scope) => (
               <button
                 key={scope.id}
                 type="button"
                 onClick={() => {
+                  if (scope.id === 'world') {
+                    void handleWorldCountrySelect(selectedCountry);
+                    return;
+                  }
                   setViewMode(scope.id);
                   if (scope.id === 'makkah') {
                     setMapCenter(MAKKAH_CENTER);
                     setZoomLevel(14);
                     setFlyNonce((n) => n + 1);
-                  } else if (scope.id === 'local') {
+                  } else if (scope.id === 'madinah') {
+                    setMapCenter(MADINAH_CENTER);
+                    setZoomLevel(14);
+                    setFlyNonce((n) => n + 1);
+                  } else if (scope.id === 'local' && userLocation) {
                     setMapCenter(userLocation);
+                    setZoomLevel(14);
+                    setFlyNonce((n) => n + 1);
+                  } else if (scope.id === 'both') {
+                    setMapCenter(userLocation || MAKKAH_CENTER);
                     setZoomLevel(14);
                     setFlyNonce((n) => n + 1);
                   }
                 }}
                 className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   viewMode === scope.id
-                    ? 'bg-brand-primary text-brand-depth'
+                    ? 'bg-brand-primary text-on-primary'
                     : 'bg-white/5 text-slate-300 hover:text-white'
                 }`}
               >
@@ -623,21 +914,26 @@ export default function NearbyMosquesMap() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-1.5">
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {userLocation && (
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('local');
+                  setMapCenter(userLocation);
+                  setZoomLevel(14);
+                  setFlyNonce((n) => n + 1);
+                }}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-300 text-xs font-bold cursor-pointer"
+              >
+                Jump to My GPS
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
-                setMapCenter(userLocation);
-                setZoomLevel(14);
-                setFlyNonce((n) => n + 1);
-              }}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-300 text-xs font-bold cursor-pointer"
-            >
-              Jump to My GPS
-            </button>
-            <button
-              type="button"
-              onClick={() => {
+                setViewMode('makkah');
                 setMapCenter(MAKKAH_CENTER);
                 setZoomLevel(14);
                 setFlyNonce((n) => n + 1);
@@ -646,9 +942,96 @@ export default function NearbyMosquesMap() {
             >
               Jump to Makkah
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('madinah');
+                setMapCenter(MADINAH_CENTER);
+                setZoomLevel(14);
+                setFlyNonce((n) => n + 1);
+              }}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold cursor-pointer"
+            >
+              Jump to Madinah
+            </button>
           </div>
         </div>
-      )}
+
+        {/* Worldwide Country & Continent Selector when 'All Countries' is active */}
+        {viewMode === 'world' && (
+          <div className="pt-2.5 border-t border-white/10 space-y-2.5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+              {/* Region Filter Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
+                {(Object.keys(WORLD_REGION_META) as WorldRegionId[]).map((regId) => (
+                  <button
+                    key={regId}
+                    type="button"
+                    onClick={() => setSelectedRegion(regId)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      selectedRegion === regId
+                        ? 'bg-emerald-400 text-slate-950'
+                        : 'bg-white/5 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {WORLD_REGION_META[regId].emoji} {WORLD_REGION_META[regId].label}
+                  </button>
+                ))}
+              </div>
+
+              {/* All Countries Dropdown (60+ countries worldwide) */}
+              <div className="flex items-center gap-2 shrink-0">
+                <select
+                  aria-label="Select country worldwide"
+                  value={selectedCountry}
+                  onChange={(e) => void handleWorldCountrySelect(e.target.value)}
+                  className="min-h-[38px] bg-slate-950/90 border border-white/15 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-brand-primary cursor-pointer"
+                >
+                  <option value="__all_countries__">🌐 All Countries Overview (Global Map)</option>
+                  {WORLD_COUNTRIES_DIRECTORY.filter(
+                    (c) => selectedRegion === 'all' || c.region === selectedRegion
+                  ).map((c) => (
+                    <option key={c.country} value={c.country}>
+                      {c.flag} {c.country} — {c.capital}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Quick Flagship Country Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
+              <button
+                type="button"
+                onClick={() => void handleWorldCountrySelect('__all_countries__')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                  selectedCountry === '__all_countries__'
+                    ? 'bg-amber-400/20 text-amber-300 border-amber-400/40'
+                    : 'bg-white/[0.04] text-slate-300 border-white/10 hover:text-white'
+                }`}
+              >
+                🌍 Global Panorama
+              </button>
+              {WORLD_COUNTRY_LANDMARKS.filter(
+                (c) => selectedRegion === 'all' || c.region === selectedRegion
+              ).map((c) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  onClick={() => void handleWorldCountrySelect(c.country)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                    selectedCountry === c.country
+                      ? 'bg-brand-primary/20 text-brand-primary border-brand-primary/40'
+                      : 'bg-white/[0.04] text-slate-300 border-white/10 hover:text-white'
+                  }`}
+                >
+                  {c.flag} {c.country}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Search & Landmark Category Strip */}
       <div className="space-y-3">
@@ -673,7 +1056,7 @@ export default function NearbyMosquesMap() {
             </button>
           </form>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setFilterJumuahOnly(!filterJumuahOnly)}
@@ -696,6 +1079,23 @@ export default function NearbyMosquesMap() {
             >
               Women's Section
             </button>
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-white/5 border border-white/10">
+              {[6, 20, 50].map((rKm) => (
+                <button
+                  key={rKm}
+                  type="button"
+                  onClick={() => void handleScanMapArea(rKm)}
+                  disabled={searchingCity}
+                  className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer transition-colors ${
+                    scanRadiusKm === rKm
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  {rKm}km
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -706,7 +1106,7 @@ export default function NearbyMosquesMap() {
             onClick={() => setSelectedCategory('all')}
             className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               selectedCategory === 'all'
-                ? 'bg-brand-primary text-brand-depth border-brand-primary'
+                ? 'bg-brand-primary text-on-primary border-brand-primary'
                 : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
             }`}
           >
@@ -722,7 +1122,7 @@ export default function NearbyMosquesMap() {
                 onClick={() => setSelectedCategory(cat)}
                 className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-brand-primary text-brand-depth border-brand-primary'
+                    ? 'bg-brand-primary text-on-primary border-brand-primary'
                     : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
                 }`}
               >
@@ -735,9 +1135,12 @@ export default function NearbyMosquesMap() {
         </div>
       </div>
 
-      {/* Main Grid: Stadia/OSM Map + Synchronized Landmark Cards */}
+      {/* Main Grid: MapLibre Native / GL Map + Synchronized Landmark Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 h-[420px] md:h-[540px] rounded-2xl overflow-hidden border border-white/10 relative bg-slate-900">
+        <div
+          data-maplibre-wrapper="true"
+          className="lg:col-span-7 h-[420px] md:h-[540px] rounded-2xl overflow-hidden border border-white/10 relative isolate z-0 bg-slate-900"
+        >
           <OpenStreetMapView
             center={mapCenter}
             zoom={zoomLevel}
@@ -749,18 +1152,26 @@ export default function NearbyMosquesMap() {
             onMapReady={(m) => {
               leafletMapRef.current = m;
             }}
+            onCameraChanged={(center) => {
+              setCameraCenter(center);
+              const movedKm =
+                Math.sqrt(Math.pow(center.lat - mapCenter.lat, 2) + Math.pow(center.lng - mapCenter.lng, 2)) * 111;
+              if (movedKm > 1.2) {
+                setShowAreaSearchBtn(true);
+              }
+            }}
             onMapClick={() => setActivePopupId(null)}
           />
 
           {/* Top-Left Map Type Switcher */}
-          <div className="absolute top-3 left-3 z-[800] flex items-center gap-1 p-1 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-lg">
+          <div data-keep-dark="true" data-maplibre-overlay="true" className="absolute top-3 left-3 z-20 flex items-center gap-1 p-1 rounded-xl bg-slate-950/92 border border-white/15 shadow-lg">
             {(['roadmap', 'terrain', 'satellite'] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setMapStyle(mode)}
-                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer capitalize ${
-                  mapStyle === mode ? 'bg-brand-primary text-brand-depth' : 'text-slate-200 hover:bg-white/10'
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer capitalize active:scale-95 ${
+                  mapStyle === mode ? 'bg-brand-primary text-on-primary' : 'text-slate-200 hover:bg-white/10'
                 }`}
               >
                 {mode === 'roadmap' ? 'Street' : mode === 'terrain' ? 'Terrain' : 'Satellite'}
@@ -768,16 +1179,30 @@ export default function NearbyMosquesMap() {
             ))}
           </div>
 
+          {showAreaSearchBtn && (
+            <div data-keep-dark="true" data-maplibre-overlay="true" className="absolute top-14 left-1/2 -translate-x-1/2 z-20">
+              <button
+                type="button"
+                onClick={() => void handleScanMapArea(scanRadiusKm)}
+                disabled={searchingCity}
+                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-xl cursor-pointer active:scale-95 transition-transform duration-75 flex items-center gap-1.5"
+              >
+                <Search size={13} />
+                <span>{searchingCity ? 'Scanning...' : 'Scan Mosques in This Area'}</span>
+              </button>
+            </div>
+          )}
+
           {/* Top-Right Status Badge */}
-          <div className="absolute top-3 right-3 z-[800] bg-slate-950/85 backdrop-blur-md border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-2 shadow-lg pointer-events-none">
+          <div data-keep-dark="true" data-maplibre-overlay="true" className="absolute top-3 right-3 z-20 bg-slate-950/92 border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-2 shadow-lg pointer-events-none">
             <Sparkles size={12} className="text-brand-primary" />
             <span className="text-[10px] font-bold text-white uppercase tracking-wider tabular-nums">
-              {filteredLandmarks.length} Landmarks
+              {filteredLandmarks.length} {selectedCategory === 'mosque' ? 'Mosques' : 'Landmarks'}
             </span>
           </div>
 
           {/* Bottom-Right Touch Zoom Controls */}
-          <div className="absolute bottom-7 right-3 z-[800] flex flex-col gap-1.5">
+          <div data-keep-dark="true" data-maplibre-overlay="true" className="absolute bottom-10 right-3 z-20 flex flex-col gap-1.5">
             <button
               type="button"
               aria-label="Zoom in"
@@ -785,7 +1210,7 @@ export default function NearbyMosquesMap() {
                 const map = leafletMapRef.current;
                 if (map) map.setZoom((map.getZoom() ?? zoomLevel) + 1);
               }}
-              className="w-10 h-10 rounded-xl bg-slate-950/90 hover:bg-slate-900 border border-white/15 text-white flex items-center justify-center shadow-lg cursor-pointer"
+              className="w-10 h-10 rounded-xl bg-slate-950/92 hover:bg-slate-900 border border-white/15 text-white flex items-center justify-center shadow-lg cursor-pointer active:scale-95 transition-transform duration-75"
             >
               <Plus size={16} />
             </button>
@@ -794,9 +1219,9 @@ export default function NearbyMosquesMap() {
               aria-label="Zoom out"
               onClick={() => {
                 const map = leafletMapRef.current;
-                if (map) map.setZoom(Math.max(3, (map.getZoom() ?? zoomLevel) - 1));
+                if (map) map.setZoom(Math.max(2, (map.getZoom() ?? zoomLevel) - 1));
               }}
-              className="w-10 h-10 rounded-xl bg-slate-950/90 hover:bg-slate-900 border border-white/15 text-white flex items-center justify-center shadow-lg cursor-pointer"
+              className="w-10 h-10 rounded-xl bg-slate-950/92 hover:bg-slate-900 border border-white/15 text-white flex items-center justify-center shadow-lg cursor-pointer active:scale-95 transition-transform duration-75"
             >
               <Minus size={16} />
             </button>
@@ -811,7 +1236,7 @@ export default function NearbyMosquesMap() {
                 <div className="space-y-1 min-w-0">
                   <span className="text-[10px] font-black uppercase tracking-widest text-brand-primary block">
                     {selectedLandmark.subLabel}
-                    {selectedLandmark.cityZone === 'Makkah' ? ' · Makkah' : ''}
+                    {selectedLandmark.cityZone === 'Makkah' ? ' · Makkah' : selectedLandmark.cityZone === 'Madinah' ? ' · Madinah' : ''}
                   </span>
                   <h3 className="text-xl font-black text-white leading-tight">{selectedLandmark.name}</h3>
                   {selectedLandmark.arabicName && (
@@ -866,68 +1291,115 @@ export default function NearbyMosquesMap() {
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <a
-                  href={getOsmDirectionsUrl(selectedLandmark.lat, selectedLandmark.lng, userLocation)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="py-3 px-3 bg-brand-primary hover:bg-brand-primary/90 text-brand-depth font-black rounded-xl flex items-center justify-center gap-2 text-[11px] uppercase tracking-wider active:scale-98 transition-all cursor-pointer"
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dirUrl = getOsmDirectionsUrl(selectedLandmark.lat, selectedLandmark.lng, userLocation);
+                    if (NativeAudioBridge.isAndroidNative()) {
+                      NativeAudioBridge.openExternalUrl(dirUrl);
+                    } else {
+                      window.open(dirUrl, '_blank', 'noopener,noreferrer');
+                    }
+                  }}
+                  className="py-3 px-3 bg-brand-primary hover:bg-brand-primary/90 text-on-primary font-black rounded-xl flex items-center justify-center gap-2 text-[11px] uppercase tracking-wider active:scale-98 transition-all cursor-pointer"
                 >
                   <Navigation size={14} className="fill-current" />
                   OSM Route
-                </a>
-                <a
-                  href={getNativeGeoUri(selectedLandmark.lat, selectedLandmark.lng, selectedLandmark.name)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openMapDirectionsOrPin(selectedLandmark.lat, selectedLandmark.lng, selectedLandmark.name, userLocation)
+                  }
                   className="py-3 px-3 bg-white/10 hover:bg-white/15 border border-white/10 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-[11px] uppercase tracking-wider transition-all cursor-pointer"
                 >
                   <ExternalLink size={14} />
                   Device Map App
-                </a>
+                </button>
               </div>
             </div>
           )}
 
           <div className="rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 overflow-hidden divide-y divide-white/10 shadow-xl">
-            {filteredLandmarks.map((item) => {
-              const meta = LANDMARK_CATEGORY_META[item.category];
-              const isSelected = selectedLandmark?.id === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedLandmark(item);
-                    setActivePopupId(item.id);
-                    setMapCenter({ lat: item.lat, lng: item.lng });
-                    setZoomLevel(15);
-                    setFlyNonce((n) => n + 1);
-                  }}
-                  className={`w-full py-3.5 px-4 text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
-                    isSelected ? 'text-brand-primary bg-brand-primary/10' : 'hover:bg-white/[0.04]'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold text-base shrink-0 border ${
-                        isSelected ? 'bg-brand-primary text-brand-depth border-brand-primary' : meta.bgClass
-                      }`}
-                    >
-                      {meta.emoji}
+            {filteredLandmarks.length === 0 ? (
+              <div className="p-6 text-center space-y-3">
+                <p className="text-sm font-bold text-white">No matching landmarks in this immediate view</p>
+                <p className="text-xs text-slate-400">
+                  Expand your scan radius up to 15 km, reset filters, or explore global cities.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleScanMapArea(15)}
+                    disabled={searchingCity}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-[11px] uppercase tracking-wider cursor-pointer"
+                  >
+                    Expand Search (15 km)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('all');
+                      setFilterJumuahOnly(false);
+                      setFilterWomensOnly(false);
+                      setSearchQuery('');
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-[11px] uppercase tracking-wider cursor-pointer"
+                  >
+                    Show All Landmarks
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleWorldCountrySelect('__all_countries__')}
+                    className="px-3.5 py-2 rounded-xl bg-brand-primary/20 border border-brand-primary/40 text-brand-primary font-bold text-[11px] uppercase tracking-wider cursor-pointer"
+                  >
+                    All Countries
+                  </button>
+                </div>
+              </div>
+            ) : (
+              filteredLandmarks.map((item) => {
+                const meta = LANDMARK_CATEGORY_META[item.category];
+                const isSelected = selectedLandmark?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLandmark(item);
+                      setActivePopupId(item.id);
+                      setMapCenter({ lat: item.lat, lng: item.lng });
+                      setZoomLevel(15);
+                      setFlyNonce((n) => n + 1);
+                    }}
+                    className={`w-full py-3.5 px-4 text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                      isSelected ? 'text-brand-primary bg-brand-primary/10' : 'hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold text-base shrink-0 border ${
+                          isSelected ? 'bg-brand-primary text-on-primary border-brand-primary' : meta.bgClass
+                        }`}
+                      >
+                        {meta.emoji}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-xs font-black text-white truncate">{item.name}</h4>
+                        <p className="text-[10px] text-slate-400 font-medium truncate">
+                          {item.cityZone === 'Makkah' ? 'Makkah · ' : item.cityZone === 'Madinah' ? 'Madinah · ' : ''}
+                          {item.subLabel} · {item.address}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <h4 className="text-xs font-black text-white truncate">{item.name}</h4>
-                      <p className="text-[10px] text-slate-400 font-medium truncate">
-                        {item.cityZone === 'Makkah' ? 'Makkah · ' : ''}
-                        {item.subLabel} · {item.address}
-                      </p>
-                    </div>
-                  </div>
 
-                  <span className="text-[11px] font-mono font-bold text-amber-400 shrink-0 tabular-nums">
-                    {formatDistanceShort(item.distanceKm)}
-                  </span>
-                </button>
-              );
-            })}
+                    <span className="text-[11px] font-mono font-bold text-amber-400 shrink-0 tabular-nums">
+                      {formatDistanceShort(item.distanceKm)}
+                    </span>
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
       </div>

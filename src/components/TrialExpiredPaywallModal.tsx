@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import {
   Lock,
@@ -18,6 +19,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { trialService } from '../services/trialService.ts';
+import { NativeAudioBridge } from '../services/nativeAudioService.ts';
 import { PAYMENT_LINKS, redirectToPayTrust } from '../config/paymentLinks';
 
 interface TrialExpiredPaywallModalProps {
@@ -44,13 +46,29 @@ export default function TrialExpiredPaywallModal({
     message: '',
   });
   const [selectedPlan, setSelectedPlan] = useState<'vip' | 'standard'>('vip');
+  const [isShakingPromo, setIsShakingPromo] = useState(false);
+  const shakeTimerRef = useRef<number | null>(null);
+  const standardPriceLabel = '$3.00';
+  const vipPriceLabel = '$21.00';
+
+  const triggerPromoShake = () => {
+    NativeAudioBridge.playErrorSound();
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    setIsShakingPromo(false);
+    requestAnimationFrame(() => {
+      setIsShakingPromo(true);
+      shakeTimerRef.current = window.setTimeout(() => setIsShakingPromo(false), 460);
+    });
+  };
 
   const subStatus = trialService.getStatus(currentUser);
   const isSubscriptionExpired = subStatus.subscriptionExpired;
+  const isTrialEligiblePlatform = trialService.isFreeTrialEligiblePlatform();
 
   const handleRedeemCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!promoCode.trim()) {
+      triggerPromoShake();
       setFeedback({
         type: 'error',
         message: 'Please enter your promo or activation code.',
@@ -69,9 +87,11 @@ export default function TrialExpiredPaywallModal({
           onUnlocked();
         }, 1200);
       } else {
+        triggerPromoShake();
         setFeedback({ type: 'error', message: res.message });
       }
     } catch (err: any) {
+      triggerPromoShake();
       setFeedback({ type: 'error', message: err?.message || 'Failed to redeem code.' });
     } finally {
       setIsSubmitting(false);
@@ -86,10 +106,11 @@ export default function TrialExpiredPaywallModal({
     { icon: Zap, title: '2X Hasanat Multiplier & 100% Ad-Free Haven' },
   ];
 
-  const activeConfig = selectedPlan === 'standard' ? PAYMENT_LINKS.standard : PAYMENT_LINKS.vip;
+  const activeConfig =
+    selectedPlan === 'standard' ? PAYMENT_LINKS.standard : PAYMENT_LINKS.vip;
 
-  return (
-    <div className="fixed inset-0 z-[99999] flex flex-col items-center justify-start sm:justify-center p-4 bg-black/90 backdrop-blur-2xl overflow-y-auto">
+  const modalContent = (
+    <div className="fixed inset-0 z-[99999] flex flex-col items-center justify-start p-4 sm:py-8 bg-black/90 backdrop-blur-2xl overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -115,9 +136,9 @@ export default function TrialExpiredPaywallModal({
         <div className="flex items-start gap-4">
           <div className="relative">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-black shadow-lg shadow-amber-500/30 shrink-0">
-              <Crown size={28} className="fill-black" />
+              <Crown size={28} className="fill-current" />
             </div>
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-red-600 border-2 border-[#16121f] flex items-center justify-center text-white">
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-red-600 border-2 border-white dark:border-[#16121f] flex items-center justify-center text-white">
               <Lock size={12} />
             </div>
           </div>
@@ -125,7 +146,11 @@ export default function TrialExpiredPaywallModal({
           <div className="space-y-1 pr-8">
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/35 text-[10px] font-black uppercase tracking-wider">
               <Lock size={11} />{' '}
-              {isSubscriptionExpired ? 'Subscription Expired • Locked' : 'Free Trial Concluded • Locked'}
+              {isSubscriptionExpired
+                ? 'Subscription Expired • Locked'
+                : isTrialEligiblePlatform
+                ? '3-Day Free Trial Concluded • Locked'
+                : 'Premium Feature • Web Free Plan'}
             </div>
             <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
               {isSubscriptionExpired ? `Renew to Unlock ${featureName}` : `Unlock ${featureName}`}
@@ -133,7 +158,9 @@ export default function TrialExpiredPaywallModal({
             <p className="text-xs text-slate-300 leading-relaxed">
               {isSubscriptionExpired
                 ? `Your subscription period has ended, so access to ${featureName} and all premium modules is completely locked. Renew your $3.00 Standard or $21.00 VIP plan below — it activates automatically once payment is confirmed.`
-                : `Your free trial has ended, so ${featureName} is locked. Standard Quran, 5 Daily Prayers, Qibla, Tasbih, Adhkar & Community Chat remain free. Choose a plan below to continue.`}
+                : isTrialEligiblePlatform
+                ? `Your 3-day Android free trial has ended, so ${featureName} is locked. Standard Quran, 5 Daily Prayers, Qibla, Tasbih, Adhkar & Community Chat remain free. Choose a plan below to continue.`
+                : `${featureName} is part of Sanctuary Premium on the web. Standard Quran, 5 Daily Prayers, Qibla, Tasbih, Adhkar & Community Chat remain free. Upgrade below, or use the Android app for an automatic 3-day free trial.`}
             </p>
           </div>
         </div>
@@ -170,23 +197,23 @@ export default function TrialExpiredPaywallModal({
         <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-purple-500/10 to-transparent border border-amber-500/30 space-y-3">
           <div className="flex items-center justify-between">
             <label className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-              <KeyRound size={14} /> Have a VIP / Promo Code?
+              <KeyRound size={14} /> Have a Gate Pass / Promo Code?
             </label>
-            <span className="text-[10px] text-slate-400">Instant VIP Access</span>
+            <span className="text-[10px] text-slate-400">15-Char MH-... = 1 Month</span>
           </div>
 
-          <form onSubmit={handleRedeemCode} className="flex gap-2">
+          <form onSubmit={handleRedeemCode} className={`flex gap-2 rounded-xl transition-all ${isShakingPromo ? 'animate-shake-3d code-box-error-3d' : ''}`}>
             <input
               type="text"
-              placeholder="e.g. MH-VIP-XXXX..."
+              placeholder="e.g. MH-VIP-7K9P3M2X"
               value={promoCode}
               onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
               className="flex-1 px-4 py-2.5 rounded-xl bg-black/60 border border-white/20 text-white placeholder-slate-500 text-xs font-mono tracking-wider focus:outline-none focus:border-amber-400 uppercase"
             />
             <button
               type="submit"
-              disabled={isSubmitting || !promoCode.trim()}
-              className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase tracking-wider transition-all disabled:opacity-50 flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer shadow-md"
+              disabled={isSubmitting}
+              className="btn-3d btn-3d-aurora px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase tracking-wider transition-all disabled:opacity-50 flex items-center gap-1.5 shrink-0 cursor-pointer shadow-md"
             >
               <span>Unlock</span>
               <ArrowRight size={14} />
@@ -219,15 +246,15 @@ export default function TrialExpiredPaywallModal({
             {[
               {
                 id: 'standard' as const,
-                title: 'Standard Pass',
-                price: '$3.00',
-                sub: '30 Days • +1,000 Hasanat',
+                title: 'Standard',
+                price: standardPriceLabel,
+                sub: '30 Days • +1,000',
               },
               {
                 id: 'vip' as const,
-                title: 'VIP All-Access',
-                price: '$21.00',
-                sub: '365 Days • +7,500 Hasanat',
+                title: 'VIP Elite',
+                price: vipPriceLabel,
+                sub: '365 Days • +7,500',
                 popular: true,
               },
             ].map((p) => (
@@ -235,7 +262,7 @@ export default function TrialExpiredPaywallModal({
                 key={p.id}
                 type="button"
                 onClick={() => setSelectedPlan(p.id)}
-                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer relative ${
+                className={`card-3d p-3.5 rounded-2xl border text-center transition-all cursor-pointer relative ${
                   selectedPlan === p.id
                     ? 'bg-amber-500/20 border-amber-400 shadow-lg shadow-amber-500/20'
                     : 'bg-white/5 border-white/10 hover:border-white/20'
@@ -256,8 +283,10 @@ export default function TrialExpiredPaywallModal({
           <div className="space-y-2">
             <button
               type="button"
-              onClick={() => { void redirectToPayTrust(selectedPlan, currentUser); }}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+              onClick={() => {
+                void redirectToPayTrust(selectedPlan, currentUser);
+              }}
+              className="btn-3d btn-3d-aurora sheen-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 text-black font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer"
             >
               <ExternalLink size={16} />
               <span>
@@ -294,9 +323,11 @@ export default function TrialExpiredPaywallModal({
             <ShieldCheck size={13} className="text-emerald-400" /> 100% Halal Guarantee
           </span>
           <span>&bull;</span>
-          <span>Auto-Activates on Redirect</span>
+          <span>PayTrust Auto-Activates on Confirmation</span>
         </div>
       </motion.div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

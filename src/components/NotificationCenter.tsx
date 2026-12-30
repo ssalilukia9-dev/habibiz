@@ -14,12 +14,15 @@ import {
   Trash
 } from 'lucide-react';
 import { notificationService, AppNotification } from '../services/notificationService';
+import { navigateToNotificationTarget } from '../services/notificationNavigation';
+import ConfirmDialog from './ConfirmDialog.tsx';
 
 export default function NotificationCenter() {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const refreshNotifications = () => {
     const list = notificationService.getNotifications();
@@ -54,20 +57,12 @@ export default function NotificationCenter() {
 
   const handleNotificationClick = (n: AppNotification) => {
     notificationService.markAsRead(n.id);
-    if (n.actionUrl) {
-      setIsOpen(false);
-      if (n.actionUrl.startsWith('/')) {
-        navigate(n.actionUrl);
-      } else {
-        window.location.href = n.actionUrl;
-      }
-    }
+    setIsOpen(false);
+    navigateToNotificationTarget(navigate, n);
   };
 
   const handleClearAll = () => {
-    if (confirm('Clear all notifications?')) {
-      notificationService.clearAll();
-    }
+    setConfirmClearOpen(true);
   };
 
   return (
@@ -187,6 +182,19 @@ export default function NotificationCenter() {
           </>
         )}
       </AnimatePresence>
+
+      <ConfirmDialog
+        isOpen={confirmClearOpen}
+        title="Clear All Notifications"
+        message="Remove every notification from your inbox? This cannot be undone."
+        confirmLabel="Clear All"
+        variant="warning"
+        onConfirm={() => {
+          notificationService.clearAll();
+          setConfirmClearOpen(false);
+        }}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
     </div>
   );
 }

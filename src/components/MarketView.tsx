@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ShoppingBag, 
@@ -58,7 +58,25 @@ import {
   ClipboardCheck,
   ArrowUpDown
 } from 'lucide-react';
-import { db, auth } from '../lib/firebase';
+import { ReportService } from '../services/reportService.ts';
+import { auth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
+import {
+  db,
+  collection, 
+  addDoc, 
+  query, 
+  orderBy, 
+  onSnapshot, 
+  serverTimestamp,
+  where,
+  deleteDoc,
+  doc,
+  getDocs,
+  Timestamp,
+  updateDoc,
+  increment,
+  limit
+} from '../lib/sanctuaryStore.ts';
 import CoinShopModal, { getStoredCoins, deductStoredCoins } from './CoinShopModal';
 import { STARTER_MARKET_LISTINGS } from '../data/marketData';
 import { shareService } from '../services/shareService';
@@ -74,21 +92,8 @@ import {
   getLocalSellerProfile
 } from './SellerQuestionnaireModal';
 import { MarketCartDrawer, CartItem } from './MarketCartDrawer';
-import { 
-  collection, 
-  addDoc, 
-  query, 
-  orderBy, 
-  onSnapshot, 
-  serverTimestamp,
-  where,
-  deleteDoc,
-  doc,
-  getDocs,
-  Timestamp,
-  updateDoc,
-  increment
-} from 'firebase/firestore';
+import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
+
 
 import { handleFirestoreError, OperationType } from '../lib/utils';
 
@@ -190,6 +195,7 @@ export default function MarketView({
   onShowPremium
 }: MarketViewProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { productId } = useParams<{ productId: string }>();
   const [activeTab, setActiveTab] = useState<'all' | 'my' | 'digital'>('all');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -258,20 +264,20 @@ export default function MarketView({
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const activeUser = currentUser || auth.currentUser;
+  const isAdmin = AdminConfigService.isAdminUser(activeUser);
+  const isEligibleSeller = Boolean(isPremium || currentUser?.isPremium || isAdmin);
+
   const [isCoinShopOpen, setIsCoinShopOpen] = useState(false);
-  const [userCoins, setUserCoins] = useState<number>(getStoredCoins());
+  const [userCoins, setUserCoins] = useState<number>(() => getStoredCoins(activeUser));
   const [purchaseSuccessToast, setPurchaseSuccessToast] = useState<string | null>(null);
   const [unlockedDownloads, setUnlockedDownloads] = useState<Record<string, boolean>>(() => {
     try {
-      return JSON.parse(localStorage.getItem('sanctuary_unlocked_downloads') || '{}');
+      return JSON.parse(getUserScopedItem('sanctuary_unlocked_downloads', activeUser) || '{}');
     } catch {
       return {};
     }
   });
-
-  const activeUser = currentUser || auth.currentUser;
-  const isAdmin = AdminConfigService.isAdminUser(activeUser);
-  const isEligibleSeller = Boolean(isPremium || currentUser?.isPremium || isAdmin);
 
   const [sellerProfilesMap, setSellerProfilesMap] = useState<Record<string, SellerProfile>>({});
   const [mySellerProfile, setMySellerProfile] = useState<SellerProfile | null>(() =>
@@ -293,6 +299,31 @@ export default function MarketView({
     }
   });
   const [isCartOpen, setIsCartOpen] = useState(false);
+
+  useEffect(() => {
+    setUserCoins(getStoredCoins(activeUser));
+    try {
+      setUnlockedDownloads(JSON.parse(getUserScopedItem('sanctuary_unlocked_downloads', activeUser) || '{}'));
+    } catch {
+      setUnlockedDownloads({});
+    }
+    try {
+      const rawCart = localStorage.getItem(cartStorageKey);
+      setCartItems(rawCart ? (JSON.parse(rawCart) as CartItem[]) : []);
+    } catch {
+      setCartItems([]);
+    }
+  }, [activeUser?.uid, cartStorageKey]);
+
+  useEffect(() => {
+    const onCoins = (e: any) => {
+      if (e.detail?.uid && activeUser?.uid && e.detail.uid !== activeUser.uid) return;
+      if (e.detail?.coins !== undefined) setUserCoins(e.detail.coins);
+      else setUserCoins(getStoredCoins(activeUser));
+    };
+    window.addEventListener('sanctuary_coins_updated', onCoins);
+    return () => window.removeEventListener('sanctuary_coins_updated', onCoins);
+  }, [activeUser?.uid]);
 
   const canModifyListing = (item?: Listing | null) => {
     if (!item) return false;
@@ -491,7 +522,22 @@ export default function MarketView({
         });
       }
 
-      setPurchaseSuccessToast('🚩 Listing flagged and reported for admin review.');
+      await ReportService.submitReport({
+        postId: flaggingListing.id,
+        targetType: 'listing',
+        postAuthor: flaggingListing.sellerName || 'Marketplace Seller',
+        postAuthorId: flaggingListing.sellerId || '',
+        postContent: `${flaggingListing.title} — ${flaggingListing.description || ''}`,
+        postImage: flaggingListing.imageUrl || '',
+        postCategory: `Marketplace · ${flaggingListing.category || 'Item'}`,
+        reportedByUid: activeUser?.uid || 'anonymous_user',
+        reportedByName: activeUser?.displayName || activeUser?.email?.split('@')[0] || 'Community Member',
+        reportedByEmail: activeUser?.email || '',
+        reason: flagReasonText || 'Marketplace Listing Flag',
+        severity: 'high',
+      });
+
+      setPurchaseSuccessToast('Listing flagged and reported for admin review.');
       setTimeout(() => setPurchaseSuccessToast(null), 4000);
       setFlaggingListing(null);
     } catch (err) {
@@ -592,7 +638,7 @@ export default function MarketView({
   const handleBuyWithCoins = (product: Listing, e?: React.MouseEvent) => {
     e?.stopPropagation();
     const coinCost = product.coinPrice || (product.price > 0 ? Math.round(product.price * 100) : 100);
-    const currentBalance = getStoredCoins();
+    const currentBalance = getStoredCoins(activeUser);
     
     if (currentBalance < coinCost && coinCost > 0) {
       setPurchaseSuccessToast(`⚠️ Insufficient Noor Coins: You need ${coinCost.toLocaleString()} Coins (current balance: ${currentBalance.toLocaleString()}). Opening Coin Shop to exchange Hasanat...`);
@@ -602,7 +648,7 @@ export default function MarketView({
 
     const ok = coinCost === 0 ? true : deductStoredCoins(coinCost, activeUser);
     if (ok) {
-      const updatedBalance = getStoredCoins();
+      const updatedBalance = getStoredCoins(activeUser);
       setUserCoins(updatedBalance);
       
       // Credit seller if seller exists and is another user
@@ -618,7 +664,7 @@ export default function MarketView({
       // Unlock card and download
       const updated = { ...unlockedDownloads, [product.id]: true };
       setUnlockedDownloads(updated);
-      localStorage.setItem('sanctuary_unlocked_downloads', JSON.stringify(updated));
+      setUserScopedItem('sanctuary_unlocked_downloads', JSON.stringify(updated), activeUser);
 
       if (product.isDigital) {
         setPurchaseSuccessToast(`🎉 Card Unlocked! Deducted ${coinCost.toLocaleString()} Noor Coins (New Balance: ${updatedBalance.toLocaleString()}). "${product.downloadFileName || product.title}" is now unlocked for instant download!`);
@@ -697,8 +743,8 @@ export default function MarketView({
   // Sync seller_profiles from Firestore so buyers can inspect store SLA, countries & delivery methods
   useEffect(() => {
     const localProf = getLocalSellerProfile(activeUser?.uid);
+    setMySellerProfile(localProf || null);
     if (localProf) {
-      setMySellerProfile(localProf);
       setSellerProfilesMap((prev) => ({ ...prev, [localProf.sellerId]: localProf }));
     }
 
@@ -707,7 +753,7 @@ export default function MarketView({
     }
 
     const unsubProfiles = onSnapshot(
-      collection(db, 'seller_profiles'),
+      query(collection(db, 'seller_profiles'), limit(100)),
       (snapshot) => {
         const nextMap: Record<string, SellerProfile> = {};
         snapshot.docs.forEach((docSnap) => {
@@ -745,6 +791,20 @@ export default function MarketView({
     setShowCreateModal(true);
   };
 
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('openCreate') !== '1') return;
+    const latestProfile = getLocalSellerProfile(activeUser?.uid) || mySellerProfile;
+    if (latestProfile) {
+      setMySellerProfile(latestProfile);
+      setSellerProfilesMap((prev) => ({ ...prev, [latestProfile.sellerId]: latestProfile }));
+      setPurchaseSuccessToast(`Storefront "${latestProfile.storeName}" verified! You can now publish products.`);
+      setTimeout(() => setPurchaseSuccessToast(null), 4000);
+      openPrefilledCreateModal(latestProfile);
+    }
+    navigate('/market', { replace: true });
+  }, [location.search, activeUser?.uid]);
+
   // Strict Premium + Seller Onboarding Gate when trying to sell/post
   const handleBecomeSellerOrPost = () => {
     if (!isEligibleSeller) {
@@ -752,8 +812,7 @@ export default function MarketView({
       return;
     }
     if (!mySellerProfile) {
-      setPendingCreateAfterOnboarding(true);
-      setShowSellerQuestionnaire(true);
+      navigate('/seller-onboarding?next=create');
       return;
     }
     openPrefilledCreateModal(mySellerProfile);
@@ -911,55 +970,67 @@ export default function MarketView({
       if (found) setActiveProduct(found);
     }
 
-    if (!activeUser || activeUser.uid?.startsWith('local_') || activeUser.uid?.startsWith('rest_')) {
+    if (!activeUser?.uid || activeUser.uid.startsWith('local_') || activeUser.uid.startsWith('rest_')) {
       return;
     }
 
-    const q = query(collection(db, 'listings'));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      // Reload deleted IDs
-      let currentDeleted = new Set<string>();
-      try {
-        const storedDel = localStorage.getItem(deletedKey);
-        if (storedDel) currentDeleted = new Set(JSON.parse(storedDel));
-      } catch (e) {}
-
-      if (!snapshot.empty) {
-        const docs = snapshot.docs
-          .map(docSnap => ({
-            id: docSnap.id,
-            ...docSnap.data()
-          }))
-          .filter((d: any) => !currentDeleted.has(d.id)) as Listing[];
-        
-        // Sort by newest first
-        docs.sort((a: any, b: any) => {
-          const timeA = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
-          const timeB = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
-          return timeB - timeA;
-        });
-
-        // Merge starter items if not present and not deleted
-        const firestoreIds = new Set(docs.map(d => d.id));
-        const merged = [
-          ...docs,
-          ...(STARTER_MARKET_LISTINGS as Listing[]).filter(s => !firestoreIds.has(s.id) && !currentDeleted.has(s.id))
-        ];
-        setListings(merged);
-        localStorage.setItem(localKey, JSON.stringify(merged));
-        if (productId) {
-          const found = merged.find(p => p.id === productId);
-          if (found) setActiveProduct(found);
-        }
+    let unsubFirestore: (() => void) | null = null;
+    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
+      if (unsubFirestore) {
+        unsubFirestore();
+        unsubFirestore = null;
       }
-    }, (error) => {
-      // Non-fatal fallback
-      console.warn("Using local marketplace listings fallback:", error);
+      if (!fbUser) return;
+
+      const q = query(collection(db, 'listings'), limit(100));
+
+      unsubFirestore = onSnapshot(q, (snapshot) => {
+        // Reload deleted IDs
+        let currentDeleted = new Set<string>();
+        try {
+          const storedDel = localStorage.getItem(deletedKey);
+          if (storedDel) currentDeleted = new Set(JSON.parse(storedDel));
+        } catch (e) {}
+
+        if (!snapshot.empty) {
+          const docs = snapshot.docs
+            .map(docSnap => ({
+              id: docSnap.id,
+              ...docSnap.data()
+            }))
+            .filter((d: any) => !currentDeleted.has(d.id)) as Listing[];
+          
+          // Sort by newest first
+          docs.sort((a: any, b: any) => {
+            const timeA = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
+            const timeB = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
+            return timeB - timeA;
+          });
+
+          // Merge starter items if not present and not deleted
+          const firestoreIds = new Set(docs.map(d => d.id));
+          const merged = [
+            ...docs,
+            ...(STARTER_MARKET_LISTINGS as Listing[]).filter(s => !firestoreIds.has(s.id) && !currentDeleted.has(s.id))
+          ];
+          setListings(merged);
+          localStorage.setItem(localKey, JSON.stringify(merged));
+          if (productId) {
+            const found = merged.find(p => p.id === productId);
+            if (found) setActiveProduct(found);
+          }
+        }
+      }, (error) => {
+        // Non-fatal fallback
+        console.warn("Using local marketplace listings fallback:", error);
+      });
     });
 
-    return () => unsubscribe();
-  }, [productId, activeUser]);
+    return () => {
+      unsubAuth();
+      if (unsubFirestore) unsubFirestore();
+    };
+  }, [productId, activeUser?.uid]);
 
   const recordedListingViewsRef = useRef<Set<string>>(
     (() => {
@@ -971,6 +1042,15 @@ export default function MarketView({
       }
     })()
   );
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('sanctuary_viewed_listings');
+      recordedListingViewsRef.current = raw ? new Set<string>(JSON.parse(raw)) : new Set<string>();
+    } catch {
+      recordedListingViewsRef.current = new Set<string>();
+    }
+  }, [activeUser?.uid]);
 
   // Record a deduplicated product view whenever product detail opens
   useEffect(() => {
@@ -993,7 +1073,7 @@ export default function MarketView({
     setActiveProduct(prev => (prev && prev.id === prodId ? { ...prev, views: (prev.views || 0) + 1 } : prev));
 
     const isStarter = (STARTER_MARKET_LISTINGS as Listing[]).some(s => s.id === prodId);
-    if (!isStarter && activeUser && !activeUser.uid?.startsWith('local_') && !activeUser.uid?.startsWith('rest_')) {
+    if (!isStarter && activeUser?.uid) {
       updateDoc(doc(db, 'listings', prodId), { views: increment(1) }).catch(() => {});
     }
   }, [activeProduct?.id]);
@@ -1010,8 +1090,7 @@ export default function MarketView({
     }
     if (!mySellerProfile) {
       setShowCreateModal(false);
-      setPendingCreateAfterOnboarding(true);
-      setShowSellerQuestionnaire(true);
+      navigate('/seller-onboarding?next=create');
       return;
     }
     
@@ -1084,7 +1163,7 @@ export default function MarketView({
         reviews: []
       };
 
-      if (!activeUser.uid?.startsWith('local_') && !activeUser.uid?.startsWith('rest_')) {
+      if (auth.currentUser && activeUser?.uid && !activeUser.uid.startsWith('local_') && !activeUser.uid.startsWith('rest_')) {
         await addDoc(collection(db, 'listings'), payload);
       }
       
@@ -1142,7 +1221,7 @@ export default function MarketView({
       );
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, 'listings');
-      setCreateFormError('Could not publish listing to Firestore. Ensure your Premium Seller profile is saved and try again.');
+      setCreateFormError('Could not publish listing to Sanctuary Firestore. Ensure your Premium Seller profile is saved and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -1152,7 +1231,7 @@ export default function MarketView({
     if (!activeUser || activeUser.uid === listing.sellerId) return;
 
     try {
-      if (!activeUser.uid?.startsWith('local_') && !activeUser.uid?.startsWith('rest_')) {
+      if (activeUser?.uid) {
         const roomsRef = collection(db, 'rooms');
         const q = query(
           roomsRef, 
@@ -1178,6 +1257,16 @@ export default function MarketView({
             },
             lastMessage: `Trade inquiry: "${listing.title}"`,
             updatedAt: serverTimestamp()
+          });
+        }
+
+        if (listing.sellerId && listing.sellerId !== activeUser.uid) {
+          void notificationService.dispatchMarketInquiryNotification({
+            sellerId: listing.sellerId,
+            buyerId: activeUser.uid,
+            buyerName: activeUser.displayName || 'Halal Suq Buyer',
+            listingTitle: listing.title,
+            listingId: listing.id,
           });
         }
       }
@@ -1286,7 +1375,7 @@ export default function MarketView({
       setReviewComment('');
       setReviewRating(5);
 
-      if (!activeUser.uid?.startsWith('local_') && !activeUser.uid?.startsWith('rest_')) {
+      if (activeUser?.uid) {
         await updateDoc(doc(db, 'listings', activeProduct.id), {
           reviews: updatedReviews,
           rating: avgRating
@@ -1427,7 +1516,7 @@ export default function MarketView({
                 <button
                   onClick={(e) => handleOpenEditListing(activeProduct, e)}
                   className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/30 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-md"
-                  title="Edit product details in Firestore"
+                  title="Edit product details in Sanctuary SQL"
                 >
                   <Edit3 size={14} />
                   <span className="hidden sm:inline">Edit</span>
@@ -1436,7 +1525,7 @@ export default function MarketView({
                 <button
                   onClick={(e) => handleDeleteListing(activeProduct.id, e)}
                   className="px-3.5 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-md shadow-red-500/10"
-                  title="Permanently remove item from Firestore"
+                  title="Permanently remove item from Sanctuary SQL"
                 >
                   <Trash2 size={14} />
                   <span className="hidden sm:inline">{isAdmin && !isOwner ? 'Admin Delete' : 'Delete Listing'}</span>
@@ -1467,8 +1556,9 @@ export default function MarketView({
           {/* Multimedia Gallery Section (Left Panel) - lg:col-span-6 */}
           <div className="lg:col-span-6 space-y-6">
             <div 
+              data-keep-dark="true"
               onClick={() => openProductGalleryLightbox(activeProduct, actionImageIndex)}
-              className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 bg-black/30 group cursor-pointer"
+              className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 bg-slate-950 group cursor-pointer"
               title="Click to expand full high-res photo gallery"
             >
               {currentMainPhoto ? (
@@ -2089,10 +2179,7 @@ export default function MarketView({
           {isEligibleSeller && mySellerProfile && (
             <button
               type="button"
-              onClick={() => {
-                setPendingCreateAfterOnboarding(false);
-                setShowSellerQuestionnaire(true);
-              }}
+              onClick={() => navigate('/seller-onboarding')}
               className="min-h-[44px] px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
               title="Update store logistics, delivery countries & partners"
             >
@@ -2272,7 +2359,7 @@ export default function MarketView({
                 onClick={() => navigate(`/market/${p.id}`)}
               >
                 {/* Compact Image Cover */}
-                <div className="relative h-28 sm:h-32 overflow-hidden bg-black/50 shrink-0">
+                <div data-keep-dark="true" className="relative h-28 sm:h-32 overflow-hidden bg-slate-950 shrink-0">
                   {p.imageUrl ? (
                     <img
                       src={p.imageUrl}
@@ -3171,7 +3258,7 @@ export default function MarketView({
         currentHasanat={currentHasanat}
         onHasanatDeducted={onHasanatDeducted}
         onCoinsPurchased={() => {
-          setUserCoins(getStoredCoins());
+          setUserCoins(getStoredCoins(activeUser));
         }}
       />
 
@@ -3330,7 +3417,7 @@ export default function MarketView({
         onRemoveItem={(listingId) => setCartItems((prev) => prev.filter((i) => i.listingId !== listingId))}
         onClearCart={() => setCartItems([])}
         onOrderCompleted={(summary) => {
-          setUserCoins(getStoredCoins());
+          setUserCoins(getStoredCoins(activeUser));
           setListings((prev) =>
             prev.map((item) => {
               const upd = summary.stockUpdates.find((u) => u.listingId === item.id);

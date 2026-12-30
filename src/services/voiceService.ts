@@ -273,7 +273,7 @@ export class VoiceService {
   ) {
     if (this.activeSessionId !== sessionId) return;
 
-    // If a direct high-quality studio audio URL is provided, play it directly with native Android & TTS fallbacks
+    // If a direct high-quality studio audio URL is provided, play it natively first on APK/AAB with clean fallbacks
     if (customAudioUrl) {
       const resolvedUrl = getAudioStreamUrl(customAudioUrl);
       const streamUrls = Array.from(
@@ -281,9 +281,7 @@ export class VoiceService {
           [
             resolvedUrl,
             customAudioUrl,
-            !NativeAudioBridge.isCapacitorEnvironment()
-              ? `${getApiBaseUrl()}/api/proxy/audio?url=${encodeURIComponent(customAudioUrl)}`
-              : '',
+            `${getApiBaseUrl()}/api/proxy/audio?url=${encodeURIComponent(customAudioUrl)}`,
           ].filter(Boolean)
         )
       );
@@ -297,8 +295,7 @@ export class VoiceService {
           if (this.activeSessionId !== sessionId) return;
           if (onEnd) onEnd();
           else this.handlePlaybackComplete();
-        },
-        true
+        }
       );
       return;
     }
@@ -395,45 +392,20 @@ export class VoiceService {
     const apiBase = getApiBaseUrl();
     const proxyTtsUrl = `${apiBase}/api/tts?text=${encoded}&lang=${lang}`;
     const googleTtsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang === 'ar' ? 'ar' : 'en'}&client=tw-ob&q=${encoded}`;
+    const googleApisTtsUrl = `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${lang === 'ar' ? 'ar' : 'en'}&q=${encoded}`;
 
-    // Always try validated server MP3 endpoint first so Android MediaPlayer / HTMLAudio get clean audio/mpeg
-    const streamUrls = [proxyTtsUrl, googleTtsUrl];
-
-    // Inside Android APK, try native MediaPlayer directly first for clean server MP3 playback
-    if (NativeAudioBridge.isAndroidNative()) {
-      const nativeUrlStarted = NativeAudioBridge.playUrlNative(proxyTtsUrl, {
-        volume: 1.0,
-        onEnd: () => {
-          this.isNativeUrlPlaying = false;
-          if (this.activeSessionId === sessionId) {
-            this.playAudioChunks(chunks, lang, chunkIndex + 1, sessionId, onFinish);
-          }
-        },
-        onError: () => {
-          this.isNativeUrlPlaying = false;
-          if (this.activeSessionId === sessionId) {
-            this.tryAudioStreams(streamUrls, 0, chunkText, lang, sessionId, () => {
-              if (this.activeSessionId !== sessionId) return;
-              this.playAudioChunks(chunks, lang, chunkIndex + 1, sessionId, onFinish);
-            }, false);
-          }
-        },
-      });
-      if (nativeUrlStarted) {
-        this.isNativeUrlPlaying = true;
-        this.notifyListeners();
-        return;
-      }
-    }
+    const streamUrls = Array.from(new Set([proxyTtsUrl, googleTtsUrl, googleApisTtsUrl].filter(Boolean)));
 
     this.tryAudioStreams(streamUrls, 0, chunkText, lang, sessionId, () => {
       if (this.activeSessionId !== sessionId) return;
       this.playAudioChunks(chunks, lang, chunkIndex + 1, sessionId, onFinish);
-    }, NativeAudioBridge.isAndroidNative());
+    });
   }
 
   /**
-   * Try stream URLs in strict sequence, preventing duplicate / echoing concurrent audio runs
+   * Try stream URLs in strict sequence:
+   * On Android APK/AAB: try ALL candidate URLs via native MediaPlayer first, then WebView <audio>, then TTS synthesis.
+   * On Web/PWA: try candidate URLs via WebView <audio>, then SpeechSynthesis.
    */
   private static tryAudioStreams(
     urls: string[], 
@@ -442,32 +414,41 @@ export class VoiceService {
     lang: VoiceLanguage, 
     sessionId: number,
     onChunkDone: () => void,
-    allowNativeUrlFallback: boolean = false
+    nativeStageDone: boolean = !NativeAudioBridge.isAndroidNative()
   ) {
     if (this.activeSessionId !== sessionId) return;
 
-    if (urlIndex >= urls.length) {
-      if (allowNativeUrlFallback && NativeAudioBridge.isAndroidNative() && urls[0]) {
-        const nativeStarted = NativeAudioBridge.playUrlNative(urls[0], {
-          volume: 1.0,
-          onEnd: () => {
-            this.isNativeUrlPlaying = false;
-            if (this.activeSessionId === sessionId) onChunkDone();
-          },
-          onError: () => {
-            this.isNativeUrlPlaying = false;
-            if (this.activeSessionId === sessionId) {
-              this.speakWithSynthesis(chunkText, lang, sessionId, onChunkDone);
-            }
-          }
-        });
-        if (nativeStarted) {
-          this.isNativeUrlPlaying = true;
-          this.notifyListeners();
-          return;
-        }
+    if (!nativeStageDone && NativeAudioBridge.isAndroidNative()) {
+      if (urlIndex >= urls.length) {
+        // Native MediaPlayer failed on every URL -> try WebView <audio> chain
+        this.tryAudioStreams(urls, 0, chunkText, lang, sessionId, onChunkDone, true);
+        return;
       }
-      // Fallback to native TTS / Web SpeechSynthesis strictly once
+      const nativeUrl = urls[urlIndex];
+      const started = NativeAudioBridge.playUrlNative(nativeUrl, {
+        volume: 1.0,
+        onEnd: () => {
+          this.isNativeUrlPlaying = false;
+          if (this.activeSessionId === sessionId) onChunkDone();
+        },
+        onError: () => {
+          this.isNativeUrlPlaying = false;
+          if (this.activeSessionId === sessionId) {
+            this.tryAudioStreams(urls, urlIndex + 1, chunkText, lang, sessionId, onChunkDone, false);
+          }
+        },
+      });
+      if (started) {
+        this.isNativeUrlPlaying = true;
+        this.notifyListeners();
+        return;
+      }
+      this.tryAudioStreams(urls, urlIndex + 1, chunkText, lang, sessionId, onChunkDone, false);
+      return;
+    }
+
+    if (urlIndex >= urls.length) {
+      // Final fallback to native/Web SpeechSynthesis strictly once (no throw)
       this.speakWithSynthesis(chunkText, lang, sessionId, onChunkDone);
       return;
     }
@@ -485,7 +466,7 @@ export class VoiceService {
         this.audio.src = '';
         this.audio = null;
       }
-      this.tryAudioStreams(urls, urlIndex + 1, chunkText, lang, sessionId, onChunkDone, allowNativeUrlFallback);
+      this.tryAudioStreams(urls, urlIndex + 1, chunkText, lang, sessionId, onChunkDone, true);
     };
 
     try {

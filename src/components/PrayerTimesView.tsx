@@ -31,11 +31,14 @@ import {
 } from 'lucide-react';
 import { JUMMAH_HADITHS } from '../data/jummahData.ts';
 import { notificationService } from '../services/notificationService.ts';
-import { getAudioStreamUrl } from '../lib/api.ts';
+import { apiFetch, getAudioStreamUrl } from '../lib/api.ts';
 import { GLOBAL_ADHAN_LIST } from '../constants.ts';
+import { getPrayerTimes as computeLocalPrayerTimes } from '../services/prayerService.ts';
 import WaveformVisualizer from './WaveformVisualizer.tsx';
 import { calculateTahajjudTimings, getUpcomingWhiteDays, TahajjudTiming, WhiteDayInfo } from '../services/islamicScheduleService.ts';
 import { TahajjudAlarmService, TahajjudAlarmSettings } from '../services/tahajjudAlarmService.ts';
+import { resolveCurrentLocation } from '../services/geolocationService.ts';
+import { NativeAudioBridge } from '../services/nativeAudioService.ts';
 import sanctuaryClockBg from '../assets/images/sanctuary_clock_bg_1795771954680.jpg';
 
 interface PrayerTime {
@@ -136,15 +139,25 @@ export default function PrayerTimesView() {
 
       if (activeMode === 'auto') {
         try {
-          const pos = await new Promise<GeolocationPosition>((res, rej) => {
-            navigator.geolocation.getCurrentPosition(res, rej, { timeout: 5000 });
+          const resolved = await resolveCurrentLocation({
+            enableHighAccuracy: true,
+            timeoutMs: 8500,
+            allowIpFallback: true,
+            allowMakkahFallback: false,
           });
-          lat = pos.coords.latitude;
-          lng = pos.coords.longitude;
-          dispName = `GPS (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+          if (!resolved) {
+            throw new Error('Location unavailable');
+          }
+          lat = resolved.lat;
+          lng = resolved.lng;
+          dispName = resolved.city
+            ? `${resolved.city}${resolved.country ? `, ${resolved.country}` : ''}`
+            : `GPS (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
           localStorage.setItem('prayer-lat', lat.toString());
           localStorage.setItem('prayer-lng', lng.toString());
           localStorage.setItem('prayer-display-name', dispName);
+          if (resolved.city) localStorage.setItem('prayer-city', resolved.city);
+          if (resolved.country) localStorage.setItem('prayer-country', resolved.country);
         } catch (e) {
           console.warn("Geolocation failed, trying previously saved coordinates", e);
           const savedLat = localStorage.getItem('prayer-lat');
@@ -167,18 +180,52 @@ export default function PrayerTimesView() {
       localStorage.setItem('prayer-city', city);
       localStorage.setItem('prayer-country', country);
 
-      const endpoint = activeMode === 'auto'
-        ? `/api/proxy/aladhan/timings?latitude=${lat}&longitude=${lng}&method=2`
-        : `/api/proxy/aladhan/timingsByCity?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=2`;
+      const methodMap: Record<string, number> = {
+        MuslimWorldLeague: 3,
+        NorthAmerica: 2,
+        Egyptian: 5,
+        UmmAlQura: 4,
+        Karachi: 1,
+        Tehran: 7,
+        Kuwait: 9,
+        Qatar: 10,
+        Singapore: 11,
+        Turkey: 13,
+        Dubai: 16,
+        MoonsightingCommittee: 15,
+        Jafari: 0,
+      };
+      const savedMethod = localStorage.getItem('prayer-method') || 'MuslimWorldLeague';
+      const aladhanMethod = methodMap[savedMethod] ?? 3;
 
-      const res = await fetch(endpoint);
-      const data = await res.json();
-      
-      if (!data.data || !data.data.timings) {
-        throw new Error("Invalid response from prayer times service. Please check City and Country values.");
+      const endpoint = activeMode === 'auto'
+        ? `/api/proxy/aladhan/timings?latitude=${lat}&longitude=${lng}&method=${aladhanMethod}`
+        : `/api/proxy/aladhan/timingsByCity?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${aladhanMethod}`;
+
+      let timings: Record<string, string> | null = null;
+      try {
+        const res = await apiFetch(endpoint);
+        const data = await res.json();
+        if (data?.data?.timings) {
+          timings = data.data.timings;
+        }
+      } catch (netErr) {
+        console.warn('AlAdhan proxy request failed, falling back to local calculation:', netErr);
       }
 
-      const timings = data.data.timings;
+      if (!timings) {
+        const localData = computeLocalPrayerTimes(lat, lng, savedMethod);
+        const fmt = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        timings = {
+          Fajr: fmt(localData.fajr),
+          Sunrise: fmt(localData.sunrise),
+          Dhuhr: fmt(localData.dhuhr),
+          Asr: fmt(localData.asr),
+          Maghrib: fmt(localData.maghrib),
+          Isha: fmt(localData.isha),
+        };
+      }
+
       const isFriday = new Date().getDay() === 5;
       
       const formatted: PrayerTime[] = [
@@ -202,8 +249,14 @@ export default function PrayerTimesView() {
       calculateNextPrayer(formatted);
       setLoading(false);
 
-      // Trigger global synchronization across open components
-      window.dispatchEvent(new CustomEvent('prayer_times_updated'));
+      // Persist & immediately schedule Adhan alarms + sync profile to server so displayed times and alarms are 100% identical
+      try {
+        localStorage.setItem('sanctuary_last_prayer_times', JSON.stringify(timings));
+        void notificationService.schedulePrayerNotifications(timings);
+      } catch {}
+
+      // Trigger global synchronization across open components with exact timings
+      window.dispatchEvent(new CustomEvent('prayer_times_updated', { detail: { timings } }));
     } catch (e: any) {
       console.error(e);
       setErrorStatus(e.message || "Failed to fetch prayer times. Check inputs or connection.");
@@ -354,10 +407,10 @@ export default function PrayerTimesView() {
     
     if (nextState) {
       await notificationService.requestPermission();
-      const maghrib = prayerData.find(p => p.id === 'Maghrib')?.time || '18:40';
-      const fajr = prayerData.find(p => p.id === 'Fajr')?.time || '05:15';
-      notificationService.scheduleTahajjudNotifications({ Maghrib: maghrib, Fajr: fajr });
     }
+    const maghrib = prayerData.find(p => p.id === 'Maghrib')?.time || '18:40';
+    const fajr = prayerData.find(p => p.id === 'Fajr')?.time || '05:15';
+    void notificationService.scheduleTahajjudNotifications({ Maghrib: maghrib, Fajr: fajr });
   };
 
   const handleChangeTahajjudOffset = (offset: string) => {
@@ -437,23 +490,33 @@ export default function PrayerTimesView() {
   const handleToggleWhiteDaysAlarm = async () => {
     const nextState = !whiteDaysAlarmEnabled;
     setWhiteDaysAlarmEnabled(nextState);
-    const newSettings = { enabled: nextState, advanceAlerts: whiteDaysAdvanceAlerts, eveningBefore: true, suhoorMorning: true };
+    const newSettings = {
+      enabled: nextState,
+      advanceAlerts: whiteDaysAdvanceAlerts,
+      threeDaysEarly: whiteDaysAdvanceAlerts,
+      eveningBefore: true,
+      suhoorMorning: true
+    };
     localStorage.setItem('whitedays-reminder-settings', JSON.stringify(newSettings));
 
     if (nextState) {
       await notificationService.requestPermission();
-      notificationService.scheduleWhiteDaysNotifications();
     }
+    void notificationService.scheduleWhiteDaysNotifications();
   };
 
   const handleToggleWhiteDaysAdvance = async () => {
     const nextAdv = !whiteDaysAdvanceAlerts;
     setWhiteDaysAdvanceAlerts(nextAdv);
-    const newSettings = { enabled: whiteDaysAlarmEnabled, advanceAlerts: nextAdv, eveningBefore: true, suhoorMorning: true };
+    const newSettings = {
+      enabled: whiteDaysAlarmEnabled,
+      advanceAlerts: nextAdv,
+      threeDaysEarly: nextAdv,
+      eveningBefore: true,
+      suhoorMorning: true
+    };
     localStorage.setItem('whitedays-reminder-settings', JSON.stringify(newSettings));
-    if (whiteDaysAlarmEnabled) {
-      notificationService.scheduleWhiteDaysNotifications();
-    }
+    void notificationService.scheduleWhiteDaysNotifications();
   };
 
   const handleTestWhiteDays = async () => {
@@ -481,6 +544,41 @@ export default function PrayerTimesView() {
     }
   }, [selectedAdhanId, customUrl]);
 
+  const usingNativeAdhanRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const unsub = NativeAudioBridge.onAndroidMediaState((state) => {
+      if (!usingNativeAdhanRef.current) return;
+      if (
+        state.event === 'stopped' ||
+        state.event === 'ended' ||
+        !state.active ||
+        !state.sessionId?.startsWith('adhan_preview_')
+      ) {
+        usingNativeAdhanRef.current = false;
+        setPlayingAdhan(null);
+        return;
+      }
+      const adhanId = state.sessionId.replace('adhan_preview_', '');
+      setPlayingAdhan(state.isPlaying || state.isLoading ? adhanId : null);
+    });
+    return () => {
+      unsub();
+      if (audioRef.current) {
+        try {
+          audioRef.current.pause();
+          audioRef.current.src = '';
+        } catch {}
+        audioRef.current = null;
+        NativeAudioBridge.clearBrowserMediaSession();
+      }
+      if (usingNativeAdhanRef.current) {
+        usingNativeAdhanRef.current = false;
+        NativeAudioBridge.mediaStop();
+      }
+    };
+  }, []);
+
   const toggleAdhan = (id: string, url: string) => {
     if (playingAdhan === id) {
       if (audioRef.current) {
@@ -488,6 +586,12 @@ export default function PrayerTimesView() {
           audioRef.current.pause();
           audioRef.current.src = "";
         } catch (e) {}
+        audioRef.current = null;
+        NativeAudioBridge.clearBrowserMediaSession();
+      }
+      if (usingNativeAdhanRef.current) {
+        usingNativeAdhanRef.current = false;
+        NativeAudioBridge.mediaStop();
       }
       setPlayingAdhan(null);
     } else {
@@ -496,13 +600,76 @@ export default function PrayerTimesView() {
           audioRef.current.pause();
           audioRef.current.src = "";
         } catch (e) {}
+        audioRef.current = null;
+        NativeAudioBridge.clearBrowserMediaSession();
       }
-      
+      if (usingNativeAdhanRef.current) {
+        usingNativeAdhanRef.current = false;
+        NativeAudioBridge.mediaStop();
+      }
+
       const streamUrl = getAudioStreamUrl(url);
+      const matched = ADHAN_SOUNDS.find((a) => a.id === id);
+      const title = matched ? `${matched.title} Adhan` : 'Sacred Adhan';
+      const subtitle = matched?.location || 'Habibi Sanctuary Muezzin';
+
+      if (NativeAudioBridge.hasBackgroundMediaService()) {
+        const started = NativeAudioBridge.playMediaSingleNative({
+          url: streamUrl,
+          title,
+          subtitle,
+          volume: 1.0,
+          loop: false,
+          sessionId: `adhan_preview_${id}`,
+          route: '/#/prayer-times',
+        });
+        if (started) {
+          usingNativeAdhanRef.current = true;
+          setPlayingAdhan(id);
+          return;
+        }
+      }
+
       const audio = new Audio(streamUrl);
+      audio.setAttribute('playsinline', 'true');
       audio.preload = 'auto';
       audioRef.current = audio;
-      
+
+      audio.onplay = () => {
+        setPlayingAdhan(id);
+        NativeAudioBridge.updateBrowserMediaPlaybackState('playing');
+      };
+      audio.onpause = () => {
+        NativeAudioBridge.updateBrowserMediaPlaybackState('paused');
+      };
+      audio.onended = () => {
+        setPlayingAdhan(null);
+        NativeAudioBridge.clearBrowserMediaSession();
+      };
+
+      NativeAudioBridge.setBrowserMediaSession({
+        title,
+        artist: subtitle,
+        album: 'Muslim Habibi • Adhan Voices',
+        playbackState: 'playing',
+        onPlay: () => {
+          audio.play().catch(() => {});
+        },
+        onPause: () => {
+          audio.pause();
+          setPlayingAdhan(null);
+        },
+        onStop: () => {
+          try {
+            audio.pause();
+            audio.src = '';
+          } catch {}
+          audioRef.current = null;
+          setPlayingAdhan(null);
+          NativeAudioBridge.clearBrowserMediaSession();
+        },
+      });
+
       const playPromise = audio.play();
       if (playPromise !== undefined) {
         playPromise.catch((e) => {
@@ -510,10 +677,10 @@ export default function PrayerTimesView() {
           console.warn("Playback interrupted or blocked:", e);
           setErrorStatus("Playback waiting for user interaction. Tap anywhere to play.");
           setPlayingAdhan(null);
+          NativeAudioBridge.clearBrowserMediaSession();
         });
       }
       setPlayingAdhan(id);
-      audio.onended = () => setPlayingAdhan(null);
     }
   };
 
@@ -538,7 +705,17 @@ export default function PrayerTimesView() {
     } catch (e) {
       console.warn("Direct download fallback to stream URL:", e);
       const streamUrl = getAudioStreamUrl(adhan.audioUrl);
-      window.open(streamUrl, '_blank');
+      if (NativeAudioBridge.isAndroidNative()) {
+        NativeAudioBridge.openExternalUrl(streamUrl);
+      } else {
+        const anchor = document.createElement('a');
+        anchor.href = streamUrl;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+      }
     }
   };
 
@@ -644,7 +821,7 @@ export default function PrayerTimesView() {
       )}
 
       {/* Hero Stage with Sanctuary Celestial Backdrop & Circular Progress Ring */}
-      <section className="relative rounded-3xl overflow-hidden border border-amber-400/25 shadow-2xl py-8 sm:py-10 px-4 flex flex-col items-center justify-center text-center space-y-5">
+      <section data-keep-dark="true" className="relative rounded-3xl overflow-hidden border border-amber-400/25 shadow-2xl py-8 sm:py-10 px-4 flex flex-col items-center justify-center text-center space-y-5">
         <img
           src={sanctuaryClockBg}
           alt="Prayer sanctuary backdrop"
@@ -820,7 +997,7 @@ export default function PrayerTimesView() {
               className={`px-5 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer min-h-[40px] ${
                 testCountdown !== null
                   ? 'bg-amber-500 text-black'
-                  : 'bg-brand-primary hover:opacity-90 text-brand-depth active:scale-95'
+                  : 'bg-brand-primary hover:opacity-90 text-on-primary active:scale-95'
               }`}
             >
               <Smartphone size={15} />
@@ -1322,6 +1499,7 @@ export default function PrayerTimesView() {
           {ADHAN_SOUNDS.map((adhan) => (
             <div
               key={adhan.id}
+              data-keep-dark="true"
               className="group relative h-60 rounded-2xl overflow-hidden"
             >
               <img src={adhan.image} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" alt="" />

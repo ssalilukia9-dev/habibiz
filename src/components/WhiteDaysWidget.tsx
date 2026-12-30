@@ -21,6 +21,7 @@ import {
 import { getUpcomingWhiteDays, WhiteDayInfo } from '../services/islamicScheduleService.ts';
 import { notificationService } from '../services/notificationService.ts';
 import { VoiceService } from '../services/voiceService.ts';
+import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
 
 interface WhiteDaysWidgetProps {
   addHasanat?: (amount: number) => void;
@@ -45,7 +46,7 @@ export default function WhiteDaysWidget({
   const [threeDaysEarlyAlert, setThreeDaysEarlyAlert] = useState(true);
   const [fastingIntentions, setFastingIntentions] = useState<Record<string, boolean>>(() => {
     try {
-      const saved = localStorage.getItem('white-days-intentions');
+      const saved = getUserScopedItem('white-days-intentions');
       return saved ? JSON.parse(saved) : {};
     } catch {
       return {};
@@ -55,6 +56,19 @@ export default function WhiteDaysWidget({
   const [showDuasModal, setShowDuasModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [playingDuaAudio, setPlayingDuaAudio] = useState<string | null>(null);
+
+  useEffect(() => {
+    const reloadIntentions = () => {
+      try {
+        const saved = getUserScopedItem('white-days-intentions');
+        setFastingIntentions(saved ? JSON.parse(saved) : {});
+      } catch {
+        setFastingIntentions({});
+      }
+    };
+    window.addEventListener('sanctuary_account_switched', reloadIntentions);
+    return () => window.removeEventListener('sanctuary_account_switched', reloadIntentions);
+  }, []);
 
   // Check if widget should be visible:
   // Visible starting 3 days before (10th of Hijri month) through the 15th, and disappears when done (16th onwards)
@@ -119,25 +133,38 @@ export default function WhiteDaysWidget({
     return null;
   }
 
-  const toggleReminder = () => {
+  const toggleReminder = async () => {
     const nextState = !remindersEnabled;
     setRemindersEnabled(nextState);
-    saveSettings({ enabled: nextState, threeDaysEarly: threeDaysEarlyAlert });
+    saveSettings({
+      enabled: nextState,
+      threeDaysEarly: threeDaysEarlyAlert,
+      advanceAlerts: threeDaysEarlyAlert,
+      eveningBefore: true,
+      suhoorMorning: true
+    });
 
     if (nextState) {
-      notificationService.requestPermission();
+      await notificationService.requestPermission();
       notificationService.notify(
         'White Days Fasting Alarms Active',
         'You will receive reminders for the 13th, 14th, and 15th of the Hijri month.',
         'whitedays'
       );
     }
+    void notificationService.scheduleWhiteDaysNotifications();
   };
 
   const toggleThreeDaysEarly = () => {
     const nextState = !threeDaysEarlyAlert;
     setThreeDaysEarlyAlert(nextState);
-    saveSettings({ enabled: remindersEnabled, threeDaysEarly: nextState });
+    saveSettings({
+      enabled: remindersEnabled,
+      threeDaysEarly: nextState,
+      advanceAlerts: nextState,
+      eveningBefore: true,
+      suhoorMorning: true
+    });
     
     if (nextState) {
       notificationService.notify(
@@ -146,6 +173,7 @@ export default function WhiteDaysWidget({
         'whitedays'
       );
     }
+    void notificationService.scheduleWhiteDaysNotifications();
   };
 
   const saveSettings = (obj: any) => {
@@ -158,13 +186,13 @@ export default function WhiteDaysWidget({
     const updated = { ...fastingIntentions, [dateKey]: !fastingIntentions[dateKey] };
     setFastingIntentions(updated);
     try {
-      localStorage.setItem('white-days-intentions', JSON.stringify(updated));
+      setUserScopedItem('white-days-intentions', JSON.stringify(updated));
     } catch {}
 
     if (updated[dateKey] && addHasanat) {
-      addHasanat(25);
+      addHasanat(5);
       window.dispatchEvent(new CustomEvent('hasanat_earned_popup', {
-        detail: { amount: 25, reason: 'Sacred Fasting Intention (Niyyah) Set! +25 Hasanat!' }
+        detail: { amount: 5, reason: 'Sacred Fasting Intention (Niyyah) Set! +5 Hasanat!' }
       }));
     }
   };

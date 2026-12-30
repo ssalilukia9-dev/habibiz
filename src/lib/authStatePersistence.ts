@@ -1,26 +1,13 @@
 /**
- * Dedicated auth-state persistence layer to prevent race conditions during initial boot.
- * It ensures that the Firebase redirect-based authentication sign-in flow is fully
- * processed before enabling the application UI or letting any auth-state observers trigger.
+ * Dedicated auth-state persistence layer for initial boot synchronization.
  */
 class AuthStatePersistence {
-  private isProcessed: boolean = false;
+  private isProcessed: boolean = true;
   private resolveProcessed: (() => void) | null = null;
   private processedPromise: Promise<void>;
 
   constructor() {
-    this.processedPromise = new Promise<void>((resolve) => {
-      this.resolveProcessed = resolve;
-    });
-
-    // Read initial state from sessionStorage to persist across hot reloads or in-tab navigation
-    const wasProcessed = sessionStorage.getItem('sanctuary_redirect_processed') === 'true';
-    if (wasProcessed) {
-      this.isProcessed = true;
-      if (this.resolveProcessed) {
-        this.resolveProcessed();
-      }
-    }
+    this.processedPromise = Promise.resolve();
   }
 
   /**

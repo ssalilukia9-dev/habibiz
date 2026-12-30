@@ -1,4 +1,4 @@
-import { getApiBaseUrl } from '../lib/api';
+import { DEFAULT_PRODUCTION_API_URL, getApiBaseUrl, isStaticHostingOrigin } from '../lib/api';
 import { NativeAudioBridge } from '../services/nativeAudioService';
 
 /**
@@ -42,7 +42,7 @@ export const PAYMENT_LINKS: {
     daysGranted: 365,
     url: 'https://paytrust.wrst.app/pay/5YLT0YCVWC',
     linkCode: '5YLT0YCVWC',
-    hasanatBonus: 7500,
+    hasanatBonus: 75,
     badge: '365 DAYS VIP',
     description: 'Comprehensive spiritual power suite • AI Tajweed & 4K Streams • 365 Days VIP',
   },
@@ -59,7 +59,7 @@ export const PAYMENT_LINKS: {
     daysGranted: 30,
     url: 'https://paytrust.wrst.app/pay/7K07ITTQV3',
     linkCode: '7K07ITTQV3',
-    hasanatBonus: 1000,
+    hasanatBonus: 20,
     badge: '30 DAYS PASS',
     description: 'Essential spiritual devotion suite • Ad-free & Audio Library • 30 Days Access',
   },
@@ -72,7 +72,7 @@ export function resolvePlanConfig(input: {
   linkId?: string | null;
   defaultPlan?: 'vip' | 'standard';
 }): PaymentLinkConfig {
-  // 1. Explicit USD amount always takes top priority ($3 = 30 days vs $21 = 365 days)
+  // 1. Explicit USD amount always takes top priority ($3 = 30 days, $21 = 365 days)
   if (input.amount !== undefined && input.amount !== null && String(input.amount).trim() !== '') {
     const cleaned = String(input.amount).replace(/[^0-9.]/g, '');
     const parsed = Number(cleaned);
@@ -179,13 +179,13 @@ export interface PendingCheckoutMetadata {
 
 export function getPublicBackendOrigin(): string {
   if (typeof window === 'undefined') {
-    return 'https://ais-dev-p6nimnue2dep6nfjkp4jd6-520387765455.europe-west2.run.app';
+    return DEFAULT_PRODUCTION_API_URL;
   }
   const isCapacitor = NativeAudioBridge.isCapacitorEnvironment();
-  if (isCapacitor) {
+  if (isCapacitor || isStaticHostingOrigin(window.location.hostname)) {
     const apiBase = getApiBaseUrl();
     if (apiBase && apiBase.startsWith('https://')) return apiBase;
-    return 'https://ais-dev-p6nimnue2dep6nfjkp4jd6-520387765455.europe-west2.run.app';
+    return DEFAULT_PRODUCTION_API_URL;
   }
   const origin = window.location.origin;
   const isLocalCapacitorOrigin =
@@ -195,11 +195,17 @@ export function getPublicBackendOrigin(): string {
   if (!isLocalCapacitorOrigin && (origin.startsWith('https://') || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'))) {
     return origin;
   }
-  return getApiBaseUrl() || 'https://ais-dev-p6nimnue2dep6nfjkp4jd6-520387765455.europe-west2.run.app';
+  return getApiBaseUrl() || DEFAULT_PRODUCTION_API_URL;
 }
 
-export async function checkServerCheckoutStatus(checkoutToken: string): Promise<{
+export async function checkServerCheckoutStatus(
+  checkoutToken: string,
+  userHint?: { uid?: string; email?: string }
+): Promise<{
   found?: boolean;
+  paid?: boolean;
+  activated?: boolean;
+  uid?: string;
   status: 'pending' | 'paid' | 'cancelled' | 'failed';
   planId?: 'vip' | 'standard';
   tier?: string;
@@ -209,12 +215,20 @@ export async function checkServerCheckoutStatus(checkoutToken: string): Promise<
   expiresAt?: string;
   activatedAt?: string;
   transactionId?: string;
+  submittedTransactionId?: string;
+  verifiedBy?: string;
+  rejectionReason?: string;
+  message?: string;
 } | null> {
-  if (!checkoutToken) return null;
+  if (!checkoutToken && !userHint?.uid && !userHint?.email) return null;
   const baseUrl = getPublicBackendOrigin();
+  const params = new URLSearchParams();
+  if (checkoutToken) params.set('token', checkoutToken);
+  if (userHint?.uid) params.set('uid', userHint.uid);
+  if (userHint?.email) params.set('email', userHint.email);
   try {
     const resp = await fetch(
-      `${baseUrl}/api/payments/checkout-status?token=${encodeURIComponent(checkoutToken)}`,
+      `${baseUrl}/api/payments/checkout-status?${params.toString()}`,
       { method: 'GET', cache: 'no-store' }
     );
     if (!resp.ok) return null;
@@ -229,6 +243,9 @@ export async function verifyCheckoutWithReference(
   transactionRef: string
 ): Promise<{
   success: boolean;
+  paid?: boolean;
+  activated?: boolean;
+  uid?: string;
   status?: 'pending' | 'paid' | 'cancelled' | 'failed';
   planId?: 'vip' | 'standard';
   tier?: string;
@@ -238,6 +255,9 @@ export async function verifyCheckoutWithReference(
   expiresAt?: string;
   activatedAt?: string;
   transactionId?: string;
+  submittedTransactionId?: string;
+  receiptSubmitted?: boolean;
+  rejectionReason?: string;
   message?: string;
 } | null> {
   if (!checkoutToken && !transactionRef) return null;
@@ -249,6 +269,27 @@ export async function verifyCheckoutWithReference(
       body: JSON.stringify({
         checkoutToken,
         transactionId: transactionRef,
+      }),
+    });
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function cancelPendingCheckoutSession(
+  checkoutToken: string
+): Promise<{ success: boolean; status?: string; message?: string } | null> {
+  if (!checkoutToken) return null;
+  const baseUrl = getPublicBackendOrigin();
+  try {
+    const resp = await fetch(`${baseUrl}/api/payments/confirm-checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        checkoutToken,
+        action: 'cancel',
       }),
     });
     if (!resp.ok) return null;
@@ -281,19 +322,8 @@ export async function redirectToPayTrust(
   const isNativeApk = NativeAudioBridge.isCapacitorEnvironment();
   const platform: 'apk' | 'web' = isNativeApk ? 'apk' : 'web';
 
-  let uid = userHint?.uid;
-  let email = userHint?.email;
-  try {
-    if (!uid || !email) {
-      const localRaw = localStorage.getItem('sanctuary_local_user');
-      if (localRaw) {
-        const parsed = JSON.parse(localRaw);
-        uid = uid || parsed?.uid;
-        email = email || parsed?.email;
-      }
-      email = email || localStorage.getItem('saved-auth-email') || undefined;
-    }
-  } catch {}
+  const uid = userHint?.uid;
+  const email = userHint?.email;
 
   const pendingData: PendingCheckoutMetadata = {
     planId: config.id,
@@ -319,11 +349,17 @@ export async function redirectToPayTrust(
   }
 
   const backendOrigin = getPublicBackendOrigin();
+  const webReturnOrigin =
+    !isNativeApk &&
+    typeof window !== 'undefined' &&
+    (window.location.origin.startsWith('https://') || window.location.origin.startsWith('http://localhost:') || window.location.origin.startsWith('http://127.0.0.1:'))
+      ? window.location.origin
+      : undefined;
 
   // Register checkout session on backend BEFORE leaving app so both APK and Web verify payment truth
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2200);
+    const timeoutId = setTimeout(() => controller.abort(), 4500);
     await fetch(`${backendOrigin}/api/payments/checkout-session`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -338,6 +374,7 @@ export async function redirectToPayTrust(
         uid,
         email,
         platform,
+        returnOrigin: webReturnOrigin,
       }),
     });
     clearTimeout(timeoutId);
@@ -345,35 +382,61 @@ export async function redirectToPayTrust(
     console.warn('Checkout session pre-registration warning:', e);
   }
 
-  const successCallbackParams = new URLSearchParams({
+  const returnCallbackSearch = new URLSearchParams({
     checkout_token: checkoutToken,
     plan: config.id,
     tier: config.tier,
     amount: String(config.amount),
     platform,
-    event: 'success',
-  }).toString();
+    callback_stage: 'return',
+  });
+  if (uid) returnCallbackSearch.set('uid', uid);
+  if (email) returnCallbackSearch.set('email', email);
+  if (webReturnOrigin) returnCallbackSearch.set('return_origin', webReturnOrigin);
+  const returnCallbackParams = returnCallbackSearch.toString();
 
-  const cancelCallbackParams = new URLSearchParams({
+  const cancelCallbackSearch = new URLSearchParams({
     checkout_token: checkoutToken,
     plan: config.id,
     amount: String(config.amount),
     platform,
-    event: 'cancelled',
-  }).toString();
+    callback_stage: 'cancel',
+    status: 'cancelled',
+  });
+  if (uid) cancelCallbackSearch.set('uid', uid);
+  if (email) cancelCallbackSearch.set('email', email);
+  if (webReturnOrigin) cancelCallbackSearch.set('return_origin', webReturnOrigin);
+  const cancelCallbackParams = cancelCallbackSearch.toString();
 
-  const successCallbackUrl = `${backendOrigin}/api/payments/paytrust-callback?${successCallbackParams}`;
+  const failureCallbackSearch = new URLSearchParams({
+    checkout_token: checkoutToken,
+    plan: config.id,
+    amount: String(config.amount),
+    platform,
+    callback_stage: 'failed',
+    status: 'failed',
+  });
+  if (uid) failureCallbackSearch.set('uid', uid);
+  if (email) failureCallbackSearch.set('email', email);
+  if (webReturnOrigin) failureCallbackSearch.set('return_origin', webReturnOrigin);
+  const failureCallbackParams = failureCallbackSearch.toString();
+
+  const returnCallbackUrl = `${backendOrigin}/api/payments/paytrust-callback?${returnCallbackParams}`;
   const cancelCallbackUrl = `${backendOrigin}/api/payments/paytrust-callback?${cancelCallbackParams}`;
+  const failureCallbackUrl = `${backendOrigin}/api/payments/paytrust-callback?${failureCallbackParams}`;
 
   const destination = new URL(config.url);
   if (destination.protocol !== 'https:' || destination.hostname !== 'paytrust.wrst.app') {
     throw new Error('Invalid payment destination');
   }
 
-  destination.searchParams.set('redirect_url', successCallbackUrl);
-  destination.searchParams.set('return_url', successCallbackUrl);
-  destination.searchParams.set('success_url', successCallbackUrl);
+  destination.searchParams.set('redirect_url', returnCallbackUrl);
+  destination.searchParams.set('return_url', returnCallbackUrl);
+  destination.searchParams.set('success_url', returnCallbackUrl);
+  destination.searchParams.set('callback_url', returnCallbackUrl);
   destination.searchParams.set('cancel_url', cancelCallbackUrl);
+  destination.searchParams.set('failure_url', failureCallbackUrl);
+  destination.searchParams.set('fail_url', failureCallbackUrl);
   destination.searchParams.set('checkout_token', checkoutToken);
   destination.searchParams.set('reference', checkoutToken);
   destination.searchParams.set('client_reference_id', checkoutToken);
@@ -393,3 +456,55 @@ export async function redirectToPayTrust(
 
   window.location.href = finalUrl;
 }
+
+export const FIRDAUS_CHARITY_PAYMENT_URL = 'https://paytrust.wrst.app/pay/ASL9AOBWVA';
+
+export function buildFirdausDonationUrl(options?: {
+  baseUrl?: string;
+  amountUsd?: number;
+  reference?: string;
+}): string {
+  const candidate = (options?.baseUrl || '').trim() || FIRDAUS_CHARITY_PAYMENT_URL;
+  let destination: URL;
+  try {
+    destination = new URL(candidate);
+  } catch {
+    destination = new URL(FIRDAUS_CHARITY_PAYMENT_URL);
+  }
+  if (destination.protocol !== 'https:') {
+    destination = new URL(FIRDAUS_CHARITY_PAYMENT_URL);
+  }
+  if (typeof options?.amountUsd === 'number' && Number.isFinite(options.amountUsd) && options.amountUsd >= 1) {
+    destination.searchParams.set('amount', options.amountUsd.toFixed(2));
+  }
+  if (options?.reference && options.reference.trim()) {
+    destination.searchParams.set('reference', options.reference.trim().slice(0, 64));
+  }
+  return destination.toString();
+}
+
+export function openFirdausDonationCheckout(options?: {
+  baseUrl?: string;
+  amountUsd?: number;
+  reference?: string;
+}): string {
+  const finalUrl = buildFirdausDonationUrl(options);
+  if (NativeAudioBridge.isAndroidNative() && NativeAudioBridge.openExternalUrl(finalUrl)) {
+    return finalUrl;
+  }
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = finalUrl;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    return finalUrl;
+  } catch {
+    window.location.href = finalUrl;
+    return finalUrl;
+  }
+}
+

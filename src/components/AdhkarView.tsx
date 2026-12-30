@@ -26,14 +26,16 @@ import {
   doc, 
   onSnapshot, 
   setDoc, 
-  serverTimestamp 
-} from 'firebase/firestore';
-import { db, auth } from '../lib/firebase.ts';
+  serverTimestamp,
+  db 
+} from '../lib/sanctuaryStore.ts';
+import { auth } from '../lib/sanctuaryAuth.ts';
 import { handleFirestoreError, OperationType } from '../lib/utils.ts';
 import { VoiceService, VoicePlaybackState } from '../services/voiceService.ts';
 import { ALL_NAMES_OF_ALLAH, NameOfAllah } from '../data/namesOfAllahData.ts';
 import { DuaAudioService, DUA_RECITERS, DUA_AMBIENT_SOUNDS } from '../services/duaAudioService.ts';
 import duaTasbihBg from '../assets/images/resource_dua_tasbih_1795771956284.jpg';
+import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
 
 const NAMES_OF_ALLAH = ALL_NAMES_OF_ALLAH;
 
@@ -76,12 +78,16 @@ export default function AdhkarView({
   addHasanat,
   incrementDua,
   searchQuery = '',
-  initialCategory = 'all'
+  initialCategory = 'all',
+  autoPlay = false,
+  onAutoPlayConsumed
 }: {
   addHasanat: (amount: number) => void;
   incrementDua: () => void;
   searchQuery?: string;
   initialCategory?: string;
+  autoPlay?: boolean;
+  onAutoPlayConsumed?: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<'adhkar' | 'names'>('adhkar');
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
@@ -93,37 +99,61 @@ export default function AdhkarView({
   const [sessionItems, setSessionItems] = useState<DhikrItem[]>([]);
   const [fontSizeScale, setFontSizeScale] = useState<'sm' | 'md' | 'lg'>('md');
   const [showTransliteration, setShowTransliteration] = useState<boolean>(true);
+  const sessionActiveRef = useRef<boolean>(false);
+  const sessionTimerRef = useRef<any>(null);
 
   const currentUser = auth?.currentUser;
 
   useEffect(() => {
+    if (initialCategory && initialCategory !== selectedCategory) {
+      setSelectedCategory(initialCategory);
+      setActiveTab('adhkar');
+    }
+  }, [initialCategory]);
+
+  useEffect(() => {
     const unsub = VoiceService.subscribe(setPlaybackState);
     return () => {
+      sessionActiveRef.current = false;
+      if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
       unsub();
       VoiceService.stop();
     };
   }, []);
 
-  // Sync completion states
+  // Sync completion states per user account
   useEffect(() => {
-    if (!currentUser) {
-      const saved = localStorage.getItem('guest-adhkar-progress');
+    setCompletedMap({});
+    setCounterMap({});
+
+    const loadLocal = () => {
+      const saved = getUserScopedItem('guest-adhkar-progress', currentUser);
       if (saved) {
         try {
           setCompletedMap(JSON.parse(saved));
+          return;
         } catch (e) {}
       }
-      return;
+      setCompletedMap({});
+    };
+
+    if (!currentUser?.uid || currentUser.uid.startsWith('local_') || currentUser.uid.startsWith('rest_') || !auth.currentUser) {
+      loadLocal();
+      const onSwitch = () => loadLocal();
+      window.addEventListener('sanctuary_account_switched', onSwitch);
+      return () => window.removeEventListener('sanctuary_account_switched', onSwitch);
     }
 
-    const unsub = onSnapshot(doc(db, `users/${currentUser.uid}/adhkarProgress/all`), (docSnap) => {
+    const unsub = onSnapshot(doc(db, `users/${auth.currentUser.uid}/adhkarProgress/all`), (docSnap) => {
       if (docSnap.exists()) {
         setCompletedMap(docSnap.data() as Record<string, boolean>);
+      } else {
+        setCompletedMap({});
       }
     }, () => {});
 
     return () => unsub();
-  }, [currentUser]);
+  }, [currentUser?.uid]);
 
   // Haptic feedback helper
   const triggerHaptic = () => {
@@ -154,22 +184,26 @@ export default function AdhkarView({
     }
   };
 
+  const counterRef = useRef<Record<string, number>>({});
+  counterRef.current = counterMap;
+
   // Interactive Tasbih Repetition Counter
   const handleIncrementCounter = (dhikr: DhikrItem, e?: React.MouseEvent) => {
     e?.stopPropagation();
     triggerHaptic();
 
-    const currentCount = counterMap[dhikr.id] || 0;
+    const currentCount = counterRef.current[dhikr.id] || 0;
     const nextCount = currentCount + 1;
-    const isNowComplete = nextCount >= dhikr.targetCount;
+    const clampedCount = nextCount >= dhikr.targetCount ? dhikr.targetCount : nextCount;
+    counterRef.current = { ...counterRef.current, [dhikr.id]: clampedCount };
 
     setCounterMap(prev => ({
       ...prev,
-      [dhikr.id]: isNowComplete ? dhikr.targetCount : nextCount
+      [dhikr.id]: Math.min(dhikr.targetCount, (prev[dhikr.id] || 0) + 1)
     }));
 
-    if (isNowComplete && !completedMap[dhikr.id]) {
-      toggleComplete(dhikr.id, true);
+    if (nextCount >= dhikr.targetCount && !completedMap[dhikr.id]) {
+      void toggleComplete(dhikr.id, true);
     }
   };
 
@@ -188,24 +222,26 @@ export default function AdhkarView({
 
     if (targetState) {
       triggerHaptic();
-      addHasanat(2);
+      addHasanat(1);
       incrementDua();
     }
 
-    if (currentUser) {
+    if (currentUser?.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('rest_') && auth.currentUser) {
       try {
-        await setDoc(doc(db, `users/${currentUser.uid}/adhkarProgress/all`), newMap, { merge: true });
+        await setDoc(doc(db, `users/${auth.currentUser.uid}/adhkarProgress/all`), newMap, { merge: true });
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, `adhkarProgress/all`);
       }
     } else {
-      localStorage.setItem('guest-adhkar-progress', JSON.stringify(newMap));
+      setUserScopedItem('guest-adhkar-progress', JSON.stringify(newMap), currentUser);
     }
   };
 
   // Start continuous audio session
   const startSession = (categoryItems: DhikrItem[]) => {
     if (!categoryItems.length) return;
+    if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
+    sessionActiveRef.current = true;
     setSessionItems(categoryItems);
     setSessionIndex(0);
     setIsSessionActive(true);
@@ -213,7 +249,8 @@ export default function AdhkarView({
   };
 
   const playSessionItem = (items: DhikrItem[], idx: number) => {
-    if (idx >= items.length) {
+    if (!sessionActiveRef.current || idx >= items.length) {
+      sessionActiveRef.current = false;
       setIsSessionActive(false);
       VoiceService.stop();
       return;
@@ -221,24 +258,49 @@ export default function AdhkarView({
 
     const current = items[idx];
     VoiceService.speakArabic(current.arabic, current.id, () => {
+      if (!sessionActiveRef.current) return;
       // Auto-advance after item finishes
-      setTimeout(() => {
+      if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
+      sessionTimerRef.current = setTimeout(() => {
+        if (!sessionActiveRef.current) return;
         const nextIdx = idx + 1;
         setSessionIndex(nextIdx);
         if (nextIdx < items.length) {
           playSessionItem(items, nextIdx);
         } else {
+          sessionActiveRef.current = false;
           setIsSessionActive(false);
-          addHasanat(5);
+          addHasanat(2);
         }
       }, 1000);
     });
   };
 
   const stopSession = () => {
+    sessionActiveRef.current = false;
+    if (sessionTimerRef.current) {
+      clearTimeout(sessionTimerRef.current);
+      sessionTimerRef.current = null;
+    }
     setIsSessionActive(false);
     VoiceService.stop();
   };
+
+  useEffect(() => {
+    if (!autoPlay) return;
+    const catKey = initialCategory && initialCategory !== 'all' ? initialCategory : 'morning';
+    const matchingCat = ADHKAR.find((c) => c.id === catKey) || ADHKAR[0];
+    if (matchingCat && matchingCat.items.length > 0) {
+      setActiveTab('adhkar');
+      setSelectedCategory(matchingCat.id);
+      const timer = setTimeout(() => {
+        startSession(matchingCat.items);
+        onAutoPlayConsumed?.();
+      }, 250);
+      return () => clearTimeout(timer);
+    }
+    onAutoPlayConsumed?.();
+  }, [autoPlay, initialCategory]);
 
   const queryLower = searchQuery.trim().toLowerCase();
 

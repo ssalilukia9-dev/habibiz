@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Heart, 
@@ -51,6 +51,14 @@ export default function MarriageDuasCategoryView({
   const [fontSizeScale, setFontSizeScale] = useState<'sm' | 'md' | 'lg'>('md');
   const [showTransliteration, setShowTransliteration] = useState<boolean>(true);
   const [playbackState, setPlaybackState] = useState<VoicePlaybackState>(VoiceService.getState());
+
+  useEffect(() => {
+    const unsub = VoiceService.subscribe(setPlaybackState);
+    return () => {
+      unsub();
+      VoiceService.stop();
+    };
+  }, []);
 
   // Extract relevant marriage and couple supplications
   const allDuas = useMemo<MarriageDuaItemExtended[]>(() => {
@@ -144,7 +152,7 @@ export default function MarriageDuasCategoryView({
 
     if (isFinished && !completedMap[dua.id]) {
       setCompletedMap(prev => ({ ...prev, [dua.id]: true }));
-      addHasanat(5);
+      addHasanat(2);
       incrementDua();
     }
   };

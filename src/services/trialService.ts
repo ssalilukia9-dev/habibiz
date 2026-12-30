@@ -1,6 +1,12 @@
-import { doc, getDoc, updateDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase.ts';
+import { doc, getDoc, updateDoc, serverTimestamp, setDoc, db } from '../lib/sanctuaryStore.ts';
+import {
+  getUserScopedItem,
+  removeUserScopedItem,
+  resolveStorageUid,
+  setUserScopedItem,
+} from '../lib/userStorage.ts';
 import { gatePassService } from './gatePassService.ts';
+import { NativeAudioBridge } from './nativeAudioService.ts';
 
 export type SubscriptionLifecyclePhase =
   | 'lifetime'
@@ -82,11 +88,13 @@ export function isPermittedFreeResource(resourceIdOrPath: string): boolean {
   });
 }
 
+export const HABIBI_KING_FREE_DAYS = 30;
 const TRIAL_DURATION_DAYS = 3;
 const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
 const STORAGE_TRIAL_START_KEY = 'sanctuary_trial_start_timestamp';
 const STORAGE_PROMO_REDEEMED_KEY = 'sanctuary_promo_redeemed_list';
 const STORAGE_PREMIUM_KEY = 'sanctuary_is_premium';
+const STORAGE_PREMIUM_UID_KEY = 'sanctuary_premium_uid';
 const STORAGE_PREMIUM_TIER_KEY = 'sanctuary_premium_tier';
 const STORAGE_PREMIUM_EXPIRES_KEY = 'sanctuary_premium_expires_at';
 const STORAGE_PREMIUM_STARTED_KEY = 'sanctuary_premium_started_at';
@@ -103,6 +111,10 @@ function parseTimestampMs(raw: unknown): number | null {
   }
   if (typeof (raw as any)?.toDate === 'function') {
     const t = (raw as any).toDate().getTime();
+    return Number.isFinite(t) ? t : null;
+  }
+  if (typeof (raw as any)?.seconds === 'number') {
+    const t = (raw as any).seconds * 1000;
     return Number.isFinite(t) ? t : null;
   }
   if (typeof raw === 'string') {
@@ -130,25 +142,48 @@ const SYSTEM_PROMO_CODES: Record<string, { tier: string; days: number; desc: str
   'DEEN2026': { tier: 'vip_yearly', days: 365, desc: '1 Year Deen Spiritual Pass' },
   'ALHAMDULILLAH': { tier: 'lifetime', days: 3650, desc: 'Gratitude Lifetime Access' },
   'HABIBI2026': { tier: 'lifetime', days: 3650, desc: 'Deen Habibi Special Lifetime Pass' },
-  'TEST30': { tier: 'vip_yearly', days: 365, desc: '365 Days Sanctuary VIP Pass' }
+  'TEST30': { tier: 'standard_monthly', days: 30, desc: '30 Days Sanctuary Standard Pass' }
 };
 
 class TrialService {
   /**
-   * Initializes or returns the trial start timestamp
+   * The automatic 3-day free Premium trial is granted exclusively on compiled
+   * native Android APK / AAB builds (never in web browsers or static hosting).
    */
-  public getTrialStartTime(): number {
+  public isFreeTrialEligiblePlatform(): boolean {
+    if (typeof window === 'undefined') return false;
+    if (NativeAudioBridge.isAndroidNative()) return true;
+    const cap = (window as any).Capacitor;
+    if (typeof cap?.isNativePlatform === 'function' && cap.isNativePlatform()) {
+      const platform = typeof cap?.getPlatform === 'function' ? String(cap.getPlatform()).toLowerCase() : '';
+      return platform === 'android';
+    }
+    return false;
+  }
+
+  /**
+   * Initializes or returns the per-user trial start timestamp (strictly 3-day trial from account creation)
+   */
+  public getTrialStartTime(currentUser?: any): number {
+    const uid = resolveStorageUid(currentUser);
+    const accountCreatedMs =
+      parseTimestampMs(currentUser?.createdAt) ??
+      parseTimestampMs(currentUser?.metadata?.creationTime);
     try {
-      const stored = localStorage.getItem(STORAGE_TRIAL_START_KEY);
-      if (stored) {
-        const parsed = parseInt(stored, 10);
+      if (accountCreatedMs !== null && accountCreatedMs > 0) {
+        if (uid) setUserScopedItem(STORAGE_TRIAL_START_KEY, String(accountCreatedMs), uid);
+        return accountCreatedMs;
+      }
+      const userStored = getUserScopedItem(STORAGE_TRIAL_START_KEY, uid);
+      if (userStored) {
+        const parsed = parseInt(userStored, 10);
         if (!isNaN(parsed) && parsed > 0) return parsed;
       }
       const now = Date.now();
-      localStorage.setItem(STORAGE_TRIAL_START_KEY, now.toString());
+      setUserScopedItem(STORAGE_TRIAL_START_KEY, now.toString(), uid);
       return now;
     } catch {
-      return Date.now();
+      return accountCreatedMs ?? Date.now();
     }
   }
 
@@ -156,14 +191,16 @@ class TrialService {
    * Clears cached local premium flags whenever a subscription period expires.
    */
   public clearExpiredLocalPremium(uid?: string): void {
+    const resolvedUid = resolveStorageUid(uid);
     try {
-      localStorage.removeItem(STORAGE_PREMIUM_KEY);
-      localStorage.removeItem(STORAGE_PREMIUM_TIER_KEY);
-      localStorage.removeItem(STORAGE_PREMIUM_EXPIRES_KEY);
-      localStorage.removeItem(STORAGE_PREMIUM_STARTED_KEY);
-      localStorage.removeItem(STORAGE_PAID_AMOUNT_KEY);
-      localStorage.removeItem(CONFIRMED_PAYMENT_SYNC_KEY);
-      localStorage.setItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, 'true');
+      removeUserScopedItem(STORAGE_PREMIUM_KEY, resolvedUid);
+      removeUserScopedItem(STORAGE_PREMIUM_UID_KEY, resolvedUid);
+      removeUserScopedItem(STORAGE_PREMIUM_TIER_KEY, resolvedUid);
+      removeUserScopedItem(STORAGE_PREMIUM_EXPIRES_KEY, resolvedUid);
+      removeUserScopedItem(STORAGE_PREMIUM_STARTED_KEY, resolvedUid);
+      removeUserScopedItem(STORAGE_PAID_AMOUNT_KEY, resolvedUid);
+      removeUserScopedItem(CONFIRMED_PAYMENT_SYNC_KEY, resolvedUid);
+      setUserScopedItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, 'true', resolvedUid);
 
       const updateCachedProfile = (key: string) => {
         const raw = localStorage.getItem(key);
@@ -176,8 +213,7 @@ class TrialService {
         }
       };
 
-      updateCachedProfile('sanctuary_local_user');
-      if (uid) updateCachedProfile(`sanctuary_profile_${uid}`);
+      if (resolvedUid) updateCachedProfile(`sanctuary_profile_${resolvedUid}`);
     } catch {
       // ignore storage errors
     }
@@ -187,22 +223,34 @@ class TrialService {
    * Computes the current trial and premium status including lifecycle phase
    */
   public getStatus(currentUser?: any): TrialStatus {
-    const trialStartMs = this.getTrialStartTime();
+    const trialStartMs = this.getTrialStartTime(currentUser);
     const trialExpiresAtMs = trialStartMs + TRIAL_DURATION_MS;
     const now = Date.now();
 
-    const isLocalPremium = localStorage.getItem(STORAGE_PREMIUM_KEY) === 'true';
-    const localTier = localStorage.getItem(STORAGE_PREMIUM_TIER_KEY) || 'free';
-    const localExpiresMs = parseTimestampMs(localStorage.getItem(STORAGE_PREMIUM_EXPIRES_KEY));
+    const currentUid = resolveStorageUid(currentUser);
+    const storedPremiumUid = getUserScopedItem(STORAGE_PREMIUM_UID_KEY, currentUid) || '';
+    const belongsToOtherAccount = Boolean(currentUid && storedPremiumUid && storedPremiumUid !== currentUid);
+
+    const isLocalPremium =
+      Boolean(currentUid) &&
+      !belongsToOtherAccount &&
+      getUserScopedItem(STORAGE_PREMIUM_KEY, currentUid) === 'true';
+    const localTier = belongsToOtherAccount
+      ? 'free'
+      : (getUserScopedItem(STORAGE_PREMIUM_TIER_KEY, currentUid) || 'free');
+    const localExpiresMs = belongsToOtherAccount
+      ? null
+      : parseTimestampMs(getUserScopedItem(STORAGE_PREMIUM_EXPIRES_KEY, currentUid));
     const userExpiresMs = parseTimestampMs(currentUser?.premiumExpiresAt);
 
     let hasPendingConfirmedSync = false;
     try {
-      const rawSync = localStorage.getItem(CONFIRMED_PAYMENT_SYNC_KEY);
+      const rawSync = currentUid ? getUserScopedItem(CONFIRMED_PAYMENT_SYNC_KEY, currentUid) : null;
       if (rawSync) {
         const parsedSync = JSON.parse(rawSync);
         const syncExp = parseTimestampMs(parsedSync?.expiresAt);
-        if (syncExp !== null && syncExp > now) {
+        const syncMatchesUser = Boolean(parsedSync?.uid && currentUid && parsedSync.uid === currentUid);
+        if (syncMatchesUser && syncExp !== null && syncExp > now) {
           hasPendingConfirmedSync = true;
         }
       }
@@ -213,7 +261,11 @@ class TrialService {
     const explicitlyLockedServerSide =
       currentUser &&
       currentUser.isPremium === false &&
-      (currentUser.subscriptionTier === 'free' || currentUser.subscriptionExpired === true) &&
+      (currentUser.subscriptionTier === 'free' ||
+        currentUser.subscriptionTier === 'habibi_king_expired' ||
+        currentUser.subscriptionExpired === true ||
+        !storedPremiumUid ||
+        storedPremiumUid !== currentUid) &&
       !hasPendingConfirmedSync;
 
     let isPremium = explicitlyLockedServerSide
@@ -223,17 +275,26 @@ class TrialService {
       ? 'free'
       : (currentUser && currentUser.subscriptionTier) || localTier || 'free';
 
-    if (explicitlyLockedServerSide && isLocalPremium) {
-      this.clearExpiredLocalPremium(currentUser?.uid);
+    if ((explicitlyLockedServerSide || belongsToOtherAccount) && getUserScopedItem(STORAGE_PREMIUM_KEY, currentUid) === 'true') {
+      try {
+        removeUserScopedItem(STORAGE_PREMIUM_KEY, currentUid);
+        removeUserScopedItem(STORAGE_PREMIUM_UID_KEY, currentUid);
+        removeUserScopedItem(STORAGE_PREMIUM_TIER_KEY, currentUid);
+        removeUserScopedItem(STORAGE_PREMIUM_EXPIRES_KEY, currentUid);
+        removeUserScopedItem(STORAGE_PREMIUM_STARTED_KEY, currentUid);
+        removeUserScopedItem(STORAGE_PAID_AMOUNT_KEY, currentUid);
+      } catch {}
     }
 
     const lowerTier = String(tier).toLowerCase();
+    const isHabibiKingTier = lowerTier.includes('habibi_king') || lowerTier === 'king_monthly';
     const storedPaidAmount = (() => {
       if (currentUser?.paidAmount !== undefined && currentUser?.paidAmount !== null) {
         return Number(currentUser.paidAmount);
       }
+      if (belongsToOtherAccount || !currentUid) return NaN;
       try {
-        const raw = localStorage.getItem(STORAGE_PAID_AMOUNT_KEY);
+        const raw = getUserScopedItem(STORAGE_PAID_AMOUNT_KEY, currentUid);
         return raw ? Number(raw) : NaN;
       } catch {
         return NaN;
@@ -242,6 +303,7 @@ class TrialService {
 
     const isLifetimeTier =
       !explicitlyLockedServerSide &&
+      !isHabibiKingTier &&
       (lowerTier === 'lifetime' ||
         lowerTier.includes('lifetime') ||
         lowerTier.includes('barakah') ||
@@ -249,13 +311,14 @@ class TrialService {
         currentUser?.unlimitedVip === true);
 
     const isExplicitStandard30 =
+      isHabibiKingTier ||
       (Number.isFinite(storedPaidAmount) && storedPaidAmount > 0 && storedPaidAmount < 15) ||
       lowerTier.includes('standard') ||
       lowerTier.includes('monthly') ||
       lowerTier.includes('30');
 
     const inferredDays = isExplicitStandard30
-      ? 30
+      ? HABIBI_KING_FREE_DAYS
       : lowerTier.includes('vip') ||
         lowerTier.includes('annual') ||
         lowerTier.includes('yearly') ||
@@ -264,7 +327,9 @@ class TrialService {
       : 30;
     const totalMs = inferredDays * 86400000;
 
-    const storedStartedMs = parseTimestampMs(localStorage.getItem(STORAGE_PREMIUM_STARTED_KEY));
+    const storedStartedMs = currentUid
+      ? parseTimestampMs(getUserScopedItem(STORAGE_PREMIUM_STARTED_KEY, currentUid))
+      : null;
     const userActivatedMs = parseTimestampMs(currentUser?.premiumActivatedAt);
     const resolvedStartedMs = userActivatedMs ?? storedStartedMs;
 
@@ -276,7 +341,7 @@ class TrialService {
 
     let subscriptionExpired = false;
     try {
-      subscriptionExpired = localStorage.getItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY) === 'true';
+      subscriptionExpired = getUserScopedItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, currentUid) === 'true';
     } catch {
       subscriptionExpired = false;
     }
@@ -362,6 +427,28 @@ class TrialService {
       };
     }
 
+    // Web/browser builds do not receive the automatic 3-day free trial; only native Android APK/AAB builds do.
+    if (!this.isFreeTrialEligiblePlatform()) {
+      return {
+        isPremium: false,
+        isTrialActive: false,
+        isTrialExpired: true,
+        subscriptionExpired,
+        trialStartMs,
+        trialExpiresAtMs: trialStartMs,
+        premiumExpiresAtMs,
+        totalDays: 0,
+        percentUsed: 100,
+        isHalfUsed: false,
+        isExpiringSoon: false,
+        lifecyclePhase: 'expired',
+        daysRemaining: 0,
+        hoursRemaining: 0,
+        minutesRemaining: 0,
+        tier: 'free'
+      };
+    }
+
     const diffMs = trialExpiresAtMs - now;
     const isTrialActive = !subscriptionExpired && diffMs > 0;
     const isTrialExpired = subscriptionExpired || diffMs <= 0;
@@ -400,7 +487,7 @@ class TrialService {
       daysRemaining,
       hoursRemaining,
       minutesRemaining,
-      tier: 'free_trial'
+      tier: isTrialExpired ? 'free' : 'free_trial'
     };
   }
 
@@ -413,11 +500,13 @@ class TrialService {
 
     if (hadRemotePremium && !status.isPremium) {
       this.clearExpiredLocalPremium(currentUser?.uid);
+      const wasHabibiKing = String(currentUser?.subscriptionTier || '').toLowerCase().includes('habibi_king');
+      const nextExpiredTier = wasHabibiKing ? 'habibi_king_expired' : 'free';
       if (currentUser?.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
         try {
           await updateDoc(doc(db, 'users', currentUser.uid), {
             isPremium: false,
-            subscriptionTier: 'free',
+            subscriptionTier: nextExpiredTier,
             subscriptionExpired: true
           });
         } catch (err) {
@@ -428,7 +517,7 @@ class TrialService {
         detail: {
           uid: currentUser?.uid,
           isPremium: false,
-          subscriptionTier: 'free',
+          subscriptionTier: nextExpiredTier,
           subscriptionExpired: true
         }
       }));
@@ -479,11 +568,24 @@ class TrialService {
           remainingLabel: '0d left'
         };
       }
+      if (!this.isFreeTrialEligiblePlatform()) {
+        return {
+          phase: 'expired',
+          badge: 'Free Plan',
+          headline: 'Unlock Sanctuary Premium',
+          message: 'Upgrade ($3.00 or $21.00 USD) to unlock Aliyah AI, Khatam Journey, Hifz Studio, and VIP streams — or install the Android app for a 3-day free trial.',
+          shortPillText: 'Free Plan • Upgrade',
+          ctaLabel: 'Upgrade',
+          tone: 'amber',
+          percentUsed: 100,
+          remainingLabel: 'Free'
+        };
+      }
       return {
         phase: 'expired',
         badge: 'Pay Premium',
         headline: 'Pay Premium to Unlock All Sanctuary Features',
-        message: 'Your free trial is finished. Pay Premium now ($3.00 or $21.00 USD) to restore Aliyah AI, Khatam Journey, Hifz Studio, and VIP streams.',
+        message: 'Your 3-day Android free trial is finished. Pay Premium now ($1.00, $3.00, or $21.00 USD) to restore Aliyah AI, Khatam Journey, Hifz Studio, and VIP streams.',
         shortPillText: 'Pay Premium • Trial Ended',
         ctaLabel: 'Pay Premium',
         tone: 'rose',
@@ -526,16 +628,24 @@ class TrialService {
       };
     }
 
+    const isHabibiKingPass = status.isPremium && String(status.tier || '').toLowerCase().includes('habibi_king');
+
     return {
       phase: 'active',
-      badge: status.isPremium ? 'Premium Active' : 'Trial Active',
-      headline: status.isPremium
+      badge: isHabibiKingPass ? 'Habibi King Pass' : status.isPremium ? 'Premium Active' : 'Trial Active',
+      headline: isHabibiKingPass
+        ? `Habibi King 1-Month Free Pass (${remainingLabel})`
+        : status.isPremium
         ? `Sanctuary Subscription Active (${remainingLabel})`
         : `3-Day Free Trial Active (${remainingLabel})`,
-      message: status.isPremium
+      message: isHabibiKingPass
+        ? `As Habibi King, you have 1 full month (30 days) of free Premium access (${status.percentUsed}% used).`
+        : status.isPremium
         ? `Your ${status.totalDays}-day pass is active (${status.percentUsed}% used). All VIP Quran, AI & Khatam features are unlocked.`
-        : `All Sanctuary tools are open during your trial (${status.percentUsed}% used). Choose the $3 (30-day) or $21 (365-day) pass anytime.`,
-      shortPillText: status.isPremium
+        : `All Sanctuary tools are open during your 3-day free trial (${status.percentUsed}% used). Choose the $3 (30-day) or $21 (365-day) pass anytime.`,
+      shortPillText: isHabibiKingPass
+        ? `King Pass • ${remainingLabel}`
+        : status.isPremium
         ? `Premium • ${remainingLabel}`
         : `Trial • ${remainingLabel}`,
       ctaLabel: status.isPremium ? 'Manage Pass' : 'Pay Premium',
@@ -558,13 +668,15 @@ class TrialService {
       };
     }
 
-    // Check if it's a MH-VIP Gate Pass code
-    if (code.startsWith('MH-VIP') || code.startsWith('MHVIP')) {
-      const result = await gatePassService.redeemGatePass(code, currentUser || { uid: 'guest_' + Date.now() });
-      const days = result.daysGranted || 365;
-      const tier = days > 365 ? 'lifetime' : 'vip_yearly';
+    const targetUid = resolveStorageUid(currentUser);
+
+    // Check if it's an MH Gate Pass code (15-char MH-... or MH-VIP...)
+    if (gatePassService.isValidCodeFormat(code) || code.startsWith('MH-VIP') || code.startsWith('MHVIP')) {
+      const result = await gatePassService.redeemGatePass(code, currentUser);
+      const days = result.daysGranted ?? 30;
+      const tier = days > 365 ? 'lifetime' : days >= 365 ? 'vip_yearly' : 'standard_monthly';
       if (result.success) {
-        this.applyPremium(tier, days, 21);
+        this.applyPremium(tier, days, undefined, targetUid);
         if (currentUser && currentUser.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
           try {
             const userRef = doc(db, 'users', currentUser.uid);
@@ -598,21 +710,28 @@ class TrialService {
       };
     }
 
-    // Check if user already redeemed this promo code
+    if (!targetUid) {
+      return {
+        success: false,
+        message: 'Please sign in to your account before redeeming a promo code.'
+      };
+    }
+
+    // Check if THIS account already redeemed this promo code
     try {
-      const redeemedList = JSON.parse(localStorage.getItem(STORAGE_PROMO_REDEEMED_KEY) || '[]');
+      const redeemedList = JSON.parse(getUserScopedItem(STORAGE_PROMO_REDEEMED_KEY, targetUid) || '[]');
       if (redeemedList.includes(code)) {
         return {
           success: false,
-          message: `Code "${code}" has already been redeemed on this device.`
+          message: `Code "${code}" has already been redeemed on this account.`
         };
       }
       redeemedList.push(code);
-      localStorage.setItem(STORAGE_PROMO_REDEEMED_KEY, JSON.stringify(redeemedList));
+      setUserScopedItem(STORAGE_PROMO_REDEEMED_KEY, JSON.stringify(redeemedList), targetUid);
     } catch {}
 
-    // Apply Premium
-    this.applyPremium(promo.tier, promo.days);
+    // Apply Premium strictly to this account UID
+    this.applyPremium(promo.tier, promo.days, undefined, targetUid);
 
     // Sync to Firestore if user is authenticated
     if (currentUser && currentUser.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
@@ -639,44 +758,30 @@ class TrialService {
   }
 
   /**
-   * Applies premium status locally and dispatches global event
+   * Applies premium status locally (strictly scoped by UID) and dispatches UI event
    */
-  public applyPremium(tier: string = 'lifetime', days: number = 3650, paidAmount?: number): void {
+  public applyPremium(tier: string = 'standard_monthly', days: number = 30, paidAmount?: number, uid?: string): void {
+    const resolvedUid = resolveStorageUid(uid);
+    if (!resolvedUid) return;
     const now = Date.now();
     const startedIso = new Date(now).toISOString();
     const expiresDate = new Date(now + days * 86400000).toISOString();
-    localStorage.removeItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY);
-    localStorage.setItem(STORAGE_PREMIUM_KEY, 'true');
-    localStorage.setItem(STORAGE_PREMIUM_TIER_KEY, tier);
-    localStorage.setItem(STORAGE_PREMIUM_EXPIRES_KEY, expiresDate);
-    localStorage.setItem(STORAGE_PREMIUM_STARTED_KEY, now.toString());
+    removeUserScopedItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, resolvedUid);
+    setUserScopedItem(STORAGE_PREMIUM_KEY, 'true', resolvedUid);
+    setUserScopedItem(STORAGE_PREMIUM_UID_KEY, resolvedUid, resolvedUid);
+    setUserScopedItem(STORAGE_PREMIUM_TIER_KEY, tier, resolvedUid);
+    setUserScopedItem(STORAGE_PREMIUM_EXPIRES_KEY, expiresDate, resolvedUid);
+    setUserScopedItem(STORAGE_PREMIUM_STARTED_KEY, now.toString(), resolvedUid);
     if (typeof paidAmount === 'number' && Number.isFinite(paidAmount) && paidAmount > 0) {
-      localStorage.setItem(STORAGE_PAID_AMOUNT_KEY, String(paidAmount));
+      setUserScopedItem(STORAGE_PAID_AMOUNT_KEY, String(paidAmount), resolvedUid);
     } else {
-      localStorage.removeItem(STORAGE_PAID_AMOUNT_KEY);
-    }
-
-    try {
-      const localRaw = localStorage.getItem('sanctuary_local_user');
-      if (localRaw) {
-        const parsed = JSON.parse(localRaw);
-        parsed.isPremium = true;
-        parsed.subscriptionExpired = false;
-        parsed.subscriptionTier = tier;
-        parsed.premiumActivatedAt = startedIso;
-        parsed.premiumExpiresAt = expiresDate;
-        if (typeof paidAmount === 'number' && Number.isFinite(paidAmount) && paidAmount > 0) {
-          parsed.paidAmount = paidAmount;
-        }
-        localStorage.setItem('sanctuary_local_user', JSON.stringify(parsed));
-      }
-    } catch {
-      // ignore storage errors
+      removeUserScopedItem(STORAGE_PAID_AMOUNT_KEY, resolvedUid);
     }
 
     // Dispatch global event for immediate reactivity
     window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
       detail: {
+        uid: resolvedUid,
         isPremium: true,
         subscriptionExpired: false,
         subscriptionTier: tier,
@@ -688,6 +793,7 @@ class TrialService {
 
     window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
       detail: {
+        uid: resolvedUid,
         tier,
         days,
         paidAmount,
@@ -699,28 +805,31 @@ class TrialService {
   /**
    * Helper to reset trial for testing or demonstration
    */
-  public resetTrialForTesting(): void {
-    localStorage.removeItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY);
-    localStorage.removeItem(STORAGE_PREMIUM_KEY);
-    localStorage.removeItem(STORAGE_PREMIUM_TIER_KEY);
-    localStorage.removeItem(STORAGE_PREMIUM_EXPIRES_KEY);
-    localStorage.removeItem(STORAGE_PREMIUM_STARTED_KEY);
-    localStorage.setItem(STORAGE_TRIAL_START_KEY, Date.now().toString());
+  public resetTrialForTesting(uid?: string): void {
+    const resolvedUid = resolveStorageUid(uid);
+    removeUserScopedItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, resolvedUid);
+    removeUserScopedItem(STORAGE_PREMIUM_KEY, resolvedUid);
+    removeUserScopedItem(STORAGE_PREMIUM_UID_KEY, resolvedUid);
+    removeUserScopedItem(STORAGE_PREMIUM_TIER_KEY, resolvedUid);
+    removeUserScopedItem(STORAGE_PREMIUM_EXPIRES_KEY, resolvedUid);
+    removeUserScopedItem(STORAGE_PREMIUM_STARTED_KEY, resolvedUid);
+    setUserScopedItem(STORAGE_TRIAL_START_KEY, Date.now().toString(), resolvedUid);
     window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
-      detail: { isPremium: false, subscriptionTier: 'free' }
+      detail: { uid: resolvedUid, isPremium: false, subscriptionTier: 'free' }
     }));
   }
 
   /**
    * Helper to force expire trial for testing paywall lock screen
    */
-  public forceExpireTrialForTesting(): void {
-    this.clearExpiredLocalPremium();
+  public forceExpireTrialForTesting(uid?: string): void {
+    const resolvedUid = resolveStorageUid(uid);
+    this.clearExpiredLocalPremium(resolvedUid);
     // Set trial start to 4 days ago
     const past = Date.now() - (4 * 24 * 60 * 60 * 1000);
-    localStorage.setItem(STORAGE_TRIAL_START_KEY, past.toString());
+    setUserScopedItem(STORAGE_TRIAL_START_KEY, past.toString(), resolvedUid);
     window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
-      detail: { isPremium: false, subscriptionTier: 'free' }
+      detail: { uid: resolvedUid, isPremium: false, subscriptionTier: 'free' }
     }));
   }
 }

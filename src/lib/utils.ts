@@ -1,4 +1,4 @@
-import { auth } from './firebase';
+import { firebaseAuth } from './firebase.ts';
 
 export enum OperationType {
   CREATE = 'create',
@@ -23,42 +23,31 @@ export interface FirestoreErrorInfo {
       providerId?: string | null;
       email?: string | null;
     }[];
-  }
+  };
 }
 
-export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const errorMessage = error instanceof Error ? error.message : String(error);
-  
-  // Identify common transient/offline errors
-  const isOffline = 
-    errorMessage.includes('offline') || 
-    errorMessage.includes('network-request-failed') ||
-    errorMessage.includes('Could not reach Cloud Firestore backend');
-
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
   const errInfo: FirestoreErrorInfo = {
-    error: errorMessage,
+    error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo: auth.currentUser?.providerData?.map(provider => ({
-        providerId: provider.providerId,
-        email: provider.email,
-      })) || []
+      userId: firebaseAuth.currentUser?.uid ?? null,
+      email: firebaseAuth.currentUser?.email ?? null,
+      emailVerified: firebaseAuth.currentUser?.emailVerified ?? null,
+      isAnonymous: firebaseAuth.currentUser?.isAnonymous ?? null,
+      tenantId: firebaseAuth.currentUser?.tenantId ?? null,
+      providerInfo:
+        firebaseAuth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
     },
     operationType,
-    path
-  }
-  
-  const errorString = JSON.stringify(errInfo);
-  
-  if (isOffline) {
-    console.warn('Firestore Connectivity Issue (Offline):', errorString);
-    // Don't throw for offline/transient errors, let persistence handle it
-    return;
-  }
-
-  console.warn('Firestore Operation Bypassed/Offline Mode:', errorString);
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
 }

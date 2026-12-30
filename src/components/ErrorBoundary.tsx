@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import { attemptChunkRecoveryReload, isChunkLoadError } from '../lib/lazyWithRetry.ts';
 
 interface Props {
   children?: ReactNode;
@@ -8,24 +9,48 @@ interface Props {
 interface State {
   hasError: boolean;
   error: Error | null;
+  recoveringChunk: boolean;
 }
 
 class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
-    error: null
+    error: null,
+    recoveringChunk: false
   };
 
   public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+    return {
+      hasError: true,
+      error,
+      recoveringChunk: isChunkLoadError(error)
+    };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught error:', error, errorInfo);
+    if (isChunkLoadError(error)) {
+      const reloading = attemptChunkRecoveryReload();
+      if (!reloading) {
+        this.setState({ recoveringChunk: false });
+      }
+    }
   }
 
   public render() {
     if (this.state.hasError) {
+      if (this.state.recoveringChunk) {
+        return (
+          <div className="min-h-screen bg-[#0A0B10] flex items-center justify-center p-6 text-slate-200 font-sans">
+            <div className="max-w-sm w-full text-center space-y-4">
+              <RefreshCw size={28} className="mx-auto text-brand-primary animate-spin" />
+              <p className="text-sm font-bold text-white uppercase tracking-wider">Refreshing Sanctuary...</p>
+              <p className="text-xs text-slate-400">Loading the latest module update.</p>
+            </div>
+          </div>
+        );
+      }
+
       let displayMessage = this.state.error?.message || 'Unknown mystical anomaly';
       let errorDetail = null;
 
@@ -58,12 +83,17 @@ class ErrorBoundary extends Component<Props, State> {
             <div className="border-y border-white/10 py-4 text-[11px] font-mono text-red-400/90 overflow-auto max-h-48 text-left space-y-2">
                <p className="font-bold border-b border-white/5 pb-2 text-white">Error Logs:</p>
                <p className="break-words">{displayMessage}</p>
+               {displayMessage.toLowerCase().includes('quota exceeded') && (
+                 <p className="pt-2 text-[10px] text-amber-300 font-sans leading-relaxed">
+                   Daily Firestore free-tier quota exceeded. Quotas reset daily at midnight Pacific Time, or you can upgrade the project database plan in Firebase Console.
+                 </p>
+               )}
                {errorDetail && (
                  <div className="pt-2 text-[9px] text-slate-400 uppercase leading-normal">
                    <p>Operation: {errorDetail.operationType}</p>
                    <p>Source: {errorDetail.path}</p>
                    {displayMessage.includes('index') && (
-                     <p className="mt-2 text-amber-400 font-bold">Action Required: This specific query requires a composite index. Check the browser console (F12) for a direct link to create it in Firebase.</p>
+                     <p className="mt-2 text-amber-400 font-bold">Action Required: A database query index error occurred. Check the browser console (F12) for details.</p>
                    )}
                  </div>
                )}

@@ -156,41 +156,168 @@ export interface ReciterInfo {
   slug: string;
   sub: string;
   everyAyahFolder?: string;
+  cdnBitrate?: number;
+  cdnSlug?: string;
+  fullSurahServer?: string;
+  availableSurahs?: number[];
 }
 
 export const RECITERS: ReciterInfo[] = [
-  { id: 7, name: 'Mishary Rashid Alafasy', slug: 'ar.alafasy', everyAyahFolder: 'Alafasy_128kbps', sub: 'Soulful & crystal clear melody' },
-  { id: 3, name: 'Abdur-Rahman as-Sudais', slug: 'ar.abdurrahmaansudais', everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps', sub: 'Imam & Khateeb of Masjid Al-Haram' },
-  { id: 6, name: 'Maher Al-Muaiqly', slug: 'ar.mahermuaiqly', everyAyahFolder: 'MaherAlMuaiqly128kbps', sub: 'Distinctive clear tone, Imam of Makkah' },
-  { id: 8, name: 'Saud Al-Shuraim', slug: 'ar.saoodshuraym', everyAyahFolder: 'Saood_ash-Shuraym_128kbps', sub: 'Deep resonant voice, Masjid Al-Haram' },
-  { id: 1, name: 'AbdulBaset AbdulSamad (Murattal)', slug: 'ar.abdulsamad', everyAyahFolder: 'Abdul_Basit_Murattal_192kbps', sub: 'Legendary resonance & breath control' },
-  { id: 2, name: 'AbdulBaset AbdulSamad (Mujawwad)', slug: 'ar.abdulsamadmujawwad', everyAyahFolder: 'Abdul_Basit_Mujawwad_128kbps', sub: 'Majestic traditional Egyptian maqamat' },
-  { id: 4, name: 'Mohamed Siddiq El-Minshawi (Murattal)', slug: 'ar.minshawi', everyAyahFolder: 'Minshawy_Murattal_128kbps', sub: 'Incomparable humility & emotion' },
-  { id: 14, name: 'Mohamed Siddiq El-Minshawi (Mujawwad)', slug: 'ar.minshawimujawwad', everyAyahFolder: 'Minshawy_Mujawwad_192kbps', sub: 'Heart-touching classical Mujawwad' },
-  { id: 15, name: 'Mahmoud Khalil Al-Husary', slug: 'ar.husary', everyAyahFolder: 'Husary_128kbps', sub: 'Master of Tajweed & precision' },
-  { id: 30, name: 'Mahmoud Khalil Al-Husary (Mujawwad)', slug: 'ar.husarymujawwad', everyAyahFolder: 'Husary_128kbps_Mujawwad', sub: 'Slow, pedagogical Mujawwad style' },
+  { id: 7, name: 'Mishary Rashid Alafasy', slug: 'ar.alafasy', cdnSlug: 'ar.alafasy', cdnBitrate: 128, everyAyahFolder: 'Alafasy_128kbps', sub: 'Soulful & crystal clear melody' },
+  { id: 3, name: 'Abdur-Rahman as-Sudais', slug: 'ar.abdurrahmaansudais', cdnSlug: 'ar.abdurrahmaansudais', cdnBitrate: 192, everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps', sub: 'Imam & Khateeb of Masjid Al-Haram' },
+  { id: 6, name: 'Maher Al-Muaiqly', slug: 'ar.mahermuaiqly', cdnSlug: 'ar.mahermuaiqly', cdnBitrate: 128, everyAyahFolder: 'MaherAlMuaiqly128kbps', sub: 'Distinctive clear tone, Imam of Makkah' },
+  { id: 8, name: 'Saud Al-Shuraim', slug: 'ar.saoodshuraym', cdnSlug: 'ar.saoodshuraym', cdnBitrate: 64, everyAyahFolder: 'Saood_ash-Shuraym_128kbps', sub: 'Deep resonant voice, Masjid Al-Haram' },
+  { id: 1, name: 'AbdulBaset AbdulSamad (Murattal)', slug: 'ar.abdulsamad', cdnSlug: 'ar.abdulbasitmurattal', cdnBitrate: 192, everyAyahFolder: 'Abdul_Basit_Murattal_192kbps', sub: 'Legendary resonance & breath control' },
+  { id: 2, name: 'AbdulBaset AbdulSamad (Mujawwad)', slug: 'ar.abdulsamadmujawwad', cdnSlug: 'ar.abdulsamad', cdnBitrate: 64, everyAyahFolder: 'Abdul_Basit_Mujawwad_128kbps', sub: 'Majestic traditional Egyptian maqamat' },
+  { id: 4, name: 'Mohamed Siddiq El-Minshawi (Murattal)', slug: 'ar.minshawi', cdnSlug: 'ar.minshawi', cdnBitrate: 128, everyAyahFolder: 'Minshawy_Murattal_128kbps', sub: 'Incomparable humility & emotion' },
+  { id: 14, name: 'Mohamed Siddiq El-Minshawi (Mujawwad)', slug: 'ar.minshawimujawwad', cdnSlug: 'ar.minshawimujawwad', cdnBitrate: 64, everyAyahFolder: 'Minshawy_Mujawwad_192kbps', sub: 'Heart-touching classical Mujawwad' },
+  { id: 15, name: 'Mahmoud Khalil Al-Husary', slug: 'ar.husary', cdnSlug: 'ar.husary', cdnBitrate: 128, everyAyahFolder: 'Husary_128kbps', sub: 'Master of Tajweed & precision' },
+  { id: 30, name: 'Mahmoud Khalil Al-Husary (Mujawwad)', slug: 'ar.husarymujawwad', cdnSlug: 'ar.husarymujawwad', cdnBitrate: 128, everyAyahFolder: 'Husary_128kbps_Mujawwad', sub: 'Slow, pedagogical Mujawwad style' },
   { id: 5, name: 'Saad Al-Ghamidi', slug: 'ar.saadalgahmadi', everyAyahFolder: 'Ghamadi_40kbps', sub: 'Smooth, rhythmic & peaceful cadence' },
-  { id: 12, name: 'Hani ar-Rifai', slug: 'ar.hanirifai', everyAyahFolder: 'Hani_Rifai_192kbps', sub: 'Emotional & tearful heartfelt delivery' },
-  { id: 16, name: 'Yasser Al-Dosari', slug: 'ar.dossari', everyAyahFolder: 'Yasser_Ad-Dussary_128kbps', sub: 'Grand Imam of Masjid Al-Haram' },
-  { id: 17, name: 'Abu Bakr Al-Shatri', slug: 'ar.shaatree', everyAyahFolder: 'Abu_Bakr_Ash-Shaatree_128kbps', sub: 'Serene, rhythmic & meditative pace' },
-  { id: 18, name: 'Ahmed ibn Ali al-Ajamy', slug: 'ar.ahmedajamy', everyAyahFolder: 'Ahmed_ibn_Ali_al-Ajamy_128kbps_KetabAllah.net', sub: 'Powerful, moving & vibrant acoustics' },
-  { id: 19, name: 'Muhammad Ayyub', slug: 'ar.ayyoub', everyAyahFolder: 'Muhammad_Ayyoub_128kbps', sub: 'Legendary Imam of Masjid An-Nabawi' },
-  { id: 20, name: 'Abdullah Awad Al-Juhany', slug: 'ar.juhany', everyAyahFolder: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps', sub: 'Melodic & swift Imam of Makkah' },
-  { id: 21, name: 'Nasser Al-Qatami', slug: 'ar.nasserqatami', everyAyahFolder: 'Nasser_Alqatami_128kbps', sub: 'Deeply expressive modern Riyadh style' },
-  { id: 22, name: 'Ali Al-Huthaify', slug: 'ar.hudhaify', everyAyahFolder: 'Hudhaify_128kbps', sub: 'Senior Imam of Prophet’s Mosque Madinah' },
+  { id: 12, name: 'Hani ar-Rifai', slug: 'ar.hanirifai', cdnSlug: 'ar.hanirifai', cdnBitrate: 192, everyAyahFolder: 'Hani_Rifai_192kbps', sub: 'Emotional & tearful heartfelt delivery' },
+  { id: 16, name: 'Yasser Al-Dosari', slug: 'ar.yasseraldossari', everyAyahFolder: 'Yasser_Ad-Dussary_128kbps', sub: 'Grand Imam of Masjid Al-Haram' },
+  { id: 17, name: 'Abu Bakr Al-Shatri', slug: 'ar.shaatree', cdnSlug: 'ar.shaatree', cdnBitrate: 128, everyAyahFolder: 'Abu_Bakr_Ash-Shaatree_128kbps', sub: 'Serene, rhythmic & meditative pace' },
+  { id: 18, name: 'Ahmed ibn Ali al-Ajamy', slug: 'ar.ahmedajamy', cdnSlug: 'ar.ahmedajamy', cdnBitrate: 128, everyAyahFolder: 'ahmed_ibn_ali_al_ajamy_128kbps', sub: 'Powerful, moving & vibrant acoustics' },
+  { id: 19, name: 'Muhammad Ayyub', slug: 'ar.muhammadayyoub', cdnSlug: 'ar.muhammadayyoub', cdnBitrate: 128, everyAyahFolder: 'Muhammad_Ayyoub_128kbps', sub: 'Legendary Imam of Masjid An-Nabawi' },
+  { id: 20, name: 'Abdullah Awad Al-Juhany', slug: 'ar.abdullahawadaljuhani', everyAyahFolder: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps', sub: 'Melodic & swift Imam of Makkah' },
+  { id: 21, name: 'Nasser Al-Qatami', slug: 'ar.nasseralqatami', everyAyahFolder: 'Nasser_Alqatami_128kbps', sub: 'Deeply expressive modern Riyadh style' },
+  { id: 22, name: 'Ali Al-Huthaify', slug: 'ar.hudhaify', cdnSlug: 'ar.hudhaify', cdnBitrate: 128, everyAyahFolder: 'Hudhaify_128kbps', sub: 'Senior Imam of Prophet’s Mosque Madinah' },
   { id: 23, name: 'Fares Abbad', slug: 'ar.faresabbad', everyAyahFolder: 'Fares_Abbad_64kbps', sub: 'Distinct Yemeni melodic tone' },
-  { id: 24, name: 'Abdullah Basfar', slug: 'ar.abdullahbasfar', everyAyahFolder: 'Basfar_192kbps', sub: 'Clear didactic pronunciation' },
-  { id: 25, name: 'Muhammad Jibreel', slug: 'ar.muhammadjibreel', everyAyahFolder: 'Muhammad_Jibreel_128kbps', sub: 'World-renowned Tarawih master' },
-  { id: 11, name: 'Abdul Bari Ath-Thubaity', slug: 'ar.thubaity', everyAyahFolder: 'Thubaity_32kbps', sub: 'Steady, poignant and dignified' },
-  { id: 31, name: 'Ibrahim Akhdar', slug: 'ar.ibrahimakhbar', everyAyahFolder: 'Ibrahim_Akhdar_32kbps', sub: 'Madinah classical style' },
-  { id: 32, name: 'Salah Al-Budair', slug: 'ar.budair', everyAyahFolder: 'Salah_Al_Budair_128kbps', sub: 'Imam of Prophet’s Mosque' },
+  { id: 24, name: 'Abdullah Basfar', slug: 'ar.abdullahbasfar', cdnSlug: 'ar.abdullahbasfar', cdnBitrate: 192, everyAyahFolder: 'Abdullah_Basfar_192kbps', sub: 'Clear didactic pronunciation' },
+  { id: 25, name: 'Muhammad Jibreel', slug: 'ar.muhammadjibreel', cdnSlug: 'ar.muhammadjibreel', cdnBitrate: 128, everyAyahFolder: 'Muhammad_Jibreel_128kbps', sub: 'World-renowned Tarawih master' },
+  { id: 11, name: 'Abdul Muhsin Al-Qasim', slug: 'ar.abdulmuhsinalqasim', everyAyahFolder: 'Muhsin_Al_Qasim_192kbps', sub: 'Imam & Khateeb of Masjid An-Nabawi' },
+  { id: 31, name: 'Ibrahim Akhdar', slug: 'ar.ibrahimakhbar', cdnSlug: 'ar.ibrahimakhbar', cdnBitrate: 32, everyAyahFolder: 'Ibrahim_Akhdar_32kbps', sub: 'Madinah classical style' },
+  { id: 32, name: 'Salah Al-Budair', slug: 'ar.salahalbudair', everyAyahFolder: 'Salah_Al_Budair_128kbps', sub: 'Imam of Prophet’s Mosque' },
   { id: 33, name: 'Ali Jaber', slug: 'ar.alijaber', everyAyahFolder: 'Ali_Jaber_64kbps', sub: 'Former Grand Imam of Makkah' },
-  { id: 26, name: 'Islam Sobhi', slug: 'ar.islamsobhi', everyAyahFolder: 'Alafasy_128kbps', sub: 'Calming, soothing recitation' },
-  { id: 27, name: 'Raad Al-Kurdi', slug: 'ar.raadalkurdi', everyAyahFolder: 'Minshawy_Murattal_128kbps', sub: 'Kurdish soulful vocal warmth' },
-  { id: 28, name: 'Hazza Al-Balushi', slug: 'ar.hazzaalbalushi', everyAyahFolder: 'Abdul_Basit_Murattal_192kbps', sub: 'Soothing Omani melodic delivery' },
-  { id: 29, name: 'Mansour Al-Salimi', slug: 'ar.mansoursalimi', everyAyahFolder: 'Hani_Rifai_192kbps', sub: 'Moving motivational recitation' },
-  { id: 34, name: 'Ibn Bashiir', slug: 'ar.ibnbashiir', everyAyahFolder: 'Abu_Bakr_Ash-Shaatree_128kbps', sub: 'Soulful East African melody & poignant Khushoo' }
+  { id: 36, name: 'Abdullah Al-Matroud', slug: 'ar.abdullahmatroud', everyAyahFolder: 'Abdullah_Matroud_128kbps', sub: 'Deep emotive Riyadh & Makkah style' },
+  { id: 37, name: 'Yasser Salamah', slug: 'ar.yassersalamah', everyAyahFolder: 'Yaser_Salamah_128kbps', sub: 'Warm, soothing & devotional pacing' },
+  {
+    id: 26,
+    name: 'Islam Sobhi',
+    slug: 'ar.islamsobhi',
+    fullSurahServer: 'https://cdn.mp3quran.net/audio/islam-sobhi/r1/',
+    availableSurahs: Array.from({ length: 114 }, (_, idx) => idx + 1).filter(n => ![37, 39, 40, 45, 65].includes(n)),
+    sub: 'Calming, soothing recitation (Full Surah)'
+  },
+  {
+    id: 27,
+    name: 'Raad Al-Kurdi',
+    slug: 'ar.raadalkurdi',
+    fullSurahServer: 'https://cdn.mp3quran.net/audio/raad-kurdi/r1/',
+    sub: 'Kurdish soulful vocal warmth (Full Surah)'
+  },
+  {
+    id: 28,
+    name: 'Hazza Al-Balushi',
+    slug: 'ar.hazzaalbalushi',
+    fullSurahServer: 'https://cdn.mp3quran.net/audio/hazza-balushi/r1/',
+    availableSurahs: [
+      1, 6, 8, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 25, 29, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42,
+      43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57, 61, 63, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76,
+      77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101,
+      102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114
+    ],
+    sub: 'Soothing melodious Omani delivery (Full Surah)'
+  },
+  {
+    id: 29,
+    name: 'Mansour Al-Salimi',
+    slug: 'ar.mansoursalimi',
+    fullSurahServer: 'https://cdn.mp3quran.net/audio/mansour-salimi/r1/',
+    sub: 'Moving devotional recitation (Full Surah)'
+  },
+  {
+    id: 34,
+    name: 'Noreen Mohammad Siddiq',
+    slug: 'ar.noreensiddiq',
+    fullSurahServer: 'https://cdn.mp3quran.net/audio/noreen-siddiq/r1/',
+    sub: 'Soulful East African / Sudanese melody (Full Surah)'
+  },
+  {
+    id: 35,
+    name: 'Okasha Kameny',
+    slug: 'ar.okashakameny',
+    fullSurahServer: 'https://cdn.mp3quran.net/audio/okasha-kameny/r2/',
+    sub: 'Expressive Ghanaian voice & serene pacing (Full Surah)'
+  }
 ];
+
+export function resolveReciterInfo(reciterIdentifier: number | string | ReciterInfo): ReciterInfo {
+  if (typeof reciterIdentifier === 'number') {
+    return RECITERS.find(r => r.id === reciterIdentifier) || RECITERS[0];
+  }
+  if (typeof reciterIdentifier === 'string') {
+    if (reciterIdentifier === 'ar.ibnbashiir') {
+      return RECITERS.find(r => r.id === 34) || RECITERS[0];
+    }
+    return (
+      RECITERS.find(
+        r => r.slug === reciterIdentifier || r.cdnSlug === reciterIdentifier || String(r.id) === reciterIdentifier
+      ) || RECITERS[0]
+    );
+  }
+  return reciterIdentifier || RECITERS[0];
+}
+
+export function isFullSurahReciter(reciterIdentifier: number | string | ReciterInfo): boolean {
+  const reciterObj = resolveReciterInfo(reciterIdentifier);
+  return Boolean(reciterObj.fullSurahServer && !reciterObj.everyAyahFolder);
+}
+
+export function isSurahAvailableForReciter(
+  reciterIdentifier: number | string | ReciterInfo,
+  surahNumber: number
+): boolean {
+  const reciterObj = resolveReciterInfo(reciterIdentifier);
+  if (!reciterObj.availableSurahs || reciterObj.availableSurahs.length === 0) return true;
+  return reciterObj.availableSurahs.includes(surahNumber);
+}
+
+export function getFullSurahAudioUrl(
+  reciterIdentifier: number | string | ReciterInfo,
+  surahNumber: number
+): string | null {
+  const reciterObj = resolveReciterInfo(reciterIdentifier);
+  if (!reciterObj.fullSurahServer) return null;
+  if (!isSurahAvailableForReciter(reciterObj, surahNumber)) return null;
+  const surahPad = String(surahNumber).padStart(3, '0');
+  return `${reciterObj.fullSurahServer}${surahPad}.mp3`;
+}
+
+export function getAyahAudioFallbackUrls(
+  reciterIdentifier: number | string | ReciterInfo,
+  surahNumber: number,
+  ayahNumberInSurah: number,
+  globalAyahNumber: number
+): string[] {
+  const reciterObj = resolveReciterInfo(reciterIdentifier);
+  const surahPad = String(surahNumber).padStart(3, '0');
+  const ayahPad = String(ayahNumberInSurah).padStart(3, '0');
+  const urls: string[] = [];
+
+  if (reciterObj.everyAyahFolder) {
+    urls.push(`https://everyayah.com/data/${reciterObj.everyAyahFolder}/${surahPad}${ayahPad}.mp3`);
+  }
+
+  if (reciterObj.cdnSlug && globalAyahNumber > 0) {
+    const bitrate = reciterObj.cdnBitrate || 128;
+    urls.push(`https://cdn.islamic.network/quran/audio/${bitrate}/${reciterObj.cdnSlug}/${globalAyahNumber}.mp3`);
+  }
+
+  if (urls.length === 0 && reciterObj.fullSurahServer) {
+    if (isSurahAvailableForReciter(reciterObj, surahNumber)) {
+      urls.push(`${reciterObj.fullSurahServer}${surahPad}.mp3`);
+    }
+    // Never substitute another reciter's voice when a designated full-surah archive lacks a surah
+    return urls;
+  }
+
+  if (urls.length === 0) {
+    urls.push(`https://everyayah.com/data/Alafasy_128kbps/${surahPad}${ayahPad}.mp3`);
+  }
+
+  return Array.from(new Set(urls));
+}
 
 export function getAyahAudioUrl(
   reciterIdentifier: number | string | ReciterInfo,
@@ -198,20 +325,7 @@ export function getAyahAudioUrl(
   ayahNumberInSurah: number,
   globalAyahNumber: number
 ): string {
-  const reciterObj: ReciterInfo = typeof reciterIdentifier === 'number'
-    ? (RECITERS.find(r => r.id === reciterIdentifier) || RECITERS[0])
-    : typeof reciterIdentifier === 'string'
-    ? (RECITERS.find(r => r.slug === reciterIdentifier || String(r.id) === reciterIdentifier) || RECITERS[0])
-    : (reciterIdentifier || RECITERS[0]);
-
-  const surahPad = String(surahNumber).padStart(3, '0');
-  const ayahPad = String(ayahNumberInSurah).padStart(3, '0');
-
-  if (reciterObj.everyAyahFolder) {
-    return `https://everyayah.com/data/${reciterObj.everyAyahFolder}/${surahPad}${ayahPad}.mp3`;
-  }
-
-  return `https://cdn.islamic.network/quran/audio/128/${reciterObj.slug || 'ar.alafasy'}/${globalAyahNumber}.mp3`;
+  return getAyahAudioFallbackUrls(reciterIdentifier, surahNumber, ayahNumberInSurah, globalAyahNumber)[0] || '';
 }
 
 export const GLOBAL_ADHAN_LIST = [

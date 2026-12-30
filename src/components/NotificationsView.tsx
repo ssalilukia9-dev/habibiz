@@ -16,9 +16,13 @@ import {
   ShoppingBag,
   Play,
   X,
-  CircleDot
+  CircleDot,
+  Volume2,
+  SlidersHorizontal
 } from 'lucide-react';
 import { notificationService, AppNotification } from '../services/notificationService';
+import { navigateToNotificationTarget } from '../services/notificationNavigation';
+import { NativeAudioBridge } from '../services/nativeAudioService';
 
 type NotificationFilter = 'all' | 'unread' | 'system' | 'community' | 'prayers' | 'market_khatam';
 
@@ -49,12 +53,80 @@ export default function NotificationsView() {
     notificationGranted: boolean;
     exactAlarmsGranted: boolean;
     batteryOptimizationIgnored: boolean;
+    livePushActive: boolean;
+    savedAlarmsCount?: number;
+    hasSilentChannel?: boolean;
+    pushLastStatus?: string;
+    pushLastError?: string;
+    pushBackendUrl?: string;
   }>({
     isNative: false,
     notificationGranted: true,
     exactAlarmsGranted: true,
-    batteryOptimizationIgnored: true
+    batteryOptimizationIgnored: true,
+    livePushActive: false,
+    savedAlarmsCount: 0,
+    hasSilentChannel: false,
+    pushLastStatus: 'idle',
+    pushLastError: '',
+    pushBackendUrl: ''
   });
+  const [closedAppTestFeedback, setClosedAppTestFeedback] = useState<string | null>(null);
+  const [dailyToggles, setDailyToggles] = useState<{ khatam: boolean; premium: boolean; noortalk: boolean }>(() =>
+    notificationService.getCategoryReminderSettings()
+  );
+  const [worshipToggles, setWorshipToggles] = useState<{
+    prayers: boolean;
+    tahajjud: boolean;
+    adhkar: boolean;
+    whitedays: boolean;
+  }>(() => {
+    const readEnabled = (key: string, field = 'enabled') => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return true;
+        return JSON.parse(raw)?.[field] !== false;
+      } catch {
+        return true;
+      }
+    };
+    return {
+      prayers: readEnabled('prayer-reminders', 'Global'),
+      tahajjud: readEnabled('tahajjud-reminder-settings', 'enabled'),
+      adhkar: readEnabled('adhkar-reminder-settings', 'enabled'),
+      whitedays: readEnabled('whitedays-reminder-settings', 'enabled'),
+    };
+  });
+
+  const handleToggleDailyCategory = async (category: 'khatam' | 'premium' | 'noortalk') => {
+    const nextValue = !dailyToggles[category];
+    setDailyToggles((prev) => ({ ...prev, [category]: nextValue }));
+    await notificationService.setCategoryReminderEnabled(category, nextValue);
+  };
+
+  const handleToggleWorshipCategory = async (category: 'prayers' | 'tahajjud' | 'adhkar' | 'whitedays') => {
+    const nextValue = !worshipToggles[category];
+    setWorshipToggles((prev) => ({ ...prev, [category]: nextValue }));
+    try {
+      if (category === 'prayers') {
+        const cur = JSON.parse(localStorage.getItem('prayer-reminders') || '{"Global":true,"Fajr":true,"Dhuhr":true,"Asr":true,"Maghrib":true,"Isha":true,"Adhan":true}');
+        localStorage.setItem('prayer-reminders', JSON.stringify({ ...cur, Global: nextValue, Adhan: nextValue || cur.Adhan }));
+      } else if (category === 'tahajjud') {
+        const cur = JSON.parse(localStorage.getItem('tahajjud-reminder-settings') || '{"enabled":true,"offset":"last_third"}');
+        localStorage.setItem('tahajjud-reminder-settings', JSON.stringify({ ...cur, enabled: nextValue }));
+      } else if (category === 'adhkar') {
+        const cur = JSON.parse(localStorage.getItem('adhkar-reminder-settings') || '{"enabled":true,"morning":true,"evening":true,"bedtime":true,"sound":true}');
+        localStorage.setItem('adhkar-reminder-settings', JSON.stringify({ ...cur, enabled: nextValue }));
+      } else if (category === 'whitedays') {
+        const cur = JSON.parse(localStorage.getItem('whitedays-reminder-settings') || '{"enabled":true}');
+        localStorage.setItem('whitedays-reminder-settings', JSON.stringify({ ...cur, enabled: nextValue }));
+      }
+    } catch {}
+    if (nextValue) {
+      await notificationService.requestPermission();
+    }
+    await notificationService.resyncNativeSchedules();
+  };
 
   const refreshNativeReadiness = async () => {
     const status = await notificationService.getNativeBackgroundReadiness();
@@ -96,13 +168,25 @@ export default function NotificationsView() {
   }, []);
 
   const isPremiumNotification = (n: AppNotification) =>
+    n.type === 'premium' ||
     n.actionUrl === '/premium' ||
+    n.actionUrl === '/#/premium' ||
     (n.type === 'system' &&
       /premium|subscription|trial|soon getting done|half|pass/i.test(`${n.title} ${n.body}`));
 
   const getCategoryGroup = (n: AppNotification): 'system' | 'community' | 'prayers' | 'market_khatam' => {
     if (n.type === 'community' || n.type === 'feed') return 'community';
-    if (n.type === 'prayer' || n.type === 'prayers' || n.type === 'tahajjud' || n.type === 'whitedays') return 'prayers';
+    if (
+      n.type === 'prayer' ||
+      n.type === 'prayers' ||
+      n.type === 'tahajjud' ||
+      n.type === 'whitedays' ||
+      n.type === 'adhkar' ||
+      n.type === 'islamicdays' ||
+      n.type === 'ramadan'
+    ) {
+      return 'prayers';
+    }
     if (n.type === 'market' || n.type === 'khatam' || n.type === 'video') return 'market_khatam';
     return 'system';
   };
@@ -119,10 +203,15 @@ export default function NotificationsView() {
       case 'khatam':
       case 'video':
         return 'System · Khatam';
+      case 'adhkar':
+        return 'System · Adhkar';
+      case 'whitedays':
+      case 'islamicdays':
+        return 'System · Fasting & Days';
       case 'prayer':
       case 'prayers':
       case 'tahajjud':
-      case 'whitedays':
+      case 'ramadan':
         return 'System · Ibadah';
       case 'hadith':
         return 'System · Hadith';
@@ -141,10 +230,14 @@ export default function NotificationsView() {
       case 'khatam':
       case 'video':
         return <Play size={18} />;
+      case 'adhkar':
+        return <Sparkles size={18} />;
       case 'prayer':
       case 'prayers':
       case 'tahajjud':
       case 'whitedays':
+      case 'islamicdays':
+      case 'ramadan':
         return <Clock size={18} />;
       case 'hadith':
         return <BookOpen size={18} />;
@@ -198,10 +291,7 @@ export default function NotificationsView() {
     if (!n.read) {
       notificationService.markAsRead(n.id);
     }
-    if (n.actionUrl) {
-      const url = n.actionUrl.startsWith('#') ? `/?tab=${n.actionUrl.substring(1)}` : n.actionUrl;
-      navigate(url);
-    }
+    navigateToNotificationTarget(navigate, n);
   };
 
   return (
@@ -222,12 +312,40 @@ export default function NotificationsView() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => notificationService.triggerTestLockScreenNotification()}
+            onClick={() => void notificationService.triggerTestLockScreenNotification()}
             className="min-h-[44px] px-4 py-2 rounded-xl bg-white/5 border border-brand-primary/35 text-brand-primary hover:bg-brand-primary/15 font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Bell size={15} />
-            <span>Test Lock-Screen</span>
+            <Volume2 size={15} />
+            <span>Test Loud Alert</span>
           </button>
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await notificationService.triggerTestClosedAppLoudNotification(5);
+              await refreshNativeReadiness();
+              if (ok) {
+                setClosedAppTestFeedback('Scheduled! Lock your phone or close the app now — a loud alert will ring in 5 seconds.');
+                setTimeout(() => setClosedAppTestFeedback(null), 8000);
+              } else {
+                setClosedAppTestFeedback('Notifications are blocked on this device. Tap "Allow Alerts" or open Sound Settings to enable them.');
+                setTimeout(() => setClosedAppTestFeedback(null), 7000);
+              }
+            }}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Bell size={15} />
+            <span>Test Closed-App (5s)</span>
+          </button>
+          {nativeReadiness.isNative && (
+            <button
+              type="button"
+              onClick={() => NativeAudioBridge.openAppNotificationSettings()}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/5 border border-white/15 text-slate-200 hover:bg-white/10 font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <SlidersHorizontal size={14} />
+              <span>Sound Settings</span>
+            </button>
+          )}
           {unreadCount > 0 && (
             <button
               type="button"
@@ -251,6 +369,20 @@ export default function NotificationsView() {
         </div>
       </header>
 
+      {closedAppTestFeedback && (
+        <div className="bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 rounded-2xl text-xs sm:text-sm text-emerald-100 font-medium flex items-center justify-between gap-3">
+          <span>{closedAppTestFeedback}</span>
+          <button
+            type="button"
+            onClick={() => setClosedAppTestFeedback(null)}
+            className="text-emerald-200 hover:text-white p-1"
+            aria-label="Dismiss message"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       {/* Permission Request Strip (Web & Native Android APK) */}
       {(nativeReadiness.isNative ? !nativeReadiness.notificationGranted : typeof Notification !== 'undefined' && permissionStatus !== 'granted') && (
         <div className="bg-amber-500/10 border border-amber-500/25 px-4 py-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -268,12 +400,23 @@ export default function NotificationsView() {
       )}
 
       {/* Native Android APK Exact Alarm & Background Execution Strip */}
-      {nativeReadiness.isNative && (!nativeReadiness.exactAlarmsGranted || !nativeReadiness.batteryOptimizationIgnored) && (
+      {nativeReadiness.isNative && (!nativeReadiness.exactAlarmsGranted || !nativeReadiness.batteryOptimizationIgnored || nativeReadiness.hasSilentChannel) && (
         <div className="bg-emerald-500/10 border border-emerald-500/25 px-4 py-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm text-emerald-100 font-medium">
-            Allow exact background alarms & unrestricted battery mode so Adhan and prayer alerts fire reliably while locked or closed.
+            {nativeReadiness.hasSilentChannel
+              ? 'One or more notification channels are muted in Android Settings. Open Sound Settings to enable sound and pop-up alerts.'
+              : 'Allow exact background alarms & unrestricted battery mode so chat messages, NoorTalk, and prayer alerts ring loud and clear even when the app is closed.'}
           </p>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {nativeReadiness.hasSilentChannel && (
+              <button
+                type="button"
+                onClick={() => NativeAudioBridge.openAppNotificationSettings()}
+                className="min-h-[44px] px-4 py-2 bg-amber-400 text-slate-950 font-semibold text-xs rounded-xl hover:brightness-105 transition-all cursor-pointer whitespace-nowrap"
+              >
+                Fix Channel Sound
+              </button>
+            )}
             {!nativeReadiness.exactAlarmsGranted && (
               <button
                 type="button"
@@ -301,6 +444,78 @@ export default function NotificationsView() {
           </div>
         </div>
       )}
+
+      {nativeReadiness.isNative && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 text-[11px] text-slate-300">
+            <span className="tabular-nums">
+              Android alarms armed: <strong className="text-white">{nativeReadiness.savedAlarmsCount ?? 0}</strong>
+            </span>
+            <span className="tabular-nums text-slate-400">
+              Alerts: {nativeReadiness.notificationGranted ? 'Allowed' : 'Blocked'} · Exact: {nativeReadiness.exactAlarmsGranted ? 'On' : 'Off'} · Battery: {nativeReadiness.batteryOptimizationIgnored ? 'Unrestricted' : 'Optimized'} · Live Push: {nativeReadiness.pushLastStatus === 'ok' ? 'Connected' : nativeReadiness.pushLastStatus === 'redirect_blocked' ? 'Blocked' : (nativeReadiness.livePushActive ? 'Active' : 'Offline')}
+            </span>
+          </div>
+          {nativeReadiness.pushLastStatus && nativeReadiness.pushLastStatus !== 'ok' && nativeReadiness.pushLastStatus !== 'idle' && (
+            <div className="px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
+              {nativeReadiness.pushLastStatus === 'redirect_blocked'
+                ? 'Background chat, NoorTalk, and Khatam push notifications are blocked because this APK is pointed at a login-gated preview URL instead of a public backend URL (or FCM). On-device Prayer, Adhkar, and inactivity alarms remain armed.'
+                : (nativeReadiness.pushLastError || `Background push status: ${nativeReadiness.pushLastStatus}`)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Daily Priority & Lock-Screen Alert Controls */}
+      <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+        <div className="min-w-0">
+          <h3 className="text-xs sm:text-sm font-bold text-white">Daily High-Priority Alerts</h3>
+          <p className="text-[11px] text-slate-400">
+            Everyday alarm-priority schedules for Prayer &amp; Athan, Tahajjud, Morning &amp; Evening Adhkar, White Days, Khatam, and NoorTalk
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: 'prayers', label: 'Prayer & Athan', icon: Bell, kind: 'worship' },
+              { id: 'tahajjud', label: 'Tahajjud', icon: Clock, kind: 'worship' },
+              { id: 'adhkar', label: 'Morning & Evening', icon: Sparkles, kind: 'worship' },
+              { id: 'whitedays', label: 'White Days', icon: Sparkles, kind: 'worship' },
+              { id: 'khatam', label: 'Khatam', icon: Play, kind: 'daily' },
+              { id: 'noortalk', label: 'NoorTalk', icon: Users, kind: 'daily' },
+              { id: 'premium', label: 'Premium', icon: Crown, kind: 'daily' },
+            ] as const
+          ).map(({ id, label, icon: Icon, kind }) => {
+            const active =
+              kind === 'worship'
+                ? worshipToggles[id as keyof typeof worshipToggles]
+                : dailyToggles[id as keyof typeof dailyToggles];
+            return (
+              <button
+                key={id}
+                type="button"
+                role="switch"
+                aria-checked={active}
+                onClick={() =>
+                  kind === 'worship'
+                    ? void handleToggleWorshipCategory(id as keyof typeof worshipToggles)
+                    : void handleToggleDailyCategory(id as keyof typeof dailyToggles)
+                }
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                  active
+                    ? 'bg-brand-primary/15 border-brand-primary/45 text-brand-primary'
+                    : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+                }`}
+              >
+                <Icon size={13} />
+                <span>{label}</span>
+                <span className={`text-[10px] font-bold uppercase ${active ? 'text-emerald-300' : 'text-slate-500'}`}>
+                  {active ? 'On' : 'Off'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Search & Category Tabs */}
       <div className="space-y-3">
@@ -453,14 +668,10 @@ export default function NotificationsView() {
                           Read
                         </span>
                       )}
-                      {n.actionUrl && (
-                        <>
-                          <span aria-hidden="true" className="text-slate-600">·</span>
-                          <span className="text-slate-400 group-hover:text-brand-primary transition-colors inline-flex items-center gap-0.5">
-                            Open <ChevronRight size={12} />
-                          </span>
-                        </>
-                      )}
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="text-slate-400 group-hover:text-brand-primary transition-colors inline-flex items-center gap-0.5">
+                        Open <ChevronRight size={12} />
+                      </span>
                     </div>
                   </div>
 

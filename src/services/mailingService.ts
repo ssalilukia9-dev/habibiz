@@ -97,8 +97,9 @@ const baseEmailWrapper = (title: string, preheader: string, contentHtml: string)
           <!-- Footer -->
           <div class="footer">
             <p style="margin: 0 0 8px 0; font-weight: 600; color: #94a3b8;">Sanctuary & Habibi AI — Your Global Spiritual Companion</p>
-            <p style="margin: 0 0 12px 0;">You received this email because you are a registered seeker on Sanctuary App.</p>
+            <p style="margin: 0 0 12px 0;">You received this email because you are a registered seeker on Habibi Sanctuary (<a href="mailto:muslimhabibi06@gmail.com">muslimhabibi06@gmail.com</a>).</p>
             <p style="margin: 0;">
+              <a href="mailto:muslimhabibi06@gmail.com">Contact Support</a> &bull; 
               <a href="https://sanctuary.app/preferences">Email Preferences</a> &bull; 
               <a href="https://sanctuary.app/unsubscribe">Unsubscribe</a> &bull; 
               <a href="https://sanctuary.app/privacy">Privacy Policy</a>

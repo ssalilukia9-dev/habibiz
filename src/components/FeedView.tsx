@@ -64,9 +64,9 @@ import {
   Rss,
   HeartHandshake
 } from 'lucide-react';
-import { doc, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp, updateDoc, deleteDoc, increment, where, setDoc, getDocs } from 'firebase/firestore';
-import { db, auth } from '../lib/firebase.ts';
-import { restDbClient } from '../lib/restDbClient.ts';
+import { doc, collection, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, increment, where, setDoc, getDocs, arrayUnion, arrayRemove, runTransaction, Timestamp, db } from '../lib/sanctuaryStore.ts';
+import { auth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
+import { STORY_TTL_MS, getStoryCreatedMs, isStoryExpired } from '../lib/storyExpiry.ts';
 import { handleFirestoreError, OperationType } from '../lib/utils.ts';
 import PremiumGateway from './PremiumGateway';
 import CreatePostModal, { CreatePostPayload, PostPrivacy } from './CreatePostModal';
@@ -80,6 +80,7 @@ import { CreateStoryModal } from './CreateStoryModal.tsx';
 import { StoryViewerModal } from './StoryViewerModal.tsx';
 import { SpiritualStoriesSection } from './SpiritualStoriesSection.tsx';
 import { YoutubeBroadcastService } from '../services/youtubeBroadcastService.ts';
+import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
 
 const SIDEBAR_TOPICS = [
   { name: 'General & Life', icon: SmilePlus },
@@ -256,6 +257,35 @@ export interface Post {
 
 export const DEFAULT_NOOR_POSTS: Post[] = [];
 
+const sanitizeFirestoreValue = <T,>(value: T): T => {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => sanitizeFirestoreValue(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto === Object.prototype || proto === null) {
+      const cleaned: Record<string, any> = {};
+      for (const [k, v] of Object.entries(value as Record<string, any>)) {
+        if (v !== undefined) {
+          cleaned[k] = sanitizeFirestoreValue(v);
+        }
+      }
+      return cleaned as T;
+    }
+  }
+  return value;
+};
+
+const countPostComments = (commentsList?: Comment[]): number => {
+  if (!Array.isArray(commentsList)) return 0;
+  return commentsList.reduce(
+    (sum, c) => sum + 1 + (Array.isArray(c?.replies) ? c.replies.length : 0),
+    0
+  );
+};
+
 // Human-readable time ago formatter (e.g. 'just now', '2m ago', '1h ago', '3d ago')
 export const formatTimeAgo = (timestamp: any): string => {
   if (!timestamp) return 'Just now';
@@ -390,6 +420,20 @@ export default function FeedView({
   isPremium: boolean;
   onShowPremium: () => void;
 }) {
+  const getActiveUser = () => {
+    const fbUser = auth.currentUser;
+    if (fbUser) {
+      return {
+        uid: fbUser.uid,
+        displayName: fbUser.displayName || 'Spiritual Soul',
+        email: fbUser.email || '',
+        photoURL: fbUser.photoURL || ''
+      };
+    }
+    return null;
+  };
+  const currentUser: any = getActiveUser();
+
   const [posts, setPosts] = useState<Post[]>([]);
   const [activeCategory, setActiveCategory] = useState('All');
   const [selectedHashtag, setSelectedHashtag] = useState<string | null>(null);
@@ -449,7 +493,7 @@ export default function FeedView({
   const [isProcessingCommentImage, setIsProcessingCommentImage] = useState<boolean>(false);
 
   // Confirmation state
-  const [confirmAction, setConfirmAction] = useState<{ type: 'delete' | 'report' | 'delete_comment', id: string, commentId?: string, parentCommentId?: string, title: string, message: string } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ type: 'delete' | 'report' | 'delete_comment' | 'delete_wisdom', id: string, commentId?: string, parentCommentId?: string, title: string, message: string } | null>(null);
   const [openPostMenuId, setOpenPostMenuId] = useState<string | null>(null);
   const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
   const [bookmarkedPosts, setBookmarkedPosts] = useState<Record<string, boolean>>({});
@@ -457,7 +501,7 @@ export default function FeedView({
   // 🌟 Follows & Creator Subscriptions State (real live data only)
   const [followedUserIds, setFollowedUserIds] = useState<Set<string>>(() => {
     try {
-      const saved = localStorage.getItem('sanctuary_followed_creators');
+      const saved = getUserScopedItem('sanctuary_followed_creators', currentUser);
       return saved ? new Set(JSON.parse(saved)) : new Set<string>();
     } catch (e) {
       return new Set<string>();
@@ -465,8 +509,59 @@ export default function FeedView({
   });
 
   const [followerCounts, setFollowerCounts] = useState<Record<string, number>>({});
+  const [followerUserIds, setFollowerUserIds] = useState<Set<string>>(new Set());
+  const [myFollowersList, setMyFollowersList] = useState<Array<{ id: string; name: string }>>([]);
+  const [myFollowingList, setMyFollowingList] = useState<Array<{ id: string; name: string }>>([]);
+  const [followCircleModalTab, setFollowCircleModalTab] = useState<'followers' | 'following' | 'mutual' | null>(null);
   const userFollowsIdsRef = useRef<Set<string>>(new Set());
   const followsIdsRef = useRef<Set<string>>(new Set());
+  const userFollowingEntriesRef = useRef<Map<string, { id: string; name: string }>>(new Map());
+  const followsFollowingEntriesRef = useRef<Map<string, { id: string; name: string }>>(new Map());
+  const userFollowerEntriesRef = useRef<Map<string, { id: string; name: string }>>(new Map());
+  const followsFollowerEntriesRef = useRef<Map<string, { id: string; name: string }>>(new Map());
+  const lastFollowSummaryKeyRef = useRef<string>('');
+
+  const myMutualList = useMemo(
+    () =>
+      myFollowersList.filter(
+        (person) => followedUserIds.has(person.id) || followedUserIds.has(person.name)
+      ),
+    [myFollowersList, followedUserIds]
+  );
+
+  const isFollowedByUser = useCallback(
+    (id?: string, name?: string) =>
+      Boolean((id && followerUserIds.has(id)) || (name && followerUserIds.has(name))),
+    [followerUserIds]
+  );
+
+  // Open Followers / Following / Mutual drawer when launched from a notification deep link
+  useEffect(() => {
+    const readTabFromUrl = () => {
+      try {
+        const hashPart = window.location.hash || '';
+        const qIdx = hashPart.indexOf('?');
+        const queryStr = qIdx >= 0 ? hashPart.slice(qIdx) : window.location.search;
+        const tab = (new URLSearchParams(queryStr).get('tab') || '').toLowerCase();
+        if (tab === 'followers' || tab === 'following' || tab === 'mutual') {
+          setFollowCircleModalTab(tab);
+        }
+      } catch {}
+    };
+    readTabFromUrl();
+    const onDeepLink = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.target === 'feed' && (detail.feedTab === 'followers' || detail.feedTab === 'following' || detail.feedTab === 'mutual')) {
+        setFollowCircleModalTab(detail.feedTab);
+      }
+    };
+    window.addEventListener('sanctuary_deep_link', onDeepLink);
+    window.addEventListener('hashchange', readTabFromUrl);
+    return () => {
+      window.removeEventListener('sanctuary_deep_link', onDeepLink);
+      window.removeEventListener('hashchange', readTabFromUrl);
+    };
+  }, []);
 
   // Selected author profile modal state
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState<{
@@ -483,15 +578,49 @@ export default function FeedView({
   const [activeStoryViewerIndex, setActiveStoryViewerIndex] = useState<number | null>(null);
   const [seenStoryIds, setSeenStoryIds] = useState<Set<string>>(() => {
     try {
-      const raw = localStorage.getItem('sanctuary_seen_stories');
+      const raw = getUserScopedItem('sanctuary_seen_stories', currentUser);
       return raw ? new Set(JSON.parse(raw)) : new Set();
     } catch (e) {
       return new Set();
     }
   });
 
+  useEffect(() => {
+    userFollowsIdsRef.current = new Set();
+    followsIdsRef.current = new Set();
+    userFollowingEntriesRef.current = new Map();
+    followsFollowingEntriesRef.current = new Map();
+    userFollowerEntriesRef.current = new Map();
+    followsFollowerEntriesRef.current = new Map();
+    lastFollowSummaryKeyRef.current = '';
+    viewedPostsRef.current = new Set();
+    setFollowerUserIds(new Set());
+    setMyFollowersList([]);
+    setMyFollowingList([]);
+    setFollowerCounts({});
+    try {
+      const savedFollows = getUserScopedItem('sanctuary_followed_creators', currentUser);
+      setFollowedUserIds(savedFollows ? new Set(JSON.parse(savedFollows)) : new Set<string>());
+    } catch {
+      setFollowedUserIds(new Set<string>());
+    }
+    try {
+      const rawSeen = getUserScopedItem('sanctuary_seen_stories', currentUser);
+      setSeenStoryIds(rawSeen ? new Set(JSON.parse(rawSeen)) : new Set());
+    } catch {
+      setSeenStoryIds(new Set());
+    }
+  }, [currentUser?.uid]);
+
   // Animations & Feedback
   const [publishSuccessMessage, setPublishSuccessMessage] = useState<string | null>(null);
+  const [publishErrorMessage, setPublishErrorMessage] = useState<string | null>(null);
+  const showPublishError = useCallback((msg: string) => {
+    setPublishErrorMessage(msg);
+    setTimeout(() => {
+      setPublishErrorMessage((prev) => (prev === msg ? null : prev));
+    }, 4500);
+  }, []);
   const [heartPops, setHeartPops] = useState<Record<string, boolean>>({});
   const [dragActionNotice, setDragActionNotice] = useState<{ id: string; action: 'like' | 'bookmark' } | null>(null);
   const lastTapTimesRef = useRef<Record<string, number>>({});
@@ -505,7 +634,6 @@ export default function FeedView({
       }
     })()
   );
-  const restStoriesRef = useRef<UserStory[]>([]);
   const firestoreStoriesRef = useRef<UserStory[]>([]);
   const reelsContainerRef = useRef<HTMLDivElement | null>(null);
   const [reelsCommentsPostId, setReelsCommentsPostId] = useState<string | null>(null);
@@ -622,7 +750,7 @@ export default function FeedView({
       setPublishSuccessMessage("📸 Spiritual activity photo attached (+15 Hasanat)!");
       setTimeout(() => setPublishSuccessMessage(null), 3000);
     } catch (err: any) {
-      alert("Image processing failed: " + (err.message || 'Unknown error'));
+      notificationService.notify('Image Upload Error', err.message || 'Image processing failed.', 'system');
     } finally {
       setIsProcessingCommentImage(false);
     }
@@ -708,7 +836,7 @@ export default function FeedView({
       setPublishSuccessMessage("✨ Sacred visual compressed & attached!");
       setTimeout(() => setPublishSuccessMessage(null), 3000);
     } catch (err: any) {
-      alert("Image processing failed: " + (err.message || 'Unknown error'));
+      notificationService.notify('Image Upload Error', err.message || 'Image processing failed.', 'system');
     } finally {
       setIsCompressingWisdomImg(false);
     }
@@ -717,7 +845,7 @@ export default function FeedView({
   const handleAdminPublishWisdomCard = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!adminWisdomTitle.trim() || !adminWisdomContent.trim()) {
-      alert("Please provide a title and teaching explanation.");
+      notificationService.notify('Missing Details', 'Please provide a title and teaching explanation.', 'system');
       return;
     }
 
@@ -743,17 +871,17 @@ export default function FeedView({
       setPublishSuccessMessage(`✨ Teaching "${adminWisdomTitle}" published to Islamic Wisdom repository!`);
       setTimeout(() => setPublishSuccessMessage(null), 4500);
     } else {
-      alert(res.error || "Failed to publish teaching card.");
+      notificationService.notify('Publish Error', res.error || 'Failed to publish teaching card.', 'system');
     }
   };
 
-  const handleAdminDeleteWisdomCard = async (teaching: IslamicTeachingItem) => {
-    if (!window.confirm(`Admin: Delete "${teaching.title}" from Islamic Wisdom?`)) return;
-    const success = await IslamicWisdomService.deleteTeaching(teaching.id);
-    if (success) {
-      setPublishSuccessMessage(`🗑️ Removed teaching "${teaching.title}" from Firestore.`);
-      setTimeout(() => setPublishSuccessMessage(null), 3500);
-    }
+  const handleAdminDeleteWisdomCard = (teaching: IslamicTeachingItem) => {
+    setConfirmAction({
+      type: 'delete_wisdom',
+      id: teaching.id,
+      title: 'Delete Teaching Card',
+      message: `Remove "${teaching.title}" from Islamic Wisdom? This action cannot be undone.`
+    });
   };
 
   const handleAdminToggleFeaturedWisdomCard = async (teaching: IslamicTeachingItem) => {
@@ -773,197 +901,209 @@ export default function FeedView({
     }
   };
 
-  const getActiveUser = () => {
-    if (restDbClient.isLoggedIn()) {
-      const u = restDbClient.getUser();
-      if (u) {
-        return {
-          uid: u.uid,
-          displayName: u.displayName,
-          isRest: true
-        };
-      }
-    }
-    if (auth.currentUser) {
-      return {
-        uid: auth.currentUser.uid,
-        displayName: auth.currentUser.displayName || 'Spiritual Soul',
-        isRest: false
-      };
-    }
-    const savedEmail = localStorage.getItem('saved-auth-email');
-    if (savedEmail) {
-      const uid = 'local_' + btoa(savedEmail).replace(/[^a-zA-Z0-9]/g, '').substring(0, 12);
-      return {
-        uid,
-        displayName: savedEmail.split('@')[0],
-        isRest: false
-      };
-    }
-    let guestUid = localStorage.getItem('sanctuary_guest_uid');
-    if (!guestUid) {
-      guestUid = 'guest_' + Math.random().toString(36).substring(2, 9);
-      localStorage.setItem('sanctuary_guest_uid', guestUid);
-    }
-    return {
-      uid: guestUid,
-      displayName: 'Spiritual Soul',
-      isRest: false
-    };
-  };
-
   const [authTrigger, setAuthTrigger] = useState(0);
 
   useEffect(() => {
-    const handleAuthUpdate = () => {
+    const unsub = onAuthStateChanged(auth, () => {
       setAuthTrigger(prev => prev + 1);
-    };
-    window.addEventListener('rest_auth_updated', handleAuthUpdate);
-    return () => window.removeEventListener('rest_auth_updated', handleAuthUpdate);
+    });
+    return () => unsub();
   }, []);
 
-  // Background Auto-Registration / Auto-Login for guest convenience
-  useEffect(() => {
-    const autoLoginRest = async () => {
-      const activeUser = getActiveUser();
-      if (activeUser && activeUser.uid.startsWith('local_') && !restDbClient.isLoggedIn()) {
-        const email = localStorage.getItem('saved-auth-email');
-        if (email) {
-          const defaultPassword = 'SanctuaryGuestPass123!';
-          try {
-            const user = await restDbClient.login(email, defaultPassword);
-            window.dispatchEvent(new CustomEvent('rest_auth_updated'));
-          } catch (err) {
-            try {
-              const user = await restDbClient.register(email, defaultPassword, email.split('@')[0]);
-              window.dispatchEvent(new CustomEvent('rest_auth_updated'));
-            } catch (regErr) {}
-          }
-        }
-      }
-    };
-    autoLoginRest();
-  }, [authTrigger]);
-
-  // Fetch Posts from Firestore or REST Cloud Database
+  // Fetch Posts strictly from Cloud Firestore (bounded query)
   useEffect(() => {
     const activeUser = getActiveUser();
-    const useRest = !activeUser || activeUser.isRest || activeUser.uid.startsWith('local_') || activeUser.uid.startsWith('guest_') || activeUser.uid.startsWith('rest_');
-
-    if (useRest) {
-      const fetchRestPosts = () => {
-        restDbClient.getPosts()
-          .then(list => {
-            const mapped = list.map(p => ({
-              ...p,
-              privacy: p.privacy || 'public',
-              timeDisplay: p.timeDisplay || (p.time ? new Date(p.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now')
-            }));
-            setPosts(mapped);
-            setLoading(false);
-          })
-          .catch(err => {
-            console.warn("Failed to fetch REST posts:", err);
-            setPosts([]);
-            setLoading(false);
-          });
-      };
-
-      fetchRestPosts();
-      const intervalId = setInterval(fetchRestPosts, 4000);
-      return () => clearInterval(intervalId);
-    } else {
-      const q = query(
-        collection(db, 'posts'),
-        orderBy('time', 'desc')
-      );
-
-      const unsubscribe = onSnapshot(q, (snapshot) => {
-        const list = snapshot.docs.map(doc => {
-          const data = doc.data();
-          return { 
-            id: doc.id, 
-            privacy: 'public',
-            ...data,
-            comments: Array.isArray(data.comments) ? data.comments : [],
-            timeDisplay: data.time ? new Date(data.time.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'
-          } as any;
-        });
-        setPosts(list);
-        setLoading(false);
-
-        // Auto-expand and scroll to linked discussion if URL has post param or hash
-        try {
-          const urlParams = new URLSearchParams(window.location.search);
-          const targetPostId = urlParams.get('post') || window.location.hash.replace('#post-', '');
-          if (targetPostId) {
-            setExpandedCommentsPostId(targetPostId);
-            setTimeout(() => {
-              const el = document.getElementById(`post-${targetPostId}`);
-              if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }
-            }, 500);
-          }
-        } catch (e) {}
-      }, (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'posts');
-        setLoading(false);
-      });
-
-      return () => unsubscribe();
+    if (!activeUser?.uid) {
+      setPosts([]);
+      setLoading(false);
+      return;
     }
+
+    const q = query(
+      collection(db, 'posts'),
+      orderBy('time', 'desc'),
+      limit(50)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const list = snapshot.docs.map(docSnap => {
+        const data = docSnap.data();
+        return { 
+          id: docSnap.id, 
+          privacy: 'public',
+          ...data,
+          comments: Array.isArray(data.comments) ? data.comments : [],
+          timeDisplay: data.time?.seconds ? new Date(data.time.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'
+        } as any;
+      });
+      setPosts(list);
+      setLoading(false);
+
+      // Auto-expand and scroll to linked discussion if URL has post param or hash
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const targetPostId = urlParams.get('post') || window.location.hash.replace('#post-', '');
+        if (targetPostId) {
+          setExpandedCommentsPostId(targetPostId);
+          setTimeout(() => {
+            const el = document.getElementById(`post-${targetPostId}`);
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }, 500);
+        }
+      } catch (e) {}
+    }, (error) => {
+      console.warn('Firestore posts listener error:', error);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
   }, [authTrigger]);
 
   // 🌟 Real-time Follows & Subscriptions Sync with 'user_follows' & 'follows'
   useEffect(() => {
     const activeUser = getActiveUser();
-    if (!activeUser || activeUser.isRest || !auth.currentUser) return;
+    if (!activeUser?.uid) return;
+
+    const syncFollowSummary = (followingArr: Array<{ id: string; name: string }>, followersArr: Array<{ id: string; name: string }>, followingLookup: Set<string>) => {
+      const mutualCount = followersArr.filter((p) => followingLookup.has(p.id) || followingLookup.has(p.name)).length;
+      const summaryKey = `${followersArr.length}:${followingArr.length}:${mutualCount}`;
+      if (summaryKey === lastFollowSummaryKeyRef.current) return;
+      lastFollowSummaryKeyRef.current = summaryKey;
+      try {
+        setUserScopedItem(
+          'sanctuary_follow_summary',
+          JSON.stringify({ followersCount: followersArr.length, followingCount: followingArr.length, mutualCount }),
+          activeUser.uid
+        );
+      } catch {}
+      void notificationService.scheduleDailyNoorTalkNotifications();
+    };
+
+    const mergeEntries = (
+      a: Map<string, { id: string; name: string }>,
+      b: Map<string, { id: string; name: string }>
+    ) => {
+      const merged = new Map<string, { id: string; name: string }>();
+      a.forEach((val, key) => merged.set(key, val));
+      b.forEach((val, key) => {
+        if (!merged.has(key)) merged.set(key, val);
+      });
+      return Array.from(merged.values()).sort((x, y) => x.name.localeCompare(y.name));
+    };
 
     const syncCombinedFollows = () => {
       const combined = new Set<string>([
         ...Array.from(userFollowsIdsRef.current),
         ...Array.from(followsIdsRef.current)
       ]);
+      const followingArr = mergeEntries(userFollowingEntriesRef.current, followsFollowingEntriesRef.current);
+      const followersArr = mergeEntries(userFollowerEntriesRef.current, followsFollowerEntriesRef.current);
+      const followerLookup = new Set<string>();
+      followersArr.forEach((p) => {
+        if (p.id) followerLookup.add(p.id);
+        if (p.name) followerLookup.add(p.name);
+      });
       setFollowedUserIds(combined);
+      setMyFollowingList(followingArr);
+      setMyFollowersList(followersArr);
+      setFollowerUserIds(followerLookup);
       try {
-        localStorage.setItem('sanctuary_followed_creators', JSON.stringify(Array.from(combined)));
+        setUserScopedItem('sanctuary_followed_creators', JSON.stringify(Array.from(combined)), activeUser.uid);
       } catch (e) {}
+      syncFollowSummary(followingArr, followersArr, combined);
     };
 
-    // Listen to user_follows where followerId == activeUser.uid
+    // Listen to accounts I follow (user_follows)
     const qUserFollows = query(
       collection(db, 'user_follows'),
-      where('followerId', '==', activeUser.uid)
+      where('followerId', '==', activeUser.uid),
+      limit(200)
     );
 
     const unsubUserFollows = onSnapshot(qUserFollows, (snapshot) => {
       const ids = new Set<string>();
+      const entries = new Map<string, { id: string; name: string }>();
       snapshot.docs.forEach(docSnap => {
         const data = docSnap.data();
-        if (data.creatorId) ids.add(data.creatorId);
-        if (data.creatorName) ids.add(data.creatorName);
+        const targetId = String(data.followingId || data.creatorId || '').trim();
+        const targetName = String(data.followingName || data.creatorName || targetId || 'Community Member').trim();
+        if (targetId && targetId !== activeUser.uid) {
+          ids.add(targetId);
+          entries.set(targetId, { id: targetId, name: targetName });
+        }
+        if (targetName && targetId !== activeUser.uid) ids.add(targetName);
       });
       userFollowsIdsRef.current = ids;
+      userFollowingEntriesRef.current = entries;
       syncCombinedFollows();
     }, (err) => {
       console.warn("[FeedView] User follows listener error:", err);
     });
 
-    // Listen to follows fallback
+    // Listen to accounts I follow (follows fallback)
     const qFollows = query(
       collection(db, 'follows'),
-      where('followerId', '==', activeUser.uid)
+      where('followerId', '==', activeUser.uid),
+      limit(200)
     );
 
     const unsubFollows = onSnapshot(qFollows, (snapshot) => {
       const ids = new Set<string>();
+      const entries = new Map<string, { id: string; name: string }>();
       snapshot.docs.forEach(docSnap => {
         const data = docSnap.data();
-        if (data.creatorId) ids.add(data.creatorId);
-        if (data.creatorName) ids.add(data.creatorName);
+        const targetId = String(data.followingId || data.creatorId || '').trim();
+        const targetName = String(data.followingName || data.creatorName || targetId || 'Community Member').trim();
+        if (targetId && targetId !== activeUser.uid) {
+          ids.add(targetId);
+          entries.set(targetId, { id: targetId, name: targetName });
+        }
+        if (targetName && targetId !== activeUser.uid) ids.add(targetName);
       });
       followsIdsRef.current = ids;
+      followsFollowingEntriesRef.current = entries;
+      syncCombinedFollows();
+    }, () => {});
+
+    // Listen to people who follow ME (user_follows)
+    const qMyUserFollowers = query(
+      collection(db, 'user_follows'),
+      where('followingId', '==', activeUser.uid),
+      limit(200)
+    );
+    const unsubMyUserFollowers = onSnapshot(qMyUserFollowers, (snapshot) => {
+      const entries = new Map<string, { id: string; name: string }>();
+      snapshot.docs.forEach(docSnap => {
+        const data = docSnap.data();
+        const fid = String(data.followerId || '').trim();
+        const fname = String(data.followerName || 'Community Member').trim();
+        if (fid && fid !== activeUser.uid) {
+          entries.set(fid, { id: fid, name: fname });
+        }
+      });
+      userFollowerEntriesRef.current = entries;
+      syncCombinedFollows();
+    }, () => {});
+
+    // Listen to people who follow ME (follows fallback)
+    const qMyFollowers = query(
+      collection(db, 'follows'),
+      where('followingId', '==', activeUser.uid),
+      limit(200)
+    );
+    const unsubMyFollowers = onSnapshot(qMyFollowers, (snapshot) => {
+      const entries = new Map<string, { id: string; name: string }>();
+      snapshot.docs.forEach(docSnap => {
+        const data = docSnap.data();
+        const fid = String(data.followerId || '').trim();
+        const fname = String(data.followerName || 'Community Member').trim();
+        if (fid && fid !== activeUser.uid) {
+          entries.set(fid, { id: fid, name: fname });
+        }
+      });
+      followsFollowerEntriesRef.current = entries;
       syncCombinedFollows();
     }, () => {});
 
@@ -992,27 +1132,27 @@ export default function FeedView({
       setFollowerCounts(counts);
     };
 
-    const unsubAllUserFollows = onSnapshot(collection(db, 'user_follows'), (snapshot) => {
+    const unsubAllUserFollows = onSnapshot(query(collection(db, 'user_follows'), limit(200)), (snapshot) => {
       userFollowPairs.clear();
       snapshot.docs.forEach(docSnap => {
         const data = docSnap.data();
         userFollowPairs.set(docSnap.id, {
           followerId: data.followerId || docSnap.id,
-          creatorId: data.creatorId,
-          creatorName: data.creatorName
+          creatorId: data.followingId || data.creatorId,
+          creatorName: data.followingName || data.creatorName
         });
       });
       recomputeFollowerCounts();
     }, () => {});
 
-    const unsubAllFollows = onSnapshot(collection(db, 'follows'), (snapshot) => {
+    const unsubAllFollows = onSnapshot(query(collection(db, 'follows'), limit(200)), (snapshot) => {
       followPairs.clear();
       snapshot.docs.forEach(docSnap => {
         const data = docSnap.data();
         followPairs.set(docSnap.id, {
           followerId: data.followerId || docSnap.id,
-          creatorId: data.creatorId,
-          creatorName: data.creatorName
+          creatorId: data.followingId || data.creatorId,
+          creatorName: data.followingName || data.creatorName
         });
       });
       recomputeFollowerCounts();
@@ -1021,67 +1161,95 @@ export default function FeedView({
     return () => {
       unsubUserFollows();
       unsubFollows();
+      unsubMyUserFollowers();
+      unsubMyFollowers();
       unsubAllUserFollows();
       unsubAllFollows();
     };
   }, [authTrigger]);
 
-  // 🌟 Real-time Synchronizer for Spiritual Stories (Merged Firestore onSnapshot + REST so all users' stories remain visible)
+  const purgedStoryIdsRef = useRef<Set<string>>(new Set());
+
+  // 🌟 Real-time Synchronizer for Spiritual Stories (Cloud Firestore, auto-expiring after 24 hours)
   useEffect(() => {
+    const activeUser = getActiveUser();
+    if (!activeUser?.uid) {
+      setUserStories([]);
+      return;
+    }
+
     let isMounted = true;
 
-    const storyTimeMs = (val: any): number => {
-      if (!val) return 0;
-      if (typeof val === 'number') return val;
-      if (typeof val === 'string') return Date.parse(val) || 0;
-      if (val?.seconds) return val.seconds * 1000;
-      if (typeof val?.toDate === 'function') return val.toDate().getTime();
-      return 0;
-    };
+    const purgeExpiredStoryDocs = async (expiredList: UserStory[]) => {
+      if (!expiredList.length) return;
+      const caller = getActiveUser();
+      const uid = caller?.uid;
 
-    const mergeAndPublishStories = () => {
-      if (!isMounted) return;
-      const byId = new Map<string, UserStory>();
-      const ingest = (items: UserStory[]) => {
-        for (const s of items) {
-          if (!s?.id) continue;
-          const existing = byId.get(s.id);
-          if (!existing) {
-            byId.set(s.id, {
-              ...s,
-              likedBy: Array.isArray(s.likedBy) ? s.likedBy : [],
-              viewedBy: Array.isArray(s.viewedBy) ? s.viewedBy : [],
-              viewsCount: s.viewsCount || 0,
-              likesCount: s.likesCount || 0,
-              commentsCount: s.commentsCount || 0,
-              timeDisplay: s.timeDisplay || formatTimeAgo(s.createdAt)
-            });
-          } else {
-            const likedBy = Array.from(new Set([...(existing.likedBy || []), ...(s.likedBy || [])]));
-            const viewedBy = Array.from(new Set([...(existing.viewedBy || []), ...(s.viewedBy || [])]));
-            byId.set(s.id, {
-              ...existing,
-              ...s,
-              likedBy,
-              viewedBy,
-              likesCount: Math.max(existing.likesCount || 0, s.likesCount || 0, likedBy.length),
-              viewsCount: Math.max(existing.viewsCount || 0, s.viewsCount || 0, viewedBy.length),
-              commentsCount: Math.max(existing.commentsCount || 0, s.commentsCount || 0),
-              timeDisplay: formatTimeAgo(s.createdAt || existing.createdAt)
-            });
+      for (const st of expiredList) {
+        if (!st?.id) continue;
+        try {
+          localStorage.removeItem(`sanctuary_story_comments_${st.id}`);
+        } catch {}
+        if (!uid) continue;
+        const canDeleteDoc = Boolean(st.userId && st.userId === uid);
+        if (!canDeleteDoc || purgedStoryIdsRef.current.has(st.id)) continue;
+        purgedStoryIdsRef.current.add(st.id);
+
+        try {
+          const commentsSnap = await getDocs(
+            query(collection(db, 'stories', st.id, 'comments'), limit(50))
+          ).catch(() => null);
+          if (commentsSnap && !commentsSnap.empty) {
+            await Promise.all(
+              commentsSnap.docs.map((cDoc) => {
+                const cData = cDoc.data();
+                if (cData?.userId === uid) {
+                  return deleteDoc(doc(db, 'stories', st.id, 'comments', cDoc.id)).catch(() => {});
+                }
+                return Promise.resolve();
+              })
+            );
+          }
+          await deleteDoc(doc(db, 'stories', st.id));
+        } catch (err: any) {
+          if (err?.code !== 'permission-denied') {
+            purgedStoryIdsRef.current.delete(st.id);
           }
         }
-      };
+      }
+    };
 
-      ingest(restStoriesRef.current);
-      ingest(firestoreStoriesRef.current);
+    const publishStories = () => {
+      if (!isMounted) return;
+      const nowMs = Date.now();
+      const active: UserStory[] = [];
+      const expired: UserStory[] = [];
 
-      const merged = Array.from(byId.values()).sort(
-        (a, b) => storyTimeMs(b.createdAt) - storyTimeMs(a.createdAt)
-      );
+      for (const story of firestoreStoriesRef.current) {
+        if (isStoryExpired(story, nowMs)) {
+          expired.push(story);
+        } else {
+          active.push({
+            ...story,
+            timeDisplay: formatTimeAgo(story.createdAt)
+          });
+        }
+      }
+
+      if (expired.length > 0) {
+        firestoreStoriesRef.current = active;
+        queueMicrotask(() => {
+          void purgeExpiredStoryDocs(expired);
+        });
+      }
+
+      const merged = active.sort((a, b) => {
+        const ta = getStoryCreatedMs(a.createdAt) || nowMs;
+        const tb = getStoryCreatedMs(b.createdAt) || nowMs;
+        return tb - ta;
+      });
       setUserStories(merged);
 
-      // Sync seen state from server viewedBy for current user
       const uid = getActiveUser()?.uid;
       if (uid) {
         const viewedFromRemote = merged
@@ -1099,7 +1267,7 @@ export default function FeedView({
             });
             if (changed) {
               try {
-                localStorage.setItem('sanctuary_seen_stories', JSON.stringify(Array.from(next)));
+                setUserScopedItem('sanctuary_seen_stories', JSON.stringify(Array.from(next)), activeUser.uid);
               } catch {}
               return next;
             }
@@ -1109,27 +1277,12 @@ export default function FeedView({
       }
     };
 
-    const fetchRestStories = async () => {
-      try {
-        const list = await restDbClient.getStories();
-        if (isMounted && Array.isArray(list)) {
-          restStoriesRef.current = list.map((s: any) => ({
-            ...s,
-            timeDisplay: formatTimeAgo(s.createdAt)
-          }));
-          mergeAndPublishStories();
-        }
-      } catch (e) {}
-    };
-
-    fetchRestStories();
-    const intervalId = setInterval(fetchRestStories, 4000);
-
     let unsubFirestore: (() => void) | null = null;
     try {
       const qStories = query(
         collection(db, 'stories'),
-        orderBy('createdAt', 'desc')
+        orderBy('createdAt', 'desc'),
+        limit(30)
       );
 
       unsubFirestore = onSnapshot(qStories, (snapshot) => {
@@ -1139,80 +1292,147 @@ export default function FeedView({
           return {
             id: docSnap.id,
             userId: d.userId || '',
-            userName: d.userName || 'Spiritual Soul',
-            userAvatar: d.userAvatar || undefined,
+            userName: d.userName || d.user || 'Spiritual Soul',
+            userAvatar: d.userAvatar || d.userPhoto || undefined,
             userRole: d.userRole || 'Seeker',
             mediaUrl: d.mediaUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1200',
             caption: d.caption || '',
             ringStyle: d.ringStyle || 'from-amber-400 via-rose-500 to-emerald-400',
             category: d.category || 'Daily Reflection',
             ayahRef: d.ayahRef || undefined,
-            likesCount: d.likesCount || 0,
+            likesCount: d.likesCount ?? d.likes ?? 0,
             likedBy: Array.isArray(d.likedBy) ? d.likedBy : [],
             commentsCount: d.commentsCount || 0,
-            viewsCount: d.viewsCount || 0,
+            viewsCount: d.viewsCount ?? d.views ?? 0,
             viewedBy: Array.isArray(d.viewedBy) ? d.viewedBy : [],
             createdAt: d.createdAt,
+            expiresAt: d.expiresAt,
             timeDisplay: formatTimeAgo(d.createdAt)
           };
         });
-        mergeAndPublishStories();
+        publishStories();
       }, (err) => {
-        console.warn("[FeedView] Stories onSnapshot fallback:", err);
+        console.warn('Firestore stories listener error:', err);
       });
     } catch (err) {
       console.warn("Firestore stories query setup error:", err);
     }
 
+    // One-time sweep per session for older expired stories beyond the latest 30
+    const sweepOlderExpiredStories = async () => {
+      try {
+        const cutoffTs = Timestamp.fromMillis(Date.now() - STORY_TTL_MS);
+        const oldSnap = await getDocs(
+          query(collection(db, 'stories'), where('createdAt', '<', cutoffTs), limit(25))
+        );
+        if (!isMounted || oldSnap.empty) return;
+        const expiredDocs: UserStory[] = oldSnap.docs
+          .map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              userId: d.userId || '',
+              userName: d.userName || d.user || 'Spiritual Soul',
+              mediaUrl: d.mediaUrl || '',
+              caption: d.caption || '',
+              createdAt: d.createdAt,
+              expiresAt: d.expiresAt,
+            };
+          })
+          .filter((st) => isStoryExpired(st));
+        if (expiredDocs.length > 0) {
+          await purgeExpiredStoryDocs(expiredDocs);
+        }
+      } catch {
+        // Ignore transient offline/permission issues during passive sweep
+      }
+    };
+    void sweepOlderExpiredStories();
+
+    // Pure in-memory tick (zero extra Firestore reads) so stories vanish right at 24h
+    const expiryTimer = window.setInterval(publishStories, 30_000);
+
     return () => {
       isMounted = false;
-      clearInterval(intervalId);
+      window.clearInterval(expiryTimer);
       if (unsubFirestore) unsubFirestore();
     };
   }, [authTrigger]);
 
   const handleStoryPublished = (newStory: UserStory) => {
-    restStoriesRef.current = [newStory, ...restStoriesRef.current.filter(s => s.id !== newStory.id)];
     firestoreStoriesRef.current = [newStory, ...firestoreStoriesRef.current.filter(s => s.id !== newStory.id)];
     setUserStories(prev => [newStory, ...prev.filter(s => s.id !== newStory.id)]);
     setPublishSuccessMessage("✨ Spiritual Story published (+30 Hasanat!)");
     setTimeout(() => setPublishSuccessMessage(null), 3500);
+
+    const activeUser = getActiveUser();
+    if (activeUser?.uid && newStory.id) {
+      void notificationService.notifyFollowersOfNewStory({
+        authorId: activeUser.uid,
+        authorName: newStory.userName || activeUser.displayName || 'Sanctuary Member',
+        storyId: newStory.id,
+        caption: newStory.caption,
+      });
+    }
   };
 
   const handleDeleteStory = async (storyId: string) => {
     const activeUser = getActiveUser();
     const targetStory = userStories.find(s => s.id === storyId);
-    const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
-    if (!callerIsAdmin && (!targetStory || targetStory.userId !== activeUser?.uid)) {
+    const storyOwnerUid = targetStory?.userId;
+    if (!activeUser?.uid || !storyOwnerUid || storyOwnerUid !== activeUser.uid) {
       return;
     }
+    const previousStories = userStories;
     setUserStories(prev => prev.filter(s => s.id !== storyId));
     setPublishSuccessMessage("🗑️ Spiritual story removed.");
     setTimeout(() => setPublishSuccessMessage(null), 3000);
 
     try {
-      await restDbClient.deleteStory(storyId);
-    } catch (e) {}
-
-    try {
       await deleteDoc(doc(db, 'stories', storyId));
-    } catch (e) {}
+    } catch (e) {
+      setUserStories(previousStories);
+      handleFirestoreError(e, OperationType.DELETE, `stories/${storyId}`);
+    }
   };
 
   const handleLikeStory = async (storyId: string) => {
     const activeUser = getActiveUser();
+    if (!activeUser?.uid) return;
+    const target = userStories.find(s => s.id === storyId);
+    const alreadyLiked = Boolean(target?.likedBy?.includes(activeUser.uid));
     try {
-      await restDbClient.likeStory(storyId, activeUser?.uid);
-    } catch (e) {}
+      await updateDoc(doc(db, 'stories', storyId), {
+        likes: increment(alreadyLiked ? -1 : 1),
+        likedBy: alreadyLiked ? arrayRemove(activeUser.uid) : arrayUnion(activeUser.uid)
+      });
+      if (!alreadyLiked && target?.userId && target.userId !== activeUser.uid) {
+        void notificationService.dispatchStoryLikeNotification({
+          recipientId: target.userId,
+          likerId: activeUser.uid,
+          likerName: activeUser.displayName || 'Sanctuary Member',
+          storyId,
+          storyCaption: target.caption,
+        });
+      }
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `stories/${storyId}`);
+    }
   };
 
-  const handleToggleFollow = async (creatorId: string, creatorName: string, isScholar?: boolean) => {
+  const handleToggleFollow = async (creatorId: string, creatorName: string, _isScholar?: boolean) => {
     const activeUser = getActiveUser();
     if (!activeUser) return;
 
+    const targetKey = (creatorId || creatorName || '').trim();
+    if (!targetKey || targetKey === activeUser.uid || (!creatorId && creatorName === activeUser.displayName)) {
+      return;
+    }
+
     playHapticAudio('like');
-    const targetKey = creatorId || creatorName;
     const isCurrentlyFollowed = followedUserIds.has(creatorId) || followedUserIds.has(creatorName);
+    const followsMeAlready = followerUserIds.has(creatorId) || followerUserIds.has(creatorName);
+    const isMutualNow = !isCurrentlyFollowed && followsMeAlready;
 
     setFollowedUserIds(prev => {
       const next = new Set(prev);
@@ -1224,9 +1444,17 @@ export default function FeedView({
         if (creatorName) next.add(creatorName);
       }
       try {
-        localStorage.setItem('sanctuary_followed_creators', JSON.stringify(Array.from(next)));
+        setUserScopedItem('sanctuary_followed_creators', JSON.stringify(Array.from(next)), activeUser.uid);
       } catch (e) {}
       return next;
+    });
+
+    setMyFollowingList(prev => {
+      if (isCurrentlyFollowed) {
+        return prev.filter(p => p.id !== targetKey && p.name !== creatorName);
+      }
+      if (prev.some(p => p.id === targetKey)) return prev;
+      return [...prev, { id: targetKey, name: creatorName || 'Community Member' }].sort((a, b) => a.name.localeCompare(b.name));
     });
 
     setFollowerCounts(prev => ({
@@ -1234,56 +1462,56 @@ export default function FeedView({
       [targetKey]: Math.max(0, (prev[targetKey] || 0) + (isCurrentlyFollowed ? -1 : 1))
     }));
 
+    const followDocId = `${activeUser.uid}_${targetKey.replace(/\s+/g, '_')}`;
+    const safeFollowDocId = `${activeUser.uid}_${targetKey.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+
     if (isCurrentlyFollowed) {
       setPublishSuccessMessage(`Unfollowed ${creatorName}.`);
       setTimeout(() => setPublishSuccessMessage(null), 3000);
 
-      if (!activeUser.isRest && auth.currentUser) {
-        try {
-          const followDocId = `${activeUser.uid}_${(creatorId || creatorName).replace(/\s+/g, '_')}`;
-          await deleteDoc(doc(db, 'user_follows', followDocId)).catch(() => {});
-          await deleteDoc(doc(db, 'follows', followDocId)).catch(() => {});
-        } catch (e) {
-          console.warn("Unfollow write error:", e);
-        }
+      try {
+        const idsToDelete = followDocId === safeFollowDocId ? [followDocId] : [followDocId, safeFollowDocId];
+        await Promise.allSettled(
+          idsToDelete.flatMap((docId) => [
+            deleteDoc(doc(db, 'user_follows', docId)),
+            deleteDoc(doc(db, 'follows', docId)),
+          ])
+        );
+      } catch (e) {
+        console.warn("Unfollow write error:", e);
       }
     } else {
-      setPublishSuccessMessage(`✨ Now following ${creatorName}! You will receive alerts when they post new reflections.`);
+      setPublishSuccessMessage(
+        isMutualNow
+          ? `🤝 Mutual follow with ${creatorName}! You now receive alerts for each other’s reflections.`
+          : `✨ Now following ${creatorName}! You will receive alerts when they post new reflections.`
+      );
       setTimeout(() => setPublishSuccessMessage(null), 4500);
 
-      if (!activeUser.isRest && auth.currentUser) {
-        try {
-          const followDocId = `${activeUser.uid}_${(creatorId || creatorName).replace(/\s+/g, '_')}`;
-          const followData = {
-            followerId: activeUser.uid,
-            followerName: activeUser.displayName || 'Community Member',
-            creatorId: creatorId || creatorName,
-            creatorName: creatorName,
-            isScholar: !!isScholar,
-            createdAt: serverTimestamp()
-          };
-          
-          // Save in user_follows collection (and follows collection)
-          await setDoc(doc(db, 'user_follows', followDocId), followData).catch(() => {});
-          await setDoc(doc(db, 'follows', followDocId), followData).catch(() => {});
+      try {
+        const followData = {
+          followerId: activeUser.uid,
+          followerName: activeUser.displayName || 'Community Member',
+          followingId: targetKey,
+          followingName: creatorName || 'Community Member',
+          createdAt: serverTimestamp()
+        };
 
-          // Send follow notification to the creator
-          if (creatorId && creatorId !== activeUser.uid) {
-            await addDoc(collection(db, 'notifications'), {
-              type: 'feed_follow',
-              recipientId: creatorId,
-              senderId: activeUser.uid,
-              senderName: activeUser.displayName || 'A community member',
-              title: `🌟 New Follower on NoorTalk`,
-              body: `${activeUser.displayName || 'A community member'} started following your reflections.`,
-              createdAt: serverTimestamp(),
-              read: false,
-              actionUrl: `/?tab=ummah&view=feed`
-            }).catch(() => {});
-          }
-        } catch (e) {
-          console.warn("Follow write error:", e);
+        await Promise.allSettled([
+          setDoc(doc(db, 'user_follows', followDocId), followData),
+          setDoc(doc(db, 'follows', followDocId), followData),
+        ]);
+
+        if (creatorId && creatorId !== activeUser.uid) {
+          void notificationService.dispatchFollowNotification({
+            recipientId: creatorId,
+            followerId: activeUser.uid,
+            followerName: activeUser.displayName || 'A community member',
+            isMutual: isMutualNow,
+          });
         }
+      } catch (e) {
+        console.warn("Follow write error:", e);
       }
     }
   };
@@ -1344,13 +1572,6 @@ export default function FeedView({
       reconsiderCount: Math.max(0, (p.reconsiderCount || 0) + reconsiderChange)
     } : p));
 
-    if (activeUser.isRest) {
-      try {
-        await restDbClient.votePost(postId, type);
-      } catch (e) {}
-      return;
-    }
-
     const postRef = doc(db, 'posts', postId);
     const updates: any = {};
 
@@ -1368,21 +1589,15 @@ export default function FeedView({
     try {
       await updateDoc(postRef, updates);
 
-      // Notify post author when someone likes their post
-      if (type === 'support' && currentVote !== 'support' && post.userId && post.userId !== userId && !activeUser.isRest) {
-        addDoc(collection(db, 'notifications'), {
-          type: 'post_like',
-          recipientId: post.userId,
-          senderId: userId,
-          senderName: activeUser.displayName || 'A community member',
-          title: `❤️ New like on your reflection`,
-          body: `${activeUser.displayName || 'A community member'} liked your reflection "${(post.content || post.caption || 'reflection').slice(0, 45)}..."`,
-          postId: postId,
-          text: `liked your reflection "${(post.content || post.caption || 'reflection').slice(0, 45)}..."`,
-          createdAt: serverTimestamp(),
-          read: false,
-          actionUrl: `/feed?post=${postId}#post-${postId}`
-        }).catch(() => {});
+      // Notify post author (Firestore + lock-screen Web Push) when someone likes their post
+      if (type === 'support' && currentVote !== 'support' && post.userId && post.userId !== userId) {
+        void notificationService.dispatchPostLikeNotification({
+          postCreatorId: post.userId,
+          likerId: userId,
+          likerName: activeUser.displayName || 'A community member',
+          postId,
+          snippet: post.content || post.caption || 'reflection',
+        });
       }
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `posts/${postId}`);
@@ -1401,7 +1616,10 @@ export default function FeedView({
   // Submit New Post from Modal
   const handleModalPostSubmit = async (payload: CreatePostPayload) => {
     const activeUser = getActiveUser();
-    if (!activeUser) return;
+    if (!activeUser || !auth.currentUser) {
+      showPublishError('Please sign in to publish a reflection on Noor Talk.');
+      return;
+    }
 
     playHapticAudio('publish');
 
@@ -1409,8 +1627,9 @@ export default function FeedView({
       payload.content.toLowerCase().includes(word)
     );
 
+    const tempPostId = `post-${Date.now()}`;
     const optimisticPost: Post = {
-      id: `post-${Date.now()}`,
+      id: tempPostId,
       userId: activeUser.uid,
       user: activeUser.displayName,
       content: payload.content,
@@ -1426,78 +1645,60 @@ export default function FeedView({
       isFlagged: isSensitive,
       approved: !isSensitive,
       image: payload.image || null,
-      bgStyle: payload.bgStyle,
+      bgStyle: payload.bgStyle || 'default',
       filterPreset: payload.filterPreset,
       poll: payload.poll
     };
 
-    if (addHasanat) addHasanat(50);
-    setPosts([optimisticPost, ...posts]);
-    setPublishSuccessMessage(`✨ Reflection published to ${payload.privacy === 'public' ? 'Global Ummah' : 'Friends Circle'}! (+50 Hasanat)`);
-    setTimeout(() => setPublishSuccessMessage(null), 4500);
-
-    // Broadcast notification of the newly published story to all followers of this creator (excluding the author himself)
-    if (activeUser.uid) {
-      notificationService.notifyFollowersOfNewPost({
-        authorId: activeUser.uid,
-        authorName: activeUser.displayName || 'Community Member',
-        postId: optimisticPost.id,
-        content: payload.content,
-        category: payload.category
-      }).catch(() => {});
-    }
-
-    if (activeUser.isRest) {
-      try {
-        await restDbClient.addPost(
-          payload.content,
-          payload.category,
-          payload.image,
-          payload.poll,
-          payload.privacy,
-          payload.bgStyle,
-          payload.caption
-        );
-      } catch (e) {
-        console.warn("REST publish error:", e);
-      }
-      return;
-    }
+    setPosts(prev => [optimisticPost, ...prev]);
 
     try {
-      if (auth.currentUser) {
-        await addDoc(collection(db, 'posts'), {
-          userId: activeUser.uid,
-          user: activeUser.displayName,
-          content: payload.content,
-          caption: payload.caption || '',
-          category: payload.category,
-          privacy: payload.privacy,
-          time: serverTimestamp(),
-          supportCount: 0,
-          reconsiderCount: 0,
-          viewsCount: 0,
-          userVotes: {},
-          comments: [],
-          isFlagged: isSensitive,
-          approved: !isSensitive,
-          image: payload.image || null,
-          bgStyle: payload.bgStyle,
-          poll: payload.poll || null
-        });
-      } else {
-        await restDbClient.addPost(
-          payload.content,
-          payload.category,
-          payload.image,
-          payload.poll,
-          payload.privacy,
-          payload.bgStyle,
-          payload.caption
-        );
+      const firestorePayload = sanitizeFirestoreValue({
+        userId: activeUser.uid,
+        user: activeUser.displayName,
+        content: payload.content,
+        caption: payload.caption || '',
+        category: payload.category,
+        privacy: payload.privacy,
+        time: serverTimestamp(),
+        supportCount: 0,
+        reconsiderCount: 0,
+        viewsCount: 0,
+        commentsCount: 0,
+        userVotes: {},
+        comments: [],
+        isFlagged: isSensitive,
+        approved: !isSensitive,
+        image: payload.image || null,
+        bgStyle: payload.bgStyle || 'default',
+        poll: payload.poll || null
+      });
+
+      const createdRef = await addDoc(collection(db, 'posts'), firestorePayload);
+
+      // Swap temporary optimistic ID to real Firestore document ID immediately
+      if (createdRef?.id) {
+        setPosts(prev => prev.map(p => (p.id === tempPostId ? { ...p, id: createdRef.id } : p)));
       }
-    } catch (e) {
-      console.warn("Firestore publish fallback:", e);
+
+      if (addHasanat) addHasanat(5);
+      setPublishSuccessMessage(`✨ Reflection published to ${payload.privacy === 'public' ? 'Global Ummah' : 'Friends Circle'}! (+5 Hasanat)`);
+      setTimeout(() => setPublishSuccessMessage(null), 4500);
+
+      // Broadcast notification using the real persisted Firestore post ID so followers deep-link cleanly
+      if (activeUser.uid && createdRef?.id) {
+        notificationService.notifyFollowersOfNewPost({
+          authorId: activeUser.uid,
+          authorName: activeUser.displayName || 'Community Member',
+          postId: createdRef.id,
+          content: payload.content,
+          category: payload.category
+        }).catch(() => {});
+      }
+    } catch (e: any) {
+      setPosts(prev => prev.filter(p => p.id !== tempPostId));
+      showPublishError(e?.message ? `Could not publish reflection: ${e.message}` : 'Could not publish reflection. Please try again.');
+      handleFirestoreError(e, OperationType.CREATE, 'posts');
     }
   };
 
@@ -1513,20 +1714,6 @@ export default function FeedView({
         opt.id === optionId ? { ...opt, votes: opt.votes + 1 } : opt
       );
 
-      const newUserSelections = { ...(post.poll.userSelections || {}), [userId]: optionId };
-      const updatedPoll = {
-        ...post.poll,
-        totalVotes: (post.poll.totalVotes || 0) + 1,
-        options: newOptions,
-        userSelections: newUserSelections
-      };
-
-      if (activeUser.isRest) {
-        setPosts(posts.map(p => p.id === postId ? { ...p, poll: updatedPoll } : p));
-        if (addHasanat) addHasanat(5);
-        return;
-      }
-
       const postRef = doc(db, 'posts', postId);
       try {
         await updateDoc(postRef, {
@@ -1534,7 +1721,7 @@ export default function FeedView({
           'poll.options': newOptions,
           [`poll.userSelections.${userId}`]: optionId
         });
-        if (addHasanat) addHasanat(5);
+        if (addHasanat) addHasanat(1);
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `posts/${postId}/poll`);
       }
@@ -1552,10 +1739,13 @@ export default function FeedView({
   const handleReportPost = (postId: string) => {
     const post = posts.find(p => p.id === postId);
     if (post) {
-      setSelectedPostForReport(post);
+      setSelectedPostForReport({
+        ...post,
+        userId: post.userId || (post as any).authorId || '',
+      });
       setIsReportModalOpen(true);
     } else {
-      setSelectedPostForReport({ id: postId, user: 'Community Member', content: '' } as any);
+      setSelectedPostForReport({ id: postId, user: 'Community Member', userId: '', content: '' } as any);
       setIsReportModalOpen(true);
     }
   };
@@ -1563,8 +1753,8 @@ export default function FeedView({
   const handleDeletePost = (postId: string) => {
     const activeUser = getActiveUser();
     const targetPost = posts.find(p => p.id === postId);
-    const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
-    if (!callerIsAdmin && (!targetPost || targetPost.userId !== activeUser?.uid)) {
+    const postOwnerUid = targetPost?.userId || (targetPost as any)?.authorId;
+    if (!activeUser?.uid || !postOwnerUid || postOwnerUid !== activeUser.uid) {
       return;
     }
     setConfirmAction({
@@ -1577,7 +1767,6 @@ export default function FeedView({
 
   const handleDeleteComment = (postId: string, commentId: string, parentCommentId?: string) => {
     const activeUser = getActiveUser();
-    const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
     const post = posts.find(p => p.id === postId);
     let targetOwnerId: string | undefined;
     if (post?.comments) {
@@ -1589,7 +1778,7 @@ export default function FeedView({
         targetOwnerId = post.comments.find(c => c.id === commentId)?.userId;
       }
     }
-    if (!callerIsAdmin && targetOwnerId !== activeUser?.uid) {
+    if (!activeUser?.uid || !targetOwnerId || targetOwnerId !== activeUser.uid) {
       return;
     }
     setConfirmAction({
@@ -1607,32 +1796,30 @@ export default function FeedView({
 
     if (confirmAction.type === 'delete') {
       const activeUser = getActiveUser();
-      const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
       const targetPost = posts.find(p => p.id === confirmAction.id);
-      if (!callerIsAdmin && (!targetPost || targetPost.userId !== activeUser?.uid)) {
+      const postOwnerUid = targetPost?.userId || (targetPost as any)?.authorId;
+      if (!activeUser?.uid || !postOwnerUid || postOwnerUid !== activeUser.uid) {
         setConfirmAction(null);
         return;
       }
+      const previousPosts = posts;
       setPosts(posts.filter(p => p.id !== confirmAction.id));
       setConfirmAction(null);
 
-      if (activeUser?.isRest) {
-        try { await restDbClient.deletePost(confirmAction.id); } catch {}
-        return;
-      }
       try {
         await deleteDoc(doc(db, 'posts', confirmAction.id));
       } catch (e) {
+        setPosts(previousPosts);
         handleFirestoreError(e, OperationType.DELETE, `posts/${confirmAction.id}`);
       }
     } else if (confirmAction.type === 'delete_comment') {
       const { id: postId, commentId, parentCommentId } = confirmAction;
       const activeUser = getActiveUser();
-      const callerIsAdmin = AdminConfigService.isAdminUser(activeUser);
       const post = posts.find(p => p.id === postId);
+      const previousComments = post?.comments || [];
       if (post) {
-        const isAllowedToRemove = (itemOwnerId?: string) => callerIsAdmin || (!!activeUser?.uid && itemOwnerId === activeUser.uid);
-        let updatedComments = [...(post.comments || [])];
+        const isAllowedToRemove = (itemOwnerId?: string) => Boolean(activeUser?.uid && itemOwnerId && itemOwnerId === activeUser.uid);
+        let updatedComments = [...previousComments];
         if (parentCommentId) {
           updatedComments = updatedComments.map(c => {
             if (c.id === parentCommentId) {
@@ -1646,42 +1833,57 @@ export default function FeedView({
         } else {
           updatedComments = updatedComments.filter(c => c.id !== commentId || !isAllowedToRemove(c.userId));
         }
-        setPosts(posts.map(p => p.id === postId ? { ...p, comments: updatedComments } : p));
+        setPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: updatedComments } : p));
       }
       setConfirmAction(null);
 
-      if (commentId) {
-        restDbClient.deleteComment(postId, commentId).catch(() => {});
-      }
-      if (activeUser?.isRest && commentId) {
-        return;
-      }
-      if (commentId && post) {
+      if (commentId && post && auth.currentUser) {
         try {
           const postRef = doc(db, 'posts', postId);
-          const currentPostComments = post.comments || [];
-          const isAllowedToRemove = (itemOwnerId?: string) => callerIsAdmin || (!!activeUser?.uid && itemOwnerId === activeUser.uid);
-          let filteredList: Comment[] = [];
-          if (parentCommentId) {
-            filteredList = currentPostComments.map(c => {
-              if (c.id === parentCommentId) {
-                return {
-                  ...c,
-                  replies: (c.replies || []).filter(r => r.id !== commentId || !isAllowedToRemove(r.userId))
-                };
-              }
-              return c;
+          const isAllowedToRemove = (itemOwnerId?: string) => Boolean(activeUser?.uid && itemOwnerId && itemOwnerId === activeUser.uid);
+          const committedList = await runTransaction(db, async (tx) => {
+            const snap = await tx.get(postRef);
+            if (!snap.exists()) throw new Error('Post not found.');
+            const serverComments: Comment[] = Array.isArray(snap.data()?.comments) ? snap.data()!.comments : [];
+            let filteredList: Comment[] = [];
+            if (parentCommentId) {
+              filteredList = serverComments.map(c => {
+                if (c.id === parentCommentId) {
+                  return {
+                    ...c,
+                    replies: (c.replies || []).filter(r => r.id !== commentId || !isAllowedToRemove(r.userId))
+                  };
+                }
+                return c;
+              });
+            } else {
+              filteredList = serverComments.filter(c => c.id !== commentId || !isAllowedToRemove(c.userId));
+            }
+            const sanitizedList = sanitizeFirestoreValue(filteredList);
+            tx.update(postRef, {
+              comments: sanitizedList,
+              commentsCount: countPostComments(sanitizedList),
             });
-          } else {
-            filteredList = currentPostComments.filter(c => c.id !== commentId || !isAllowedToRemove(c.userId));
-          }
-          await updateDoc(postRef, { comments: filteredList });
+            return sanitizedList;
+          });
+          setPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: committedList } : p));
         } catch (e) {
-          handleFirestoreError(e, OperationType.UPDATE, `posts/${postId}/comments`);
+          setPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: previousComments } : p));
+          showPublishError('Could not delete comment. Please try again.');
+          console.warn('Firestore delete comment error:', e);
         }
       }
+    } else if (confirmAction.type === 'delete_wisdom') {
+      const targetId = confirmAction.id;
+      const targetTitle = adminTeachings.find(t => t.id === targetId)?.title || 'teaching card';
+      setConfirmAction(null);
+      const success = await IslamicWisdomService.deleteTeaching(targetId);
+      if (success) {
+        setPublishSuccessMessage(`Removed teaching "${targetTitle}" from Cloud Firestore.`);
+        setTimeout(() => setPublishSuccessMessage(null), 3500);
+      }
     } else if (confirmAction.type === 'report') {
-      setPosts(posts.map(p => p.id === confirmAction.id ? { ...p, isFlagged: true, approved: false } : p));
+      setPosts(prev => prev.map(p => p.id === confirmAction.id ? { ...p, isFlagged: true, approved: false } : p));
       setConfirmAction(null);
       try {
         await updateDoc(doc(db, 'posts', confirmAction.id), { isFlagged: true, approved: false });
@@ -1736,71 +1938,118 @@ export default function FeedView({
     }
   };
 
-  const handleCommentSubmit = async (postId: string, parentCommentId?: string, replyToUser?: string) => {
+  const handleCommentSubmit = async (
+    postId: string,
+    parentCommentId?: string,
+    replyToUser?: string,
+    override?: { text?: string; imageUrl?: string; imageCaption?: string; throwOnError?: boolean }
+  ) => {
     const activeUser = getActiveUser();
-    const textToSubmit = parentCommentId ? replyText.trim() : (activePostComment?.postId === postId ? activePostComment.text.trim() : '');
-    
-    // Check if there is an image attached
-    const attachedImage = parentCommentId 
-      ? (replyImageAttachment?.commentId === parentCommentId ? replyImageAttachment.imageUrl : undefined)
-      : (commentImageAttachment?.postId === postId ? commentImageAttachment.imageUrl : undefined);
-    
-    const attachedCaption = parentCommentId 
-      ? (replyImageAttachment?.commentId === parentCommentId ? replyImageAttachment.caption : undefined)
-      : (commentImageAttachment?.postId === postId ? commentImageAttachment.caption : undefined);
+    if (!activeUser || !auth.currentUser) {
+      const msg = 'Please sign in to post a comment so all users can see it.';
+      showPublishError(msg);
+      if (override?.throwOnError) throw new Error(msg);
+      return;
+    }
+
+    const textToSubmit =
+      override?.text !== undefined
+        ? override.text.trim()
+        : parentCommentId
+        ? replyText.trim()
+        : activePostComment?.postId === postId
+        ? activePostComment.text.trim()
+        : '';
+
+    const attachedImage =
+      override?.imageUrl !== undefined
+        ? override.imageUrl
+        : parentCommentId
+        ? replyImageAttachment?.commentId === parentCommentId
+          ? replyImageAttachment.imageUrl
+          : undefined
+        : commentImageAttachment?.postId === postId
+        ? commentImageAttachment.imageUrl
+        : undefined;
+
+    const attachedCaption =
+      override?.imageCaption !== undefined
+        ? override.imageCaption
+        : parentCommentId
+        ? replyImageAttachment?.commentId === parentCommentId
+          ? replyImageAttachment.caption
+          : undefined
+        : commentImageAttachment?.postId === postId
+        ? commentImageAttachment.caption
+        : undefined;
 
     // If neither text nor image is present, ignore
-    if ((!textToSubmit && !attachedImage) || !activeUser) return;
+    if (!textToSubmit && !attachedImage) return;
 
     playHapticAudio('publish');
 
     const finalText = textToSubmit || (attachedCaption ? attachedCaption : 'Shared a spiritual moment 📸✨');
 
-    const newComment: Comment = {
-      id: `c-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    const newComment: Comment = sanitizeFirestoreValue({
+      id: `c-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       userId: activeUser.uid,
       user: activeUser.displayName,
       text: finalText,
-      imageUrl: attachedImage,
-      imageCaption: attachedCaption,
-      replyToUser: replyToUser || undefined,
-      replyToCommentId: parentCommentId || undefined,
-      parentCommentId: parentCommentId || undefined,
+      ...(attachedImage ? { imageUrl: attachedImage } : {}),
+      ...(attachedCaption ? { imageCaption: attachedCaption } : {}),
+      ...(replyToUser ? { replyToUser } : {}),
+      ...(parentCommentId ? { replyToCommentId: parentCommentId, parentCommentId } : {}),
       time: new Date().toISOString(),
       ameens: 0,
       hearts: 0,
       likes: 0,
       userReactions: {},
       replies: []
-    };
+    });
 
-    const post = posts.find(p => p.id === postId);
-    if (post) {
-      let updatedComments = [...(post.comments || [])];
+    const appendCommentToList = (list: Comment[]): Comment[] => {
       if (parentCommentId) {
         let parentFound = false;
-        updatedComments = updatedComments.map(c => {
+        const mapped = list.map(c => {
           if (c.id === parentCommentId) {
             parentFound = true;
+            const existingReplies = Array.isArray(c.replies) ? c.replies : [];
+            if (existingReplies.some(r => r.id === newComment.id)) return c;
             return {
               ...c,
-              replies: [...(c.replies || []), newComment]
+              replies: [...existingReplies, newComment]
             };
           }
           return c;
         });
-        if (!parentFound) {
-          updatedComments.push(newComment);
+        if (!parentFound && !mapped.some(c => c.id === newComment.id)) {
+          return [...mapped, newComment];
         }
-      } else {
-        updatedComments.push(newComment);
+        return mapped;
       }
-      setPosts(posts.map(p => p.id === postId ? { ...p, comments: updatedComments } : p));
-    }
+      if (list.some(c => c.id === newComment.id)) return list;
+      return [...list, newComment];
+    };
 
+    const removeCommentFromList = (list: Comment[]): Comment[] =>
+      list
+        .filter(c => c.id !== newComment.id)
+        .map(c =>
+          Array.isArray(c.replies)
+            ? { ...c, replies: c.replies.filter(r => r.id !== newComment.id) }
+            : c
+        );
+
+    const post = posts.find(p => p.id === postId);
+
+    // Optimistic UI update while Firestore transaction runs
+    setPosts(prev =>
+      prev.map(p =>
+        p.id === postId ? { ...p, comments: appendCommentToList(p.comments || []) } : p
+      )
+    );
     setExpandedCommentsPostId(postId);
-    if (addHasanat) addHasanat(attachedImage ? 25 : 10);
-    
+
     if (parentCommentId) {
       setReplyingTo(null);
       setReplyText('');
@@ -1811,70 +2060,63 @@ export default function FeedView({
     }
     setActivePhotoPicker(null);
 
-    // Send notification EXCLUSIVELY to the original post creator (never to the commenter or third parties)
-    if (post && post.userId && post.userId !== activeUser.uid && !activeUser.isRest) {
-      try {
-        notificationService.sendCommentNotificationToPostCreator({
-          postCreatorId: post.userId,
-          commenterId: activeUser.uid,
-          commenterName: activeUser.displayName || 'Community Member',
-          commentText: finalText,
-          postId: postId,
-          parentCommentId: parentCommentId || null
-        }).catch(() => {});
-      } catch (err) {
-        console.warn("Exclusive post creator notification failed:", err);
-      }
-    }
-
-    // Sync via REST database client for universal continuous visibility across all users
     try {
-      await restDbClient.commentPost(
-        postId, 
-        finalText, 
-        parentCommentId, 
-        replyToUser, 
-        parentCommentId, 
-        attachedImage, 
-        attachedCaption,
-        activeUser.displayName,
-        activeUser.uid,
-        (activeUser as any).userRole || 'member'
-      );
-    } catch (restErr) {
-      console.warn("REST comment sync:", restErr);
-    }
-
-    if (auth.currentUser && !activeUser.isRest) {
-      try {
-        const postRef = doc(db, 'posts', postId);
-        if (post) {
-          const currentPostComments = post.comments || [];
-          let updatedList: Comment[] = [];
-          if (parentCommentId) {
-            let parentFound = false;
-            updatedList = currentPostComments.map(c => {
-              if (c.id === parentCommentId) {
-                parentFound = true;
-                return {
-                  ...c,
-                  replies: [...(c.replies || []), newComment]
-                };
-              }
-              return c;
-            });
-            if (!parentFound) {
-              updatedList.push(newComment);
-            }
-          } else {
-            updatedList = [...currentPostComments, newComment];
-          }
-          await updateDoc(postRef, {
-            comments: updatedList
-          });
+      const postRef = doc(db, 'posts', postId);
+      const committedComments = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(postRef);
+        if (!snap.exists()) {
+          throw new Error('This post is still syncing. Please wait a moment and try again.');
         }
-      } catch (e) {
-        handleFirestoreError(e, OperationType.UPDATE, `posts/${postId}/comments`);
+        const serverData = snap.data() || {};
+        const serverComments: Comment[] = Array.isArray(serverData.comments) ? serverData.comments : [];
+        const merged = sanitizeFirestoreValue(appendCommentToList(serverComments));
+        tx.update(postRef, {
+          comments: merged,
+          commentsCount: countPostComments(merged)
+        });
+        return merged;
+      });
+
+      setPosts(prev =>
+        prev.map(p =>
+          p.id === postId ? { ...p, comments: committedComments } : p
+        )
+      );
+
+      if (addHasanat) addHasanat(attachedImage ? 3 : 2);
+
+      // Send notification EXCLUSIVELY to the original post creator (never to the commenter or third parties)
+      if (post && post.userId && post.userId !== activeUser.uid) {
+        try {
+          notificationService.sendCommentNotificationToPostCreator({
+            postCreatorId: post.userId,
+            commenterId: activeUser.uid,
+            commenterName: activeUser.displayName || 'Community Member',
+            commentText: finalText,
+            postId: postId,
+            parentCommentId: parentCommentId || null
+          }).catch(() => {});
+        } catch (err) {
+          console.warn("Exclusive post creator notification failed:", err);
+        }
+      }
+    } catch (e: any) {
+      // Revert optimistic comment so UI matches server truth if save failed
+      setPosts(prev =>
+        prev.map(p =>
+          p.id === postId ? { ...p, comments: removeCommentFromList(p.comments || []) } : p
+        )
+      );
+      if (!parentCommentId && override?.text === undefined) {
+        setActivePostComment({ postId, text: textToSubmit });
+      }
+      const errMsg = e?.message?.includes('permission') || e?.code === 'permission-denied'
+        ? 'Permission denied while saving comment. Please sign out and sign back in.'
+        : e?.message || 'Could not save your comment to Noor Talk. Please try again.';
+      showPublishError(errMsg);
+      console.warn('Firestore comment transaction failed:', e);
+      if (override?.throwOnError) {
+        throw e instanceof Error ? e : new Error(errMsg);
       }
     }
   };
@@ -1887,65 +2129,72 @@ export default function FeedView({
     parentCommentId?: string
   ) => {
     const activeUser = getActiveUser();
-    if (!activeUser) return;
+    if (!activeUser || !auth.currentUser) return;
 
     playHapticAudio('like');
-    if (addHasanat) addHasanat(5);
+    if (addHasanat) addHasanat(1);
 
     const post = posts.find(p => p.id === postId);
     if (!post) return;
+    const previousComments = post.comments || [];
 
-    const mutateComment = (c: Comment): Comment => {
-      if (c.id === commentId) {
-        const userReactions = { ...(c.userReactions || {}) };
-        const currentReaction = userReactions[activeUser.uid];
-        let hearts = c.hearts || c.likes || 0;
-        let ameens = c.ameens || 0;
+    const applyReactionToList = (list: Comment[]): Comment[] => {
+      const mutateComment = (c: Comment): Comment => {
+        if (c.id === commentId) {
+          const userReactions = { ...(c.userReactions || {}) };
+          const currentReaction = userReactions[activeUser.uid];
+          let hearts = c.hearts || c.likes || 0;
+          let ameens = c.ameens || 0;
 
-        if (currentReaction === reactionType) {
-          delete userReactions[activeUser.uid];
-          if (reactionType === 'ameen') ameens = Math.max(0, ameens - 1);
-          else hearts = Math.max(0, hearts - 1);
-        } else {
-          if (currentReaction === 'ameen') ameens = Math.max(0, ameens - 1);
-          if (currentReaction === 'heart' || currentReaction === 'like') hearts = Math.max(0, hearts - 1);
+          if (currentReaction === reactionType) {
+            delete userReactions[activeUser.uid];
+            if (reactionType === 'ameen') ameens = Math.max(0, ameens - 1);
+            else hearts = Math.max(0, hearts - 1);
+          } else {
+            if (currentReaction === 'ameen') ameens = Math.max(0, ameens - 1);
+            if (currentReaction === 'heart' || currentReaction === 'like') hearts = Math.max(0, hearts - 1);
 
-          userReactions[activeUser.uid] = reactionType;
-          if (reactionType === 'ameen') ameens += 1;
-          else hearts += 1;
+            userReactions[activeUser.uid] = reactionType;
+            if (reactionType === 'ameen') ameens += 1;
+            else hearts += 1;
+          }
+
+          return { ...c, hearts, likes: hearts, ameens, userReactions };
         }
-
-        return { ...c, hearts, likes: hearts, ameens, userReactions };
-      }
-      if (c.replies && c.replies.length > 0) {
-        return { ...c, replies: c.replies.map(mutateComment) };
-      }
-      return c;
+        if (c.replies && c.replies.length > 0) {
+          return { ...c, replies: c.replies.map(mutateComment) };
+        }
+        return c;
+      };
+      return list.map(mutateComment);
     };
 
-    const updatedComments = (post.comments || []).map(mutateComment);
-    setPosts(posts.map(p => p.id === postId ? { ...p, comments: updatedComments } : p));
+    const optimisticComments = applyReactionToList(previousComments);
+    setPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: optimisticComments } : p));
 
     setPublishSuccessMessage(reactionType === 'ameen' ? "🤲 Ameen recorded (+5 Hasanat!)" : "❤️ Noor reaction sent (+5 Hasanat!)");
     setTimeout(() => setPublishSuccessMessage(null), 2500);
 
-    if (activeUser.isRest) {
-      try {
-        await restDbClient.reactToComment(postId, commentId, reactionType);
-      } catch (err) {}
-      return;
-    }
-
     try {
-      restDbClient.reactToComment(postId, commentId, reactionType).catch(() => {});
       const postRef = doc(db, 'posts', postId);
-      await updateDoc(postRef, { comments: updatedComments });
+      const committedComments = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(postRef);
+        if (!snap.exists()) throw new Error('Post not found.');
+        const serverComments: Comment[] = Array.isArray(snap.data()?.comments) ? snap.data()!.comments : [];
+        const updated = sanitizeFirestoreValue(applyReactionToList(serverComments));
+        tx.update(postRef, {
+          comments: updated,
+          commentsCount: countPostComments(updated)
+        });
+        return updated;
+      });
+      setPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: committedComments } : p));
 
       // Notify comment author
       const targetComment = (post.comments || []).find(c => c.id === commentId) || 
         (post.comments || []).flatMap(c => c.replies || []).find(r => r.id === commentId);
 
-      if (targetComment && targetComment.userId && targetComment.userId !== activeUser.uid && !activeUser.isRest) {
+      if (targetComment && targetComment.userId && targetComment.userId !== activeUser.uid) {
         addDoc(collection(db, 'notifications'), {
           type: 'comment_reaction',
           recipientId: targetComment.userId,
@@ -1961,37 +2210,55 @@ export default function FeedView({
         }).catch(() => {});
       }
     } catch (e) {
-      handleFirestoreError(e, OperationType.UPDATE, `posts/${postId}/comments`);
+      setPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: previousComments } : p));
+      showPublishError('Could not save reaction. Please try again.');
+      console.warn('Firestore comment reaction failed:', e);
     }
   };
 
   // 📌 Pin/Unpin Comment (for Post Author or Scholars/Admins)
   const handleTogglePinComment = async (postId: string, commentId: string) => {
     const post = posts.find(p => p.id === postId);
-    if (!post) return;
+    if (!post || !auth.currentUser) return;
+    const previousComments = post.comments || [];
 
-    let wasPinned = false;
-    const updatedComments = (post.comments || []).map(c => {
-      if (c.id === commentId) {
-        wasPinned = !c.isPinned;
-        return { ...c, isPinned: !c.isPinned };
-      }
-      return c;
-    });
+    const applyPinToList = (list: Comment[]) => {
+      let pinnedNow = false;
+      const mapped = list.map(c => {
+        if (c.id === commentId) {
+          pinnedNow = !c.isPinned;
+          return { ...c, isPinned: pinnedNow };
+        }
+        return c;
+      });
+      mapped.sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
+      return { mapped, pinnedNow };
+    };
 
-    // Sort pinned comments to the top
-    updatedComments.sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
-    setPosts(posts.map(p => p.id === postId ? { ...p, comments: updatedComments } : p));
+    const { mapped: optimisticComments, pinnedNow } = applyPinToList(previousComments);
+    setPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: optimisticComments } : p));
 
-    setPublishSuccessMessage(wasPinned ? "📌 Reflection pinned to top!" : "Unpinned reflection");
+    setPublishSuccessMessage(pinnedNow ? "📌 Reflection pinned to top!" : "Unpinned reflection");
     setTimeout(() => setPublishSuccessMessage(null), 2500);
 
-    const activeUser = getActiveUser();
-    if (!activeUser?.isRest) {
-      try {
-        const postRef = doc(db, 'posts', postId);
-        await updateDoc(postRef, { comments: updatedComments });
-      } catch (e) {}
+    try {
+      const postRef = doc(db, 'posts', postId);
+      const committed = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(postRef);
+        if (!snap.exists()) throw new Error('Post not found.');
+        const serverComments: Comment[] = Array.isArray(snap.data()?.comments) ? snap.data()!.comments : [];
+        const { mapped } = applyPinToList(serverComments);
+        const sanitized = sanitizeFirestoreValue(mapped);
+        tx.update(postRef, {
+          comments: sanitized,
+          commentsCount: countPostComments(sanitized)
+        });
+        return sanitized;
+      });
+      setPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: committed } : p));
+    } catch (e) {
+      setPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: previousComments } : p));
+      showPublishError('Could not update pinned comment. Please try again.');
     }
   };
 
@@ -2063,7 +2330,6 @@ export default function FeedView({
     return matchesCategory && matchesPrivacy && matchesHashtag;
   });
 
-  const currentUser: any = getActiveUser();
   const isAdmin = AdminConfigService.isAdminUser(currentUser);
 
   // Live Khatam Journey aggregate stats from Firebase/Local broadcasts
@@ -2196,11 +2462,10 @@ export default function FeedView({
       prev.map(p => (p.id === postId ? { ...p, viewsCount: (p.viewsCount || 0) + 1 } : p))
     );
 
-    if (!postId.startsWith('sample-')) {
+    if (!postId.startsWith('sample-') && auth.currentUser) {
       updateDoc(doc(db, 'posts', postId), {
         viewsCount: increment(1)
       }).catch(() => {});
-      restDbClient.recordPostView(postId).catch(() => {});
     }
   }, []);
 
@@ -2348,7 +2613,7 @@ export default function FeedView({
             const next = new Set(prev);
             next.add(storyId);
             try {
-              localStorage.setItem('sanctuary_seen_stories', JSON.stringify(Array.from(next)));
+              setUserScopedItem('sanctuary_seen_stories', JSON.stringify(Array.from(next)), currentUser);
             } catch {}
             return next;
           });
@@ -2360,14 +2625,12 @@ export default function FeedView({
                 : s.viewedBy;
               return { ...s, viewsCount, viewedBy: nextViewedBy };
             });
-          restStoriesRef.current = updateList(restStoriesRef.current);
           firestoreStoriesRef.current = updateList(firestoreStoriesRef.current);
           setUserStories(prev => updateList(prev));
         }}
         onStoryCommented={(storyId, commentsCount) => {
           const updateList = (list: UserStory[]) =>
             list.map(s => (s.id === storyId ? { ...s, commentsCount } : s));
-          restStoriesRef.current = updateList(restStoriesRef.current);
           firestoreStoriesRef.current = updateList(firestoreStoriesRef.current);
           setUserStories(prev => updateList(prev));
         }}
@@ -2384,7 +2647,7 @@ export default function FeedView({
               exit={{ opacity: 0, scale: 0.95 }}
               className="w-full max-w-2xl bg-brand-sidebar border border-white/10 rounded-3xl overflow-hidden shadow-3xl space-y-4"
             >
-              <div className="relative aspect-video w-full bg-black overflow-hidden">
+              <div data-keep-dark="true" className="relative aspect-video w-full bg-black overflow-hidden">
                 <img
                   src={previewingWisdomCard.imageUrl || '/src/assets/images/resource_quran_mushaf_1795771954829.jpg'}
                   alt={previewingWisdomCard.title}
@@ -2535,28 +2798,34 @@ export default function FeedView({
               </div>
 
               {/* Action Button */}
-              {((selectedAuthorProfile.id && selectedAuthorProfile.id !== currentUser?.uid) || (!selectedAuthorProfile.id && selectedAuthorProfile.name !== currentUser?.displayName)) && (
-                <button
-                  onClick={() => handleToggleFollow(selectedAuthorProfile.id || selectedAuthorProfile.name, selectedAuthorProfile.name, selectedAuthorProfile.isScholar)}
-                  className={`w-full py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg ${
-                    followedUserIds.has(selectedAuthorProfile.id || '') || followedUserIds.has(selectedAuthorProfile.name)
-                      ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/40 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/30'
-                      : 'bg-noor-emerald text-slate-950 hover:bg-emerald-400 shadow-noor-emerald/20'
-                  }`}
-                >
-                  {followedUserIds.has(selectedAuthorProfile.id || '') || followedUserIds.has(selectedAuthorProfile.name) ? (
-                    <>
-                      <UserCheck size={16} className="text-noor-emerald" />
-                      <span>Following • Notifications On</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus size={16} />
-                      <span>Follow for New Post Alerts</span>
-                    </>
-                  )}
-                </button>
-              )}
+              {((selectedAuthorProfile.id && selectedAuthorProfile.id !== currentUser?.uid) || (!selectedAuthorProfile.id && selectedAuthorProfile.name !== currentUser?.displayName)) && (() => {
+                const isFollowingSelected = followedUserIds.has(selectedAuthorProfile.id || '') || followedUserIds.has(selectedAuthorProfile.name);
+                const followsMeSelected = isFollowedByUser(selectedAuthorProfile.id, selectedAuthorProfile.name);
+                return (
+                  <button
+                    onClick={() => handleToggleFollow(selectedAuthorProfile.id || selectedAuthorProfile.name, selectedAuthorProfile.name, selectedAuthorProfile.isScholar)}
+                    className={`w-full py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg ${
+                      isFollowingSelected
+                        ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/40 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/30'
+                        : followsMeSelected
+                        ? 'bg-amber-400 text-slate-950 hover:bg-amber-300 shadow-amber-400/20'
+                        : 'bg-noor-emerald text-slate-950 hover:bg-emerald-400 shadow-noor-emerald/20'
+                    }`}
+                  >
+                    {isFollowingSelected ? (
+                      <>
+                        <UserCheck size={16} className="text-noor-emerald" />
+                        <span>{followsMeSelected ? 'Mutual • Notifications On' : 'Following • Notifications On'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus size={16} />
+                        <span>{followsMeSelected ? 'Follow Back for Alerts' : 'Follow for New Post Alerts'}</span>
+                      </>
+                    )}
+                  </button>
+                );
+              })()}
 
               {/* Recent Reflections by this creator */}
               <div className="space-y-2 pt-2 border-t border-white/10">
@@ -2586,6 +2855,150 @@ export default function FeedView({
                   )}
                 </div>
               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Followers / Following / Mutual Connections Modal */}
+      <AnimatePresence>
+        {followCircleModalTab && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+            onClick={() => setFollowCircleModalTab(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl bg-gradient-to-br from-brand-sidebar via-[#081b28] to-brand-depth border border-white/15 shadow-2xl p-5 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-black text-white">Your NoorTalk Circle</h3>
+                  <p className="text-[11px] text-slate-400">Follow each other for instant post & daily update alerts</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFollowCircleModalTab(null)}
+                  aria-label="Close followers list"
+                  className="p-2 rounded-xl bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-white/5 border border-white/10">
+                {(
+                  [
+                    { id: 'followers', label: `Followers (${myFollowersList.length})` },
+                    { id: 'following', label: `Following (${myFollowingList.length})` },
+                    { id: 'mutual', label: `Mutual (${myMutualList.length})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFollowCircleModalTab(tab.id)}
+                    className={`py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                      followCircleModalTab === tab.id
+                        ? 'bg-noor-emerald text-slate-950 shadow'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {(() => {
+                const activeList =
+                  followCircleModalTab === 'followers'
+                    ? myFollowersList
+                    : followCircleModalTab === 'following'
+                    ? myFollowingList
+                    : myMutualList;
+
+                if (activeList.length === 0) {
+                  return (
+                    <div className="py-10 text-center space-y-1.5">
+                      <Users size={28} className="mx-auto text-slate-500" />
+                      <p className="text-sm font-semibold text-white">
+                        {followCircleModalTab === 'followers'
+                          ? 'No followers yet'
+                          : followCircleModalTab === 'following'
+                          ? 'Not following anyone yet'
+                          : 'No mutual connections yet'}
+                      </p>
+                      <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                        {followCircleModalTab === 'followers'
+                          ? 'Share uplifting reflections so members can follow you for alerts.'
+                          : 'Tap Follow or Follow Back on NoorTalk posts to connect and get daily updates.'}
+                      </p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="max-h-80 overflow-y-auto divide-y divide-white/10 pr-1">
+                    {activeList.map((person) => {
+                      const iFollow = followedUserIds.has(person.id) || followedUserIds.has(person.name);
+                      const followsMe = isFollowedByUser(person.id, person.name);
+                      return (
+                        <div key={person.id} className="py-3 flex items-center justify-between gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFollowCircleModalTab(null);
+                              setSelectedAuthorProfile({ id: person.id, name: person.name });
+                            }}
+                            className="flex items-center gap-3 min-w-0 text-left cursor-pointer group"
+                          >
+                            <div className="w-9 h-9 rounded-full bg-noor-emerald/20 border border-noor-emerald/30 flex items-center justify-center text-noor-emerald font-black text-xs shrink-0">
+                              {(person.name || 'U')[0].toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-white group-hover:text-noor-emerald truncate">
+                                {person.name}
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                {iFollow && followsMe
+                                  ? 'Mutual · Daily alerts active'
+                                  : followsMe
+                                  ? 'Follows you'
+                                  : 'Following · Alerts on'}
+                              </p>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleFollow(person.id, person.name)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 shrink-0 cursor-pointer ${
+                              iFollow
+                                ? 'bg-noor-emerald/15 text-noor-emerald border border-noor-emerald/35 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/30'
+                                : 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                            }`}
+                          >
+                            {iFollow ? (
+                              <>
+                                <UserCheck size={12} />
+                                <span>{followsMe ? 'Mutual' : 'Following'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <UserPlus size={12} />
+                                <span>{followsMe ? 'Follow Back' : 'Follow'}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </motion.div>
           </div>
         )}
@@ -2645,10 +3058,23 @@ export default function FeedView({
               }`}
             >
               <span className="flex items-center gap-2">
-                <Rss size={15} className="text-purple-400" /> Following ({followedUserIds.size})
+                <Rss size={15} className="text-purple-400" /> Following ({myFollowingList.length})
               </span>
               <span className="text-purple-300 text-[10px] font-bold">
                 Alerts On
+              </span>
+            </button>
+
+            <button 
+              type="button"
+              onClick={() => setFollowCircleModalTab('followers')}
+              className="w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition-all group flex items-center justify-between cursor-pointer text-slate-400 hover:text-white hover:bg-white/5"
+            >
+              <span className="flex items-center gap-2">
+                <UserCheck size={15} className="text-noor-emerald" /> Followers ({myFollowersList.length})
+              </span>
+              <span className="text-noor-emerald text-[10px] font-bold">
+                {myMutualList.length > 0 ? `${myMutualList.length} Mutual` : 'View'}
               </span>
             </button>
 
@@ -2865,7 +3291,7 @@ export default function FeedView({
                   <form onSubmit={handleAdminPublishWisdomCard} className="space-y-4 bg-black/40 p-4 sm:p-5 rounded-3xl border border-white/10">
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                        <Upload size={13} /> Direct Image & Reflection Uploader (Stored in Firestore)
+                        <Upload size={13} /> Direct Image & Reflection Uploader (Saved in SQL)
                       </h4>
                       <span className="text-[10px] text-slate-400 font-mono">Upload & delete in real time</span>
                     </div>
@@ -3153,7 +3579,7 @@ export default function FeedView({
                               <button
                                 onClick={() => handleAdminDeleteWisdomCard(teaching)}
                                 className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 transition-all cursor-pointer shadow-sm active:scale-95"
-                                title="Delete from Firestore & App"
+                                title="Delete from Sanctuary SQL & App"
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -3280,10 +3706,17 @@ export default function FeedView({
                       : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10 border border-white/5'
                   }`}
                 >
-                  {cat === 'All' ? '🌟 All Content' : cat === 'Following' ? `✨ Following (${followedUserIds.size})` : cat === 'How I Feel' ? '💖 How I Feel' : cat}
+                  {cat === 'All' ? '🌟 All Content' : cat === 'Following' ? `✨ Following (${myFollowingList.length})` : cat === 'How I Feel' ? '💖 How I Feel' : cat}
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setFollowCircleModalTab('followers')}
+              className="px-3.5 py-1.5 rounded-2xl text-xs font-bold transition-all shrink-0 cursor-pointer bg-noor-emerald/15 text-noor-emerald hover:bg-noor-emerald/25 border border-noor-emerald/30"
+            >
+              👥 Followers ({myFollowersList.length})
+            </button>
           </div>
         </div>
 
@@ -3359,11 +3792,23 @@ export default function FeedView({
               <span>{publishSuccessMessage}</span>
             </motion.div>
           )}
+          {publishErrorMessage && (
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.95 }}
+              className="p-3.5 bg-rose-500/20 border border-rose-500/40 rounded-2xl text-xs font-bold text-rose-200 text-center flex items-center justify-center gap-2 shadow-lg"
+            >
+              <AlertCircle size={14} className="text-rose-300 shrink-0" />
+              <span>{publishErrorMessage}</span>
+            </motion.div>
+          )}
         </AnimatePresence>
 
         {/* 🌟 1. VERTICAL SWIPE-UP NOOR REELS (Snap-Scroll Feed + Action Rail + In-Reel Comments Drawer) */}
         {feedViewMode === 'reels' && (
           <div
+            data-keep-dark="true"
             className={
               reelsFullscreen
                 ? 'fixed inset-0 z-[190] bg-slate-950 flex flex-col'
@@ -3421,6 +3866,7 @@ export default function FeedView({
                     );
                     const isFollowingAuthor =
                       followedUserIds.has(post.userId || '') || followedUserIds.has(post.user);
+                    const authorFollowsMe = isFollowedByUser(post.userId, post.user);
 
                     return (
                       <section
@@ -3505,7 +3951,9 @@ export default function FeedView({
                                         : 'text-amber-300 hover:text-white'
                                     }`}
                                   >
-                                    {isFollowingAuthor ? 'Following' : '• Follow'}
+                                    {isFollowingAuthor
+                                      ? (authorFollowsMe ? 'Mutual' : 'Following')
+                                      : (authorFollowsMe ? '• Follow Back' : '• Follow')}
                                   </button>
                                 )}
                               </div>
@@ -3907,26 +4355,34 @@ export default function FeedView({
                                   </div>
                                 </div>
                               </div>
-                              <button
-                                onClick={() => handleToggleFollow(sugg.id, sugg.name, sugg.isScholar)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
-                                  followedUserIds.has(sugg.id) || followedUserIds.has(sugg.name)
-                                    ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/30'
-                                    : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-slate-950'
-                                }`}
-                              >
-                                {followedUserIds.has(sugg.id) || followedUserIds.has(sugg.name) ? (
-                                  <>
-                                    <UserCheck size={12} />
-                                    <span>Following</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <UserPlus size={12} />
-                                    <span>Follow</span>
-                                  </>
-                                )}
-                              </button>
+                              {(() => {
+                                const isFollowingSugg = followedUserIds.has(sugg.id) || followedUserIds.has(sugg.name);
+                                const suggFollowsMe = isFollowedByUser(sugg.id, sugg.name);
+                                return (
+                                  <button
+                                    onClick={() => handleToggleFollow(sugg.id, sugg.name, sugg.isScholar)}
+                                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
+                                      isFollowingSugg
+                                        ? 'bg-noor-emerald/20 text-noor-emerald border border-noor-emerald/30'
+                                        : suggFollowsMe
+                                        ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                        : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-slate-950'
+                                    }`}
+                                  >
+                                    {isFollowingSugg ? (
+                                      <>
+                                        <UserCheck size={12} />
+                                        <span>{suggFollowsMe ? 'Mutual' : 'Following'}</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <UserPlus size={12} />
+                                        <span>{suggFollowsMe ? 'Follow Back' : 'Follow'}</span>
+                                      </>
+                                    )}
+                                  </button>
+                                );
+                              })()}
                             </div>
                           ))
                         )}
@@ -3969,15 +4425,10 @@ export default function FeedView({
                       key={post.id}
                       id={`post-${post.id}`}
                       data-post-card-id={post.id}
-                      layout
-                      initial={{ opacity: 0, y: 35, scale: 0.98 }}
-                      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                      viewport={{ once: true, margin: "-40px" }}
-                      exit={{ opacity: 0, scale: 0.92, y: -20 }}
-                      transition={{ type: 'spring', damping: 24, stiffness: 280 }}
                       drag="x"
+                      dragDirectionLock
                       dragConstraints={{ left: 0, right: 0 }}
-                      dragElastic={0.2}
+                      dragElastic={0.18}
                       onDragEnd={(_, info) => {
                         if (info.offset.x > 90) {
                           // Swiped right -> Like
@@ -3991,7 +4442,7 @@ export default function FeedView({
                           setTimeout(() => setDragActionNotice(null), 1500);
                         }
                       }}
-                      className={`post-card-container relative group transition-all duration-300 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border p-5 sm:p-6 shadow-xl ${
+                      className={`post-card-container relative group touch-pan-y transition-colors duration-200 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border p-5 sm:p-6 shadow-xl ${
                         post.isFlagged ? 'border-red-500/35' : 'border-white/10 hover:border-white/20'
                       }`}
                     >
@@ -4057,32 +4508,38 @@ export default function FeedView({
                                 {post.isVerified && <CheckCircle2 size={14} className="text-noor-emerald" />}
 
                                 {/* Follow / Following button in Stream Feed */}
-                                {((post.userId && post.userId !== currentUser?.uid) || (!post.userId && post.user !== currentUser?.displayName)) && (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleToggleFollow(post.userId || post.user, post.user, post.isScholar);
-                                    }}
-                                    className={`px-2.5 py-0.5 rounded-lg text-[9px] font-black transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
-                                      followedUserIds.has(post.userId || '') || followedUserIds.has(post.user)
-                                        ? 'bg-noor-emerald/20 text-noor-emerald hover:bg-rose-500/20 hover:text-rose-300'
-                                        : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-white'
-                                    }`}
-                                    title={followedUserIds.has(post.userId || '') || followedUserIds.has(post.user) ? 'Click to unfollow' : 'Follow to receive new post notifications'}
-                                  >
-                                    {followedUserIds.has(post.userId || '') || followedUserIds.has(post.user) ? (
-                                      <>
-                                        <UserCheck size={10} className="text-noor-emerald" />
-                                        <span>Following</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <UserPlus size={10} />
-                                        <span>+ Follow</span>
-                                      </>
-                                    )}
-                                  </button>
-                                )}
+                                {((post.userId && post.userId !== currentUser?.uid) || (!post.userId && post.user !== currentUser?.displayName)) && (() => {
+                                  const isFollowingStream = followedUserIds.has(post.userId || '') || followedUserIds.has(post.user);
+                                  const streamFollowsMe = isFollowedByUser(post.userId, post.user);
+                                  return (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleToggleFollow(post.userId || post.user, post.user, post.isScholar);
+                                      }}
+                                      className={`px-2.5 py-0.5 rounded-lg text-[9px] font-black transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
+                                        isFollowingStream
+                                          ? 'bg-noor-emerald/20 text-noor-emerald hover:bg-rose-500/20 hover:text-rose-300'
+                                          : streamFollowsMe
+                                          ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                          : 'bg-white/10 text-white hover:bg-noor-emerald hover:text-white'
+                                      }`}
+                                      title={isFollowingStream ? 'Click to unfollow' : 'Follow to receive new post notifications'}
+                                    >
+                                      {isFollowingStream ? (
+                                        <>
+                                          <UserCheck size={10} className="text-noor-emerald" />
+                                          <span>{streamFollowsMe ? 'Mutual' : 'Following'}</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <UserPlus size={10} />
+                                          <span>{streamFollowsMe ? 'Follow Back' : '+ Follow'}</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  );
+                                })()}
                                 
                                 {/* Privacy label */}
                                 {post.privacy === 'friends' ? (
@@ -4146,7 +4603,7 @@ export default function FeedView({
                                     </div>
 
                                     <div className="py-1">
-                                      {(post.userId === currentUser?.uid || isAdmin) && (
+                                      {Boolean(currentUser?.uid && (post.userId === currentUser.uid || (post as any).authorId === currentUser.uid)) && (
                                         <button
                                           onClick={() => {
                                             setOpenPostMenuId(null);
@@ -4255,7 +4712,7 @@ export default function FeedView({
                               />
 
                               {/* Hover expansion banner */}
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-4 pointer-events-none">
+                              <div data-keep-dark="true" className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-4 pointer-events-none">
                                 <span className="px-3 py-1.5 rounded-xl bg-black/70 backdrop-blur-md border border-white/20 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-lg">
                                   <Sparkles size={13} className="text-amber-300" />
                                   <span>Tap to Expand Fullscreen</span>
@@ -4527,8 +4984,8 @@ export default function FeedView({
                                                   </button>
                                                 )}
 
-                                                {/* Delete Button (Comment Author or Admin Only) */}
-                                                {(comment.userId === currentUser?.uid || isAdmin) && (
+                                                {/* Delete Button (Comment Author Only) */}
+                                                {Boolean(currentUser?.uid && comment.userId === currentUser.uid) && (
                                                   <button
                                                     onClick={() => handleDeleteComment(post.id, comment.id)}
                                                     className="opacity-0 group-hover/comment:opacity-100 p-1 text-slate-500 hover:text-rose-400 transition-all cursor-pointer"
@@ -4557,7 +5014,7 @@ export default function FeedView({
                                                     loading="lazy"
                                                     referrerPolicy="no-referrer"
                                                   />
-                                                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover/zoom:opacity-100 transition-opacity flex items-end p-2.5 justify-between">
+                                                  <div data-keep-dark="true" className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover/zoom:opacity-100 transition-opacity flex items-end p-2.5 justify-between">
                                                     <span className="text-[10px] font-bold text-white flex items-center gap-1">
                                                       <Eye size={12} className="text-emerald-400" />
                                                       <span>Tap to view photo</span>
@@ -4682,7 +5139,7 @@ export default function FeedView({
                                                         >
                                                           {copiedCommentId === reply.id ? <Check size={10} className="text-noor-emerald" /> : <Copy size={10} />}
                                                         </button>
-                                                        {(reply.userId === currentUser?.uid || isAdmin) && (
+                                                        {Boolean(currentUser?.uid && reply.userId === currentUser.uid) && (
                                                           <button
                                                             onClick={() => handleDeleteComment(post.id, reply.id, comment.id)}
                                                             className="opacity-0 group-hover/reply:opacity-100 p-0.5 text-slate-500 hover:text-rose-400 transition-all cursor-pointer"
@@ -4709,7 +5166,7 @@ export default function FeedView({
                                                             loading="lazy"
                                                             referrerPolicy="no-referrer"
                                                           />
-                                                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover/zoom:opacity-100 transition-opacity flex items-end p-2 justify-between">
+                                                          <div data-keep-dark="true" className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover/zoom:opacity-100 transition-opacity flex items-end p-2 justify-between">
                                                             <span className="text-[9px] font-bold text-white flex items-center gap-1">
                                                               <Eye size={11} className="text-emerald-400" />
                                                               <span>Expand</span>
@@ -5092,7 +5549,7 @@ export default function FeedView({
                                             onClick={() => handleSelectPresetPhoto(preset, post.id)}
                                             className="group/pcard text-left rounded-xl overflow-hidden border border-white/10 hover:border-emerald-400 bg-white/[0.02] hover:bg-emerald-500/10 transition-all cursor-pointer relative"
                                           >
-                                            <div className="aspect-[4/3] overflow-hidden relative">
+                                            <div data-keep-dark="true" className="aspect-[4/3] overflow-hidden relative bg-slate-950">
                                               <img 
                                                 src={preset.url} 
                                                 alt={preset.caption} 
@@ -5249,6 +5706,7 @@ export default function FeedView({
                     <div className="divide-y divide-white/[0.06]">
                       {liveActiveCreators.map((creator) => {
                         const isFollowed = followedUserIds.has(creator.id) || followedUserIds.has(creator.name);
+                        const creatorFollowsMe = isFollowedByUser(creator.id, creator.name);
                         return (
                           <div 
                             key={creator.id} 
@@ -5279,11 +5737,13 @@ export default function FeedView({
                               className={`px-2 py-1 rounded-lg text-[9px] font-black transition-all cursor-pointer shrink-0 ${
                                 isFollowed
                                   ? 'text-noor-emerald'
+                                  : creatorFollowsMe
+                                  ? 'text-amber-300 hover:text-amber-200'
                                   : 'text-slate-300 hover:text-noor-emerald'
                               }`}
                               title={isFollowed ? 'Following • Click to unfollow' : 'Follow creator for post alerts'}
                             >
-                              {isFollowed ? 'Following' : '+ Follow'}
+                              {isFollowed ? (creatorFollowsMe ? 'Mutual' : 'Following') : (creatorFollowsMe ? 'Follow Back' : '+ Follow')}
                             </button>
                           </div>
                         );
@@ -5338,14 +5798,21 @@ export default function FeedView({
         currentUser={getActiveUser()}
         followedUserIds={followedUserIds}
         onToggleFollow={(creatorId, creatorName, isScholar) => handleToggleFollow(creatorId, creatorName, isScholar)}
-        onAddComment={async (postId, text) => {
-          setActivePostComment({ postId, text });
-          await handleCommentSubmit(postId);
+        onAddComment={async (postId, text, imageAttachment) => {
+          await handleCommentSubmit(postId, undefined, undefined, {
+            text,
+            imageUrl: imageAttachment?.imageUrl,
+            imageCaption: imageAttachment?.caption,
+            throwOnError: true,
+          });
         }}
-        onAddReply={async (postId, parentId, text, replyToUser) => {
-          setReplyingTo({ postId, parentCommentId: parentId, commentId: parentId, userName: replyToUser || '' });
-          setReplyText(text);
-          await handleCommentSubmit(postId, parentId, replyToUser);
+        onAddReply={async (postId, parentId, text, replyToUser, imageAttachment) => {
+          await handleCommentSubmit(postId, parentId, replyToUser, {
+            text,
+            imageUrl: imageAttachment?.imageUrl,
+            imageCaption: imageAttachment?.caption,
+            throwOnError: true,
+          });
         }}
         onVote={(postId, type) => handleVote(postId, type)}
         onCommentReaction={(postId, commentId, reaction, parentCommentId) => handleCommentReaction(postId, commentId, reaction, parentCommentId)}

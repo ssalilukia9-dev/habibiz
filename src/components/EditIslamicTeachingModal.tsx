@@ -6,8 +6,7 @@ import {
 } from 'lucide-react';
 import { IslamicTeachingItem, IslamicWisdomService, compressImageFile } from '../services/islamicWisdomService';
 import { AdminConfigService } from '../services/adminConfigService';
-import { auth, storage } from '../lib/firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { auth } from '../lib/sanctuaryAuth.ts';
 
 interface EditIslamicTeachingModalProps {
   isOpen: boolean;
@@ -38,9 +37,7 @@ export default function EditIslamicTeachingModal({
   const [isUploading, setIsUploading] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const resolvedAdmin = currentUser || auth.currentUser || (() => {
-    try { return JSON.parse(localStorage.getItem('sanctuary_local_user') || 'null'); } catch { return null; }
-  })();
+  const resolvedAdmin = currentUser || auth.currentUser;
   const isAuthorizedAdmin = AdminConfigService.isAdminUser(resolvedAdmin);
 
   useEffect(() => {
@@ -84,20 +81,16 @@ export default function EditIslamicTeachingModal({
     if (!file) return;
     try {
       setIsUploading(true);
-      if (storage) {
-        const fileRef = ref(storage as any, `teachings/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`);
-        await uploadBytes(fileRef, file);
-        const downloadUrl = await getDownloadURL(fileRef);
-        setImageUrl(downloadUrl);
-        setFeedback('Image uploaded to Firebase Storage!');
-        setTimeout(() => setFeedback(null), 3000);
-        return;
-      }
+      const compressed = await compressImageFile(file, 1280, 0.85);
+      setImageUrl(compressed);
+      setFeedback('Image compressed & ready for Sanctuary SQL Cloud!');
+      setTimeout(() => setFeedback(null), 3000);
     } catch (e) {
-      console.warn("Storage upload fallback to data URL:", e);
+      console.warn('Upload compression fallback to raw data URL:', e);
+      handleImageFileChange(file);
+    } finally {
+      setIsUploading(false);
     }
-    // Fallback to local Data URL
-    handleImageFileChange(file);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -169,7 +162,7 @@ export default function EditIslamicTeachingModal({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-emerald-400 text-[10px] font-black uppercase tracking-wider">
-                    Real-time Firestore Sync
+                    Real-time SQL Cloud Sync
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">ID: {teaching.id.slice(0, 8)}...</span>
                 </div>
@@ -225,8 +218,8 @@ export default function EditIslamicTeachingModal({
                     className="hidden"
                   />
                   <UploadCloud size={16} className="text-emerald-400" />
-                  <span className="text-[10px] font-bold">Upload to Storage</span>
-                  <span className="text-[8px] text-slate-400">Firebase Cloud Storage</span>
+                  <span className="text-[10px] font-bold">Upload Image</span>
+                  <span className="text-[8px] text-slate-400">Sanctuary Cloud (SQL)</span>
                 </label>
 
                 <label className="p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 text-center flex flex-col items-center justify-center gap-1 cursor-pointer transition-all">
@@ -384,7 +377,7 @@ export default function EditIslamicTeachingModal({
                 className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all shadow-xl shadow-emerald-500/20 cursor-pointer disabled:opacity-50 active:scale-95"
               >
                 <Save size={15} />
-                <span>{isSaving ? 'Synchronizing Firestore...' : 'Save & Publish Realtime'}</span>
+                <span>{isSaving ? 'Synchronizing SQL Cloud...' : 'Save & Publish'}</span>
               </button>
             </div>
 

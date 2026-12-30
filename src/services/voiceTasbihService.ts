@@ -1,3 +1,6 @@
+import { NativeAudioBridge } from './nativeAudioService';
+import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
+
 export interface RecognizedSupplication {
   id: string;
   name: string;
@@ -8,6 +11,8 @@ export interface RecognizedSupplication {
   isCustom?: boolean;
   keywords?: string[];
 }
+
+export type VoiceRecognitionLanguage = 'en-US' | 'ar-SA';
 
 export const DEFAULT_SUPPLICATIONS: Omit<RecognizedSupplication, 'count'>[] = [
   {
@@ -105,6 +110,212 @@ export interface VoiceTasbihListener {
   onError?: (err: string) => void;
 }
 
+const LANG_STORAGE_KEY = 'sanctuary_voice_tasbih_lang';
+
+const BUILTIN_PATTERNS: { id: string; keywords: string[] }[] = [
+  {
+    id: 'subhanallahi_wa_bihamdihi',
+    keywords: [
+      'subhanallahi wa bihamdihi',
+      'subhanallahi wabihamdihi',
+      'subhan allah wa bihamdihi',
+      'subhanallahi wa bihamdih',
+      'subhan allah wa bihamdih',
+      'subhanallah wa bihamdihi',
+      'subhana allah wa bihamdihi',
+      'سبحان الله وبحمده',
+      'سبحان الله و بحمده'
+    ]
+  },
+  {
+    id: 'subhanallahil_adheem',
+    keywords: [
+      'subhanallahil adheem',
+      'subhanallahil azim',
+      'subhanallahi al adheem',
+      'subhanallahi al azeem',
+      'subhan allahil adheem',
+      'subhan allah al azeem',
+      'subhanallah al azeem',
+      'subhanallah al adheem',
+      'سبحان الله العظيم'
+    ]
+  },
+  {
+    id: 'lahawla',
+    keywords: [
+      'la hawla wa la quwwata illa billah',
+      'la hawla wala quwwata illa billah',
+      'la hawla wa la quwwata',
+      'la hawla wala quwwata',
+      'la hawla',
+      'lahawla',
+      'لا حول ولا قوة إلا بالله',
+      'لا حول ولا قوة الا بالله',
+      'لا حول ولاقوة الا بالله'
+    ]
+  },
+  {
+    id: 'salawat',
+    keywords: [
+      'allahumma salli ala muhammad',
+      'allahumma salli ala sayyidina muhammad',
+      'allahumma barik ala muhammad',
+      'sallallahu alayhi wa sallam',
+      'sallallahu alaihi wasallam',
+      'salli ala muhammad',
+      'allahumma salli',
+      'اللهم صل على محمد',
+      'اللهم صل وسلم على نبينا محمد',
+      'اللهم صل وسلم',
+      'صلى الله عليه وسلم'
+    ]
+  },
+  {
+    id: 'hasbunallah',
+    keywords: [
+      'hasbunallahu wa nimal wakeel',
+      'hasbunallah wa nimal wakeel',
+      'hasbunallah wa ni mal wakeel',
+      'hasbunallahu',
+      'hasbunallah',
+      'hasbiyallahu',
+      'hasbiyallah',
+      'حسبنا الله ونعم الوكيل',
+      'حسبنا الله و نعم الوكيل',
+      'حسبنا الله',
+      'حسبي الله ونعم الوكيل',
+      'حسبي الله'
+    ]
+  },
+  {
+    id: 'yahayyu_yaqayyum',
+    keywords: [
+      'ya hayyu ya qayyum',
+      'ya hayy ya qayyum',
+      'ya hayyu ya qayoom',
+      'يا حي يا قيوم',
+      'ياحي ياقيوم'
+    ]
+  },
+  {
+    id: 'rabbi_ighfirli',
+    keywords: [
+      'rabbi ighfirli',
+      'rabbighfirli',
+      'rabbi ighfir li',
+      'rabbi ghfirli',
+      'rabbi ghfir li',
+      'رب اغفر لي',
+      'ربي اغفر لي',
+      'رب اغفرلي'
+    ]
+  },
+  {
+    id: 'lailahaillallah',
+    keywords: [
+      'la ilaha illallah muhammadur rasulullah',
+      'la ilaha illa allah',
+      'la ilaha illallah',
+      'lailahaillallah',
+      'la illaha illallah',
+      'la ilaha ila allah',
+      'there is no god but allah',
+      'لا اله الا الله',
+      'لا إله إلا الله',
+      'لااله الا الله'
+    ]
+  },
+  {
+    id: 'astaghfirullah',
+    keywords: [
+      'astaghfirullah al azeem',
+      'astaghfirullah al adheem',
+      'astaghfirullahal azeem',
+      'astaghfirullahal azim',
+      'astaghfirullah',
+      'astaghfir ullah',
+      'astagfirullah',
+      'astagferullah',
+      'astaghfarullah',
+      'i seek forgiveness from allah',
+      'استغفر الله العظيم',
+      'استغفر الله',
+      'استغفرالله'
+    ]
+  },
+  {
+    id: 'allahuakbar',
+    keywords: [
+      'allahu akbar kabira',
+      'allahu akbar',
+      'allah hu akbar',
+      'allah akbar',
+      'allaho akbar',
+      'allahuakbar',
+      'allah is the greatest',
+      'allah is greatest',
+      'god is the greatest',
+      'الله أكبر',
+      'الله اكبر'
+    ]
+  },
+  {
+    id: 'alhamdulillah',
+    keywords: [
+      'alhamdulillah',
+      'alhamdu lillah',
+      'alhamdu lillahi',
+      'al hamdu lillah',
+      'alhamdulilah',
+      'elhamdulillah',
+      'alhamdullilah',
+      'alhamdullillah',
+      'praise be to allah',
+      'all praise be to allah',
+      'praise to allah',
+      'الحمد لله',
+      'الحمدلله'
+    ]
+  },
+  {
+    id: 'subhanallah',
+    keywords: [
+      'subhanallah',
+      'subhan allah',
+      'subhana allah',
+      'subhaanallah',
+      'sobhana allah',
+      'subhanallahi',
+      'glory be to allah',
+      'glory to allah',
+      'سبحان الله',
+      'سبحان الله وبحمده'
+    ]
+  }
+];
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function normalizeSpeechText(input: string): string {
+  if (!input) return '';
+  return input
+    // Strip Arabic diacritics / harakat / tatweel / Quranic annotation marks
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    // Normalize Arabic letter variants
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .toLowerCase()
+    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()'"؟،؛«»\[\]<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export class VoiceTasbihService {
   private static recognition: any = null;
   private static isListening: boolean = false;
@@ -114,18 +325,45 @@ export class VoiceTasbihService {
   private static keepAliveInterval: any = null;
   private static audioContext: AudioContext | null = null;
   private static isRestarting: boolean = false;
-  
-  // Track continuous phrase match counts in current utterance stream to prevent duplicate/skipped counts
-  private static processedMatchCounts: Map<string, number> = new Map();
-  private static lastSpokenTimestamp: number = 0;
+  private static freeWordMode: boolean = false;
+
+  // Per-resultIndex committed dhikr counts prevent prefix double-counting & missed repetitions
+  private static committedByResultIndex: Map<number, Map<string, number>> = new Map();
 
   static isSupported(): boolean {
     return typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window);
   }
 
+  static getLanguage(): VoiceRecognitionLanguage {
+    try {
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === 'ar-SA' || saved === 'en-US') return saved;
+    } catch {}
+    return 'en-US';
+  }
+
+  static setLanguage(lang: VoiceRecognitionLanguage) {
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {}
+    if (this.shouldKeepListening) {
+      this.committedByResultIndex.clear();
+      this.isRestarting = false;
+      this.initRecognitionSession();
+    }
+  }
+
+  static getFreeWordMode(): boolean {
+    return this.freeWordMode;
+  }
+
+  static setFreeWordMode(enabled: boolean) {
+    this.freeWordMode = enabled;
+  }
+
   static getCustomSupplications(): Omit<RecognizedSupplication, 'count'>[] {
     try {
-      const saved = localStorage.getItem('sanctuary_custom_supplications');
+      const saved = getUserScopedItem('sanctuary_custom_supplications');
       if (saved) {
         return JSON.parse(saved);
       }
@@ -154,13 +392,13 @@ export class VoiceTasbihService {
       keywords: supp.keywords && supp.keywords.length > 0 ? supp.keywords : [supp.name.toLowerCase().trim()]
     };
     list.unshift(newSupp);
-    localStorage.setItem('sanctuary_custom_supplications', JSON.stringify(list));
+    setUserScopedItem('sanctuary_custom_supplications', JSON.stringify(list));
     return newSupp;
   }
 
   static deleteCustomSupplication(id: string) {
     const list = this.getCustomSupplications().filter(s => s.id !== id);
-    localStorage.setItem('sanctuary_custom_supplications', JSON.stringify(list));
+    setUserScopedItem('sanctuary_custom_supplications', JSON.stringify(list));
   }
 
   static getAllSupplications(): Omit<RecognizedSupplication, 'count'>[] {
@@ -168,34 +406,92 @@ export class VoiceTasbihService {
     return [...custom, ...DEFAULT_SUPPLICATIONS];
   }
 
-  static playBeadSound(variant: 'amber' | 'wood' | 'crystal' = 'amber') {
+  private static lastSoundTime: number = 0;
+
+  static playBeadSound(
+    variant: 'onyx' | 'pearl' | 'amber' | 'sandalwood' | 'walnut' | 'tigereye' | 'ruby' | 'wood' | 'crystal' = 'pearl'
+  ) {
     try {
-      if (!this.audioContext) {
-        this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - this.lastSoundTime < 24) return;
+      this.lastSoundTime = now;
+
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      if (!this.audioContext || this.audioContext.state === 'closed') {
+        this.audioContext = new AudioCtx();
       }
       if (this.audioContext.state === 'suspended') {
-        this.audioContext.resume();
+        void this.audioContext.resume().catch(() => {});
       }
+
       const ctx = this.audioContext;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
-      const freq = variant === 'crystal' ? 1200 : variant === 'wood' ? 450 : 850;
-      osc.type = variant === 'crystal' ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(120, ctx.currentTime + 0.08);
+      let freq = 980;
+      let oscType: OscillatorType = 'sine';
+      let duration = 0.065;
 
-      gain.gain.setValueAtTime(0.12, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+      switch (variant) {
+        case 'crystal':
+        case 'ruby':
+          freq = 1280;
+          oscType = 'triangle';
+          duration = 0.06;
+          break;
+        case 'pearl':
+          freq = 1080;
+          oscType = 'sine';
+          duration = 0.055;
+          break;
+        case 'onyx':
+        case 'tigereye':
+          freq = 780;
+          oscType = 'triangle';
+          duration = 0.06;
+          break;
+        case 'wood':
+        case 'sandalwood':
+          freq = 520;
+          oscType = 'sine';
+          duration = 0.07;
+          break;
+        case 'walnut':
+          freq = 410;
+          oscType = 'sine';
+          duration = 0.075;
+          break;
+        case 'amber':
+        default:
+          freq = 880;
+          oscType = 'sine';
+          duration = 0.065;
+          break;
+      }
+
+      const t0 = ctx.currentTime;
+      osc.type = oscType;
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(140, t0 + duration);
+
+      gain.gain.setValueAtTime(0.11, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
 
-      osc.start();
-      osc.stop(ctx.currentTime + 0.08);
-    } catch (e) {
-      // Audio autoplay gracefully handled
-    }
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {}
+      };
+
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.005);
+    } catch {}
   }
 
   static subscribe(listener: VoiceTasbihListener): () => void {
@@ -226,176 +522,171 @@ export class VoiceTasbihService {
   }
 
   /**
-   * Matches spoken words/phrases to known supplications (built-in + custom) and calculates count.
-   * Supports continuous repetition streams and phonetic variations.
+   * Longest-first, non-overlapping multi-phrase matcher for normalized Arabic + transliteration + English.
+   * Ensures e.g. "SubhanAllahi wa bihamdihi" does not double-count as "SubhanAllah",
+   * while "SubhanAllah Alhamdulillah Allahu Akbar" counts +1 of each accurately.
    */
-  static matchSupplication(text: string): { supplication: Omit<RecognizedSupplication, 'count'>; count: number } | null {
-    if (!text) return null;
-    const clean = text.toLowerCase().trim()
-      .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()؟،]/g, "")
-      .replace(/\s{2,}/g, " ");
+  static matchAllSupplications(
+    text: string,
+    options?: { deferTrailingPrefix?: boolean }
+  ): Array<{ supplication: Omit<RecognizedSupplication, 'count'>; count: number }> {
+    const clean = normalizeSpeechText(text);
+    if (!clean) return [];
 
-    if (!clean) return null;
+    type TriggerEntry = {
+      keyword: string;
+      supplication: Omit<RecognizedSupplication, 'count'>;
+    };
 
-    // 1. Check custom supplications first
-    const customList = this.getCustomSupplications();
+    const entries: TriggerEntry[] = [];
+    const customList = typeof localStorage !== 'undefined' ? this.getCustomSupplications() : [];
+
     for (const cust of customList) {
-      const triggers = [cust.name.toLowerCase(), cust.transliteration.toLowerCase(), ...(cust.keywords || [])];
-      let matchCount = 0;
-      for (const trig of triggers) {
-        if (trig && clean.includes(trig)) {
-          const occurrences = clean.split(trig).length - 1;
-          if (occurrences > matchCount) matchCount = occurrences;
+      const rawTriggers = [cust.name, cust.transliteration, cust.arabic, ...(cust.keywords || [])];
+      const seen = new Set<string>();
+      for (const t of rawTriggers) {
+        const norm = normalizeSpeechText(t);
+        if (norm.length >= 2 && !seen.has(norm)) {
+          seen.add(norm);
+          entries.push({ keyword: norm, supplication: cust });
         }
-      }
-      if (matchCount > 0) {
-        return { supplication: cust, count: Math.max(1, matchCount) };
       }
     }
 
-    // 2. Built-in Multi-occurrence patterns with comprehensive Arabic, transliteration, and English keywords
-    const patterns: { id: string; keywords: string[] }[] = [
-      {
-        id: 'subhanallahi_wa_bihamdihi',
-        keywords: [
-          'subhanallahi wa bihamdihi', 'subhan allah wa bihamdihi', 'subhanallahi wa bihamdih', 
-          'subhanallahi wabihamdihi', 'سبحان الله وبحمده', 'سبحان الله و بحمده'
-        ]
-      },
-      {
-        id: 'subhanallahil_adheem',
-        keywords: [
-          'subhanallahil adheem', 'subhan allahil adheem', 'subhan allah al azeem', 
-          'subhanallahi al azeem', 'subhanallah al azeem', 'سبحان الله العظيم'
-        ]
-      },
-      {
-        id: 'lahawla',
-        keywords: [
-          'la hawla wa la quwwata illa billah', 'la hawla wa la quwwata', 'la hawla', 'lahawla', 
-          'la hawla wala quwwata', 'لا حول ولا قوة إلا بالله', 'لا حول ولاقوة الا بالله', 'لا حول'
-        ]
-      },
-      {
-        id: 'salawat',
-        keywords: [
-          'allahumma salli ala muhammad', 'allahumma salli', 'sallallahu alayhi wa sallam', 'salawat', 
-          'salli ala muhammad', 'allahumma barik ala muhammad', 'اللهم صل على محمد', 'صلى الله عليه وسلم', 'اللهم صل وسلم'
-        ]
-      },
-      {
-        id: 'hasbunallah',
-        keywords: [
-          'hasbunallahu wa nimal wakeel', 'hasbunallah wa nimal wakeel', 'hasbunallah', 'hasbiyallah',
-          'hasbunallahu', 'حسبنا الله ونعم الوكيل', 'حسبنا الله', 'حسبي الله'
-        ]
-      },
-      {
-        id: 'yahayyu_yaqayyum',
-        keywords: ['ya hayyu ya qayyum', 'ya hayy ya qayyum', 'ya hayy', 'ya qayyum', 'يا حي يا قيوم', 'ياحي ياقيوم']
-      },
-      {
-        id: 'rabbi_ighfirli',
-        keywords: ['rabbi ighfirli', 'rabbighfirli', 'rabbi ighfir li', 'rabbi ghfirli', 'rabbi ghfir li', 'رب اغفر لي', 'ربى اغفر لى', 'رب اغفرلي']
-      },
-      {
-        id: 'lailahaillallah',
-        keywords: [
-          'la ilaha illa allah', 'la ilaha illallah', 'lailahaillallah', 'there is no god but allah', 
-          'la illaha illallah', 'la ilaha ila allah', 'la ilaha illallah muhammadur rasulullah', 'لا اله الا الله', 'لا إله إلا الله', 'لااله الا الله'
-        ]
-      },
-      {
-        id: 'astaghfirullah',
-        keywords: [
-          'astaghfirullah', 'astagfirullah', 'astagferullah', 'astaghfarullah', 'astaghfirullahal azeem', 'i seek forgiveness', 
-          'astaghfirullahal azim', 'استغفر الله', 'أستغفر الله', 'استغفرالله', 'استغفر'
-        ]
-      },
-      {
-        id: 'allahuakbar',
-        keywords: [
-          'allahu akbar', 'allahuakbar', 'allah is greatest', 'allah akbar', 'allaho akbar', 
-          'allahu akbar kabira', 'الله أكبر', 'الله اكبر', 'اكبر'
-        ]
-      },
-      {
-        id: 'alhamdulillah',
-        keywords: [
-          'alhamdulillah', 'alhamdu lillah', 'alhamdulilah', 'praise be to allah', 'elhamdulillah', 
-          'alhamdullilah', 'alhamdullillah', 'الحمد لله', 'الحمدلله', 'الحمد'
-        ]
-      },
-      {
-        id: 'subhanallah',
-        keywords: [
-          'subhanallah', 'subhan allah', 'subhaanallah', 'glory be to allah', 'sobhana allah', 
-          'subhanallahi', 'super nallah', 'سبحان الله', 'سبحانك', 'سبحان'
-        ]
-      }
-    ];
-
-    for (const pat of patterns) {
-      let matchCount = 0;
+    for (const pat of BUILTIN_PATTERNS) {
+      const supp = DEFAULT_SUPPLICATIONS.find((s) => s.id === pat.id);
+      if (!supp) continue;
+      const seen = new Set<string>();
       for (const kw of pat.keywords) {
-        if (clean.includes(kw)) {
-          const occurrences = clean.split(kw).length - 1;
-          if (occurrences > matchCount) {
-            matchCount = occurrences;
+        const norm = normalizeSpeechText(kw);
+        if (norm.length >= 2 && !seen.has(norm)) {
+          seen.add(norm);
+          entries.push({ keyword: norm, supplication: supp });
+        }
+      }
+    }
+
+    // Sort longest keyword first so composite dhikr (e.g. SubhanAllahi wa bihamdihi) consumes span before prefix (SubhanAllah)
+    entries.sort((a, b) => b.keyword.length - a.keyword.length);
+
+    let working = ` ${clean} `;
+    const hitCounts = new Map<string, { supplication: Omit<RecognizedSupplication, 'count'>; count: number }>();
+
+    // Prefix keywords that may later extend into a longer composite dhikr if currently at the very end of an interim transcript
+    const extensibleEndPrefixes = new Set([
+      'subhanallah',
+      'subhan allah',
+      'subhana allah',
+      'subhanallahi',
+      'سبحان الله',
+      'hasbunallah',
+      'hasbunallahu',
+      'حسبنا الله'
+    ]);
+
+    for (const entry of entries) {
+      const kw = entry.keyword;
+      const regex = new RegExp(`(^|\\s)(${escapeRegex(kw)})(?=\\s|$)`, 'g');
+      working = working.replace(regex, (fullMatch, lead: string, matched: string, offset: number, fullStr: string) => {
+        if (options?.deferTrailingPrefix && extensibleEndPrefixes.has(kw)) {
+          const after = fullStr.slice(offset + fullMatch.length).trim();
+          if (after.length === 0) {
+            return fullMatch;
           }
         }
-      }
-
-      if (matchCount > 0) {
-        const found = DEFAULT_SUPPLICATIONS.find(s => s.id === pat.id);
-        if (found) {
-          return { supplication: found, count: Math.max(1, matchCount) };
+        const existing = hitCounts.get(entry.supplication.id);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          hitCounts.set(entry.supplication.id, { supplication: entry.supplication, count: 1 });
         }
+        return lead + ' '.repeat(matched.length);
+      });
+    }
+
+    const matches = Array.from(hitCounts.values());
+
+    if (matches.length === 0 && this.freeWordMode && !options?.deferTrailingPrefix) {
+      const leftoverWords = working.trim().split(/\s+/).filter((w) => w.length >= 2);
+      if (leftoverWords.length > 0) {
+        return [{
+          supplication: {
+            id: 'spoken_dhikr',
+            name: 'Spoken Dhikr',
+            arabic: 'ذِكْرٌ وَدُعَاء',
+            transliteration: clean.charAt(0).toUpperCase() + clean.slice(1),
+            meaning: 'Remembrance & Supplication of Allah'
+          },
+          count: 1
+        }];
       }
     }
 
-    // Default fallback if user spoke any distinct single dhikr/prayer utterance
-    if (clean.length >= 3) {
-      return {
-        supplication: {
-          id: 'spoken_dhikr',
-          name: 'Spoken Dhikr',
-          arabic: 'ذِكْرٌ وَدُعَاء',
-          transliteration: clean.charAt(0).toUpperCase() + clean.slice(1),
-          meaning: 'Remembrance & Supplication of Allah'
-        },
-        count: 1
-      };
-    }
-
-    return null;
+    return matches;
   }
 
   /**
-   * Evaluates continuous cumulative or interim speech results and yields incremental increments.
+   * Backward-compatible single-match helper (returns highest-count / primary matched dhikr).
    */
-  private static processContinuousTranscript(rawText: string, isFinal: boolean) {
-    if (!rawText.trim()) return;
-    const now = Date.now();
-    this.lastSpokenTimestamp = now;
+  static matchSupplication(text: string): { supplication: Omit<RecognizedSupplication, 'count'>; count: number } | null {
+    const all = this.matchAllSupplications(text);
+    return all.length > 0 ? all[0] : null;
+  }
 
-    const matched = this.matchSupplication(rawText);
-    if (!matched) return;
+  private static pickBestAlternativeTranscript(result: any): {
+    transcript: string;
+    matches: Array<{ supplication: Omit<RecognizedSupplication, 'count'>; count: number }>;
+  } {
+    const isFinal = Boolean(result?.isFinal);
+    const primaryTranscript = String(result?.[0]?.transcript || '');
+    const length = Number(result?.length || 0);
 
-    const key = matched.supplication.id;
-    const previousProcessed = this.processedMatchCounts.get(key) || 0;
-    const currentTotalMatches = matched.count;
+    let bestTranscript = primaryTranscript;
+    let bestMatches = this.matchAllSupplications(primaryTranscript, { deferTrailingPrefix: !isFinal });
+    let bestScore = bestMatches.reduce((acc, m) => acc + m.count, 0);
 
-    if (currentTotalMatches > previousProcessed) {
-      const delta = currentTotalMatches - previousProcessed;
-      this.processedMatchCounts.set(key, currentTotalMatches);
-      this.notifySupplication(matched.supplication, delta, rawText);
+    for (let j = 1; j < length; j++) {
+      const altTranscript = String(result[j]?.transcript || '');
+      if (!altTranscript.trim()) continue;
+      const altMatches = this.matchAllSupplications(altTranscript, { deferTrailingPrefix: !isFinal });
+      const altScore = altMatches.reduce((acc, m) => acc + m.count, 0);
+      if (altScore > bestScore) {
+        bestScore = altScore;
+        bestTranscript = altTranscript;
+        bestMatches = altMatches;
+      }
+    }
+
+    return { transcript: bestTranscript, matches: bestMatches };
+  }
+
+  /**
+   * Computes exact per-resultIndex, per-dhikr deltas across interim updates and final resolution.
+   */
+  private static processResultEntry(resultIndex: number, result: any): string {
+    const isFinal = Boolean(result?.isFinal);
+    const { transcript, matches } = this.pickBestAlternativeTranscript(result);
+    if (!transcript.trim()) return '';
+
+    const prevMap = this.committedByResultIndex.get(resultIndex) || new Map<string, number>();
+
+    for (const match of matches) {
+      const id = match.supplication.id;
+      const prevCommitted = prevMap.get(id) || 0;
+      if (match.count > prevCommitted) {
+        const delta = match.count - prevCommitted;
+        prevMap.set(id, match.count);
+        this.notifySupplication(match.supplication, delta, transcript);
+      }
     }
 
     if (isFinal) {
-      // Clear this key's processed count for the next sentence chunk
-      this.processedMatchCounts.delete(key);
+      this.committedByResultIndex.delete(resultIndex);
+    } else {
+      this.committedByResultIndex.set(resultIndex, prevMap);
     }
+
+    return isFinal ? '' : transcript;
   }
 
   /**
@@ -406,7 +697,6 @@ export class VoiceTasbihService {
     if (this.isRestarting) return;
     this.isRestarting = true;
 
-    // Destroy existing instance if hanging
     if (this.recognition) {
       try {
         this.recognition.onstart = null;
@@ -414,9 +704,7 @@ export class VoiceTasbihService {
         this.recognition.onerror = null;
         this.recognition.onend = null;
         this.recognition.abort();
-      } catch (e) {
-        // Safe disposal
-      }
+      } catch {}
       this.recognition = null;
     }
 
@@ -431,12 +719,11 @@ export class VoiceTasbihService {
       const rec = new SpeechRecognition();
       rec.continuous = true;
       rec.interimResults = true;
-      rec.maxAlternatives = 3;
-      rec.lang = 'en-US';
+      rec.maxAlternatives = 5;
+      rec.lang = this.getLanguage();
 
       rec.onstart = () => {
         this.isRestarting = false;
-        // Keep status actively on
         if (this.shouldKeepListening) {
           this.notifyStatus(true);
         }
@@ -445,17 +732,11 @@ export class VoiceTasbihService {
       rec.onresult = (event: any) => {
         let interim = '';
         for (let i = event.resultIndex; i < event.results.length; ++i) {
-          const result = event.results[i];
-          const transcript = result[0]?.transcript || '';
-          
-          if (result.isFinal) {
-            this.processContinuousTranscript(transcript, true);
-          } else {
-            interim += transcript;
-            this.processContinuousTranscript(transcript, false);
+          const pieceInterim = this.processResultEntry(i, event.results[i]);
+          if (pieceInterim) {
+            interim += (interim ? ' ' : '') + pieceInterim;
           }
         }
-
         if (interim) {
           this.notifyInterim(interim);
         }
@@ -471,19 +752,16 @@ export class VoiceTasbihService {
           return;
         }
 
-        // For all non-fatal browser timeout events ('no-speech', 'aborted', 'audio-capture', 'network', 'bad-grammar')
-        // We seamlessly reconnect without changing user-facing active status
         if (this.shouldKeepListening) {
-          this.scheduleRestart(50);
+          this.scheduleRestart(80);
         }
       };
 
       rec.onend = () => {
-        this.processedMatchCounts.clear();
+        this.committedByResultIndex.clear();
         this.isRestarting = false;
         if (this.shouldKeepListening) {
-          // Automatic resilient restart: voice mode is NEVER turned off unless reader explicitly turns it off
-          this.scheduleRestart(50);
+          this.scheduleRestart(80);
         } else {
           this.notifyStatus(false);
         }
@@ -491,7 +769,7 @@ export class VoiceTasbihService {
 
       this.recognition = rec;
       rec.start();
-    } catch (err: any) {
+    } catch {
       this.isRestarting = false;
       if (this.shouldKeepListening) {
         this.scheduleRestart(150);
@@ -499,7 +777,7 @@ export class VoiceTasbihService {
     }
   }
 
-  private static scheduleRestart(delayMs: number = 50) {
+  private static scheduleRestart(delayMs: number = 80) {
     if (this.restartTimeout) {
       clearTimeout(this.restartTimeout);
     }
@@ -511,21 +789,24 @@ export class VoiceTasbihService {
     }, delayMs);
   }
 
-  /**
-   * Starts live continuous speech recognition for Tasbih counting.
-   * Runs continuously without switching off until the reader explicitly turns it off.
-   */
-  static start() {
+  static async start() {
     if (!this.isSupported()) {
       this.notifyError('Voice recognition is not supported in this environment.');
       return;
     }
 
+    if (NativeAudioBridge.isAndroidNative() && !NativeAudioBridge.hasMicPermission()) {
+      const granted = await NativeAudioBridge.requestMicPermission();
+      if (!granted) {
+        this.notifyError('Microphone permission is required for continuous voice Tasbih.');
+        return;
+      }
+    }
+
     this.shouldKeepListening = true;
-    this.processedMatchCounts.clear();
+    this.committedByResultIndex.clear();
     this.isRestarting = false;
 
-    // Immediately notify UI that voice counting is ON
     this.notifyStatus(true);
 
     if (this.restartTimeout) {
@@ -533,7 +814,6 @@ export class VoiceTasbihService {
       this.restartTimeout = null;
     }
 
-    // Keep-Alive Heartbeat watchdog: if user enabled voice, ensure recognition stays alive
     if (!this.keepAliveInterval) {
       this.keepAliveInterval = setInterval(() => {
         if (this.shouldKeepListening && (!this.recognition || !this.isListening)) {
@@ -546,13 +826,10 @@ export class VoiceTasbihService {
     this.initRecognitionSession();
   }
 
-  /**
-   * Stops voice Tasbih listening ONLY when the reader explicitly turns it off.
-   */
   static stop() {
     this.shouldKeepListening = false;
     this.isRestarting = false;
-    this.processedMatchCounts.clear();
+    this.committedByResultIndex.clear();
 
     if (this.restartTimeout) {
       clearTimeout(this.restartTimeout);
@@ -572,21 +849,18 @@ export class VoiceTasbihService {
         this.recognition.onend = null;
         this.recognition.stop();
         this.recognition.abort();
-      } catch (e) {}
+      } catch {}
       this.recognition = null;
     }
 
     this.notifyStatus(false);
   }
 
-  /**
-   * Toggle Voice Tasbih on/off
-   */
   static toggle() {
     if (this.isListening || this.shouldKeepListening) {
       this.stop();
     } else {
-      this.start();
+      void this.start();
     }
   }
 

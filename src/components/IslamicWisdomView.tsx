@@ -33,8 +33,10 @@ import {
   WisdomComment,
   DEFAULT_ISLAMIC_TEACHINGS 
 } from '../services/islamicWisdomService.ts';
+import { shareService } from '../services/shareService.ts';
 import { AdminConfigService } from '../services/adminConfigService.ts';
 import quranMushafBg from '../assets/images/resource_quran_mushaf_1795771954829.jpg';
+import { getUserScopedItem, resolveStorageUid, setUserScopedItem } from '../lib/userStorage.ts';
 
 interface IslamicWisdomViewProps {
   onBack?: () => void;
@@ -63,7 +65,7 @@ export default function IslamicWisdomView({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [readTeachingIds, setReadTeachingIds] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('sanctuary_read_teachings');
+      const saved = getUserScopedItem('sanctuary_read_teachings', currentUser);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -71,12 +73,28 @@ export default function IslamicWisdomView({
   });
   const [likedTeachingIds, setLikedTeachingIds] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('sanctuary_liked_teachings');
+      const saved = getUserScopedItem('sanctuary_liked_teachings', currentUser);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
     }
   });
+
+  useEffect(() => {
+    recordedWisdomViewsRef.current = new Set();
+    try {
+      const savedRead = getUserScopedItem('sanctuary_read_teachings', currentUser);
+      setReadTeachingIds(savedRead ? JSON.parse(savedRead) : []);
+    } catch {
+      setReadTeachingIds([]);
+    }
+    try {
+      const savedLiked = getUserScopedItem('sanctuary_liked_teachings', currentUser);
+      setLikedTeachingIds(savedLiked ? JSON.parse(savedLiked) : []);
+    } catch {
+      setLikedTeachingIds([]);
+    }
+  }, [currentUser?.uid]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [commentModalTeaching, setCommentModalTeaching] = useState<IslamicTeachingItem | null>(null);
   const [wisdomComments, setWisdomComments] = useState<WisdomComment[]>([]);
@@ -162,8 +180,8 @@ export default function IslamicWisdomView({
         setWisdomComments(prev => [...prev.filter(c => c.id !== created.id), created]);
         setCommentInput('');
         setReplyingTo(null);
-        if (addHasanat) addHasanat(10);
-        showToast('Wisdom reflection posted! +10 Hasanat ✨');
+        if (addHasanat) addHasanat(2);
+        showToast('Wisdom reflection posted! +2 Hasanat ✨');
       }
     } finally {
       setIsSendingComment(false);
@@ -178,26 +196,49 @@ export default function IslamicWisdomView({
     setTimeout(() => setCopiedId(null), 2500);
   };
 
-  const handleLikeTeaching = (id: string) => {
+  const activeUid = resolveStorageUid(currentUser) || (!currentUser && typeof localStorage !== 'undefined' ? localStorage.getItem('guest_user_id') : null) || 'guest';
+
+  const isTeachingLiked = (item: IslamicTeachingItem): boolean => {
+    return (item.likedBy || []).includes(activeUid) || likedTeachingIds.includes(item.id);
+  };
+
+  const handleLikeTeaching = async (id: string) => {
+    const res = await IslamicWisdomService.toggleLikeTeaching(id, currentUser);
     let next: string[];
-    if (likedTeachingIds.includes(id)) {
+    if (!res.liked) {
       next = likedTeachingIds.filter(i => i !== id);
     } else {
-      next = [...likedTeachingIds, id];
-      if (addHasanat) addHasanat(15);
-      showToast('+15 Hasanat! Reflection saved to your heart ✨');
+      next = Array.from(new Set([...likedTeachingIds, id]));
+      if (addHasanat) addHasanat(3);
+      showToast('+3 Hasanat! Reflection saved & shared with fellow seekers ✨');
     }
     setLikedTeachingIds(next);
-    localStorage.setItem('sanctuary_liked_teachings', JSON.stringify(next));
+    setUserScopedItem('sanctuary_liked_teachings', JSON.stringify(next), currentUser);
+  };
+
+  const handleShareTeaching = (item: IslamicTeachingItem) => {
+    const text = `📖 "${item.title}"\n\n${item.arabicText ? item.arabicText + '\n\n' : ''}${item.content}\n\n— Source: ${item.scholarOrSource || 'Sacred Tradition'}`;
+    shareService.open({
+      title: item.title,
+      badge: item.categoryLabel || 'Islamic Wisdom',
+      text,
+      arabic: item.arabicText,
+      source: item.scholarOrSource || 'Sacred Tradition',
+      imageUrl: item.imageUrl || undefined,
+      onShared: () => {
+        IslamicWisdomService.recordShare(item.id);
+      },
+      onShareToNoor: (note) => IslamicWisdomService.shareTeachingToNoor(item, currentUser, note)
+    });
   };
 
   const handleMarkAsRead = (item: IslamicTeachingItem) => {
     if (readTeachingIds.includes(item.id)) return;
     const next = [...readTeachingIds, item.id];
     setReadTeachingIds(next);
-    localStorage.setItem('sanctuary_read_teachings', JSON.stringify(next));
-    if (addHasanat) addHasanat(25);
-    showToast(`Claimed +25 Hasanat for reflecting upon "${item.title.slice(0, 24)}..." 🌟`);
+    setUserScopedItem('sanctuary_read_teachings', JSON.stringify(next), currentUser);
+    if (addHasanat) addHasanat(5);
+    showToast(`Claimed +5 Hasanat for reflecting upon "${item.title.slice(0, 24)}..." 🌟`);
   };
 
   const query = (internalSearch || externalSearch).toLowerCase().trim();
@@ -285,6 +326,7 @@ export default function IslamicWisdomView({
             className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex items-center justify-center p-4 cursor-pointer"
           >
             <motion.div
+              data-keep-dark="true"
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.85 }}
@@ -314,7 +356,7 @@ export default function IslamicWisdomView({
             src={quranMushafBg}
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+            className="absolute inset-0 w-full h-full object-cover opacity-10 dark:opacity-20 pointer-events-none select-none"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/95 via-brand-depth/75 to-transparent pointer-events-none" />
           <div className="relative z-10 space-y-6">
@@ -336,7 +378,7 @@ export default function IslamicWisdomView({
               
               <h1 className="text-3xl sm:text-5xl font-black text-white italic tracking-tight flex items-center gap-3">
                 <span>Islamic</span>
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300">Wisdom</span>
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-700 via-blue-700 to-amber-700 dark:from-emerald-400 dark:via-teal-300 dark:to-amber-300">Wisdom</span>
               </h1>
               
               <p className="text-xs sm:text-sm text-slate-300 font-medium leading-relaxed">
@@ -414,7 +456,7 @@ export default function IslamicWisdomView({
                   className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-amber-400/20 hover:border-amber-400/40 shadow-xl space-y-4 flex flex-col justify-between group transition-all"
                 >
                   {item.imageUrl ? (
-                    <div className="relative h-52 w-full rounded-2xl overflow-hidden bg-slate-900 cursor-pointer" onClick={() => { recordWisdomView(item.id); setSelectedImageModal(item.imageUrl); }}>
+                    <div data-keep-dark="true" className="relative h-52 w-full rounded-2xl overflow-hidden bg-slate-900 cursor-pointer" onClick={() => { recordWisdomView(item.id); setSelectedImageModal(item.imageUrl); }}>
                       <img
                         src={item.imageUrl}
                         alt={item.title}
@@ -483,14 +525,23 @@ export default function IslamicWisdomView({
                         </button>
                         <button
                           onClick={() => handleLikeTeaching(item.id)}
-                          className={`p-2 rounded-lg transition-colors cursor-pointer ${
-                            likedTeachingIds.includes(item.id)
-                              ? 'text-rose-400'
-                              : 'text-slate-400 hover:text-white'
+                          className={`px-2 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold tabular-nums ${
+                            isTeachingLiked(item)
+                              ? 'bg-rose-500/20 text-rose-400'
+                              : 'bg-white/5 text-slate-400 hover:text-white'
                           }`}
-                          title="Love Teaching"
+                          title="Like Teaching"
                         >
-                          <Heart size={14} className={likedTeachingIds.includes(item.id) ? 'fill-rose-400' : ''} />
+                          <Heart size={13} className={isTeachingLiked(item) ? 'fill-rose-400' : ''} />
+                          <span>{item.likes || 0}</span>
+                        </button>
+                        <button
+                          onClick={() => handleShareTeaching(item)}
+                          className="px-2 py-1.5 rounded-lg bg-white/5 text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold tabular-nums"
+                          title="Share Teaching"
+                        >
+                          <Share2 size={13} />
+                          {(item.sharesCount || 0) > 0 && <span>{item.sharesCount}</span>}
                         </button>
                         <button
                           onClick={() => handleCopyTeaching(item)}
@@ -561,7 +612,7 @@ export default function IslamicWisdomView({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredTeachings.map((item) => {
                 const isRead = readTeachingIds.includes(item.id);
-                const isLiked = likedTeachingIds.includes(item.id);
+                const isLiked = isTeachingLiked(item);
 
                 return (
                   <div
@@ -571,6 +622,7 @@ export default function IslamicWisdomView({
                   >
                     {item.imageUrl && (
                       <div 
+                        data-keep-dark="true"
                         className="relative h-44 w-full rounded-2xl overflow-hidden bg-slate-950 cursor-pointer"
                         onClick={() => { recordWisdomView(item.id); setSelectedImageModal(item.imageUrl); }}
                       >
@@ -639,14 +691,24 @@ export default function IslamicWisdomView({
                           </button>
                           <button
                             onClick={() => handleLikeTeaching(item.id)}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            className={`px-2 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1 text-[10px] font-bold tabular-nums ${
                               isLiked
-                                ? 'text-rose-400'
-                                : 'text-slate-400 hover:text-white'
+                                ? 'bg-rose-500/20 text-rose-400'
+                                : 'bg-white/5 text-slate-400 hover:text-white'
                             }`}
-                            title="Love Teaching"
+                            title="Like Teaching"
                           >
-                            <Heart size={13} className={isLiked ? 'fill-rose-400' : ''} />
+                            <Heart size={12} className={isLiked ? 'fill-rose-400' : ''} />
+                            <span>{item.likes || 0}</span>
+                          </button>
+
+                          <button
+                            onClick={() => handleShareTeaching(item)}
+                            className="px-2 py-1 rounded-lg bg-white/5 text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer flex items-center gap-1 text-[10px] font-bold tabular-nums"
+                            title="Share Teaching"
+                          >
+                            <Share2 size={12} />
+                            {(item.sharesCount || 0) > 0 && <span>{item.sharesCount}</span>}
                           </button>
                           
                           <button
@@ -743,7 +805,7 @@ export default function IslamicWisdomView({
                   </div>
                 ) : (
                   wisdomComments.filter(c => !c.parentCommentId).map((c) => {
-                    const uid = currentUser?.uid || localStorage.getItem('guest_user_id') || '';
+                    const uid = resolveStorageUid(currentUser) || (!currentUser ? localStorage.getItem('guest_user_id') : null) || '';
                     const isAdmin = AdminConfigService.isAdminUser(currentUser);
                     const canDelete = isAdmin || (uid && c.userId === uid);
                     const isLiked = (c.likedBy || []).includes(uid);

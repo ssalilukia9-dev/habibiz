@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -14,6 +14,7 @@ import {
   Terminal
 } from 'lucide-react';
 import { AdminConfigService, AdminConfig } from '../services/adminConfigService.ts';
+import { NativeAudioBridge } from '../services/nativeAudioService.ts';
 
 interface AdminRouteGuardProps {
   currentUser: any;
@@ -35,6 +36,18 @@ export default function AdminRouteGuard({
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
     return localStorage.getItem('sanctuary_admin_logged_in') === 'true' || AdminConfigService.isAdminUser(currentUser);
   });
+  const [isShakingPasscode, setIsShakingPasscode] = useState(false);
+  const shakeTimerRef = useRef<number | null>(null);
+
+  const triggerPasscodeShake = () => {
+    NativeAudioBridge.playErrorSound();
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    setIsShakingPasscode(false);
+    requestAnimationFrame(() => {
+      setIsShakingPasscode(true);
+      shakeTimerRef.current = window.setTimeout(() => setIsShakingPasscode(false), 460);
+    });
+  };
 
   useEffect(() => {
     const unsub = AdminConfigService.subscribe((cfg) => {
@@ -45,6 +58,15 @@ export default function AdminRouteGuard({
     });
     return () => unsub();
   }, [currentUser]);
+
+  useEffect(() => {
+    if (currentUser?.email && !adminIdentifier) {
+      setAdminIdentifier(currentUser.email);
+    }
+    if (AdminConfigService.isAdminUser(currentUser)) {
+      setIsUnlocked(true);
+    }
+  }, [currentUser, adminIdentifier]);
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,9 +82,11 @@ export default function AdminRouteGuard({
           onAdminAuthenticated(result.userPayload);
         }
       } else {
+        triggerPasscodeShake();
         setError(result.error || 'Access Denied: Invalid overseer credentials.');
       }
     } catch (err: any) {
+      triggerPasscodeShake();
       setError(err.message || 'Authentication error while verifying overseer authority.');
     } finally {
       setLoading(false);
@@ -97,10 +121,26 @@ export default function AdminRouteGuard({
               Overseer Command Center
             </h2>
             <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-              This sector contains high-authority administrative tools, real-time audit feeds, user record controls, and system parameters.
+              Sign in with your verified admin account (e.g. Google) or enter your authorized overseer credentials below.
             </p>
           </div>
         </div>
+
+        {/* Notice when not signed into Firebase yet */}
+        {!currentUser && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span>
+              You are not currently signed in. Live database reads and moderation actions require a verified admin account session.
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] uppercase tracking-wider shrink-0 cursor-pointer"
+            >
+              Sign In
+            </button>
+          </div>
+        )}
 
         {/* Error Banner */}
         <AnimatePresence>
@@ -119,7 +159,7 @@ export default function AdminRouteGuard({
 
         {/* Secure Challenge Form */}
         <form onSubmit={handleUnlock} className="space-y-4">
-          <div className="space-y-2">
+          <div className={`space-y-2 rounded-xl transition-all ${isShakingPasscode ? 'animate-shake-3d code-box-error-3d' : ''}`}>
             <label className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">
               Overseer Identifier / Email
             </label>
@@ -133,7 +173,7 @@ export default function AdminRouteGuard({
             />
           </div>
 
-          <div className="space-y-2">
+          <div className={`space-y-2 rounded-xl transition-all ${isShakingPasscode ? 'animate-shake-3d code-box-error-3d' : ''}`}>
             <label className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">
               Security Passcode
             </label>
@@ -151,7 +191,7 @@ export default function AdminRouteGuard({
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 py-3.5 px-6 rounded-xl bg-brand-primary hover:bg-brand-primary/90 text-brand-depth font-black text-xs uppercase tracking-widest transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="btn-3d btn-3d-aurora sheen-3d flex-1 py-3.5 px-6 rounded-xl bg-brand-primary hover:bg-brand-primary/90 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Unlock size={16} />
               <span>{loading ? 'Verifying Security...' : 'Authorize Access'}</span>
@@ -160,7 +200,7 @@ export default function AdminRouteGuard({
             <button
               type="button"
               onClick={() => navigate('/home')}
-              className="py-3.5 px-6 rounded-xl border border-white/10 hover:bg-white/5 text-slate-300 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="btn-3d py-3.5 px-6 rounded-xl border border-white/10 hover:bg-white/5 text-slate-300 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <ArrowLeft size={16} />
               <span>Return Home</span>
@@ -172,7 +212,7 @@ export default function AdminRouteGuard({
         <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[10px] text-slate-500 font-mono">
           <span className="flex items-center gap-1.5">
             <ShieldCheck size={12} className="text-brand-primary" />
-            Protected by Firestore Role Validation
+            Protected by Firebase Auth &amp; Firestore Rules
           </span>
           <span>Security Guard &bull; Multi-Factor Active</span>
         </div>

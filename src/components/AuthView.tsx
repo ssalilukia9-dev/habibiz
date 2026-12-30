@@ -1,783 +1,739 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Mail, 
-  ArrowRight, 
-  AlertCircle, 
-  UserCheck, 
-  User, 
-  RefreshCw, 
-  Moon, 
-  HelpCircle, 
-  Compass, 
-  CheckCircle2, 
-  Zap, 
-  Globe, 
-  Key, 
-  ShieldCheck, 
-  Lock, 
-  Unlock,
+import {
+  AlertCircle,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  Compass,
+  Copy,
+  Check,
   Eye,
   EyeOff,
-  Send
+  Lock,
+  Mail,
+  Mic,
+  Moon,
+  RefreshCw,
+  Share2,
+  ShieldCheck,
+  Smartphone,
+  User as UserIcon,
 } from 'lucide-react';
-import { 
-  signInAnon, 
-  signInWithGoogle, 
-  signInWithEmail, 
-  signUpWithEmail, 
-  sendPasswordReset, 
-  db 
-} from '../lib/firebase';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { AdminConfigService } from '../services/adminConfigService.ts';
+import {
+  signInWithGoogle,
+  signInWithEmail,
+  signUpWithEmail,
+  resetPasswordWithEmail,
+  mapFirebaseAuthError,
+  normalizeEmailInput,
+  isValidEmailAddress,
+} from '../lib/sanctuaryAuth.ts';
+import { NativeAudioBridge } from '../services/nativeAudioService.ts';
+import { CANONICAL_PUBLIC_WEB_URL, shareService } from '../services/shareService.ts';
 import kaabaDuaThemeBg from '../assets/images/kaaba_dua_theme_bg_1786900551467.jpg';
 
 interface AuthViewProps {
   onSuccess: (user?: any) => void;
 }
 
-type AuthMode = 'signin' | 'signup' | 'reset';
-
 export default function AuthView({ onSuccess }: AuthViewProps) {
-  const [authMode, setAuthMode] = useState<AuthMode>('signin');
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'reset'>('signin');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showAdminMode, setShowAdminMode] = useState(false);
+
+  const [emailLoading, setEmailLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [offlineCandidateEmail, setOfflineCandidateEmail] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [rememberMe, setRememberMe] = useState<boolean>(() => {
-    try {
-      const stored = localStorage.getItem('sanctuary_remember_me');
-      return stored === null ? true : stored === 'true';
-    } catch {
-      return true;
-    }
-  });
-  const [secretClickCount, setSecretClickCount] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [signingDiagnostic, setSigningDiagnostic] = useState<{
+    sha1: string;
+    sha256: string;
+    packageName: string;
+  } | null>(null);
+  const [copiedFingerprint, setCopiedFingerprint] = useState<'sha1' | 'sha256' | null>(null);
 
-  // Hidden admin trigger via icon tapping
-  const handleSecretCompassTap = () => {
-    const nextCount = secretClickCount + 1;
-    setSecretClickCount(nextCount);
-    if (nextCount >= 3) {
-      setShowAdminMode(true);
-      setError(null);
-      setSuccessMessage(null);
+  const isAndroidNative = NativeAudioBridge.hasGoogleSignIn();
+  const anyLoading = emailLoading || googleLoading;
+  const [isShakingAuth, setIsShakingAuth] = useState(false);
+  const [activeShowcaseTab, setActiveShowcaseTab] = useState<'memorise' | 'prayer' | 'reflection'>('memorise');
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [resetCooldownSec, setResetCooldownSec] = useState(0);
+  const shakeTimerRef = useRef<number | null>(null);
+
+  React.useEffect(() => {
+    if (resetCooldownSec <= 0) return;
+    const t = window.setTimeout(() => setResetCooldownSec((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resetCooldownSec]);
+
+  const triggerAuthShake = () => {
+    NativeAudioBridge.playErrorSound();
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    setIsShakingAuth(false);
+    requestAnimationFrame(() => {
+      setIsShakingAuth(true);
+      shakeTimerRef.current = window.setTimeout(() => setIsShakingAuth(false), 460);
+    });
+  };
+
+  const markOnboardingIfNeeded = (uid?: string) => {
+    if (uid && localStorage.getItem(`sanctuary_tour_completed_${uid}`) !== 'true') {
+      localStorage.setItem(`sanctuary_is_new_user_${uid}`, 'true');
+      localStorage.setItem(`sanctuary_tour_pending_${uid}`, 'true');
+      window.dispatchEvent(new CustomEvent('sanctuary_tour_ready', { detail: { uid } }));
     }
   };
 
-  useEffect(() => {
-    // Check URL parameters for preloaded invitation data
-    const params = new URLSearchParams(window.location.search);
-    const inviteEmail = params.get('invite_email') || params.get('email');
-    const inviteName = params.get('invite_name') || params.get('name');
-    const adminParam = params.get('admin');
-    
-    if (adminParam === '1' || adminParam === 'true') {
-      setShowAdminMode(true);
-    }
-
-    if (inviteEmail) {
-      setEmail(inviteEmail.trim().toLowerCase());
-      localStorage.setItem('saved-auth-email', inviteEmail.trim().toLowerCase());
-      if (inviteName) {
-        setDisplayName(inviteName);
-        localStorage.setItem('temp_onboarding_name', inviteName);
-      }
-    } else {
-      const saved = localStorage.getItem('saved-auth-email');
-      if (saved) {
-        setEmail(saved);
-      }
-    }
-  }, []);
-
-  // Admin Authentication Handler verified dynamically via Firestore 'admin_config/security_settings'
-  const handleAdminAuthentication = async (inputUser: string, inputPass: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await AdminConfigService.verifyAdminCredentials(inputUser, inputPass);
-      if (!result.success || !result.userPayload) {
-        setError(result.error || 'Authentication Denied: Invalid Admin Identification or Security Key.');
-        return false;
-      }
-
-      const superAdminUser = result.userPayload;
-
-      localStorage.setItem('sanctuary_admin_logged_in', 'true');
-      localStorage.setItem('sanctuary_local_user', JSON.stringify(superAdminUser));
-      localStorage.setItem('saved-auth-email', superAdminUser.email || 'admin@sanctuary.app');
-      localStorage.setItem('local-session-active', 'true');
-      localStorage.setItem('sanctuary_tour_completed', 'true');
-      
-      // Update in Firestore
-      try {
-        const userRef = doc(db, 'users', superAdminUser.uid);
-        await setDoc(userRef, {
-          uid: superAdminUser.uid,
-          displayName: superAdminUser.displayName,
-          email: superAdminUser.email,
-          role: superAdminUser.role,
-          isPremium: true,
-          hasanat: superAdminUser.hasanat || 99999,
-          streak: 30,
-          level: 99,
-          rank: 'Legacy of Light',
-          status: 'active',
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-      } catch (fErr) {
-        console.warn("Firestore superadmin doc write warning:", fErr);
-      }
-
-      window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user: superAdminUser } }));
-      onSuccess(superAdminUser);
-      return true;
-    } catch (err: any) {
-      setError(err.message || 'Failed to initialize Admin session');
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handle Form Submission for Email Auth (Sign In / Sign Up / Reset / Admin)
-  const handleEmailAuth = async (e: React.FormEvent) => {
+  const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (anyLoading) return;
+
+    const cleanEmail = normalizeEmailInput(email);
+    if (!cleanEmail || !isValidEmailAddress(cleanEmail)) {
+      triggerAuthShake();
+      setError('Please enter a valid email address (Gmail, Yahoo, Outlook, iCloud, Proton, or custom domain).');
+      return;
+    }
+
     setError(null);
-    setSuccessMessage(null);
+    setNotice(null);
+    setSigningDiagnostic(null);
 
-    const cleanEmail = email.trim().toLowerCase();
-
-    const config = AdminConfigService.getConfig();
-    const allowedAdminKeys = [
-      ...config.allowedAdminUids.map(u => u.toLowerCase()),
-      ...config.allowedAdminEmails.map(e => e.toLowerCase()),
-      'admin',
-      'hamloria',
-      '0207',
-      '0214'
-    ];
-
-    // Explicit Overseer portal authentication (or Admin ID entry when not signing in with normal Firebase email/password)
-    if (showAdminMode || (allowedAdminKeys.includes(cleanEmail) && !cleanEmail.includes('@'))) {
-      if (!password) {
-        setShowAdminMode(true);
-        setError('Admin identification detected. Please enter your Security Passcode.');
-        return;
-      }
-      const success = await handleAdminAuthentication(cleanEmail, password);
-      if (success) return;
-      return;
-    }
-
-    if (!cleanEmail) {
-      setError('Please provide your email address.');
-      return;
-    }
-
-    // Password Reset Flow
     if (authMode === 'reset') {
+      if (resetCooldownSec > 0) return;
       try {
-        setLoading(true);
-        await sendPasswordReset(cleanEmail);
-        setSuccessMessage('Password reset link sent! Check your inbox or spam folder to choose a new password.');
+        setEmailLoading(true);
+        await resetPasswordWithEmail(cleanEmail);
+        setResetCooldownSec(30);
+        setNotice(
+          `Password reset link sent to ${cleanEmail}. Check your Inbox, Promotions, or Spam folder. Works for any email provider and also lets Google users set a password.`
+        );
       } catch (err: any) {
-        setError(err.message || 'Failed to send password reset email.');
+        triggerAuthShake();
+        setError(mapFirebaseAuthError(err, 'reset'));
       } finally {
-        setLoading(false);
+        setEmailLoading(false);
       }
       return;
     }
 
-    if (!password) {
-      setError('Please enter your password.');
+    if (password.length < 6) {
+      triggerAuthShake();
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
+
+    if (authMode === 'signup' && !fullName.trim()) {
+      triggerAuthShake();
+      setError('Please enter your display name to create your Sanctuary profile.');
       return;
     }
 
     try {
-      setLoading(true);
-      if (rememberMe) {
-        localStorage.setItem('saved-auth-email', cleanEmail);
-      } else {
-        localStorage.removeItem('saved-auth-email');
-      }
-
+      setEmailLoading(true);
       if (authMode === 'signup') {
-        // Sign up with email & password
-        let user: any = null;
-        try {
-          user = await signUpWithEmail(cleanEmail, password, displayName.trim() || undefined);
-        } catch (fbErr: any) {
-          if (fbErr?.code === 'auth/network-request-failed') {
-            setError(fbErr.message || 'Network unavailable. You can enter using Instant Offline Mode below.');
-            setOfflineCandidateEmail(cleanEmail);
-            return;
-          }
-          throw fbErr;
-        }
-
-        if (user) {
-          localStorage.setItem('sanctuary_local_user', JSON.stringify({
-            uid: user.uid,
-            email: user.email || cleanEmail,
-            displayName: user.displayName || displayName.trim() || cleanEmail.split('@')[0] || 'Sanctuary Pilgrim',
-            photoURL: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.uid}`,
-            isAnonymous: false
-          }));
-          localStorage.setItem('local-session-active', 'true');
-          localStorage.setItem('saved-auth-email', cleanEmail);
-          if (
-            localStorage.getItem('sanctuary_tour_completed') !== 'true' &&
-            localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true'
-          ) {
-            localStorage.setItem(`sanctuary_is_new_user_${user.uid}`, 'true');
-            localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
-          }
-          // Initialize user document in Firestore if available
-          try {
-            const userRef = doc(db, 'users', user.uid);
-            await setDoc(userRef, {
-              uid: user.uid,
-              email: cleanEmail,
-              displayName: displayName.trim() || cleanEmail.split('@')[0] || 'Sanctuary Pilgrim',
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-              status: 'active'
-            }, { merge: true });
-          } catch (docErr) {
-            console.warn("Error creating initial user document:", docErr);
-          }
-          window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user } }));
-          onSuccess(user);
-        }
+        const { user } = await signUpWithEmail(cleanEmail, password, fullName.trim());
+        markOnboardingIfNeeded(user?.uid);
+        onSuccess(user);
       } else {
-        // Sign in with email & password
-        let user: any = null;
-        try {
-          user = await signInWithEmail(cleanEmail, password);
-        } catch (fbErr: any) {
-          if (fbErr?.code === 'auth/network-request-failed') {
-            setError(fbErr.message || 'Network unavailable. You can enter using Instant Offline Mode below.');
-            setOfflineCandidateEmail(cleanEmail);
-            return;
-          }
-          throw fbErr;
+        const { user, isNewUser } = await signInWithEmail(cleanEmail, password);
+        if (isNewUser) {
+          markOnboardingIfNeeded(user?.uid);
         }
-
-        if (user) {
-          localStorage.setItem('sanctuary_local_user', JSON.stringify({
-            uid: user.uid,
-            email: user.email || cleanEmail,
-            displayName: user.displayName || cleanEmail.split('@')[0] || 'Sanctuary Pilgrim',
-            photoURL: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.uid}`,
-            isAnonymous: false
-          }));
-          localStorage.setItem('local-session-active', 'true');
-          localStorage.setItem('saved-auth-email', cleanEmail);
-          try {
-            const userRef = doc(db, 'users', user.uid);
-            await setDoc(userRef, {
-              uid: user.uid,
-              email: cleanEmail,
-              displayName: user.displayName || cleanEmail.split('@')[0] || 'Sanctuary Pilgrim',
-              updatedAt: serverTimestamp(),
-              status: 'active'
-            }, { merge: true });
-          } catch (docErr) {
-            console.warn("Error saving user doc on signin:", docErr);
-          }
-          window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user } }));
-          onSuccess(user);
-        }
-      }
-    } catch (err: any) {
-      const msg = err?.message || 'Authentication failed. Please verify your email and password.';
-      setError(msg);
-      if (err?.code === 'auth/network-request-failed') {
-        setOfflineCandidateEmail(cleanEmail);
-      } else {
-        setOfflineCandidateEmail(null);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Google Social Sign In
-  const handleGoogleSignIn = async () => {
-    try {
-      setError(null);
-      setOfflineCandidateEmail(null);
-      setSuccessMessage(null);
-      setLoading(true);
-      const user = await signInWithGoogle();
-      if (user) {
-        localStorage.setItem('sanctuary_local_user', JSON.stringify({
-          uid: user.uid,
-          email: user.email,
-          displayName: user.displayName || 'Sanctuary Pilgrim',
-          photoURL: user.photoURL
-        }));
-        localStorage.setItem('local-session-active', 'true');
-        if (user.email) {
-          localStorage.setItem('saved-auth-email', user.email);
-        }
-        try {
-          const userRef = doc(db, 'users', user.uid);
-          await setDoc(userRef, {
-            uid: user.uid,
-            email: user.email,
-            displayName: user.displayName || 'Sanctuary Pilgrim',
-            photoURL: user.photoURL,
-            updatedAt: serverTimestamp()
-          }, { merge: true });
-        } catch (fErr) {
-          console.warn("Google user sync warning:", fErr);
-        }
-        window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user } }));
         onSuccess(user);
       }
     } catch (err: any) {
-      if (err?.message === 'Sign-in was cancelled.' || err?.code === 'auth/popup-closed-by-user') {
-        setError(null);
-      } else {
-        console.warn("Google Auth notice:", err?.message || err);
-        setError(err?.message || "Google authentication could not complete. Please use Email & Password or Guest Entry below.");
-      }
+      triggerAuthShake();
+      setError(mapFirebaseAuthError(err));
     } finally {
-      setLoading(false);
+      setEmailLoading(false);
     }
   };
 
-  // 1-Tap Fast Guest Entry
-  const handleFastGuestAccess = async () => {
+  const handleGoogleSignIn = async () => {
+    if (anyLoading) return;
     try {
-      setLoading(true);
+      setGoogleLoading(true);
       setError(null);
-      setSuccessMessage(null);
-      
-      let user: any = null;
-      try {
-        user = await signInAnon();
-      } catch (e) {
-        console.warn("signInAnon fallback:", e);
-      }
+      setNotice(null);
+      setSigningDiagnostic(null);
 
-      if (!user) {
-        const fallbackLocalUid = 'guest_' + Math.random().toString(36).substring(2, 11);
-        user = {
-          uid: fallbackLocalUid,
-          email: null,
-          displayName: 'Spiritual Pilgrim',
-          isAnonymous: true,
-          photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${fallbackLocalUid}`
-        };
+      const { user, isNewUser } = await signInWithGoogle();
+      if (isNewUser) {
+        markOnboardingIfNeeded(user?.uid);
       }
-
-      localStorage.setItem('sanctuary_local_user', JSON.stringify(user));
-      localStorage.setItem('local-session-active', 'true');
-      if (
-        user?.uid &&
-        localStorage.getItem('sanctuary_tour_completed') !== 'true' &&
-        localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true'
-      ) {
-        localStorage.setItem(`sanctuary_is_new_user_${user.uid}`, 'true');
-        localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
-      }
-      window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user } }));
       onSuccess(user);
     } catch (err: any) {
-      console.warn("Using offline instant session:", err);
-      const fallbackLocalUid = 'guest_' + Math.random().toString(36).substring(2, 11);
-      const user = {
-        uid: fallbackLocalUid,
-        email: null,
-        displayName: 'Spiritual Pilgrim',
-        isAnonymous: true,
-        photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${fallbackLocalUid}`
-      };
-      localStorage.setItem('sanctuary_local_user', JSON.stringify(user));
-      localStorage.setItem('local-session-active', 'true');
-      if (
-        localStorage.getItem('sanctuary_tour_completed') !== 'true' &&
-        localStorage.getItem(`sanctuary_tour_completed_${user.uid}`) !== 'true'
-      ) {
-        localStorage.setItem(`sanctuary_is_new_user_${user.uid}`, 'true');
-        localStorage.setItem(`sanctuary_tour_pending_${user.uid}`, 'true');
+      if (err?.cancelled) {
+        setError('Sign-in was cancelled. Tap below to choose your Google account.');
+        return;
       }
-      window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', { detail: { user } }));
-      onSuccess(user);
+
+      if (err?.errorCode === 10) {
+        setSigningDiagnostic({
+          sha1: err.sha1 || NativeAudioBridge.getAppSigningSha1() || 'Unavailable',
+          sha256: err.sha256 || NativeAudioBridge.getAppSigningSha256() || 'Unavailable',
+          packageName: err.packageName || 'com.habibisanctuary.app',
+        });
+      }
+
+      setError(
+        err?.code
+          ? mapFirebaseAuthError(err)
+          : (err?.message || 'Unable to sign in with Google right now. Please try again.')
+      );
     } finally {
-      setLoading(false);
+      setGoogleLoading(false);
     }
   };
 
-  return (
-    <div className="relative min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 overflow-x-clip">
-      {/* Spiritual Kaaba Dua Ambient Background */}
-      <div 
-        className="fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat opacity-30 scale-105 transform-gpu z-0"
-        style={{ backgroundImage: `url(${kaabaDuaThemeBg})` }}
-      />
-      <div className="fixed inset-0 pointer-events-none bg-gradient-to-t from-brand-depth via-brand-depth/85 to-brand-depth/70 z-0" />
+  const copyFingerprint = async (kind: 'sha1' | 'sha256', value: string) => {
+    if (!value || value === 'Unavailable') return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedFingerprint(kind);
+      setTimeout(() => setCopiedFingerprint(null), 2000);
+    } catch {}
+  };
 
-      {/* Main Glassmorphic Auth Card */}
-      <motion.div 
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-md my-auto bg-brand-depth/80 backdrop-blur-2xl border-y sm:border border-white/10 sm:rounded-3xl p-6 sm:p-8 flex flex-col gap-6"
-      >
-        {/* Header Branding with Secret Admin Unlock on 3 Taps */}
-        <div className="flex flex-col items-center text-center gap-3">
-          <button 
-            type="button"
-            onClick={handleSecretCompassTap}
-            className="relative w-16 h-16 rounded-3xl bg-brand-primary/15 border border-brand-primary/30 flex items-center justify-center shadow-xl shadow-brand-primary/20 hover:scale-105 active:scale-95 transition-all cursor-pointer"
-            title="Habibi Sanctuary"
-          >
-            <Moon size={32} className="text-brand-primary fill-brand-primary/20 -rotate-12" />
-            {showAdminMode && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 border-2 border-brand-sidebar flex items-center justify-center text-[8px] font-black text-white">
-                ★
+  const switchMode = (next: 'signin' | 'signup' | 'reset') => {
+    setAuthMode(next);
+    setError(null);
+    setNotice(null);
+  };
+
+  const handleShareSanctuary = async () => {
+    const payload = {
+      title: 'Habibi Sanctuary — Quran, Salah & Memorisation',
+      arabic: 'وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا',
+      text: 'Join me on Habibi Sanctuary for live word-by-word Quran memorisation, prayer times, Qibla compass, and daily Prophetic wisdom.',
+      source: 'Surah Al-Muzzammil 73:4',
+      url: CANONICAL_PUBLIC_WEB_URL,
+    };
+    const shared = await shareService.triggerNativeShare(payload);
+    if (!shared) {
+      try {
+        await navigator.clipboard.writeText(`${payload.title}\n${payload.text}\n${CANONICAL_PUBLIC_WEB_URL}`);
+        setCopiedInvite(true);
+        setTimeout(() => setCopiedInvite(false), 2400);
+      } catch {}
+    }
+  };
+
+  const featurePreviewBlock = (
+    <div className="space-y-2.5">
+      <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 overflow-x-auto max-w-full no-scrollbar">
+        <button
+          type="button"
+          onClick={() => setActiveShowcaseTab('memorise')}
+          className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            activeShowcaseTab === 'memorise'
+              ? 'bg-white dark:bg-brand-primary text-slate-900 dark:text-[var(--color-on-primary)] shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Mic size={13} />
+          <span>Aliyah Memorise</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveShowcaseTab('prayer')}
+          className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            activeShowcaseTab === 'prayer'
+              ? 'bg-white dark:bg-brand-primary text-slate-900 dark:text-[var(--color-on-primary)] shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Compass size={13} />
+          <span>Salah &amp; Qibla</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveShowcaseTab('reflection')}
+          className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            activeShowcaseTab === 'reflection'
+              ? 'bg-white dark:bg-brand-primary text-slate-900 dark:text-[var(--color-on-primary)] shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <BookOpen size={13} />
+          <span>Daily Ayah</span>
+        </button>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/90 dark:bg-white/[0.03] p-4 flex flex-col justify-center">
+        {activeShowcaseTab === 'memorise' && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Surah Al-Fatihah · Live Verification</span>
+              <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+                Real-time
               </span>
-            )}
-          </button>
-          <div className="space-y-1">
-            <h2 className="text-3xl font-black text-white italic uppercase tracking-tight">
-              Habibi Sanctuary
-            </h2>
-            <p className="text-slate-400 font-bold uppercase text-[9px] tracking-[0.3em]">
-              {showAdminMode 
-                ? 'Super Admin Portal' 
-                : authMode === 'signup' 
-                  ? 'Create Spiritual Account' 
-                  : authMode === 'reset' 
-                    ? 'Password Recovery' 
-                    : 'Sign In to Your Sanctuary'}
+            </div>
+            <p dir="rtl" className="font-arabic text-xl sm:text-2xl leading-relaxed text-right">
+              <span className="text-emerald-600 dark:text-emerald-400">بِسْمِ اللَّهِ</span>{' '}
+              <span className="text-emerald-600 dark:text-emerald-400">الرَّحْمَـٰنِ</span>{' '}
+              <span className="text-rose-600 dark:text-rose-400 underline decoration-rose-400/60 underline-offset-4">الرَّحِيمِ</span>
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Words turn green as you recite accurately; slips highlight gently in red until corrected.
             </p>
           </div>
+        )}
+
+        {activeShowcaseTab === 'prayer' && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-mono text-amber-600 dark:text-amber-300 font-semibold">
+              Fajr · Dhuhr · Asr · Maghrib · Isha · Tahajjud
+            </p>
+            <p className="text-sm font-bold text-slate-900 dark:text-white">
+              GPS Prayer Timings, Qibla Compass &amp; Daily Adhan Alerts
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Accurate local prayer windows, last-third night alerts, and Morning &amp; Evening Adhkar.
+            </p>
+          </div>
+        )}
+
+        {activeShowcaseTab === 'reflection' && (
+          <div className="space-y-1.5">
+            <p dir="rtl" className="font-arabic text-xl text-right text-amber-700 dark:text-amber-200 leading-relaxed">
+              أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ
+            </p>
+            <p className="text-xs italic text-slate-700 dark:text-slate-200">
+              "Unquestionably, by the remembrance of Allah hearts are assured." — Ar-Ra&apos;d 13:28
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="relative min-h-[100dvh] w-full flex flex-col items-center justify-center px-3.5 py-4 sm:px-6 sm:py-6 overflow-x-clip">
+      <div
+        className="fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat opacity-20 dark:opacity-30 scale-105 transform-gpu z-0"
+        style={{ backgroundImage: `url(${kaabaDuaThemeBg})` }}
+      />
+      <div className="fixed inset-0 pointer-events-none bg-gradient-to-t from-brand-depth via-brand-depth/90 to-brand-depth/75 z-0" />
+
+      <div className="relative z-10 w-full max-w-md lg:max-w-5xl mx-auto my-auto flex flex-col lg:grid lg:grid-cols-12 gap-3.5 lg:gap-8 items-stretch">
+        {/* Compact Mobile Welcome Header (Single row + 1-line tagline, keeps Sign-In immediately visible on phones) */}
+        <div className="lg:hidden rounded-2xl bg-white/95 dark:bg-brand-depth/90 border border-slate-200 dark:border-white/10 px-4 py-3 shadow-lg flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-brand-primary/15 border border-brand-primary/30 flex items-center justify-center shrink-0">
+              <Moon size={18} className="text-brand-primary fill-brand-primary/20 -rotate-12" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-serif text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                Habibi Sanctuary
+              </h1>
+              <p className="text-[11px] font-medium text-brand-primary truncate">
+                Quran Memorisation · Salah · Adhkar
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleShareSanctuary}
+            className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-[11px] font-semibold text-slate-700 dark:text-sky-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {copiedInvite ? <Check size={13} className="text-emerald-500" /> : <Share2 size={13} />}
+            <span>{copiedInvite ? 'Copied' : 'Invite'}</span>
+          </button>
         </div>
 
-        {/* Error Alert Display */}
-        <AnimatePresence>
-          {error && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="bg-red-500/10 border border-red-500/20 text-red-300 p-4 rounded-2xl text-xs flex items-start gap-3"
-            >
-              <AlertCircle size={16} className="text-red-400 shrink-0 mt-0.5" />
-              <div className="flex-1 space-y-2">
-                <p className="leading-relaxed font-medium">{error}</p>
-                {offlineCandidateEmail && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const uid = 'local_' + btoa(offlineCandidateEmail).replace(/[^a-zA-Z0-9]/g, '').substring(0, 12);
-                      const userObj = {
-                        uid,
-                        email: offlineCandidateEmail,
-                        displayName: displayName.trim() || offlineCandidateEmail.split('@')[0],
-                        photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${uid}`,
-                        isAnonymous: false
-                      };
-                      localStorage.setItem('local-session-active', 'true');
-                      localStorage.setItem('saved-auth-email', offlineCandidateEmail);
-                      localStorage.setItem('sanctuary_local_user', JSON.stringify(userObj));
-                      window.dispatchEvent(new CustomEvent('sanctuary_auth_state_change', {
-                        detail: { user: userObj }
-                      }));
-                      onSuccess(userObj);
-                    }}
-                    className="text-[10px] font-black uppercase tracking-wider bg-brand-primary text-brand-depth px-3.5 py-1.5 rounded-xl hover:opacity-90 active:scale-95 cursor-pointer flex items-center gap-1.5 transition-all shadow-md"
-                  >
-                    <Zap size={12} />
-                    <span>Enter in Instant Offline Mode</span>
-                  </button>
-                )}
+        {/* Desktop Sanctuary Showcase (Left 6 columns on lg+) */}
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          className="hidden lg:flex lg:col-span-6 flex-col justify-between rounded-3xl bg-white/92 dark:bg-brand-depth/85 border border-slate-200 dark:border-white/10 p-7 shadow-xl"
+        >
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-3.5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-brand-primary/15 border border-brand-primary/30 flex items-center justify-center shrink-0">
+                  <Moon size={20} className="text-brand-primary fill-brand-primary/20 -rotate-12" />
+                </div>
+                <span className="font-serif text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+                  Habibi Sanctuary
+                </span>
               </div>
-            </motion.div>
-          )}
-          {successMessage && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 p-4 rounded-2xl text-xs flex items-start gap-3"
-            >
-              <CheckCircle2 size={16} className="text-emerald-400 shrink-0 mt-0.5" />
-              <p className="leading-relaxed font-medium">{successMessage}</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* SECTION 1: Google Sign In Button */}
-        {!showAdminMode && (
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={loading}
-              className="w-full bg-white text-slate-900 font-black py-4 px-5 rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-all text-xs uppercase tracking-wider shadow-xl shadow-white/5 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
-            >
-              <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.85z" fill="#FBBC05" />
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.85c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-              </svg>
-              <span>Continue with Google</span>
-            </button>
-
-            <div className="relative flex py-1 items-center justify-center">
-              <div className="w-full border-t border-white/10" />
-              <span className="bg-brand-sidebar px-3 text-[9px] font-black uppercase tracking-widest text-slate-500 whitespace-nowrap">
-                Or with Email & Password
-              </span>
-              <div className="w-full border-t border-white/10" />
-            </div>
-
-            {/* Auth Mode Tabs (Sign In / Sign Up) */}
-            <div className="grid grid-cols-2 p-1 bg-black/40 border border-white/10 rounded-2xl">
               <button
                 type="button"
-                onClick={() => {
-                  setAuthMode('signin');
-                  setError(null);
-                  setSuccessMessage(null);
-                }}
-                className={`py-2 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all ${
+                onClick={handleShareSanctuary}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-sky-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {copiedInvite ? <Check size={14} className="text-emerald-500" /> : <Share2 size={14} />}
+                <span>{copiedInvite ? 'Link Copied' : 'Invite Friends'}</span>
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-brand-primary tracking-wide">
+                Quran Memorisation · Prayer &amp; Qibla · Daily Adhkar
+              </p>
+              <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight [text-wrap:balance]">
+                A calm digital sanctuary for recitation, Salah, and steady spiritual growth.
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Recite with live word verification, track accurate local prayer times, and stay rooted in daily reminders.
+              </p>
+            </div>
+
+            {featurePreviewBlock}
+          </div>
+
+          <div className="pt-4 mt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-3 text-[11px] text-slate-600 dark:text-slate-400">
+            <span><strong className="text-slate-900 dark:text-white">01</strong> Guided Hifz</span>
+            <span>·</span>
+            <span><strong className="text-slate-900 dark:text-white">02</strong> Daily Adhkar</span>
+            <span>·</span>
+            <span>
+              <strong className="text-slate-900 dark:text-white">03</strong>{' '}
+              {isAndroidNative ? '3-Day Sanctuary Pass Trial' : 'Android & Web Sync'}
+            </span>
+          </div>
+        </motion.section>
+
+        {/* Sign-In / Sign-Up Panel (Fits cleanly in 1 mobile screen!) */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          className="lg:col-span-6 w-full bg-white/95 dark:bg-brand-depth/92 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col justify-center gap-3.5"
+        >
+          {/* Compact Title */}
+          <div className="text-center space-y-0.5">
+            <h2 className="text-lg sm:text-2xl font-bold text-[#0b4f8c] dark:text-sky-300 tracking-tight">
+              {authMode === 'signup'
+                ? 'Create Sanctuary Account'
+                : authMode === 'reset'
+                ? 'Reset Account Password'
+                : 'Welcome Back'}
+            </h2>
+            <p className="text-slate-600 dark:text-slate-400 text-[11px] sm:text-xs">
+              {authMode === 'signup'
+                ? 'Save your streaks, bookmarks, and Hifz progress.'
+                : authMode === 'reset'
+                ? 'Enter any email address (Gmail, Outlook, Yahoo, iCloud, or custom domain) to receive a reset link.'
+                : 'Sign in to continue your Quran and prayer journey.'}
+            </p>
+          </div>
+
+          {/* Mode Switcher */}
+          {authMode !== 'reset' ? (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+              <button
+                type="button"
+                onClick={() => switchMode('signin')}
+                className={`min-h-[40px] rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
                   authMode === 'signin'
-                    ? 'bg-brand-primary text-brand-depth shadow-md shadow-brand-primary/20'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-brand-primary text-[var(--color-on-primary)] shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Sign In
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setAuthMode('signup');
-                  setError(null);
-                  setSuccessMessage(null);
-                }}
-                className={`py-2 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all ${
+                onClick={() => switchMode('signup')}
+                className={`min-h-[40px] rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
                   authMode === 'signup'
-                    ? 'bg-brand-primary text-brand-depth shadow-md shadow-brand-primary/20'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-brand-primary text-[var(--color-on-primary)] shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Create Account
               </button>
             </div>
-          </div>
-        )}
-
-        {/* SECTION 2: Email & Password Form */}
-        <form onSubmit={handleEmailAuth} className="space-y-4">
-          {/* Pilgrim Full Name (Only for Sign Up) */}
-          {authMode === 'signup' && !showAdminMode && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              className="space-y-1.5"
+          ) : (
+            <button
+              type="button"
+              onClick={() => switchMode('signin')}
+              className="text-xs font-bold text-brand-primary hover:underline self-start cursor-pointer min-h-[34px]"
             >
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
-                Pilgrim Name (Optional)
-              </label>
-              <div className="relative group">
-                <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-brand-primary transition-colors" size={16} />
-                <input 
-                  type="text" 
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="e.g. Abdullah, Fatima"
-                  className="w-full bg-black/40 border border-white/10 rounded-2xl py-3.5 pl-11 pr-4 text-white placeholder-slate-500 font-medium outline-none focus:border-brand-primary transition-all text-xs"
-                />
-              </div>
-            </motion.div>
+              &larr; Back to Sign In
+            </button>
           )}
 
-          {/* Email Input Field */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between pl-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                {showAdminMode ? 'Overseer Identifier / Email' : 'Email Address'}
-              </label>
-              <button 
-                type="button" 
-                onClick={() => {
-                  setShowAdminMode(!showAdminMode);
-                  setError(null);
-                  setSuccessMessage(null);
-                }}
-                className="text-[9px] font-black text-brand-primary uppercase hover:underline cursor-pointer flex items-center gap-1"
+          {/* Alerts */}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 text-red-700 dark:text-red-200 p-3 rounded-xl text-xs space-y-2"
               >
-                <Lock size={10} />
-                <span>{showAdminMode ? 'Standard Login' : 'Overseer Portal'}</span>
-              </button>
-            </div>
-            
-            <div className="relative group">
-              {showAdminMode ? (
-                <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-primary" size={16} />
-              ) : (
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-brand-primary transition-colors" size={16} />
-              )}
-              <input 
-                required
-                type="text" 
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={showAdminMode ? "Enter Overseer ID / Email" : "name@domain.com"}
-                className="w-full bg-black/40 border border-white/10 rounded-2xl py-3.5 pl-11 pr-4 text-white placeholder-slate-500 font-medium outline-none focus:border-brand-primary transition-all text-xs"
-              />
-            </div>
-          </div>
+                <div className="flex items-start gap-2">
+                  <AlertCircle size={15} className="text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                  <p className="leading-snug font-medium">{error}</p>
+                </div>
 
-          {/* Password Field (Hidden during Reset Mode) */}
-          {authMode !== 'reset' && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between pl-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                  {showAdminMode ? 'Overseer Security Key' : 'Password'}
+                {signingDiagnostic && (
+                  <div data-keep-dark="true" className="bg-slate-900 text-sky-200 border border-white/10 rounded-xl p-2.5 space-y-1.5 text-[10px]">
+                    <p className="text-amber-300 font-bold">
+                      Firebase Android Setup Required (Error 10)
+                    </p>
+                    <p className="text-sky-200 leading-relaxed">
+                      Add SHA-1 &amp; SHA-256 certificates in Firebase Console (<span className="font-mono text-sky-300">gen-lang-client-0898633710</span>):
+                    </p>
+                    <div className="space-y-1 font-mono text-[10px] text-sky-200">
+                      <div>
+                        <span className="text-sky-400">Package:</span>{' '}
+                        <span className="break-all">{signingDiagnostic.packageName}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-sky-400">SHA-1:</span>{' '}
+                          <span className="break-all text-emerald-300">{signingDiagnostic.sha1}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => copyFingerprint('sha1', signingDiagnostic.sha1)}
+                          className="shrink-0 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-sky-200 flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedFingerprint === 'sha1' ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
+                          <span>{copiedFingerprint === 'sha1' ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-sky-400">SHA-256:</span>{' '}
+                          <span className="break-all text-sky-300">{signingDiagnostic.sha256}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => copyFingerprint('sha256', signingDiagnostic.sha256)}
+                          className="shrink-0 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-sky-200 flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedFingerprint === 'sha256' ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
+                          <span>{copiedFingerprint === 'sha256' ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {notice && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 text-emerald-800 dark:text-emerald-200 p-3 rounded-xl text-xs flex items-start gap-2"
+              >
+                <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <p className="leading-snug font-medium">{notice}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Email & Password Form */}
+          <form onSubmit={handleEmailSubmit} className="space-y-3">
+            {authMode === 'signup' && (
+              <div className={`space-y-1 rounded-xl ${isShakingAuth ? 'animate-shake-3d code-box-error-3d' : ''}`}>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 block">
+                  Full Name
                 </label>
-                {!showAdminMode && authMode === 'signin' && (
+                <div className="relative">
+                  <UserIcon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Amina Al-Mansoor"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    disabled={anyLoading}
+                    className="w-full min-h-[44px] bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl pl-10 pr-3.5 py-2 text-sm text-slate-900 dark:text-sky-200 placeholder-slate-400 focus:outline-none focus:border-brand-primary transition-colors"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className={`space-y-1 rounded-xl ${isShakingAuth ? 'animate-shake-3d code-box-error-3d' : ''}`}>
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 block">
+                Email Address
+              </label>
+              <div className="relative">
+                <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="email"
+                  autoComplete="email"
+                  inputMode="email"
+                  placeholder="name@domain.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (resetCooldownSec > 0) setResetCooldownSec(0);
+                  }}
+                  disabled={anyLoading}
+                  className="w-full min-h-[44px] bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl pl-10 pr-3.5 py-2 text-sm text-slate-900 dark:text-sky-200 placeholder-slate-400 focus:outline-none focus:border-brand-primary transition-colors"
+                />
+              </div>
+            </div>
+
+            {authMode !== 'reset' && (
+              <div className={`space-y-1 rounded-xl ${isShakingAuth ? 'animate-shake-3d code-box-error-3d' : ''}`}>
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    Password
+                  </label>
+                  {authMode === 'signin' && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('reset')}
+                      className="text-[11px] font-semibold text-brand-primary hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+                    placeholder={authMode === 'signup' ? 'At least 6 characters' : 'Enter your password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={anyLoading}
+                    className="w-full min-h-[44px] bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl pl-10 pr-11 py-2 text-sm text-slate-900 dark:text-sky-200 placeholder-slate-400 focus:outline-none focus:border-brand-primary transition-colors"
+                  />
                   <button
                     type="button"
-                    onClick={() => {
-                      setAuthMode('reset');
-                      setError(null);
-                      setSuccessMessage(null);
-                    }}
-                    className="text-[9px] font-semibold text-brand-primary hover:underline cursor-pointer"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-sky-300 dark:hover:text-sky-200 cursor-pointer"
                   >
-                    Forgot Password?
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
-                )}
+                </div>
               </div>
-              <div className="relative group">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-brand-primary transition-colors" size={16} />
-                <input 
-                  required
-                  type={showPassword ? "text" : "password"} 
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={authMode === 'signup' ? "Minimum 6 characters" : "••••••••"}
-                  className="w-full bg-black/40 border border-white/10 rounded-2xl py-3.5 pl-11 pr-11 text-white placeholder-slate-500 font-medium outline-none focus:border-brand-primary transition-all text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Reset Mode Cancel Button */}
-          {authMode === 'reset' && (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode('signin');
-                  setError(null);
-                  setSuccessMessage(null);
-                }}
-                className="text-[10px] font-bold text-slate-400 hover:text-white transition-colors"
-              >
-                ← Back to Sign In
-              </button>
-            </div>
-          )}
-
-          {/* Remember Me Session Persistence Toggle */}
-          {!showAdminMode && authMode !== 'reset' && (
-            <div className="flex items-center justify-between px-1 py-1">
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => {
-                    const val = e.target.checked;
-                    setRememberMe(val);
-                    localStorage.setItem('sanctuary_remember_me', String(val));
-                    if (!val) {
-                      localStorage.removeItem('saved-auth-email');
-                    } else if (email.trim()) {
-                      localStorage.setItem('saved-auth-email', email.trim().toLowerCase());
-                    }
-                  }}
-                  className="w-4 h-4 rounded border-white/20 bg-black/40 accent-brand-primary cursor-pointer transition-all"
-                />
-                <span className="text-[11px] text-slate-300">Remember Me</span>
-              </label>
-
-              <span className="text-[10px] text-brand-primary/80 font-mono font-bold">
-                {rememberMe ? '🔒 Persist Session' : '⚡ 1-Session'}
-              </span>
-            </div>
-          )}
-
-          {/* Submit Button */}
-          <button 
-            disabled={loading}
-            type="submit"
-            className={`w-full font-black py-3.5 rounded-2xl flex items-center justify-center gap-2 border active:scale-[0.98] transition-all disabled:opacity-50 text-xs uppercase tracking-widest cursor-pointer ${
-              showAdminMode
-                ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/40 shadow-lg shadow-amber-500/10'
-                : 'bg-brand-primary hover:bg-brand-secondary text-brand-depth border-brand-primary shadow-lg shadow-brand-primary/20'
-            }`}
-          >
-            {loading ? (
-              <RefreshCw size={14} className="animate-spin" />
-            ) : (
-              <>
-                <span>
-                  {showAdminMode
-                    ? 'Enter Super Admin Console'
-                    : authMode === 'signup'
-                      ? 'Create Sanctuary Account'
-                      : authMode === 'reset'
-                        ? 'Send Password Reset Link'
-                        : 'Sign In to Sanctuary'
-                  }
-                </span>
-                <ArrowRight size={14} />
-              </>
             )}
-          </button>
-        </form>
 
-        {/* SECTION 3: 1-Tap Fast Guest Entry */}
-        {!showAdminMode && (
-          <div className="pt-2 border-t border-white/10 space-y-2 text-center">
             <button
-              onClick={handleFastGuestAccess}
-              disabled={loading}
-              className="w-full py-3 px-4 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white font-bold text-xs uppercase tracking-wider rounded-2xl flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+              type="submit"
+              disabled={anyLoading || (authMode === 'reset' && resetCooldownSec > 0)}
+              className="btn-3d btn-3d-aurora sheen-3d w-full min-h-[46px] py-2.5 px-5 bg-brand-primary hover:brightness-110 text-[var(--color-on-primary)] font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-brand-primary/20 cursor-pointer disabled:opacity-60"
             >
-              <Zap size={14} className="text-amber-400" />
-              <span>Instant Guest Entry (Skip Sign In)</span>
+              {emailLoading ? (
+                <>
+                  <RefreshCw size={15} className="animate-spin" />
+                  <span>
+                    {authMode === 'signup'
+                      ? 'Creating Account...'
+                      : authMode === 'reset'
+                      ? 'Sending Reset Link...'
+                      : 'Signing In...'}
+                  </span>
+                </>
+              ) : (
+                <span>
+                  {authMode === 'signup'
+                    ? 'Create Sanctuary Account'
+                    : authMode === 'reset'
+                    ? resetCooldownSec > 0
+                      ? `Resend Reset Link (${resetCooldownSec}s)`
+                      : 'Send Password Reset Email'
+                    : 'Sign In with Email'}
+                </span>
+              )}
             </button>
-            <p className="text-[10px] text-slate-500 font-medium">
-              Access Quran, Athkar, Duas, and Prayer Times immediately without registering.
-            </p>
+          </form>
+
+          {/* Divider */}
+          <div className="flex items-center gap-3">
+            <div className="h-[1px] flex-1 bg-slate-200 dark:bg-white/10" />
+            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+              or continue with
+            </span>
+            <div className="h-[1px] flex-1 bg-slate-200 dark:bg-white/10" />
           </div>
-        )}
-      </motion.div>
+
+          {/* Google Sign-In CTA */}
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={anyLoading}
+              className="btn-3d w-full min-h-[46px] py-2.5 px-5 bg-white hover:bg-slate-50 border border-slate-200 dark:border-white/15 text-[#0b4f8c] font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-3 shadow-md cursor-pointer disabled:opacity-60"
+            >
+              {googleLoading ? (
+                <>
+                  <RefreshCw size={16} className="animate-spin text-slate-700" />
+                  <span>Connecting Google Account...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                    />
+                  </svg>
+                  <span>Continue with Google</span>
+                </>
+              )}
+            </button>
+
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+              {isAndroidNative ? (
+                <>
+                  <Smartphone size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Native Android sync &bull; Firebase secured</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Secured by Firebase Auth &amp; Cloud Sync</span>
+                </>
+              )}
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Optional Collapsible Mobile Feature Preview (keeps initial welcome screen short!) */}
+        <div className="lg:hidden">
+          <button
+            type="button"
+            onClick={() => setShowMobilePreview((v) => !v)}
+            className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-white/80 dark:bg-brand-depth/75 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-sky-200 flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <span>{showMobilePreview ? 'Hide Sanctuary Preview' : 'Preview Sanctuary Features'}</span>
+            <ChevronDown
+              size={14}
+              className={`transition-transform duration-150 ${showMobilePreview ? 'rotate-180' : ''}`}
+            />
+          </button>
+
+          {showMobilePreview && (
+            <div className="mt-2.5 rounded-2xl bg-white/92 dark:bg-brand-depth/90 border border-slate-200 dark:border-white/10 p-3.5 shadow-xl">
+              {featurePreviewBlock}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

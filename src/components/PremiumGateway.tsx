@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Crown,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { gatePassService } from '../services/gatePassService.ts';
 import { trialService } from '../services/trialService.ts';
+import { NativeAudioBridge } from '../services/nativeAudioService.ts';
 import CardPaymentGatewayModal from './CardPaymentGatewayModal';
 import { PAYMENT_LINKS, redirectToPayTrust } from '../config/paymentLinks';
 
@@ -48,6 +49,8 @@ export default function PremiumGateway({
 }: PremiumGatewayProps) {
   const [selectedPlan, setSelectedPlan] = useState<'standard' | 'vip'>('vip');
   const [showCardModal, setShowCardModal] = useState<boolean>(false);
+  const standardPriceLabel = '$3.00';
+  const vipPriceLabel = '$21.00';
 
   const subStatus = trialService.getStatus(currentUser);
   const isSubscriptionExpired = !subStatus.isPremium && subStatus.subscriptionExpired;
@@ -60,13 +63,26 @@ export default function PremiumGateway({
     type: 'idle' | 'loading' | 'success' | 'error';
     message: string;
   }>({ type: 'idle', message: '' });
+  const [isShakingPass, setIsShakingPass] = useState(false);
+  const shakeTimerRef = useRef<number | null>(null);
+
+  const triggerPassShake = () => {
+    NativeAudioBridge.playErrorSound();
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    setIsShakingPass(false);
+    requestAnimationFrame(() => {
+      setIsShakingPass(true);
+      shakeTimerRef.current = window.setTimeout(() => setIsShakingPass(false), 460);
+    });
+  };
 
   const handleRedeemPass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!gatePassCode.trim()) {
+      triggerPassShake();
       setGatePassStatus({
         type: 'error',
-        message: 'Please enter your VIP Gate Pass code (starts with MH-VIP).',
+        message: 'Please enter your Gate Pass code (15-char MH-... or MH-VIP).',
       });
       return;
     }
@@ -83,25 +99,28 @@ export default function PremiumGateway({
           type: 'success',
           message: result.message,
         });
-        const grantedDays = result.daysGranted || 365;
+        const grantedDays = result.daysGranted ?? 30;
         const isLifetime = grantedDays > 365;
+        const isAnnual = grantedDays >= 365 && grantedDays <= 366;
         setTimeout(() => {
           onActivate({
-            planId: 'vip',
-            tier: isLifetime ? 'lifetime' : 'vip_yearly',
-            amount: 21,
+            planId: isLifetime || isAnnual ? 'vip' : 'standard',
+            tier: isLifetime ? 'lifetime' : isAnnual ? 'vip_yearly' : 'standard_monthly',
+            amount: 0,
             days: grantedDays,
-            hasanatBonus: 7500,
+            hasanatBonus: isLifetime ? 7500 : isAnnual ? 7500 : 1500,
           });
           if (onClose) onClose();
         }, 1200);
       } else {
+        triggerPassShake();
         setGatePassStatus({
           type: 'error',
           message: result.message,
         });
       }
     } catch (err: any) {
+      triggerPassShake();
       setGatePassStatus({
         type: 'error',
         message: err?.message || 'Failed to redeem pass. Please try again.',
@@ -109,7 +128,8 @@ export default function PremiumGateway({
     }
   };
 
-  const activeConfig = selectedPlan === 'standard' ? PAYMENT_LINKS.standard : PAYMENT_LINKS.vip;
+  const activeConfig =
+    selectedPlan === 'standard' ? PAYMENT_LINKS.standard : PAYMENT_LINKS.vip;
 
   const lockedFeatures = [
     {
@@ -276,12 +296,11 @@ export default function PremiumGateway({
                 </span>
               </div>
               <p className="text-[10px] text-slate-300 leading-tight">
-                Enter your authorized VIP Gate Pass code starting with{' '}
-                <strong className="text-amber-400 font-mono">MH-VIP</strong> for instant Sanctuary access.
+                Enter any 15-character code starting with <strong className="text-amber-400 font-mono">MH</strong> (including <strong className="text-amber-400 font-mono">-</strong>) for 1 Month Sanctuary access.
               </p>
 
               <form onSubmit={handleRedeemPass} className="space-y-2">
-                <div className="flex gap-2">
+                <div className={`flex gap-2 rounded-xl transition-all ${isShakingPass ? 'animate-shake-3d code-box-error-3d' : ''}`}>
                   <div className="relative flex-1">
                     <KeyRound size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-amber-400" />
                     <input
@@ -293,14 +312,14 @@ export default function PremiumGateway({
                           setGatePassStatus({ type: 'idle', message: '' });
                         }
                       }}
-                      placeholder="e.g. MH-VIP-2026"
+                      placeholder="e.g. MH-VIP-7K9P3M2X"
                       className="w-full bg-black/50 border border-amber-500/30 focus:border-amber-400 rounded-xl py-2 pl-9 pr-3 text-xs text-white uppercase font-mono tracking-wider placeholder:text-slate-500 outline-none transition-all"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={gatePassStatus.type === 'loading'}
-                    className="px-4 py-2 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-brand-depth font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50 shrink-0"
+                    className="btn-3d btn-3d-aurora px-4 py-2 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-brand-depth font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50 shrink-0"
                   >
                     {gatePassStatus.type === 'loading' ? 'Checking...' : 'Redeem'}
                   </button>
@@ -343,7 +362,7 @@ export default function PremiumGateway({
             <div className="space-y-2.5">
               <div
                 onClick={() => setSelectedPlan('vip')}
-                className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-center justify-between ${
+                className={`card-3d p-3.5 rounded-2xl border-2 transition-all cursor-pointer relative flex items-center justify-between ${
                   selectedPlan === 'vip'
                     ? 'border-amber-400 bg-amber-500/15 shadow-xl shadow-amber-500/10'
                     : 'border-white/10 bg-white/5 hover:border-white/20'
@@ -363,14 +382,14 @@ export default function PremiumGateway({
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-base font-black text-amber-400 font-mono">$21.00</span>
+                  <span className="text-base font-black text-amber-400 font-mono">{vipPriceLabel}</span>
                   <span className="text-[8px] text-amber-300 block font-bold">/ 365 days</span>
                 </div>
               </div>
 
               <div
                 onClick={() => setSelectedPlan('standard')}
-                className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between ${
+                className={`card-3d p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between ${
                   selectedPlan === 'standard'
                     ? 'border-emerald-400 bg-emerald-500/10 shadow-xl'
                     : 'border-white/10 bg-white/5 hover:border-white/20'
@@ -385,10 +404,11 @@ export default function PremiumGateway({
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-base font-black text-white font-mono">$3.00</span>
+                  <span className="text-base font-black text-white font-mono">{standardPriceLabel}</span>
                   <span className="text-[8px] text-slate-400 block font-medium">/ 30 days</span>
                 </div>
               </div>
+
             </div>
 
             {/* Official PayTrust Gateway Info Box */}
@@ -428,9 +448,12 @@ export default function PremiumGateway({
 
               <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-white/5">
                 <span className="flex items-center gap-1">
-                  <ShieldCheck size={12} className="text-emerald-400" /> 256-Bit SSL Encrypted Checkout
+                  <ShieldCheck size={12} className="text-emerald-400" />
+                  256-Bit SSL Encrypted Checkout
                 </span>
-                <span className="text-emerald-400 font-medium">Auto-Connects on Redirect</span>
+                <span className="text-emerald-400 font-medium">
+                  Auto-Connects on Redirect
+                </span>
               </div>
             </div>
           </div>
@@ -438,8 +461,10 @@ export default function PremiumGateway({
           <div className="space-y-2 pt-1">
             <button
               type="button"
-              onClick={() => { void redirectToPayTrust(selectedPlan, currentUser); }}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              onClick={() => {
+                void redirectToPayTrust(selectedPlan, currentUser);
+              }}
+              className="btn-3d btn-3d-aurora sheen-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <ExternalLink size={16} />
               <span>
@@ -449,7 +474,7 @@ export default function PremiumGateway({
             </button>
 
             <p className="text-[9px] text-center text-slate-500 uppercase font-bold tracking-widest">
-              Instant Automatic Activation Upon Payment Confirmation • 100% Secure
+              Instant Automatic Activation Upon PayTrust Confirmation • 100% Secure
             </p>
           </div>
         </div>

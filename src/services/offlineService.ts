@@ -1,9 +1,9 @@
 import localforage from 'localforage';
 import { Surah, Ayah } from '../types';
-import { RECITERS } from '../constants';
-import { auth, db } from '../lib/firebase';
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
-import { getAudioStreamUrl } from '../lib/api';
+import { RECITERS, getAyahAudioUrl, getAyahAudioFallbackUrls, isFullSurahReciter, isSurahAvailableForReciter, getFullSurahAudioUrl } from '../constants';
+import { auth } from '../lib/sanctuaryAuth.ts';
+import { db, doc, setDoc, deleteDoc } from '../lib/sanctuaryStore.ts';
+import { apiFetch, getAudioStreamUrl } from '../lib/api';
 
 const quranStore = localforage.createInstance({
   name: 'AnNurCache',
@@ -36,7 +36,7 @@ class OfflineService {
     return await quranStore.getItem<Surah[]>('surah_list');
   }
 
-  async saveAyahs(surahNumber: number, ayahs: Ayah[], reciterId?: number) {
+  async saveAyahs(surahNumber: number, ayahs: Ayah[], reciterId?: number, translationId?: string) {
     if (!Array.isArray(ayahs)) return;
     const key = reciterId ? `surah_${surahNumber}_reciter_${reciterId}_ayahs` : `surah_${surahNumber}_ayahs`;
     await quranStore.setItem(key, ayahs);
@@ -45,28 +45,41 @@ class OfflineService {
     const downloadedKey = `download_metadata`;
     const metadata: any = await quranStore.getItem(downloadedKey) || {};
     const metaKey = `${surahNumber}_${reciterId || 'default'}`;
-    const isFullyCached = ayahs.length > 0 && ayahs.every(a => !!(a && a.audioBlob));
+    const fullSurahMode = reciterId ? isFullSurahReciter(reciterId) : false;
+    const hasAnyAudio = ayahs.some(a => !!(a && a.audioBlob));
+    const isFullyCached = ayahs.length > 0 && (
+      fullSurahMode
+        ? !!(ayahs[0] && ayahs[0].audioBlob)
+        : ayahs.every(a => !!(a && a.audioBlob))
+    );
     metadata[metaKey] = {
       timestamp: Date.now(),
       ayahCount: ayahs.length,
-      isFullyCached: isFullyCached
+      isFullyCached,
+      hasAnyAudio,
+      ...(translationId ? { translationId } : (metadata[metaKey]?.translationId ? { translationId: metadata[metaKey].translationId } : {}))
     };
     await quranStore.setItem(downloadedKey, metadata);
 
-    // Sync to Firestore if authenticated
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sanctuary_surah_downloaded', {
+        detail: { surahNumber, reciterId, isFullyCached, hasAnyAudio }
+      }));
+    }
+
+    // Sync to Firestore non-blocking when online and authenticated
     const user = auth.currentUser;
-    if (user && !user.uid.startsWith('local_')) {
-      try {
-        const docRef = doc(db, 'users', user.uid, 'downloadedSurahs', metaKey);
-        await setDoc(docRef, {
-          surahNumber,
-          surahName: `Surah ${surahNumber}`,
-          reciterId: reciterId ? reciterId.toString() : 'default',
-          syncedAt: new Date().toISOString()
-        }, { merge: true });
-      } catch (e) {
-        console.error('Error syncing downloaded surah to Firestore:', e);
-      }
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+    if (isOnline && user && !user.uid.startsWith('local_')) {
+      const docRef = doc(db, 'users', user.uid, 'downloadedSurahs', metaKey);
+      void setDoc(docRef, {
+        surahNumber,
+        surahName: `Surah ${surahNumber}`,
+        reciterId: reciterId ? reciterId.toString() : 'default',
+        syncedAt: new Date().toISOString()
+      }, { merge: true }).catch((e) => {
+        console.warn('Could not sync downloaded surah metadata to Firestore:', e);
+      });
     }
   }
 
@@ -74,6 +87,68 @@ class OfflineService {
     const key = reciterId ? `surah_${surahNumber}_reciter_${reciterId}_ayahs` : `surah_${surahNumber}_ayahs`;
     const data = await quranStore.getItem<Ayah[]>(key);
     return Array.isArray(data) ? data : null;
+  }
+
+  async getBestCachedAyahs(
+    surahNumber: number,
+    preferredReciterId?: number
+  ): Promise<{
+    ayahs: Ayah[];
+    reciterId?: number;
+    hasAllAudio: boolean;
+    hasAnyAudio: boolean;
+    translationId?: string;
+    exactReciterMatch: boolean;
+  } | null> {
+    const metadata: Record<string, any> = (await quranStore.getItem('download_metadata')) || {};
+
+    const evaluate = (ayahs: Ayah[] | null, recId?: number, exact = false) => {
+      if (!Array.isArray(ayahs) || ayahs.length === 0) return null;
+      const fullMode = recId ? isFullSurahReciter(recId) : false;
+      const hasAnyAudio = ayahs.some(a => !!(a && a.audioBlob));
+      const hasAllAudio = fullMode
+        ? !!(ayahs[0] && ayahs[0].audioBlob)
+        : ayahs.every(a => !!(a && a.audioBlob));
+      const metaKey = `${surahNumber}_${recId || 'default'}`;
+      return {
+        ayahs,
+        reciterId: recId,
+        hasAllAudio,
+        hasAnyAudio,
+        translationId: metadata[metaKey]?.translationId as string | undefined,
+        exactReciterMatch: exact
+      };
+    };
+
+    if (preferredReciterId) {
+      const exact = evaluate(await this.getAyahs(surahNumber, preferredReciterId), preferredReciterId, true);
+      if (exact) return exact;
+    }
+
+    const defaultEntry = evaluate(await this.getAyahs(surahNumber), undefined, !preferredReciterId);
+    let bestCandidate = defaultEntry;
+
+    try {
+      const keys = await quranStore.keys();
+      const prefix = `surah_${surahNumber}_reciter_`;
+      for (const k of keys) {
+        if (!k.startsWith(prefix) || !k.endsWith('_ayahs')) continue;
+        const rawRec = k.slice(prefix.length, -'_ayahs'.length);
+        const recId = Number(rawRec);
+        if (!Number.isFinite(recId) || recId === preferredReciterId) continue;
+        const candidate = evaluate(await quranStore.getItem<Ayah[]>(k), recId, false);
+        if (!candidate) continue;
+        if (!bestCandidate) {
+          bestCandidate = candidate;
+        } else if (candidate.hasAllAudio && !bestCandidate.hasAllAudio) {
+          bestCandidate = candidate;
+        } else if (candidate.hasAnyAudio && !bestCandidate.hasAnyAudio) {
+          bestCandidate = candidate;
+        }
+      }
+    } catch {}
+
+    return bestCandidate;
   }
 
   async getDownloadStatus(surahNumber: number, reciterId: number): Promise<{ isDownloaded: boolean; progress: number }> {
@@ -161,26 +236,24 @@ class OfflineService {
       if (onProgress) onProgress({ total: 114, current: 0, status: 'syncing' });
 
       // 1. Fetch and save Surah list
-      const surahRes = await fetch('/api/proxy/alquran/surah');
+      const surahRes = await apiFetch('/api/proxy/alquran/surah');
       const surahData = await surahRes.json();
       await this.saveSurahs(surahData.data);
 
       // 2. Fetch all Ayahs (This can be a heavy operation, so we do it surah by surah)
       for (let i = 1; i <= 114; i++) {
-        const ayahRes = await fetch(`/api/proxy/alquran/surah/${i}/editions/quran-uthmani,en.sahih,ar.alafasy`);
+        const ayahRes = await apiFetch(`/api/proxy/alquran/surah/${i}/editions/quran-uthmani,en.sahih`);
         const ayahData = await ayahRes.json();
         
-        // Structure the data to match expected APP types
         const uthmani = ayahData.data?.[0]?.ayahs || [];
         const translation = ayahData.data?.[1]?.ayahs || [];
-        const audio = ayahData.data?.[2]?.ayahs || [];
 
         const combinedAyahs: Ayah[] = uthmani.map((a: any, idx: number) => ({
           number: a.number,
           text: a.text,
           numberInSurah: a.numberInSurah,
           translation: translation[idx]?.text || "",
-          audio: audio[idx]?.audio ? audio[idx].audio.replace(/^http:/, 'https:') : undefined
+          audio: getAyahAudioUrl(7, i, a.numberInSurah, a.number)
         }));
 
         await this.saveAyahs(i, combinedAyahs);
@@ -206,41 +279,71 @@ class OfflineService {
 
       if (onProgress) onProgress({ total: 114, current: 0, status: 'syncing' });
 
+      const fullSurahMode = isFullSurahReciter(reciter);
+
       for (let i = 1; i <= 114; i++) {
-        // First check if we already have the ayahs for this surah/reciter
+        if (fullSurahMode && !isSurahAvailableForReciter(reciter, i)) {
+          if (onProgress) {
+            onProgress({
+              total: 114,
+              current: i,
+              status: i === 114 ? 'completed' : 'syncing'
+            });
+          }
+          continue;
+        }
+
         let ayahs = await this.getAyahs(i, reciterId);
         
         if (!ayahs) {
-          // Fetch if missing
-          const ayahRes = await fetch(`/api/proxy/alquran/surah/${i}/editions/quran-uthmani,en.sahih,${reciter.slug}`);
+          // Always fetch canonical text editions and build verified reciter audio URLs directly
+          const ayahRes = await apiFetch(`/api/proxy/alquran/surah/${i}/editions/quran-uthmani,en.sahih`);
           const ayahData = await ayahRes.json();
           
           const uthmani = ayahData.data?.[0]?.ayahs || [];
           const translation = ayahData.data?.[1]?.ayahs || [];
-          const audio = ayahData.data?.[2]?.ayahs || [];
 
           ayahs = uthmani.map((a: any, idx: number) => ({
             number: a.number,
             text: a.text,
             numberInSurah: a.numberInSurah,
             translation: translation[idx]?.text || "",
-            audio: audio[idx]?.audio ? audio[idx].audio.replace(/^http:/, 'https:') : undefined
+            audio: getAyahAudioUrl(reciter, i, a.numberInSurah, a.number)
           }));
         }
 
-        // Now download audio blobs for any missing ones
+        // Download audio blobs using multi-CDN fallback URLs for any missing ones
         const updatedAyahs = [...ayahs];
-        for (let j = 0; j < updatedAyahs.length; j++) {
-          const rawUrl = updatedAyahs[j].audio;
-          if (rawUrl && !updatedAyahs[j].audioBlob) {
+        if (fullSurahMode) {
+          const fullUrl = getFullSurahAudioUrl(reciter, i);
+          if (fullUrl && updatedAyahs[0] && !updatedAyahs[0].audioBlob) {
             try {
-              const streamUrl = getAudioStreamUrl(rawUrl);
-              const res = await fetch(streamUrl);
+              const res = await fetch(getAudioStreamUrl(fullUrl));
               if (res.ok) {
-                updatedAyahs[j].audioBlob = await res.blob();
+                updatedAyahs[0].audioBlob = await res.blob();
+                updatedAyahs[0].audio = fullUrl;
               }
-            } catch (e) {
-              console.warn(`Failed to sync audio for surah ${i} ayah ${j+1}`, e);
+            } catch {}
+          }
+        } else {
+          for (let j = 0; j < updatedAyahs.length; j++) {
+            const ayahItem = updatedAyahs[j];
+            if (!ayahItem.audioBlob) {
+              const candidateUrls = Array.from(new Set([
+                ...(ayahItem.audio ? [ayahItem.audio] : []),
+                ...getAyahAudioFallbackUrls(reciter, i, ayahItem.numberInSurah, ayahItem.number)
+              ]));
+              for (const candidate of candidateUrls) {
+                try {
+                  const streamUrl = getAudioStreamUrl(candidate);
+                  const res = await fetch(streamUrl);
+                  if (res.ok) {
+                    updatedAyahs[j].audioBlob = await res.blob();
+                    updatedAyahs[j].audio = candidate;
+                    break;
+                  }
+                } catch {}
+              }
             }
           }
         }

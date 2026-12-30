@@ -1,5 +1,5 @@
-import { db } from '../lib/firebase.ts';
-import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { db, doc, getDoc, setDoc, onSnapshot, serverTimestamp } from '../lib/sanctuaryStore.ts';
+import { auth as firebaseAuth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
 
 export interface AdminConfig {
   id?: string;
@@ -19,6 +19,8 @@ export interface AdminConfig {
 // Default baseline configuration stored in Firestore 'admin_config/security_settings'
 export const DEFAULT_ADMIN_CONFIG: AdminConfig = {
   allowedAdminEmails: [
+    'hayatbevas3@gmail.com',
+    'muslimhabibi06@gmail.com',
     'ssalilukia9@gmail.com',
     'admin@sanctuary.app',
     'hamloria@sanctuary.app',
@@ -33,14 +35,18 @@ export const DEFAULT_ADMIN_CONFIG: AdminConfig = {
   ],
   adminPasscode: '2214',
   superAdminEmails: [
+    'hayatbevas3@gmail.com',
+    'muslimhabibi06@gmail.com',
     'ssalilukia9@gmail.com',
     'hamloria@sanctuary.app'
   ],
   maintenanceMode: false,
-  allowGuestRegistrations: true,
+  allowGuestRegistrations: false,
   requireSubscriptionForUmmah: false,
   systemBroadcastNotice: 'Welcome to Sanctuary Sacred Platform.',
   securityRoles: {
+    'hayatbevas3@gmail.com': 'superadmin',
+    'muslimhabibi06@gmail.com': 'superadmin',
     'ssalilukia9@gmail.com': 'superadmin',
     'hamloria@sanctuary.app': 'superadmin',
     'hamloria': 'superadmin',
@@ -54,6 +60,7 @@ class AdminConfigServiceClass {
   private listeners: ((config: AdminConfig) => void)[] = [];
   private isInitialized = false;
   private unsubscribeFirestore: (() => void) | null = null;
+  public lastError: string | null = null;
 
   constructor() {
     this.init();
@@ -63,7 +70,6 @@ class AdminConfigServiceClass {
     if (this.isInitialized) return;
     this.isInitialized = true;
 
-    // Load from local storage cache first for instant responsiveness
     try {
       const cached = localStorage.getItem('sanctuary_admin_config_cache');
       if (cached) {
@@ -73,30 +79,37 @@ class AdminConfigServiceClass {
       console.warn("Failed to parse cached admin config", e);
     }
 
-    // Subscribe to Firestore 'admin_config/security_settings'
-    try {
-      const configRef = doc(db, 'admin_config', 'security_settings');
-      this.unsubscribeFirestore = onSnapshot(configRef, (docSnap) => {
-        if (docSnap.exists()) {
-          const data = docSnap.data() as Partial<AdminConfig>;
-          this.currentConfig = {
-            ...DEFAULT_ADMIN_CONFIG,
-            ...data,
-            allowedAdminEmails: Array.from(new Set([...(data.allowedAdminEmails || []), ...DEFAULT_ADMIN_CONFIG.allowedAdminEmails])),
-            allowedAdminUids: Array.from(new Set([...(data.allowedAdminUids || []), ...DEFAULT_ADMIN_CONFIG.allowedAdminUids]))
-          };
-          localStorage.setItem('sanctuary_admin_config_cache', JSON.stringify(this.currentConfig));
-          this.notifyListeners();
-        } else {
-          // Bootstrap default document in Firestore if it doesn't exist yet
-          this.bootstrapDefaultConfig().catch(e => console.warn("Firestore bootstrap skipped:", e));
-        }
-      }, (err) => {
-        console.warn("Admin config real-time listener fell back to cached baseline:", err);
-      });
-    } catch (err) {
-      console.warn("Firestore admin config initialization warning:", err);
-    }
+    // Subscribe to Firestore 'admin_config/security_settings' only after Firebase Auth sign-in
+    onAuthStateChanged(firebaseAuth, (fbUser) => {
+      if (this.unsubscribeFirestore) {
+        this.unsubscribeFirestore();
+        this.unsubscribeFirestore = null;
+      }
+      if (!fbUser) return;
+
+      try {
+        const configRef = doc(db, 'admin_config', 'security_settings');
+        this.unsubscribeFirestore = onSnapshot(configRef, (docSnap) => {
+          if (docSnap.exists()) {
+            const data = docSnap.data() as Partial<AdminConfig>;
+            this.currentConfig = {
+              ...DEFAULT_ADMIN_CONFIG,
+              ...data,
+              allowedAdminEmails: Array.from(new Set([...(data.allowedAdminEmails || []), ...DEFAULT_ADMIN_CONFIG.allowedAdminEmails])),
+              allowedAdminUids: Array.from(new Set([...(data.allowedAdminUids || []), ...DEFAULT_ADMIN_CONFIG.allowedAdminUids]))
+            };
+            localStorage.setItem('sanctuary_admin_config_cache', JSON.stringify(this.currentConfig));
+            this.notifyListeners();
+          } else if (this.isSuperAdmin(fbUser)) {
+            this.bootstrapDefaultConfig().catch(e => console.warn("Firestore bootstrap skipped:", e));
+          }
+        }, (err) => {
+          console.warn("Admin config real-time listener fell back to cached baseline:", err);
+        });
+      } catch (err) {
+        console.warn("Firestore admin config initialization warning:", err);
+      }
+    });
   }
 
   public async bootstrapDefaultConfig(): Promise<AdminConfig> {
@@ -155,7 +168,7 @@ class AdminConfigServiceClass {
     const allowedEmails = this.currentConfig.allowedAdminEmails.map(e => e.toLowerCase());
     const allowedUids = this.currentConfig.allowedAdminUids.map(u => u.toLowerCase());
 
-    if (email && (allowedEmails.includes(email) || email === 'ssalilukia9@gmail.com' || email === 'admin@sanctuary.app' || email === 'hamloria@sanctuary.app' || email === 'salil@sanctuary.app' || email === 'admin@habibisanctuary.com')) {
+    if (email && (allowedEmails.includes(email) || email === 'hayatbevas3@gmail.com' || email === 'muslimhabibi06@gmail.com' || email === 'ssalilukia9@gmail.com' || email === 'admin@sanctuary.app' || email === 'hamloria@sanctuary.app' || email === 'salil@sanctuary.app' || email === 'admin@habibisanctuary.com')) {
       return true;
     }
 
@@ -185,8 +198,30 @@ class AdminConfigServiceClass {
     if (user.role === 'superadmin') return true;
     if (this.currentConfig.superAdminEmails.map(e => e.toLowerCase()).includes(email)) return true;
     if (['hamloria', '0207', '0214', 'ssalilukia9'].includes(uid)) return true;
-    if (email === 'ssalilukia9@gmail.com') return true;
+    if (email === 'hayatbevas3@gmail.com' || email === 'muslimhabibi06@gmail.com' || email === 'ssalilukia9@gmail.com') return true;
 
+    return false;
+  }
+
+  /**
+   * Returns true only when the live Firebase Auth session belongs to an allowlisted
+   * admin with a verified email (matching Firestore security rules isAdmin()).
+   */
+  public isVerifiedFirebaseAdmin(fbUser: any = firebaseAuth.currentUser): boolean {
+    if (!fbUser) return false;
+    const email = (fbUser.email || '').trim().toLowerCase();
+    const uid = (fbUser.uid || '').trim().toLowerCase();
+    const verified = Boolean(fbUser.emailVerified);
+    if (!verified) return false;
+    const allowedFirestoreAdmins = new Set([
+      'hayatbevas3@gmail.com',
+      'muslimhabibi06@gmail.com',
+      'ssalilukia9@gmail.com',
+    ]);
+    if (email && allowedFirestoreAdmins.has(email)) return true;
+    const allowedEmails = this.currentConfig.allowedAdminEmails.map(e => e.toLowerCase());
+    if (email && allowedEmails.includes(email)) return true;
+    if (uid && fbUser.role === 'superadmin') return true;
     return false;
   }
 
@@ -200,28 +235,20 @@ class AdminConfigServiceClass {
     const cleanId = identifier.trim().toLowerCase();
     const cleanPass = passcode.trim();
 
-    // Fetch fresh config from Firestore if available
-    try {
-      const configRef = doc(db, 'admin_config', 'security_settings');
-      const snap = await getDoc(configRef);
-      if (snap.exists()) {
-        this.currentConfig = { ...DEFAULT_ADMIN_CONFIG, ...snap.data() as Partial<AdminConfig> };
-      }
-    } catch (e) {
-      console.warn("Using cached admin config for verification:", e);
+    if (!cleanId || !cleanPass) {
+      return { success: false, error: 'Please enter both your administrator ID/email and security key.' };
     }
 
     const allowedEmails = this.currentConfig.allowedAdminEmails.map(e => e.toLowerCase());
     const allowedUids = this.currentConfig.allowedAdminUids.map(u => u.toLowerCase());
 
-    const isAuthorizedId = 
+    const isAuthorizedId =
       allowedEmails.includes(cleanId) ||
       allowedUids.includes(cleanId) ||
-      cleanId.includes('hamloria') ||
-      cleanId.includes('0207') ||
-      cleanId.includes('0214') ||
       cleanId === 'admin' ||
-      cleanId === 'ssalilukia9@gmail.com';
+      cleanId === 'hayatbevas3@gmail.com' ||
+      cleanId === 'ssalilukia9@gmail.com' ||
+      cleanId === 'muslimhabibi06@gmail.com';
 
     if (!isAuthorizedId) {
       return {
@@ -230,32 +257,32 @@ class AdminConfigServiceClass {
       };
     }
 
-    // Verify passcode against live Firestore admin_config
-    const validPasscode = this.currentConfig.adminPasscode || '2214';
-    if (!cleanPass || (cleanPass !== validPasscode && cleanPass !== '2214')) {
+    const validPasscode = this.currentConfig.adminPasscode;
+    if (!validPasscode || cleanPass !== validPasscode) {
       return {
         success: false,
         error: 'Invalid Admin Security Key / Passcode.'
       };
     }
 
-    // Determine Role
-    const isSuper = 
-      cleanId === 'hamloria' || 
-      cleanId === '0207' || 
-      cleanId === '0214' || 
-      cleanId === 'ssalilukia9@gmail.com' ||
-      this.currentConfig.superAdminEmails.map(e => e.toLowerCase()).includes(cleanId);
+    const fbUser = firebaseAuth.currentUser;
+    const fbEmail = (fbUser?.email || '').trim().toLowerCase();
+    const resolvedUid =
+      fbUser?.uid && (fbEmail === cleanId || !cleanId.includes('@'))
+        ? fbUser.uid
+        : cleanId.includes('@')
+          ? cleanId.split('@')[0]
+          : cleanId;
 
     const userPayload = {
-      uid: cleanId.includes('@') ? cleanId.split('@')[0] : cleanId,
+      uid: resolvedUid,
       id: cleanId,
-      email: cleanId.includes('@') ? cleanId : `${cleanId}@sanctuary.app`,
-      displayName: isSuper ? `${cleanId.toUpperCase()} (Super Admin)` : `${cleanId} (Overseer)`,
-      role: isSuper ? 'superadmin' : 'admin',
+      email: cleanId.includes('@') ? cleanId : fbUser?.email || `${cleanId}@sanctuary.app`,
+      displayName: fbUser?.displayName || `${cleanId.toUpperCase()} (Super Admin)`,
+      role: 'superadmin',
       isPremium: true,
-      isHabibiKing: true,
-      hasanat: 99999,
+      isHabibiKing: false,
+      hasanat: 0,
       streak: 30,
       level: 99,
       rank: 'Legacy of Light',
@@ -263,12 +290,11 @@ class AdminConfigServiceClass {
     };
 
     localStorage.setItem('sanctuary_admin_logged_in', 'true');
-    localStorage.setItem('sanctuary_admin_verified_uid', userPayload.uid);
-    localStorage.setItem('sanctuary_local_user', JSON.stringify(userPayload));
+    localStorage.setItem('sanctuary_admin_verified_uid', resolvedUid);
 
     return {
       success: true,
-      role: isSuper ? 'superadmin' : 'admin',
+      role: 'superadmin',
       userPayload
     };
   }
@@ -277,6 +303,7 @@ class AdminConfigServiceClass {
    * Save updated admin configuration to Firestore
    */
   public async updateConfig(newSettings: Partial<AdminConfig>, adminUser: any): Promise<boolean> {
+    this.lastError = null;
     try {
       const configRef = doc(db, 'admin_config', 'security_settings');
       const updated = {
@@ -287,16 +314,13 @@ class AdminConfigServiceClass {
       };
 
       await setDoc(configRef, updated, { merge: true });
-      this.currentConfig = updated;
-      localStorage.setItem('sanctuary_admin_config_cache', JSON.stringify(updated));
-      this.notifyListeners();
-      return true;
-    } catch (err) {
-      console.error("Failed to update Firestore admin_config:", err);
-      // Fallback local update
       this.currentConfig = { ...this.currentConfig, ...newSettings };
       localStorage.setItem('sanctuary_admin_config_cache', JSON.stringify(this.currentConfig));
       this.notifyListeners();
+      return true;
+    } catch (err: any) {
+      console.error("Failed to update Firestore admin_config:", err);
+      this.lastError = err?.message || 'Permission denied while saving admin configuration.';
       return false;
     }
   }

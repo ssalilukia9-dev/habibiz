@@ -14,8 +14,8 @@ import {
   Globe,
   ExternalLink
 } from 'lucide-react';
-import { doc, setDoc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
-import { db, auth } from '../lib/firebase';
+import { doc, setDoc, updateDoc, increment, serverTimestamp, db } from '../lib/sanctuaryStore.ts';
+import { auth } from '../lib/sanctuaryAuth.ts';
 import { deductStoredCoins } from './CoinShopModal';
 import { SHIPPING_COUNTRIES_CATALOG } from './SellerQuestionnaireModal';
 import { notificationService } from '../services/notificationService';

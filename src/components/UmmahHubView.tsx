@@ -31,9 +31,10 @@ import {
   doc,
   setDoc,
   updateDoc,
-  deleteDoc
-} from 'firebase/firestore';
-import { db, auth } from '../lib/firebase.ts';
+  deleteDoc,
+  db
+} from '../lib/sanctuaryStore.ts';
+import { auth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
 import { handleFirestoreError, OperationType } from '../lib/utils.ts';
 import { notificationService } from '../services/notificationService.ts';
 import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
@@ -116,7 +117,7 @@ export default function UmmahHubView({
   useEffect(() => {
     if (!currentUser) return;
 
-    if (currentUser.uid.startsWith('local_') || currentUser.uid.startsWith('rest_')) {
+    if (currentUser.uid.startsWith('local_')) {
       const uid = currentUser.uid;
       const savedReceived = localStorage.getItem(`sanctuary_received_reqs_${uid}`);
       const savedSent = localStorage.getItem(`sanctuary_sent_reqs_${uid}`);
@@ -144,20 +145,19 @@ export default function UmmahHubView({
       return;
     }
 
-    // Listen to all requests involving current user
-    const q = query(
-      collection(db, 'friend_requests'),
-      or(
-        where('fromId', '==', currentUser.uid),
-        where('toId', '==', currentUser.uid)
-      )
-    );
+    const uid = currentUser.uid;
+    const fromDocsRef = { current: [] as any[] };
+    const toDocsRef = { current: [] as any[] };
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const recomputeRequests = () => {
       const mapping: Record<string, string> = {};
       const incomingList: FriendRequest[] = [];
+      const seenIds = new Set<string>();
 
-      snapshot.docs.forEach(docSnap => {
+      const allDocs = [...fromDocsRef.current, ...toDocsRef.current];
+      allDocs.forEach((docSnap) => {
+        if (seenIds.has(docSnap.id)) return;
+        seenIds.add(docSnap.id);
         const data = docSnap.data();
         const reqItem: FriendRequest = {
           id: docSnap.id,
@@ -172,9 +172,9 @@ export default function UmmahHubView({
           createdAt: data.createdAt
         };
 
-        if (data.fromId === currentUser.uid) {
+        if (data.fromId === uid) {
           mapping[data.toId] = data.status;
-        } else if (data.toId === currentUser.uid || (currentUser.email && data.toEmail === currentUser.email)) {
+        } else if (data.toId === uid || (currentUser.email && data.toEmail === currentUser.email)) {
           if (data.status === 'pending') {
             incomingList.push(reqItem);
             mapping[data.fromId] = 'incoming';
@@ -186,20 +186,43 @@ export default function UmmahHubView({
 
       setIncomingRequests(incomingList);
       setSentRequests(mapping);
+    };
+
+    const qFrom = query(collection(db, 'friend_requests'), where('fromId', '==', uid));
+    const qTo = query(collection(db, 'friend_requests'), where('toId', '==', uid));
+
+    const unsubFrom = onSnapshot(qFrom, (snapshot) => {
+      fromDocsRef.current = snapshot.docs;
+      recomputeRequests();
     }, (error) => {
-      console.warn("Ummah friend requests stream notice:", error);
+      console.warn("Ummah sent friend requests notice:", error);
     });
 
-    return () => unsubscribe();
-  }, [currentUser]);
+    const unsubTo = onSnapshot(qTo, (snapshot) => {
+      toDocsRef.current = snapshot.docs;
+      recomputeRequests();
+    }, (error) => {
+      console.warn("Ummah incoming friend requests notice:", error);
+    });
 
-  // Load real members
+    return () => {
+      unsubFrom();
+      unsubTo();
+    };
+  }, [currentUser?.uid, currentUser?.email]);
+
+  // Load real members from Firestore
   useEffect(() => {
-    if (!currentUser || currentUser.uid.startsWith('local_') || currentUser.uid.startsWith('rest_')) {
+    if (!currentUser?.uid || currentUser.uid.startsWith('local_') || currentUser.uid.startsWith('rest_')) {
       setLoading(false);
       return;
     }
-    const fetchUsers = async () => {
+
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
         const q = query(
@@ -210,30 +233,29 @@ export default function UmmahHubView({
 
         const snap = await getDocs(q);
         const userList = snap.docs
-          .map(doc => {
-            const data = doc.data();
+          .map(docSnap => {
+            const data = docSnap.data();
             return {
-              uid: doc.id,
-              displayName: data.displayName || data.name || (data.email ? data.email.split('@')[0] : 'Sanctuary Member'),
-              email: data.email || '',
+              uid: docSnap.id,
+              displayName: data.displayName || data.name || 'Sanctuary Member',
               photoURL: data.photoURL || '',
               hasanat: Number(data.hasanat) || 0,
               lastSeen: data.lastSeen,
               isPremium: !!data.isPremium
             } as UmmahUser;
           })
-          .filter(u => u.uid !== currentUser?.uid);
-        
+          .filter(u => u.uid !== fbUser.uid);
+
         setUsers(userList);
       } catch (error) {
-        handleFirestoreError(error, OperationType.GET, 'users');
+        console.warn('UmmahHub fetch users fallback:', error);
       } finally {
         setLoading(false);
       }
-    };
+    });
 
-    fetchUsers();
-  }, [currentUser]);
+    return () => unsubscribe();
+  }, [currentUser?.uid]);
 
   // Send request with full payload for receiver visibility
   const handleSendRequest = async (targetUser: UmmahUser) => {
@@ -252,8 +274,14 @@ export default function UmmahHubView({
         createdAt: serverTimestamp()
       };
 
-      if (!currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('rest_')) {
-        await addDoc(collection(db, 'friend_requests'), payload);
+      if (!currentUser.uid.startsWith('local_')) {
+        const reqRef = await addDoc(collection(db, 'friend_requests'), payload);
+        void notificationService.dispatchChatRequestNotification({
+          recipientId: targetUser.uid,
+          senderId: currentUser.uid,
+          senderName: payload.fromName || currentUser.displayName || 'Sanctuary Member',
+          requestId: reqRef.id,
+        });
       } else {
         const uid = currentUser.uid;
         const savedSent = localStorage.getItem(`sanctuary_sent_reqs_${uid}`);
@@ -263,7 +291,7 @@ export default function UmmahHubView({
         setSentRequests(prev => ({ ...prev, [targetUser.uid]: 'pending' }));
       }
 
-      if (addHasanat) addHasanat(25);
+      if (addHasanat) addHasanat(5);
       notificationService.notify("Request Sent", `Friend request delivered to ${targetUser.displayName}.`, 'community');
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'friend_requests');
@@ -329,6 +357,13 @@ export default function UmmahHubView({
           updatedAt: serverTimestamp(),
           createdBy: currentUser.uid
         }, { merge: true });
+
+        void notificationService.dispatchChatRequestAcceptedNotification({
+          recipientId: req.fromId,
+          accepterId: currentUser.uid,
+          accepterName: currentUser.displayName || 'Sanctuary Member',
+          roomId,
+        });
       }
 
       // Update local storage state
@@ -341,7 +376,7 @@ export default function UmmahHubView({
       setSentRequests(prev => ({ ...prev, [req.fromId]: 'accepted' }));
       setIncomingRequests(prev => prev.filter(r => r.id !== req.id));
 
-      if (addHasanat) addHasanat(30);
+      if (addHasanat) addHasanat(5);
       notificationService.notify("Request Accepted", `You are now connected with ${req.fromName || 'a member'}!`, 'community');
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'friend_requests');

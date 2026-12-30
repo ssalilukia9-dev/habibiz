@@ -18,9 +18,10 @@ import {
   Flame
 } from 'lucide-react';
 import { VoiceCommandService, ParsedVoiceCommand } from '../services/voiceCommandService.ts';
-import { VoiceTasbihService, RecognizedSupplication } from '../services/voiceTasbihService.ts';
+import { VoiceTasbihService, RecognizedSupplication, VoiceRecognitionLanguage } from '../services/voiceTasbihService.ts';
 import InteractiveTasbihBeads from './InteractiveTasbihBeads.tsx';
 import AddCustomSupplicationModal from './AddCustomSupplicationModal.tsx';
+import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
 
 interface HabibiVoiceAssistantModalProps {
   isOpen: boolean;
@@ -90,12 +91,13 @@ export default function HabibiVoiceAssistantModal({
     return VoiceTasbihService.getAllSupplications()[0] || null;
   });
   const [tasbihCount, setTasbihCount] = useState<number>(() => {
-    const saved = localStorage.getItem('tasbih-count');
+    const saved = getUserScopedItem('tasbih-count');
     return saved ? parseInt(saved, 10) : 0;
   });
   const [tasbihTarget, setTasbihTarget] = useState<number>(33);
   const [interimVoiceText, setInterimVoiceText] = useState<string>('');
-  const [lastDhikrBadge, setLastDhikrBadge] = useState<string | null>(null);
+  const [lastDhikrBadge, setLastDhikrBadge] = useState<{ name: string; count: number } | null>(null);
+  const [voiceLang, setVoiceLang] = useState<VoiceRecognitionLanguage>(() => VoiceTasbihService.getLanguage());
   const [isAddCustomOpen, setIsAddCustomOpen] = useState(false);
   const [hasanatEarnedSession, setHasanatEarnedSession] = useState(0);
 
@@ -104,9 +106,20 @@ export default function HabibiVoiceAssistantModal({
     addHasanatRef.current = addHasanat;
   }, [addHasanat]);
 
+  useEffect(() => {
+    const onSwitch = () => {
+      const saved = getUserScopedItem('tasbih-count');
+      setTasbihCount(saved ? parseInt(saved, 10) : 0);
+      setSupplications(VoiceTasbihService.getAllSupplications());
+      setHasanatEarnedSession(0);
+    };
+    window.addEventListener('sanctuary_account_switched', onSwitch);
+    return () => window.removeEventListener('sanctuary_account_switched', onSwitch);
+  }, []);
+
   // Sync state to local storage
   useEffect(() => {
-    localStorage.setItem('tasbih-count', tasbihCount.toString());
+    setUserScopedItem('tasbih-count', tasbihCount.toString());
   }, [tasbihCount]);
 
   // Handle active mode switching and Speech Recognition Subscriptions
@@ -177,7 +190,7 @@ export default function HabibiVoiceAssistantModal({
           if (addHasanatRef.current) {
             addHasanatRef.current(5 * countToAdd);
           }
-          setLastDhikrBadge(supp.name);
+          setLastDhikrBadge({ name: supp.name, count: countToAdd });
           setInterimVoiceText('');
           setTimeout(() => setLastDhikrBadge(null), 2000);
         },
@@ -216,9 +229,9 @@ export default function HabibiVoiceAssistantModal({
 
   const handleIncrementTasbih = () => {
     setTasbihCount(prev => prev + 1);
-    setHasanatEarnedSession(prev => prev + 5);
+    setHasanatEarnedSession(prev => prev + 1);
     if (addHasanat) {
-      addHasanat(5);
+      addHasanat(1);
     }
   };
 
@@ -423,7 +436,7 @@ export default function HabibiVoiceAssistantModal({
           {activeTab === 'tasbih' && (
             <div className="flex flex-col items-center flex-1 overflow-y-auto no-scrollbar space-y-3 relative z-10">
               {/* Header Status & Hasanat Counter */}
-              <div className="w-full flex items-center justify-between px-1">
+              <div className="w-full flex items-center justify-between gap-2 px-1">
                 <div className="flex items-center gap-2">
                   <span className={`w-2.5 h-2.5 rounded-full ${isListening ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
                   <span className="text-[11px] font-bold text-slate-300">
@@ -431,9 +444,30 @@ export default function HabibiVoiceAssistantModal({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-primary/10 border border-brand-primary/20 text-xs font-bold text-amber-300">
-                  <Flame size={13} className="text-amber-400" />
-                  <span>+{hasanatEarnedSession} Hasanat</span>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center p-0.5 bg-white/5 border border-white/10 rounded-lg">
+                    {(['en-US', 'ar-SA'] as VoiceRecognitionLanguage[]).map((langOption) => (
+                      <button
+                        key={langOption}
+                        type="button"
+                        onClick={() => {
+                          setVoiceLang(langOption);
+                          VoiceTasbihService.setLanguage(langOption);
+                        }}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                          voiceLang === langOption
+                            ? 'bg-brand-primary text-brand-depth'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {langOption === 'en-US' ? 'EN' : 'AR'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-primary/10 border border-brand-primary/20 text-xs font-bold text-amber-300">
+                    <Flame size={13} className="text-amber-400" />
+                    <span>+{hasanatEarnedSession} Hasanat</span>
+                  </div>
                 </div>
               </div>
 
@@ -504,7 +538,7 @@ export default function HabibiVoiceAssistantModal({
                     className="px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-black shadow-lg shadow-emerald-500/20 flex items-center gap-1.5"
                   >
                     <Check size={13} />
-                    <span>Counted: {lastDhikrBadge} (+1)</span>
+                    <span>Counted: {lastDhikrBadge.name} (+{lastDhikrBadge.count})</span>
                   </motion.div>
                 )}
               </AnimatePresence>

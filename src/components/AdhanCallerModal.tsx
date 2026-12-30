@@ -87,6 +87,7 @@ export default function AdhanCallerModal({
   const [showDuaVoice, setShowDuaVoice] = useState<boolean>(false);
   const [showVoicePicker, setShowVoicePicker] = useState<boolean>(false);
   const [showVolumeSavedToast, setShowVolumeSavedToast] = useState<boolean>(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState<boolean>(false);
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -94,14 +95,56 @@ export default function AdhanCallerModal({
   const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
 
   const usingNativeUrlRef = useRef<boolean>(false);
+  const usingNativeMediaServiceRef = useRef<boolean>(false);
+  const triedLocalFallbackRef = useRef<boolean>(false);
 
-  const currentAdhan = GLOBAL_ADHAN_LIST.find(a => a.id === selectedAdhanId) || GLOBAL_ADHAN_LIST[0];
+  const currentAdhan = (() => {
+    if (selectedAdhanId === 'custom') {
+      const customUrl = (() => {
+        try {
+          return localStorage.getItem('custom-adhan-url') || '';
+        } catch {
+          return '';
+        }
+      })();
+      if (customUrl) {
+        return {
+          ...GLOBAL_ADHAN_LIST[0],
+          id: 'custom',
+          title: 'Custom Adhan',
+          name: 'Your Custom Adhan Audio',
+          location: 'Personal Sanctuary Audio',
+          audioUrl: customUrl,
+        };
+      }
+    }
+    return GLOBAL_ADHAN_LIST.find(a => a.id === selectedAdhanId) || GLOBAL_ADHAN_LIST[0];
+  })();
 
   useEffect(() => {
     if (preferredAdhanId) {
       setSelectedAdhanId(preferredAdhanId);
     }
   }, [preferredAdhanId]);
+
+  useEffect(() => {
+    const unsub = NativeAudioBridge.onAndroidMediaState((state) => {
+      if (!usingNativeMediaServiceRef.current) return;
+      if (state.event === 'stopped' || state.event === 'ended' || !state.active || state.sessionId !== 'adhan_modal') {
+        usingNativeMediaServiceRef.current = false;
+        setIsPlaying(false);
+        return;
+      }
+      setIsPlaying(Boolean(state.isPlaying));
+      if (typeof state.currentTimeSec === 'number') {
+        setCurrentTime(state.currentTimeSec);
+      }
+      if (typeof state.durationSec === 'number' && state.durationSec > 0) {
+        setDuration(state.durationSec);
+      }
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     if (!isOpen) {
@@ -111,6 +154,11 @@ export default function AdhanCallerModal({
           audioRef.current.src = "";
         } catch (e) {}
         audioRef.current = null;
+        NativeAudioBridge.clearBrowserMediaSession();
+      }
+      if (usingNativeMediaServiceRef.current) {
+        NativeAudioBridge.mediaStop();
+        usingNativeMediaServiceRef.current = false;
       }
       if (usingNativeUrlRef.current) {
         NativeAudioBridge.stopUrlNative();
@@ -135,6 +183,11 @@ export default function AdhanCallerModal({
           audioRef.current.src = "";
         } catch (e) {}
         audioRef.current = null;
+        NativeAudioBridge.clearBrowserMediaSession();
+      }
+      if (usingNativeMediaServiceRef.current) {
+        NativeAudioBridge.mediaStop();
+        usingNativeMediaServiceRef.current = false;
       }
       if (usingNativeUrlRef.current) {
         NativeAudioBridge.stopUrlNative();
@@ -144,7 +197,30 @@ export default function AdhanCallerModal({
     };
   }, [isOpen, selectedAdhanId]);
 
-  const startPlayback = (audioSourceUrl: string, initialVol?: number) => {
+  useEffect(() => {
+    if (!autoplayBlocked || !isOpen) return;
+    const resumeOnFirstInteraction = () => {
+      setAutoplayBlocked(false);
+      if (audioRef.current) {
+        audioRef.current.play()
+          .then(() => setIsPlaying(true))
+          .catch(() => startPlayback('/adhan_sanctuary.mp3', volume, true));
+      } else {
+        startPlayback(currentAdhan.audioUrl, volume, false);
+      }
+    };
+    window.addEventListener('pointerdown', resumeOnFirstInteraction, { once: true });
+    window.addEventListener('keydown', resumeOnFirstInteraction, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', resumeOnFirstInteraction);
+      window.removeEventListener('keydown', resumeOnFirstInteraction);
+    };
+  }, [autoplayBlocked, isOpen, currentAdhan.audioUrl, volume]);
+
+  const startPlayback = (audioSourceUrl: string, initialVol?: number, isLocalFallback = false) => {
+    setAutoplayBlocked(false);
+    triedLocalFallbackRef.current = isLocalFallback;
+
     if (audioRef.current) {
       try {
         audioRef.current.onended = null;
@@ -153,17 +229,39 @@ export default function AdhanCallerModal({
         audioRef.current.src = "";
       } catch (e) {}
       audioRef.current = null;
+      NativeAudioBridge.clearBrowserMediaSession();
+    }
+    if (usingNativeMediaServiceRef.current) {
+      NativeAudioBridge.mediaStop();
+      usingNativeMediaServiceRef.current = false;
     }
     if (usingNativeUrlRef.current) {
       NativeAudioBridge.stopUrlNative();
       usingNativeUrlRef.current = false;
     }
 
-    const streamUrl = getAudioStreamUrl(audioSourceUrl);
+    const streamUrl = audioSourceUrl.startsWith('/') ? audioSourceUrl : getAudioStreamUrl(audioSourceUrl);
     if (!streamUrl) return;
 
     const targetVol = initialVol !== undefined ? initialVol : volume;
     const effectiveNativeVol = Math.min(1.0, Math.max(0, isMuted ? 0 : targetVol));
+
+    if (NativeAudioBridge.hasBackgroundMediaService()) {
+      const startedService = NativeAudioBridge.playMediaSingleNative({
+        url: streamUrl,
+        title: `${prayerName} Adhan`,
+        subtitle: currentAdhan.name || currentAdhan.title,
+        volume: effectiveNativeVol,
+        loop: false,
+        sessionId: 'adhan_modal',
+        route: '/#/prayer-times',
+      });
+      if (startedService) {
+        usingNativeMediaServiceRef.current = true;
+        setIsPlaying(true);
+        return;
+      }
+    }
 
     const audio = new Audio();
     audio.setAttribute('playsinline', 'true');
@@ -177,14 +275,53 @@ export default function AdhanCallerModal({
       setCurrentTime(audio.currentTime);
       if (audio.duration && !isNaN(audio.duration)) {
         setDuration(audio.duration);
+        NativeAudioBridge.updateBrowserMediaPosition(audio.currentTime, audio.duration, audio.playbackRate || 1);
       }
+    };
+
+    audio.onplay = () => {
+      setAutoplayBlocked(false);
+      setIsPlaying(true);
+      NativeAudioBridge.updateBrowserMediaPlaybackState('playing');
+    };
+
+    audio.onpause = () => {
+      setIsPlaying(false);
+      NativeAudioBridge.updateBrowserMediaPlaybackState('paused');
     };
 
     audio.onended = () => {
       setIsPlaying(false);
+      NativeAudioBridge.clearBrowserMediaSession();
     };
 
+    NativeAudioBridge.setBrowserMediaSession({
+      title: `${prayerName} Adhan`,
+      artist: currentAdhan.name || currentAdhan.title,
+      album: 'Muslim Habibi • Call to Prayer',
+      playbackState: 'playing',
+      onPlay: () => {
+        audio.play().catch(() => {});
+      },
+      onPause: () => {
+        audio.pause();
+      },
+      onStop: () => {
+        onClose();
+      },
+      onSeekTo: (timeSec) => {
+        if (audio.duration) {
+          audio.currentTime = Math.max(0, Math.min(audio.duration, timeSec));
+        }
+      },
+    });
+
     const handleFailureFallback = () => {
+      // First fall back to bundled local MP3 so remote CDN/GitHub issues never silence the Adhan
+      if (!triedLocalFallbackRef.current && streamUrl !== '/adhan_sanctuary.mp3') {
+        startPlayback('/adhan_sanctuary.mp3', targetVol, true);
+        return;
+      }
       if (audioRef.current === audio) {
         audioRef.current = null;
       }
@@ -219,17 +356,29 @@ export default function AdhanCallerModal({
     if (playPromise !== undefined) {
       playPromise
         .then(() => {
+          setAutoplayBlocked(false);
           setIsPlaying(true);
         })
         .catch(err => {
           if (err.name === 'AbortError' || err.message?.includes('interrupted')) return;
-          console.warn("Adhan HTMLAudio playback failed, invoking native/offline fallback:", err);
+          if (err.name === 'NotAllowedError') {
+            // Browser blocked autoplay before user gesture: keep audio ready and prompt one-tap unmute
+            setIsPlaying(false);
+            setAutoplayBlocked(true);
+            return;
+          }
+          console.warn("Adhan HTMLAudio playback failed, invoking local/native fallback:", err);
           handleFailureFallback();
         });
     }
   };
 
   const togglePlay = () => {
+    if (usingNativeMediaServiceRef.current) {
+      NativeAudioBridge.mediaTogglePlay();
+      return;
+    }
+
     if (usingNativeUrlRef.current) {
       if (isPlaying) {
         NativeAudioBridge.stopUrlNative();
@@ -273,6 +422,9 @@ export default function AdhanCallerModal({
     if (audioRef.current) {
       audioRef.current.muted = nextMuted;
     }
+    if (usingNativeMediaServiceRef.current) {
+      NativeAudioBridge.mediaSetVolume(nextMuted ? 0 : Math.min(1.0, volume));
+    }
     if (usingNativeUrlRef.current) {
       NativeAudioBridge.setNativeUrlVolume(nextMuted ? 0 : Math.min(1.0, volume));
     }
@@ -297,6 +449,9 @@ export default function AdhanCallerModal({
     if (audioRef.current) {
       audioRef.current.volume = Math.min(1.0, Math.max(0, isMuted ? 0 : clamped));
     }
+    if (usingNativeMediaServiceRef.current) {
+      NativeAudioBridge.mediaSetVolume(isMuted ? 0 : Math.min(1.0, clamped));
+    }
     if (usingNativeUrlRef.current) {
       NativeAudioBridge.setNativeUrlVolume(isMuted ? 0 : Math.min(1.0, clamped));
     }
@@ -304,6 +459,7 @@ export default function AdhanCallerModal({
       setIsMuted(false);
       if (gainNodeRef.current) gainNodeRef.current.gain.value = clamped;
       if (audioRef.current) audioRef.current.muted = false;
+      if (usingNativeMediaServiceRef.current) NativeAudioBridge.mediaSetVolume(Math.min(1.0, clamped));
       if (usingNativeUrlRef.current) NativeAudioBridge.setNativeUrlVolume(Math.min(1.0, clamped));
     }
   };
@@ -311,6 +467,9 @@ export default function AdhanCallerModal({
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const time = parseFloat(e.target.value);
     setCurrentTime(time);
+    if (usingNativeMediaServiceRef.current) {
+      NativeAudioBridge.mediaSeekTo(time * 1000);
+    }
     if (audioRef.current) {
       audioRef.current.currentTime = time;
     }
@@ -332,7 +491,7 @@ export default function AdhanCallerModal({
     if (hasClaimedDuaReward) return;
     setHasClaimedDuaReward(true);
     if (addHasanat) {
-      addHasanat(5);
+      addHasanat(2);
     }
   };
 
@@ -377,14 +536,14 @@ export default function AdhanCallerModal({
           className="relative w-full max-w-2xl bg-brand-depth border border-white/10 rounded-3xl overflow-hidden shadow-2xl my-auto text-app-text"
         >
           {/* Hero Mosque Header with Dynamic Background */}
-          <div className="relative h-64 sm:h-72 w-full overflow-hidden">
+          <div data-keep-dark="true" className="relative h-64 sm:h-72 w-full overflow-hidden">
             <img 
               src={currentAdhan.image} 
               alt={currentAdhan.name}
               className="w-full h-full object-cover transition-transform duration-1000 scale-105"
             />
             {/* Multi-tier Gradient Overlay for maximum legibility */}
-            <div className="absolute inset-0 bg-gradient-to-t from-brand-depth via-black/50 to-black/60" />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-black/50 to-black/60" />
 
             {/* Top Bar Controls */}
             <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-10">
@@ -430,6 +589,23 @@ export default function AdhanCallerModal({
 
           {/* Modal Body */}
           <div className="p-4 sm:p-6 space-y-5">
+            {autoplayBlocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoplayBlocked(false);
+                  if (audioRef.current) {
+                    audioRef.current.play().catch(() => startPlayback('/adhan_sanctuary.mp3', volume, true));
+                  } else {
+                    startPlayback(currentAdhan.audioUrl, volume, false);
+                  }
+                }}
+                className="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/30 animate-pulse cursor-pointer"
+              >
+                <Volume2 className="w-5 h-5" />
+                <span>Tap to Play {prayerName} Adhan Sound</span>
+              </button>
+            )}
             
             {/* Audio Waveform & Player Controls */}
             <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">

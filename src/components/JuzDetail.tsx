@@ -1,5 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
-import { RECITERS, TRANSLATIONS, SURAH_LIST, getAyahAudioUrl } from '../constants.ts';
+import {
+  RECITERS,
+  TRANSLATIONS,
+  SURAH_LIST,
+  getAyahAudioUrl,
+  getAyahAudioFallbackUrls,
+  isFullSurahReciter,
+  getFullSurahAudioUrl,
+  resolveReciterInfo
+} from '../constants.ts';
 import { Ayah } from '../types.ts';
 import { 
   ChevronLeft, 
@@ -28,6 +37,8 @@ import { offlineService } from '../services/offlineService';
 import { notificationService } from '../services/notificationService';
 import { getAudioStreamUrl } from '../lib/api';
 import VerseShareModal from './VerseShareModal.tsx';
+import { QuranAudioService, QuranAudioState, QuranTrack } from '../services/quranAudioService.ts';
+import { setUserScopedItem } from '../lib/userStorage.ts';
 
 interface JuzDetailProps {
   juzIndex: number;
@@ -84,16 +95,24 @@ export default function JuzDetail({
   const [downloadingAyahProgress, setDownloadingAyahProgress] = useState(0);
   const [isDownloadingAll, setIsDownloadingAll] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [audioState, setAudioState] = useState<QuranAudioState>(QuranAudioService.getState());
+  const loadedJuzKeyRef = useRef<string>('');
+  const ayahsRef = useRef<any[]>(ayahs);
 
   useEffect(() => {
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = "";
-        audioRef.current = null;
+    ayahsRef.current = ayahs;
+  }, [ayahs]);
+
+  useEffect(() => {
+    const unsub = QuranAudioService.subscribe((s) => {
+      setAudioState(s);
+      if (s.currentTrack && s.isPlaying) {
+        setPlayingAyah(s.currentTrack.number);
+      } else if (!s.isPlaying) {
+        setPlayingAyah(null);
       }
-    };
+    });
+    return unsub;
   }, []);
 
   const handleRead = (num: number) => {
@@ -107,7 +126,7 @@ export default function JuzDetail({
 
   useEffect(() => {
     if (juzIndex) {
-      localStorage.setItem('last-read-quran', JSON.stringify({
+      setUserScopedItem('last-read-quran', JSON.stringify({
         type: 'juz',
         index: juzIndex,
         title: `Juz ${juzIndex}`,
@@ -118,15 +137,30 @@ export default function JuzDetail({
 
   useEffect(() => {
     const controller = new AbortController();
+    const juzTransKey = `${juzIndex}_${selectedTranslation}`;
 
     const fetchData = async () => {
+      const isReciterOnlyUpdate =
+        loadedJuzKeyRef.current === juzTransKey && ayahsRef.current.length > 0;
+
+      if (isReciterOnlyUpdate) {
+        setAyahs(prev =>
+          prev.map((a) => {
+            const surahNumber = a?.surah?.number || 1;
+            const ayahAudio = getAyahAudioUrl(selectedReciter, surahNumber, a.numberInSurah, a.number);
+            return {
+              ...a,
+              audio: ayahAudio,
+              audioBlob: undefined
+            };
+          })
+        );
+        return;
+      }
+
       setIsLoading(true);
-      
-      const reciter = RECITERS.find(r => r.id === selectedReciter);
-      const isOfflineMode = localStorage.getItem('offline-mode') === 'true';
 
       try {
-        // Fetch Juz content (Authentic Uthmani text)
         const resArabic = await fetch(`/api/proxy/alquran/juz/${juzIndex}/quran-uthmani`, { signal: controller.signal });
         const dataArabic = await resArabic.json();
         
@@ -139,9 +173,8 @@ export default function JuzDetail({
             const surahInfo = SURAH_LIST.find(s => s.number === surahNumber);
             const ayahAudio = getAyahAudioUrl(selectedReciter, surahNumber, a.numberInSurah, a.number);
             
-            // Check cache for this specific ayah
-            const cachedAyahsForSurah = await offlineService.getAyahs(surahNumber, selectedReciter);
-            const cached = Array.isArray(cachedAyahsForSurah) ? cachedAyahsForSurah.find(ca => ca && ca.number === a?.number) : undefined;
+            const cachedMatch = await offlineService.getBestCachedAyahs(surahNumber, selectedReciter);
+            const cached = cachedMatch?.ayahs?.find(ca => ca && ca.number === a?.number);
 
             return {
               ...a,
@@ -152,15 +185,34 @@ export default function JuzDetail({
             };
           }));
           setAyahs(combined);
+          loadedJuzKeyRef.current = juzTransKey;
         }
       } catch (err: any) {
         if (err.name === 'AbortError' || controller.signal.aborted) {
-          // Ignore expected cleanup abort
           return;
         }
         console.error("Failed to fetch juz data", err);
-        // Fallback: If offline, we'd need to reconstruct the Juz from cached surahs
-        // This is complex, but for now we've added basic blob persistence
+        try {
+          const cachedJuzAyahs: any[] = [];
+          for (const sInfo of SURAH_LIST) {
+            const match = await offlineService.getBestCachedAyahs(sInfo.number, selectedReciter);
+            if (!match?.ayahs) continue;
+            match.ayahs.forEach((ca: any) => {
+              if (ca?.juz === juzIndex) {
+                cachedJuzAyahs.push({
+                  ...ca,
+                  surah: ca.surah || { number: sInfo.number, name: sInfo.name, englishName: sInfo.englishName },
+                  surahName: ca.surahName || sInfo.englishName
+                });
+              }
+            });
+          }
+          if (cachedJuzAyahs.length > 0 && !controller.signal.aborted) {
+            cachedJuzAyahs.sort((a, b) => a.number - b.number);
+            setAyahs(cachedJuzAyahs);
+            loadedJuzKeyRef.current = juzTransKey;
+          }
+        } catch {}
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -173,108 +225,93 @@ export default function JuzDetail({
   }, [juzIndex, selectedReciter, selectedTranslation]);
 
   const togglePlay = (ayah: any) => {
-    if (playingAyah === ayah.number) {
-      audioRef.current?.pause();
+    if (audioState.isPlaying && audioState.currentTrack?.number === ayah.number) {
+      QuranAudioService.pause();
       setPlayingAyah(null);
+    } else if (!audioState.isPlaying && audioState.currentTrack?.number === ayah.number) {
+      QuranAudioService.resume();
+      setPlayingAyah(ayah.number);
     } else {
       playAyah(ayah);
     }
   };
 
   const playAyah = async (ayah: any) => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
-    
-    const audioUrl = ayah.audio ? ayah.audio.replace(/^http:/, 'https:') : undefined;
-    if (!audioUrl) {
-      console.warn(`No audio URL found for juz ayah ${ayah.number}. Skipping.`);
-      if (autoPlay) {
-        const currentIndex = ayahs.findIndex(a => a.number === ayah.number);
-        if (currentIndex < ayahs.length - 1) {
-          playAyah(ayahs[currentIndex + 1]);
-        } else {
-          setPlayingAyah(null);
-        }
-      } else {
-        setPlayingAyah(null);
+    if (!ayahs || ayahs.length === 0) return;
+
+    const firstSurahNum = ayah?.surah?.number || 1;
+    const surahObj = SURAH_LIST.find(s => s.number === firstSurahNum) || null;
+    const activeReciterObj = resolveReciterInfo(selectedReciter);
+
+    if (isFullSurahReciter(selectedReciter)) {
+      const uniqueSurahNums = Array.from(new Set(ayahs.map(a => a?.surah?.number || 1)));
+      const fullTracks: QuranTrack[] = [];
+      for (const sNum of uniqueSurahNums) {
+        const fullUrl = getFullSurahAudioUrl(selectedReciter, sNum);
+        if (!fullUrl) continue;
+        const firstInSurah = ayahs.find(a => (a?.surah?.number || 1) === sNum);
+        const sInfo = SURAH_LIST.find(s => s.number === sNum);
+        fullTracks.push({
+          number: firstInSurah?.number || sNum,
+          numberInSurah: 1,
+          surahNumber: sNum,
+          surahName: sInfo?.name || firstInSurah?.surah?.name || '',
+          surahEnglishName: firstInSurah?.surahName || sInfo?.englishName || '',
+          textArabic: firstInSurah?.text || sInfo?.name || '',
+          textTranslation: firstInSurah?.translation,
+          audioUrl: getAudioStreamUrl(fullUrl),
+          fallbackUrls: [fullUrl],
+          isFullSurahStream: true
+        });
       }
-      return;
-    }
-    
-    setIsAudioLoading(ayah.number);
-    setBufferingProgress(0);
-    
-    try {
-      const streamUrl = ayah.audioBlob ? URL.createObjectURL(ayah.audioBlob) : getAudioStreamUrl(audioUrl);
-      if (!streamUrl) {
-        setIsAudioLoading(null);
+
+      const startIdx = fullTracks.findIndex(t => t.surahNumber === firstSurahNum);
+      if (startIdx === -1) {
+        notificationService.notify(
+          'Surah Recording Unavailable',
+          `${activeReciterObj.name}'s official archive does not include Surah ${surahObj?.englishName || firstSurahNum}.`,
+          'system'
+        );
         return;
       }
 
-      const audio = new Audio(streamUrl);
-      audio.preload = 'auto';
-      audioRef.current = audio;
-
-      audio.onprogress = () => {
-        if (audio.buffered.length > 0) {
-          const duration = audio.duration || 1;
-          const bufferedEnd = audio.buffered.end(audio.buffered.length - 1);
-          setBufferingProgress(Math.min(100, Math.round((bufferedEnd / duration) * 100)));
-        }
-      };
-      
-      audio.oncanplaythrough = () => {
-        setIsAudioLoading(null);
-        setBufferingProgress(100);
-        audio.play().catch(e => {
-          console.warn("Juz audio playback interrupted:", e);
-          setIsAudioLoading(null);
-          setPlayingAyah(null);
-        });
-        setPlayingAyah(ayah.number);
-      };
-
-      audio.onended = () => {
-        handleRead(ayah.number);
-        if (autoPlay) {
-          const currentIndex = ayahs.findIndex(a => a.number === ayah.number);
-          if (currentIndex < ayahs.length - 1) {
-            playAyah(ayahs[currentIndex + 1]);
-          } else {
-            setPlayingAyah(null);
-          }
-        } else {
-          setPlayingAyah(null);
-        }
-      };
-
-      audio.onerror = (e) => {
-        console.error("Audio failed to load", e);
-        if (audio.src.startsWith('blob:') && ayah.audio) {
-          audio.src = getAudioStreamUrl(ayah.audio);
-          audio.play().catch(() => {
-            setPlayingAyah(null);
-            setIsAudioLoading(null);
-          });
-        } else {
-          setPlayingAyah(null);
-          setIsAudioLoading(null);
-        }
-      };
-
-      if (audio.readyState >= 3) {
-        setIsAudioLoading(null);
-        setBufferingProgress(100);
-        audio.play().catch(() => {});
-        setPlayingAyah(ayah.number);
-      } else {
-        audio.load();
-      }
-    } catch (error) {
-      console.error("Audio error", error);
-      setIsAudioLoading(null);
+      QuranAudioService.setAutoPlayNext(autoPlay);
+      QuranAudioService.setPlaylist(fullTracks, surahObj, selectedReciter, startIdx, true);
+      setPlayingAyah(fullTracks[startIdx].number);
+      handleRead(ayah.number);
+      return;
     }
+
+    const tracks: QuranTrack[] = ayahs.map((a) => {
+      const sNum = a?.surah?.number || 1;
+      const sInfo = SURAH_LIST.find(s => s.number === sNum);
+      return {
+        number: a.number,
+        numberInSurah: a.numberInSurah,
+        surahNumber: sNum,
+        surahName: sInfo?.name || a?.surah?.name || '',
+        surahEnglishName: a.surahName || sInfo?.englishName || '',
+        textArabic: a.text,
+        textTranslation: a.translation,
+        audioUrl: a.audioBlob ? URL.createObjectURL(a.audioBlob) : getAudioStreamUrl(a.audio),
+        fallbackUrls: a.audioBlob ? undefined : getAyahAudioFallbackUrls(selectedReciter, sNum, a.numberInSurah, a.number),
+        isFullSurahStream: false
+      };
+    });
+
+    const startIndex = ayahs.findIndex(a => a.number === ayah.number);
+
+    QuranAudioService.setAutoPlayNext(autoPlay);
+    QuranAudioService.setPlaylist(
+      tracks,
+      surahObj,
+      selectedReciter,
+      Math.max(0, startIndex),
+      true
+    );
+
+    setPlayingAyah(ayah.number);
+    handleRead(ayah.number);
   };
 
   const downloadJuzAudio = async () => {
@@ -286,30 +323,36 @@ export default function JuzDetail({
       const updatedAyahs = [...ayahs];
       for (let i = 0; i < updatedAyahs.length; i++) {
         const ayah = updatedAyahs[i];
-        if (ayah.audio && !ayah.audioBlob) {
-          try {
-            const streamUrl = getAudioStreamUrl(ayah.audio);
-            const res = await fetch(streamUrl);
-            if (!res.ok) throw new Error("Audio download failed");
-            const blob = await res.blob();
-            updatedAyahs[i] = { ...ayah, audioBlob: blob };
-          } catch (e) {
-            console.warn(`Failed to cache ayah ${ayah.number}`, e);
+        const sNum = ayah?.surah?.number || 1;
+        if (!ayah.audioBlob) {
+          const candidates = Array.from(new Set([
+            ...(ayah.audio ? [ayah.audio] : []),
+            ...getAyahAudioFallbackUrls(selectedReciter, sNum, ayah.numberInSurah, ayah.number)
+          ]));
+          for (const candidate of candidates) {
+            try {
+              const streamUrl = getAudioStreamUrl(candidate);
+              const res = await fetch(streamUrl);
+              if (res.ok) {
+                const blob = await res.blob();
+                updatedAyahs[i] = { ...ayah, audio: candidate, audioBlob: blob };
+                break;
+              }
+            } catch {}
           }
         }
         setDownloadProgress(Math.round(((i + 1) / updatedAyahs.length) * 100));
       }
       setAyahs(updatedAyahs);
       
-      // Group by surah to save in offlineService
+      // Group by surah to save in offlineService (never force global offline-mode!)
       const surahsToUpdate = Array.from(new Set(updatedAyahs.map(a => a.surah.number)));
       for (const surahNum of surahsToUpdate) {
         const surahAyahs = updatedAyahs.filter(a => a.surah.number === surahNum);
         await offlineService.mergeAyahs(surahNum, surahAyahs, selectedReciter);
       }
-      
-      localStorage.setItem('offline-mode', 'true');
-      notificationService.notify('Juz Downloaded', `Juz ${juzIndex} is now available offline.`, 'system');
+
+      notificationService.notify('Juz Downloaded', `Juz ${juzIndex} is now available offline with no internet needed.`, 'system');
     } catch (error) {
       console.error("Juz download failed", error);
     } finally {
@@ -401,6 +444,30 @@ export default function JuzDetail({
             </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (audioState.isPlaying) {
+              QuranAudioService.pause();
+            } else if (audioState.currentTrack) {
+              QuranAudioService.resume();
+            } else if (ayahs[0]) {
+              void playAyah(ayahs[0]);
+            }
+          }}
+          className="min-h-[40px] px-4 py-2 rounded-full bg-brand-primary text-brand-depth font-bold text-xs flex items-center gap-2 shadow-md shadow-brand-primary/25 hover:opacity-95 active:scale-95 transition-all cursor-pointer shrink-0"
+          title={audioState.isPlaying ? 'Pause Juz Recitation' : 'Play Juz Recitation'}
+        >
+          {audioState.isLoading ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : audioState.isPlaying ? (
+            <Pause size={14} fill="currentColor" />
+          ) : (
+            <Play size={14} fill="currentColor" className="ml-0.5" />
+          )}
+          <span>{audioState.isPlaying ? 'Pause' : 'Listen'}</span>
+        </button>
       </div>
 
       <AnimatePresence>
@@ -417,7 +484,7 @@ export default function JuzDetail({
                   type="text"
                   value={reciterSearch}
                   onChange={(e) => setReciterSearch(e.target.value)}
-                  placeholder="Search reciters (e.g. Ibn Bashiir)..."
+                  placeholder="Search reciters (e.g. Islam Sobhi, Noreen)..."
                   className="w-full bg-transparent text-xs text-white placeholder:text-slate-500 outline-none"
                   autoFocus
                 />
@@ -438,8 +505,8 @@ export default function JuzDetail({
                   <div>
                     <div className="flex items-center gap-1.5">
                       <p className="text-xs font-bold">{r.name}</p>
-                      {r.id === 34 && (
-                        <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-amber-400/20 text-amber-400 border border-amber-400/30 uppercase tracking-wider">New</span>
+                      {r.fullSurahServer && !r.everyAyahFolder && (
+                        <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-amber-400/20 text-amber-400 border border-amber-400/30 uppercase tracking-wider">Full Surah</span>
                       )}
                     </div>
                     <p className="text-[9px] text-slate-500">{r.sub}</p>

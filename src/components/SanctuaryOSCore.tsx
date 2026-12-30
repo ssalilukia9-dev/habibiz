@@ -44,6 +44,7 @@ export default function SanctuaryOSCore({ currentUser, onBack }: SanctuaryOSCore
     const isUserAdmin = AdminConfigService.isAdminUser(currentUser) ||
       currentUser?.role === 'admin' ||
       currentUser?.role === 'superadmin' ||
+      currentUser?.email === 'muslimhabibi06@gmail.com' ||
       currentUser?.email === 'ssalilukia9@gmail.com' ||
       currentUser?.email === 'admin@habibisanctuary.com' ||
       localStorage.getItem('sanctuary_admin_logged_in') === 'true';
@@ -62,6 +63,7 @@ export default function SanctuaryOSCore({ currentUser, onBack }: SanctuaryOSCore
       AdminConfigService.isAdminUser(currentUser) ||
       currentUser?.role === 'admin' ||
       currentUser?.role === 'superadmin' ||
+      currentUser?.email === 'muslimhabibi06@gmail.com' ||
       currentUser?.email === 'ssalilukia9@gmail.com' ||
       currentUser?.email === 'admin@habibisanctuary.com' ||
       localStorage.getItem('sanctuary_admin_logged_in') === 'true'
@@ -87,55 +89,27 @@ export default function SanctuaryOSCore({ currentUser, onBack }: SanctuaryOSCore
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  // Firebase Environment Variables
+  // Relational SQL Database & Cloud Configuration
   const FIREBASE_VARIABLES = [
     {
-      key: 'VITE_FIREBASE_API_KEY',
-      value: (import.meta as any).env.VITE_FIREBASE_API_KEY || 'AIzaSyDemo-FirebaseApiKeyPreviewForSanctuaryApp',
-      purpose: 'Firebase Web API Key for User Authentication & Firestore access',
-      requiredFor: 'Auth, Firestore, Cloud Sync',
+      key: 'DATABASE_URL (Server)',
+      value: 'PostgreSQL / Persistent SQLite WAL (.data/sanctuary.db)',
+      purpose: 'Primary Relational SQL Engine for Users, Chat, Feed, Stories & App Collections',
+      requiredFor: 'Auth, User Profiles, Realtime Sync (1M+ Users)',
       status: 'active'
     },
     {
-      key: 'VITE_FIREBASE_AUTH_DOMAIN',
-      value: (import.meta as any).env.VITE_FIREBASE_AUTH_DOMAIN || 'ai-studio-7c39dcb1-66bc-45ec-abae-c7e2edbdcb62.firebaseapp.com',
-      purpose: 'Firebase OAuth and Email Authentication Domain',
-      requiredFor: 'Google Sign-In, Session Tokens',
+      key: 'DATABASE_SSL',
+      value: 'true (Managed PostgreSQL TLS)',
+      purpose: 'Encrypted SSL database connection for hosted PostgreSQL pools',
+      requiredFor: 'Production PostgreSQL Deployments',
       status: 'active'
     },
     {
-      key: 'VITE_FIREBASE_PROJECT_ID',
-      value: (import.meta as any).env.VITE_FIREBASE_PROJECT_ID || 'ai-studio-7c39dcb1-66bc-45ec-abae-c7e2edbdcb62',
-      purpose: 'GCP / Firebase Project Identifier',
-      requiredFor: 'All Firestore Collections & Rules',
-      status: 'active'
-    },
-    {
-      key: 'VITE_FIREBASE_STORAGE_BUCKET',
-      value: (import.meta as any).env.VITE_FIREBASE_STORAGE_BUCKET || 'ai-studio-7c39dcb1-66bc-45ec-abae-c7e2edbdcb62.firebasestorage.app',
-      purpose: 'Firebase Cloud Storage for Profile Avatars & Artifact Images',
-      requiredFor: 'Halal Bazaar, User Media',
-      status: 'active'
-    },
-    {
-      key: 'VITE_FIREBASE_MESSAGING_SENDER_ID',
-      value: (import.meta as any).env.VITE_FIREBASE_MESSAGING_SENDER_ID || '520387765455',
-      purpose: 'Firebase Cloud Messaging (FCM) Sender ID for push notifications',
-      requiredFor: 'Background Azaan & Sunnah Alerts',
-      status: 'active'
-    },
-    {
-      key: 'VITE_FIREBASE_APP_ID',
-      value: (import.meta as any).env.VITE_FIREBASE_APP_ID || '1:520387765455:web:7c39dcb166bc45ecabae',
-      purpose: 'Firebase Application ID',
-      requiredFor: 'Client SDK Initialization',
-      status: 'active'
-    },
-    {
-      key: 'VITE_FIREBASE_MEASUREMENT_ID',
-      value: (import.meta as any).env.VITE_FIREBASE_MEASUREMENT_ID || 'G-SANCTUARY01',
-      purpose: 'Google Analytics measurement tag',
-      requiredFor: 'Spiritual Metric Telemetry',
+      key: 'Sanctuary Bearer Auth',
+      value: 'scrypt Password Hash + SQL Session Tokens',
+      purpose: 'Native relational session authentication without third-party dependencies',
+      requiredFor: 'Sign In, Registration, Admin Console',
       status: 'active'
     }
   ];
@@ -143,16 +117,16 @@ export default function SanctuaryOSCore({ currentUser, onBack }: SanctuaryOSCore
   // Aliyah AI & Voice Recognition Variables
   const ALIYAH_VARIABLES = [
     {
-      key: 'GEMINI_API_KEY / VITE_GEMINI_API_KEY',
-      value: (import.meta as any).env.VITE_GEMINI_API_KEY ? '••••••••••••••••' : 'Configured via Server & Client Fallback',
-      purpose: 'Powers Google Gemini 2.5 Flash for Aliyah Talk Pal, Tajweed AI Deep Auditor & Spiritual Reflections',
+      key: 'GEMINI_API_KEY (Server Secret)',
+      value: 'Configured Server-Side via /api/ai/*',
+      purpose: 'Powers Gemini 4 Hydrogen for Aliyah Islamic AI, Tajweed AI Deep Auditor & Spiritual Reflections',
       requiredFor: 'Aliyah Companion, Tajweed Audit, Khatam AI',
       status: 'active'
     },
     {
-      key: 'VITE_GEMINI_MODEL',
-      value: (import.meta as any).env.VITE_GEMINI_MODEL || 'gemini-2.5-flash',
-      purpose: 'Primary LLM model identifier with multimodal audio/text capabilities',
+      key: 'GEMINI_MODEL',
+      value: 'gemini-4-hydrogen (fallback: gemini-3.5-flash-lite)',
+      purpose: 'Primary LLM model identifier with Short/Long adaptive thinking levels',
       requiredFor: 'Realtime AI Conversations',
       status: 'active'
     },
@@ -227,7 +201,7 @@ export default function SanctuaryOSCore({ currentUser, onBack }: SanctuaryOSCore
       permission: 'INTERNET & NETWORK_STATE',
       android: '<uses-permission android:name="android.permission.INTERNET" />\n<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
       ios: '<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>',
-      why: 'Required for Firebase Firestore sync, Aliyah Gemini AI, and CDN verse streaming',
+      why: 'Required for Sanctuary SQL Cloud sync, Aliyah Gemini AI, and CDN verse streaming',
       critical: true
     }
   ];
@@ -237,19 +211,12 @@ export default function SanctuaryOSCore({ currentUser, onBack }: SanctuaryOSCore
 # Project: Sanctuary OS Core Mobile Runtime
 # Target: Capacitor (Android APK / iOS IPA / PWA)
 
-# 1. FIREBASE INFRASTRUCTURE
-VITE_FIREBASE_API_KEY=${(import.meta as any).env.VITE_FIREBASE_API_KEY || 'AIzaSyDemo-FirebaseApiKeyPreviewForSanctuaryApp'}
-VITE_FIREBASE_AUTH_DOMAIN=ai-studio-7c39dcb1-66bc-45ec-abae-c7e2edbdcb62.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=ai-studio-7c39dcb1-66bc-45ec-abae-c7e2edbdcb62
-VITE_FIREBASE_STORAGE_BUCKET=ai-studio-7c39dcb1-66bc-45ec-abae-c7e2edbdcb62.firebasestorage.app
-VITE_FIREBASE_MESSAGING_SENDER_ID=520387765455
-VITE_FIREBASE_APP_ID=1:520387765455:web:7c39dcb166bc45ecabae
-VITE_FIREBASE_MEASUREMENT_ID=G-SANCTUARY01
+# 1. RELATIONAL SQL INFRASTRUCTURE (POSTGRESQL / SQLITE)
+DATABASE_URL=postgresql://user:password@host:5432/sanctuary
+DATABASE_SSL=true
 
-# 2. ALIYAH AI & COGNITIVE ENGINE (ALL ALIYAH SECTIONS)
-GEMINI_API_KEY=${(import.meta as any).env.VITE_GEMINI_API_KEY || 'AIzaSyYourGeminiApiKeyHere'}
-VITE_GEMINI_API_KEY=${(import.meta as any).env.VITE_GEMINI_API_KEY || 'AIzaSyYourGeminiApiKeyHere'}
-VITE_GEMINI_MODEL=gemini-2.5-flash
+# 2. ALIYAH AI & COGNITIVE ENGINE (SERVER PROXY + OFFLINE KNOWLEDGE)
+GEMINI_API_KEY=Set_In_Server_Secrets_Only
 VITE_SPEECH_RECOGNITION_LANG=ar-SA
 VITE_AUDIO_CDN_BASE=https://cdn.islamic.network/quran/audio/128/
 VITE_EVERYAYAH_CDN=https://everyayah.com/data/
@@ -257,39 +224,31 @@ VITE_ALQURAN_API_BASE=https://api.alquran.cloud/v1/
 VITE_ALADHAN_API_BASE=https://api.aladhan.com/v1/
 
 # 3. APP PACKAGING & IDENTIFIERS
-VITE_APP_NAME=Sanctuary
-VITE_APP_BUNDLE_ID=org.sanctuary.app
-VITE_APP_VERSION=2.0.0
+VITE_APP_NAME=Habibi Sanctuary
+VITE_APP_BUNDLE_ID=com.habibisanctuary.app
+VITE_OFFICIAL_EMAIL=muslimhabibi06@gmail.com
+VITE_APP_VERSION=1.0.0
 `;
 
   const CAPACITOR_CONFIG_SNIPPET = `{
-  "appId": "org.sanctuary.app",
-  "appName": "Sanctuary",
+  "appId": "com.habibisanctuary.app",
+  "appName": "Habibi Sanctuary",
   "webDir": "dist",
-  "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https",
     "cleartext": true
   },
   "plugins": {
-    "SplashScreen": {
-      "launchShowDuration": 2000,
-      "backgroundColor": "#0B1118",
-      "showSpinner": false
-    },
-    "PushNotifications": {
-      "presentationOptions": ["badge", "sound", "alert"]
-    },
-    "Keyboard": {
-      "resize": "body",
-      "style": "dark"
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_sanctuary",
+      "iconColor": "#10b981",
+      "presentationOptions": ["badge", "sound", "banner", "list"]
     }
   }
 }`;
 
   const ANDROID_MANIFEST_SNIPPET = `<!-- android/app/src/main/AndroidManifest.xml snippet -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.sanctuary.app">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Hardware & Runtime Permissions for Sanctuary & Aliyah -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -450,7 +409,7 @@ VITE_APP_VERSION=2.0.0
                 Sanctuary <span className="text-brand-primary">OS</span> Core
               </h2>
               <p className="text-slate-400 text-xs font-medium mt-1 max-w-xl">
-                Master Mobile Compilation Matrix, Environment Variables & Architecture Specs for compiling Sanctuary into native Android APK / iOS IPA with Firebase & Aliyah AI active.
+                Master Mobile Compilation Matrix, Environment Variables & Architecture Specs for compiling Habibi Sanctuary into native Android APK / AAB & iOS IPA with Relational SQL & Aliyah AI active.
               </p>
             </div>
           </div>
@@ -503,19 +462,19 @@ VITE_APP_VERSION=2.0.0
         </div>
       </div>
 
-      {/* 2. TAB 1: ALL REQUIRED VARIABLES (FIREBASE + ALIYAH) */}
+      {/* 2. TAB 1: ALL REQUIRED VARIABLES (SQL + ALIYAH) */}
       {activeTab === 'variables' && (
         <div className="space-y-10">
-          {/* A. Firebase Infrastructure Variables */}
+          {/* A. Relational SQL Infrastructure Variables */}
           <div className="space-y-4 pb-8 border-b border-white/10">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-3">
                 <Flame size={22} className="text-amber-400 shrink-0" />
                 <div>
                   <h3 className="text-xl font-black text-white italic uppercase tracking-tight">
-                    1. Firebase Cloud & Storage Variables
+                    1. Relational SQL Cloud & Session Variables
                   </h3>
-                  <p className="text-xs text-slate-400">Required for User Auth, Cloud Firestore Sync, Realtime Listeners & Storage</p>
+                  <p className="text-xs text-slate-400">Required for User Auth, SQL Store Sync, SSE Realtime Listeners & Media Persistence</p>
                 </div>
               </div>
               <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 tabular-nums">
@@ -680,7 +639,7 @@ VITE_APP_VERSION=2.0.0
                 Sanctuary OS Signal & Notification Engine v2.0
               </h3>
               <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">
-                Local Prayer Scheduler · Cloud Firestore Listeners · Background FCM Dispatcher
+                Local Prayer Scheduler · Sanctuary SQL Listeners · Background Web Push Dispatcher
               </p>
             </div>
           </div>
@@ -692,7 +651,7 @@ VITE_APP_VERSION=2.0.0
               <div className="divide-y divide-white/10">
                 {[
                   { icon: <Clock size={16} />, title: 'Prayer Engine', desc: 'Local Scheduler (30s Tick)', color: 'text-amber-400' },
-                  { icon: <Share2 size={16} />, title: 'Cloud Sync', desc: 'Firebase FCM Listeners', color: 'text-blue-400' },
+                  { icon: <Share2 size={16} />, title: 'Cloud Sync', desc: 'Sanctuary SQL & Web Push', color: 'text-blue-400' },
                   { icon: <MessageCircle size={16} />, title: 'Community', desc: 'Real-time WebSocket & Chat', color: 'text-emerald-400' }
                 ].map((item, i) => (
                   <div key={i} className="py-4 flex items-center gap-3">

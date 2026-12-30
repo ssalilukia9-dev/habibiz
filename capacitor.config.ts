@@ -1,7 +1,7 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.base6972dcae305936a313eddb67.app',
+  appId: 'com.habibisanctuary.app',
   appName: 'Habibi Sanctuary',
   webDir: 'dist',
   backgroundColor: '#0b0614',
@@ -26,11 +26,17 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
     cleartext: true,
     allowNavigation: [
-      'gen-lang-client-0470481673.firebaseapp.com',
+      'ais-pre-76pavphwwrsnvxct7fkfit-271069005357.europe-west3.run.app',
+      'ais-dev-76pavphwwrsnvxct7fkfit-271069005357.europe-west3.run.app',
+      '*.run.app',
+      'habibi-hub.netlify.app',
+      'muslimhabibi.com',
+      'www.muslimhabibi.com',
+      '*.netlify.app',
       'accounts.google.com',
+      '*.firebaseapp.com',
       '*.googleapis.com',
-      '*.firebaseio.com',
-      'dulcet-taffy-dd152b.netlify.app'
+      '*.gstatic.com'
     ]
   }
 };

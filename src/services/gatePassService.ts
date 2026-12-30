@@ -9,9 +9,14 @@ import {
   query,
   orderBy,
   limit,
-  arrayUnion 
-} from 'firebase/firestore';
-import { db } from '../lib/firebase.ts';
+  arrayUnion,
+  db
+} from '../lib/sanctuaryStore.ts';
+import {
+  getUserScopedItem,
+  removeUserScopedItem,
+  setUserScopedItem,
+} from '../lib/userStorage.ts';
 
 export interface RedeemedPassRecord {
   code: string;
@@ -56,15 +61,34 @@ class GatePassService {
   }
 
   /**
-   * Validates if a code adheres to the MH-VIP pattern.
-   * Accepts codes like MH-VIP2026, MH-VIP-7860, MH-VIP-8899, MH-VIP-DEEN, MH-VIP-FREE30, etc.
+   * Checks if a code is a 15-character MH pass including "-" (strictly 1-Month / 30-Day access).
+   */
+  public isFifteenCharMonthlyMhCode(rawCode: string): boolean {
+    const sanitized = this.sanitizeCode(rawCode);
+    return (
+      sanitized.startsWith('MH') &&
+      sanitized.includes('-') &&
+      sanitized.length === 15 &&
+      /^[A-Z0-9-]+$/.test(sanitized)
+    );
+  }
+
+  /**
+   * Validates if a code adheres to the MH-VIP pattern or the 15-character MH-... format.
+   * Accepts 15-character codes starting with MH including "-" (e.g. MH-VIP-7K9P3M2X, MH-2026-1234-56)
+   * as well as the permanent Master Code MH-VIP-2214 and legacy MH-VIP passes.
    */
   public isValidCodeFormat(code: string): boolean {
     const sanitized = this.sanitizeCode(code);
+    if (this.isMasterCode(sanitized)) {
+      return true;
+    }
+    if (this.isFifteenCharMonthlyMhCode(sanitized)) {
+      return true;
+    }
     if (!sanitized.startsWith(GatePassService.PREFIX)) {
       return false;
     }
-    // Must have at least 2 alphanumeric characters after MH-VIP or MH-VIP-
     const suffix = sanitized.replace(/^MH-VIP[-_]?/, '');
     return suffix.length >= 2;
   }
@@ -75,9 +99,9 @@ class GatePassService {
   public async isCodeRedeemed(code: string): Promise<boolean> {
     const sanitized = this.sanitizeCode(code);
 
-    // 1. Check local storage blacklist
+    // 1. Check Firestore & current user local redeemed list (never share local gate-pass blacklist across distinct accounts)
     try {
-      const localRedeemed = JSON.parse(localStorage.getItem(GatePassService.LOCAL_REDEEMED_KEY) || '[]');
+      const localRedeemed = JSON.parse(getUserScopedItem(GatePassService.LOCAL_REDEEMED_KEY) || '[]');
       if (Array.isArray(localRedeemed) && localRedeemed.includes(sanitized)) {
         return true;
       }
@@ -100,8 +124,9 @@ class GatePassService {
   }
 
   /**
-   * Redeems a MH-VIP gate pass for 1 Full Year (365 Days) of Free Elite Premium.
-   * Single-use only. Once redeemed, it can NEVER be used again.
+   * Redeems an MH gate pass:
+   * - Master code MH-VIP-2214 grants permanent lifetime access.
+   * - Any code starting with MH and having 15 characters including "-" (and single-use MH passes) activates strictly for 1 Month (30 Days).
    */
   public async redeemGatePass(rawCode: string, currentUser: any): Promise<GatePassResult> {
     const sanitized = this.sanitizeCode(rawCode);
@@ -109,21 +134,21 @@ class GatePassService {
     if (!sanitized) {
       return {
         success: false,
-        message: 'Please enter a valid VIP Gate Pass code.'
+        message: 'Please enter a valid Gate Pass code starting with MH.'
       };
     }
 
     if (!this.isValidCodeFormat(sanitized)) {
       return {
         success: false,
-        message: `Invalid format. VIP Gate Passes must start with "MH-VIP" (e.g. MH-VIP-2026, MH-VIP-7860).`
+        message: `Invalid format. Gate Passes must start with "MH" and contain "-" with 15 characters (e.g. MH-VIP-7K9P3M2X).`
       };
     }
 
     if (!currentUser || !currentUser.uid) {
       return {
         success: false,
-        message: 'You must be signed in to redeem a VIP Gate Pass.'
+        message: 'You must be signed in to redeem a Gate Pass.'
       };
     }
 
@@ -131,15 +156,17 @@ class GatePassService {
 
     // If it's the Master Code MH-VIP-2214, grant permanent UNLIMITED VIP Access (lifetime / no expiry)
     if (isMaster) {
-      const durationDays = 36500; // 100 years lifetime
+      const durationDays = 36500;
       const now = new Date();
       const expiryDate = new Date('2099-12-31T23:59:59.999Z');
 
-      // 1. Update local storage profile & flags
       try {
-        localStorage.setItem('sanctuary_is_premium', 'true');
-        localStorage.setItem('sanctuary_premium_tier', 'lifetime');
-        localStorage.setItem('sanctuary_premium_expires_at', expiryDate.toISOString());
+        setUserScopedItem('sanctuary_is_premium', 'true', currentUser.uid);
+        setUserScopedItem('sanctuary_premium_uid', currentUser.uid, currentUser.uid);
+        setUserScopedItem('sanctuary_premium_tier', 'lifetime', currentUser.uid);
+        setUserScopedItem('sanctuary_premium_expires_at', expiryDate.toISOString(), currentUser.uid);
+        setUserScopedItem('sanctuary_premium_started_at', String(now.getTime()), currentUser.uid);
+        removeUserScopedItem('sanctuary_subscription_expired', currentUser.uid);
 
         const localProfileKey = `sanctuary_profile_${currentUser.uid}`;
         const cached = localStorage.getItem(localProfileKey);
@@ -158,7 +185,6 @@ class GatePassService {
         console.warn("Local storage master code update warning", e);
       }
 
-      // 2. Sync to Firestore
       const masterProfileFields = {
         isPremium: true,
         subscriptionTier: 'lifetime',
@@ -169,7 +195,7 @@ class GatePassService {
         redeemedPasses: arrayUnion('MH-VIP-2214')
       };
 
-      if (!currentUser.uid.startsWith('local_')) {
+      if (!currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
         try {
           const userRef = doc(db, 'users', currentUser.uid);
           await updateDoc(userRef, masterProfileFields);
@@ -178,7 +204,6 @@ class GatePassService {
         }
       }
 
-      // 3. Mark in redeemed passes collection for admin logging
       try {
         const passRef = doc(db, 'redeemed_gate_passes', `MH-VIP-2214_${currentUser.uid}`);
         await setDoc(passRef, {
@@ -195,7 +220,6 @@ class GatePassService {
         console.warn("Firestore master pass write log:", err);
       }
 
-      // 4. Dispatch global UI events
       window.dispatchEvent(new CustomEvent('sanctuary_user_updated', {
         detail: {
           uid: currentUser.uid,
@@ -225,29 +249,31 @@ class GatePassService {
         success: true,
         daysGranted: 36500,
         validUntil: 'Lifetime Permanent Access',
-        message: `👑 ALLAHU AKBAR! Master VIP Code verified! Unlimited Lifetime Sanctuary Elite VIP Premium Access permanently unlocked!`
+        message: `Master VIP Code verified! Unlimited Lifetime Sanctuary Elite Access permanently unlocked.`
       };
     }
 
-    // Standard single-use MH-VIP Pass flow: Check if code has already been redeemed anywhere
+    // Standard single-use MH Pass flow: Check if code has already been redeemed anywhere
     const alreadyUsed = await this.isCodeRedeemed(sanitized);
     if (alreadyUsed) {
       return {
         success: false,
-        message: `⚠️ This Gate Pass (${sanitized}) has already been redeemed and cannot be used again.`
+        message: `This Gate Pass (${sanitized}) has already been redeemed and cannot be used again.`
       };
     }
 
-    const durationDays = 365; // 1 Full Year (365 Days)
+    // All single-use MH codes (especially 15-character MH-... passes) strictly activate for 1 Month (30 Days)
+    const durationDays = 30;
+    const assignedTier = 'standard_monthly';
     const now = new Date();
     const expiryDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
-    // 1. Save to local storage redeemed array
+    // 1. Save to user-scoped redeemed array
     try {
-      const localRedeemed = JSON.parse(localStorage.getItem(GatePassService.LOCAL_REDEEMED_KEY) || '[]');
+      const localRedeemed = JSON.parse(getUserScopedItem(GatePassService.LOCAL_REDEEMED_KEY, currentUser.uid) || '[]');
       if (!localRedeemed.includes(sanitized)) {
         localRedeemed.push(sanitized);
-        localStorage.setItem(GatePassService.LOCAL_REDEEMED_KEY, JSON.stringify(localRedeemed));
+        setUserScopedItem(GatePassService.LOCAL_REDEEMED_KEY, JSON.stringify(localRedeemed), currentUser.uid);
       }
     } catch (e) {
       console.warn("Local storage update warning", e);
@@ -269,16 +295,17 @@ class GatePassService {
       console.warn("Firestore pass doc write fallback:", err);
     }
 
-    // 3. Upgrade user document to Premium for 1 Full Year (365 Days)
+    // 3. Upgrade user document to Premium for 1 Month (30 Days)
     const updatedProfileFields = {
       isPremium: true,
-      subscriptionTier: 'yearly',
+      subscriptionExpired: false,
+      subscriptionTier: assignedTier,
       premiumActivatedAt: serverTimestamp(),
       premiumExpiresAt: expiryDate.toISOString(),
       redeemedPasses: arrayUnion(sanitized)
     };
 
-    if (!currentUser.uid.startsWith('local_')) {
+    if (!currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
       try {
         const userRef = doc(db, 'users', currentUser.uid);
         await updateDoc(userRef, updatedProfileFields);
@@ -287,24 +314,30 @@ class GatePassService {
       }
     }
 
-    // 4. Update local session & profile cache
+    // 4. Update strictly UID-scoped local session & profile cache
     try {
-      localStorage.setItem('sanctuary_is_premium', 'true');
-      localStorage.setItem('sanctuary_premium_tier', 'yearly');
-      localStorage.setItem('sanctuary_premium_expires_at', expiryDate.toISOString());
+      setUserScopedItem('sanctuary_is_premium', 'true', currentUser.uid);
+      setUserScopedItem('sanctuary_premium_uid', currentUser.uid, currentUser.uid);
+      setUserScopedItem('sanctuary_premium_tier', assignedTier, currentUser.uid);
+      setUserScopedItem('sanctuary_premium_started_at', String(now.getTime()), currentUser.uid);
+      setUserScopedItem('sanctuary_premium_expires_at', expiryDate.toISOString(), currentUser.uid);
+      removeUserScopedItem('sanctuary_paid_amount', currentUser.uid);
+      removeUserScopedItem('sanctuary_subscription_expired', currentUser.uid);
 
       const localProfileKey = `sanctuary_profile_${currentUser.uid}`;
       const cached = localStorage.getItem(localProfileKey);
       if (cached) {
         const parsed = JSON.parse(cached);
         parsed.isPremium = true;
-        parsed.subscriptionTier = 'yearly';
+        parsed.subscriptionExpired = false;
+        parsed.subscriptionTier = assignedTier;
         parsed.premiumActivatedAt = now.toISOString();
         parsed.premiumExpiresAt = expiryDate.toISOString();
+        delete parsed.paidAmount;
         parsed.redeemedPasses = [...(parsed.redeemedPasses || []), sanitized];
         localStorage.setItem(localProfileKey, JSON.stringify(parsed));
       }
-    } catch (e) {
+    } catch {
       // ignore
     }
 
@@ -313,7 +346,7 @@ class GatePassService {
       detail: {
         uid: currentUser.uid,
         isPremium: true,
-        subscriptionTier: 'yearly',
+        subscriptionTier: assignedTier,
         premiumActivatedAt: now.toISOString(),
         premiumExpiresAt: expiryDate.toISOString()
       }
@@ -322,14 +355,14 @@ class GatePassService {
     window.dispatchEvent(new CustomEvent('sanctuary_gatepass_redeemed', {
       detail: {
         code: sanitized,
-        durationDays: 365
+        durationDays
       }
     }));
 
     window.dispatchEvent(new CustomEvent('sanctuary_premium_activated', {
       detail: {
-        tier: 'yearly',
-        days: 365
+        tier: assignedTier,
+        days: durationDays
       }
     }));
 
@@ -337,20 +370,22 @@ class GatePassService {
       success: true,
       daysGranted: durationDays,
       validUntil: expiryDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
-      message: `🎉 Masha'Allah! VIP Gate Pass successfully redeemed! 1 Full Year (365 Days) of Sanctuary Elite Premium has been unlocked.`
+      message: `Masha'Allah! Gate Pass (${sanitized}) redeemed! 1 Month (30 Days) of Sanctuary Premium has been unlocked.`
     };
   }
 
 
   /**
-   * Generates a recommended new random MH-VIP gate pass for administrators.
+   * Generates a 15-character MH gate pass including "-" (7-char prefix MH-VIP- + 8 alphanumeric chars = 15 chars total)
+   * which strictly unlocks 1 Month (30 Days) of Sanctuary Premium.
    */
   public generatePassCode(): string {
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    const char1 = letters.charAt(Math.floor(Math.random() * letters.length));
-    const char2 = letters.charAt(Math.floor(Math.random() * letters.length));
-    return `MH-VIP-${randomNum}${char1}${char2}`;
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let suffix = '';
+    for (let i = 0; i < 8; i++) {
+      suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return `MH-VIP-${suffix}`;
   }
 
   /**

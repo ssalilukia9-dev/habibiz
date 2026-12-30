@@ -2,19 +2,24 @@ import {
   collection, 
   getDocs, 
   doc, 
+  addDoc,
   setDoc, 
   deleteDoc, 
   updateDoc,
+  runTransaction,
   onSnapshot, 
   query, 
   orderBy, 
   serverTimestamp,
   increment,
   arrayUnion,
-  arrayRemove
-} from 'firebase/firestore';
-import { auth, db } from '../lib/firebase.ts';
+  arrayRemove,
+  db
+} from '../lib/sanctuaryStore.ts';
+import { auth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
+import { handleFirestoreError, OperationType } from '../lib/utils.ts';
 import { AdminConfigService } from './adminConfigService.ts';
+import { resolveStorageUid } from '../lib/userStorage.ts';
 
 export interface WisdomComment {
   id: string;
@@ -31,6 +36,12 @@ export interface WisdomComment {
   createdAt: string;
 }
 
+export interface TeachingLikerPreview {
+  uid: string;
+  name: string;
+  photoURL?: string;
+}
+
 export interface IslamicTeachingItem {
   id: string;
   title: string;
@@ -45,6 +56,9 @@ export interface IslamicTeachingItem {
   featured?: boolean;
   isVisible?: boolean;
   likes?: number;
+  likedBy?: string[];
+  recentLikers?: TeachingLikerPreview[];
+  sharesCount?: number;
   views?: number;
   commentsCount?: number;
   createdAt: string;
@@ -272,6 +286,216 @@ export const DEFAULT_ISLAMIC_TEACHINGS: IslamicTeachingItem[] = [
     likes: 670,
     views: 3200,
     createdAt: new Date('2026-02-15').toISOString()
+  },
+  {
+    id: 'daily_reminder_ayah_kursi_salah',
+    title: 'Daily Protection: Ayah al-Kursi After Every Obligatory Prayer',
+    imageUrl: 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'مَنْ قَرَأَ آيَةَ الْكُرْسِيِّ دُبُرَ كُلِّ صَلَاةٍ مَكْتُوبَةٍ لَمْ يَمْنَعْهُ مِنْ دُخُولِ الْجَنَّةِ إِلَّا أَنْ يَمُوتَ',
+    content: 'The Messenger of Allah (ﷺ) said: "Whoever recites Ayah al-Kursi immediately after each prescribed prayer, nothing stands between him and entering Paradise except death." Keep this two-minute habit after Fajr, Dhuhr, Asr, Maghrib, and Isha.',
+    scholarOrSource: 'Sunan an-Nasa\'i al-Kubra (9928) • Sahih',
+    featured: true,
+    isVisible: true,
+    likes: 845,
+    views: 4120,
+    createdAt: new Date('2026-03-01').toISOString()
+  },
+  {
+    id: 'daily_reminder_surah_mulk_night',
+    title: 'Nightly Shield: Never Sleep Before Reciting Surah Al-Mulk',
+    imageUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'إِنَّ سُورَةً مِنَ الْقُرْآنِ ثَلَاثُونَ آيَةً شَفَعَتْ لِرَجُلٍ حَتَّى غُفِرَ لَهُ وَهِيَ تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ',
+    content: 'The Prophet (ﷺ) said: "There is a Surah in the Quran of thirty verses that interceded for a man until his sins were forgiven — it is Tabarakalladhi bi-yadihil-Mulk (Surah Al-Mulk)." Make it your nightly light before closing your eyes.',
+    scholarOrSource: 'Jami` at-Tirmidhi (2891) • Abu Hurairah',
+    featured: false,
+    isVisible: true,
+    likes: 760,
+    views: 3580,
+    createdAt: new Date('2026-03-02').toISOString()
+  },
+  {
+    id: 'daily_reminder_morning_evening_shield',
+    title: 'Morning & Evening Armor: In the Name of Allah Nothing Can Harm',
+    imageUrl: 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ',
+    content: 'Recite three times every morning and three times every evening: "In the Name of Allah, with whose Name nothing on earth or in heaven can cause harm, and He is the All-Hearing, All-Knowing." Nothing sudden will overtake you by Allah\'s permission.',
+    scholarOrSource: 'Sunan Abi Dawud (5088) • Uthman ibn Affan (RA)',
+    featured: false,
+    isVisible: true,
+    likes: 710,
+    views: 3310,
+    createdAt: new Date('2026-03-03').toISOString()
+  },
+  {
+    id: 'daily_reminder_guard_fajr_asr',
+    title: 'Promise of Al-Bardayn: Guard Fajr and Asr at Their Prime Times',
+    imageUrl: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'مَنْ صَلَّى الْبَرْدَيْنِ دَخَلَ الْجَنَّةَ',
+    content: 'The Messenger of Allah (ﷺ) said: "Whoever prays the two cool prayers (Fajr and Asr) consistently will enter Paradise." Protect your dawn awakening and your busy afternoon transition — angels gather and testify at both hours.',
+    scholarOrSource: 'Sahih al-Bukhari (574) • Abu Musa al-Ash\'ari',
+    featured: false,
+    isVisible: true,
+    likes: 640,
+    views: 2890,
+    createdAt: new Date('2026-03-04').toISOString()
+  },
+  {
+    id: 'daily_reminder_istighfar_doors',
+    title: 'Daily Istighfar: The Key That Opens Relief and Sustenance',
+    imageUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ',
+    content: '"Whoever persists in seeking Allah\'s forgiveness, Allah will appoint for him a way out of every distress, a relief from every anxiety, and provide for him from where he never imagined." Aim for 100 moments of Istighfar scattered through your day.',
+    scholarOrSource: 'Sunan Abi Dawud (1518) • Ibn Abbas (RA)',
+    featured: true,
+    isVisible: true,
+    likes: 915,
+    views: 4410,
+    createdAt: new Date('2026-03-05').toISOString()
+  },
+  {
+    id: 'daily_reminder_duha_charity_joints',
+    title: 'Morning Sunnah: Two Rak\'ahs of Salat ad-Duha',
+    imageUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'وَيُجْزِئُ مِنْ ذَلِكَ رَكْعَتَانِ يَرْكَعُهُمَا مِنَ الضُّحَى',
+    content: 'Every morning, charity is due upon each of the 360 joints of your body. The Prophet (ﷺ) taught that two quiet Rak\'ahs of Salat ad-Duha after sunrise fulfill that gratitude in full.',
+    scholarOrSource: 'Sahih Muslim (720) • Abu Dharr (RA)',
+    featured: false,
+    isVisible: true,
+    likes: 590,
+    views: 2640,
+    createdAt: new Date('2026-03-06').toISOString()
+  },
+  {
+    id: 'daily_reminder_subhanallah_bihamdihi',
+    title: '100x Light on the Tongue: Forgiveness Like Sea Foam',
+    imageUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
+    content: 'The Prophet (ﷺ) said: "Whoever says SubhanAllahi wa bihamdihi (Glory and praise be to Allah) one hundred times a day will have his sins forgiven even if they are as abundant as the foam of the sea." Takes under 90 seconds.',
+    scholarOrSource: 'Sahih al-Bukhari (6405) • Abu Hurairah (RA)',
+    featured: false,
+    isVisible: true,
+    likes: 730,
+    views: 3450,
+    createdAt: new Date('2026-03-07').toISOString()
+  },
+  {
+    id: 'daily_reminder_guard_tongue',
+    title: 'Mindful Speech: Speak Goodness or Choose Peaceful Silence',
+    imageUrl: 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيَقُلْ خَيْرًا أَوْ لِيَصْمُتْ',
+    content: 'Before sending a message or speaking in frustration today, pause for three seconds and recall: "Whoever believes in Allah and the Last Day should speak what is good or remain silent." Protect your peace and your book of deeds.',
+    scholarOrSource: 'Sahih al-Bukhari (6018) & Sahih Muslim (47)',
+    featured: false,
+    isVisible: true,
+    likes: 615,
+    views: 2790,
+    createdAt: new Date('2026-03-08').toISOString()
+  },
+  {
+    id: 'daily_reminder_friday_kahf_salawat',
+    title: 'Jumu\'ah Light: Surah Al-Kahf & Abundant Salawat Upon the Prophet ﷺ',
+    imageUrl: 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ',
+    content: 'Send abundant peace and blessings upon the Messenger of Allah (ﷺ) every day — especially from Thursday Maghrib through Friday sunset — and illuminate your week from Friday to Friday with Surah Al-Kahf and an unmissed Dua before Maghrib.',
+    scholarOrSource: 'Al-Mustadrak & Sunan Abi Dawud (1047)',
+    featured: false,
+    isVisible: true,
+    likes: 685,
+    views: 3120,
+    createdAt: new Date('2026-03-09').toISOString()
+  },
+  {
+    id: 'daily_reminder_honor_parents',
+    title: 'Everyday Gate to Jannah: Check On and Honor Your Parents',
+    imageUrl: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'وَقُل رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا',
+    content: 'Call, hug, assist, or make heartfelt Dua for your mother and father today ("My Lord, have mercy upon them as they raised me when I was small"). If they have passed away, send Sadaqah and prayers for their elevated station.',
+    scholarOrSource: 'Surah Al-Isra (17:24) & Sahih Muslim (2551)',
+    featured: false,
+    isVisible: true,
+    likes: 790,
+    views: 3680,
+    createdAt: new Date('2026-03-10').toISOString()
+  },
+  {
+    id: 'daily_reminder_smile_secret_charity',
+    title: 'Effortless Sadaqah: A Warm Smile & Secret Generosity',
+    imageUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ',
+    content: 'Charity never diminishes wealth. Whether it is a kind smile, clearing harm from someone\'s path, encouraging a tired coworker, or giving quietly so the left hand knows not what the right hand gave, brighten someone\'s day today.',
+    scholarOrSource: 'Jami` at-Tirmidhi (1956) & Sahih Muslim (2588)',
+    featured: false,
+    isVisible: true,
+    likes: 560,
+    views: 2490,
+    createdAt: new Date('2026-03-11').toISOString()
+  },
+  {
+    id: 'daily_reminder_tasbih_fatimah_sleep',
+    title: 'Bedtime Gift of Strength: Tasbih Fatimah & Sleeping With Wudu',
+    imageUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'سُبْحَانَ اللَّهِ (٣٣) • الْحَمْدُ لِلَّهِ (٣٣) • اللَّهُ أَكْبَرُ (٣٤)',
+    content: 'When Fatimah (RA) felt exhausted from daily responsibilities, the Prophet (ﷺ) gifted her something better than a servant: saying SubhanAllah 33x, Alhamdulillah 33x, and Allahu Akbar 34x before sleep. Sleep in purity and wake renewed.',
+    scholarOrSource: 'Sahih al-Bukhari (6318) • Ali ibn Abi Talib (RA)',
+    featured: false,
+    isVisible: true,
+    likes: 675,
+    views: 2980,
+    createdAt: new Date('2026-03-12').toISOString()
+  },
+  {
+    id: 'daily_reminder_dua_unseen_brother',
+    title: 'Angel\'s Ameen: Make Sincere Dua for Someone in Secret Today',
+    imageUrl: 'https://images.unsplash.com/photo-1609599006353-e629aaabfeae?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'دَعْوَةُ الْمَرْءِ الْمُسْلِمِ لِأَخِيهِ بِظَهْرِ الْغَيْبِ مُسْتَجَابَةٌ',
+    content: 'The Messenger of Allah (ﷺ) said: "The supplication of a Muslim for his brother or sister in their absence is answered. At his head stands an appointed angel; whenever he prays good for them, the angel says: \'Ameen, and may you have the very same.\'"',
+    scholarOrSource: 'Sahih Muslim (2733) • Abu Darda (RA)',
+    featured: false,
+    isVisible: true,
+    likes: 630,
+    views: 2810,
+    createdAt: new Date('2026-03-13').toISOString()
+  },
+  {
+    id: 'daily_reminder_bismillah_home_barakah',
+    title: 'Bless Your Threshold: Enter Home With Bismillah & Salam',
+    imageUrl: 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1000',
+    category: 'daily_reminders',
+    categoryLabel: 'Daily Reminders',
+    arabicText: 'بِسْمِ اللَّهِ وَلَجْنَا، وَبِسْمِ اللَّهِ خَرَجْنَا، وَعَلَى اللَّهِ رَبِّنَا تَوَكَّلْنَا',
+    content: 'When you mention Allah upon entering your home and greet your household with As-Salamu Alaykum (even if the house is empty, saying As-Salamu Alayna wa ala Ibadillahis-Salihin), Shaytan finds neither lodging nor share in your meal, and serenity fills the rooms.',
+    scholarOrSource: 'Sahih Muslim (2018) & Sunan Abi Dawud (5096)',
+    featured: false,
+    isVisible: true,
+    likes: 545,
+    views: 2420,
+    createdAt: new Date('2026-03-14').toISOString()
   }
 ];
 
@@ -316,7 +540,17 @@ export class IslamicWisdomService {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.filter(t => !deletedIds.has(t.id));
+          const filtered = parsed.filter(t => t && t.id && !deletedIds.has(t.id));
+          const existingIds = new Set(filtered.map(t => t.id));
+          const missingDefaults = DEFAULT_ISLAMIC_TEACHINGS.filter(
+            def => !deletedIds.has(def.id) && !existingIds.has(def.id)
+          );
+          if (missingDefaults.length > 0) {
+            const merged = [...filtered, ...missingDefaults];
+            this.saveLocalTeachings(merged);
+            return merged;
+          }
+          return filtered;
         }
       }
     } catch (e) {
@@ -345,96 +579,104 @@ export class IslamicWisdomService {
     const local = this.getLocalTeachings();
     callback(local);
 
-    try {
-      const colRef = collection(db, 'islamic_teachings');
-      const unsubscribe = onSnapshot(colRef, (snapshot) => {
-        const deletedIds = this.getDeletedTeachingIds();
-        const firestoreList: IslamicTeachingItem[] = [];
-        const seenIds = new Set<string>();
+    let unsubscribe: (() => void) | null = null;
+    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
+      if (unsubscribe) {
+        unsubscribe();
+        unsubscribe = null;
+      }
+      if (!fbUser) return;
+      try {
+        const colRef = collection(db, 'islamic_teachings');
+        unsubscribe = onSnapshot(colRef, (snapshot) => {
+          const deletedIds = this.getDeletedTeachingIds();
+          const firestoreList: IslamicTeachingItem[] = [];
+          const seenIds = new Set<string>();
 
-        snapshot.forEach((docSnap) => {
-          if (deletedIds.has(docSnap.id)) return;
-          const data = docSnap.data();
-          const teachingId = docSnap.id;
-          seenIds.add(teachingId);
+          snapshot.forEach((docSnap) => {
+            if (deletedIds.has(docSnap.id)) return;
+            const data = docSnap.data();
+            const teachingId = docSnap.id;
+            seenIds.add(teachingId);
 
-          let parsedCreatedAt = new Date().toISOString();
-          if (data.createdAt) {
-            if (typeof data.createdAt === 'string') {
-              parsedCreatedAt = data.createdAt;
-            } else if (data.createdAt.toDate) {
-              parsedCreatedAt = data.createdAt.toDate().toISOString();
+            let parsedCreatedAt = new Date().toISOString();
+            if (data.createdAt) {
+              if (typeof data.createdAt === 'string') {
+                parsedCreatedAt = data.createdAt;
+              } else if (data.createdAt.toDate) {
+                parsedCreatedAt = data.createdAt.toDate().toISOString();
+              }
             }
-          }
 
-          firestoreList.push({
-            id: teachingId,
-            title: data.title || 'Sacred Islamic Teaching',
-            imageUrl: data.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1000',
-            category: data.category || 'spirituality',
-            categoryLabel: data.categoryLabel || this.getCategoryLabel(data.category || 'spirituality'),
-            arabicText: data.arabicText || data.arabic || '',
-            arabic: data.arabicText || data.arabic || '',
-            content: data.content || '',
-            scholarOrSource: data.scholarOrSource || data.scholar || 'Islamic Classical Tradition',
-            scholar: data.scholarOrSource || data.scholar || 'Islamic Classical Tradition',
-            featured: !!data.featured,
-            isVisible: data.isVisible !== false,
-            likes: data.likes || 0,
-            views: data.views || 0,
-            createdAt: parsedCreatedAt,
-            addedBy: data.addedBy || 'Admin'
+            const likedBy = Array.isArray(data.likedBy) ? data.likedBy : [];
+            const recentLikers: TeachingLikerPreview[] = Array.isArray(data.recentLikers)
+              ? data.recentLikers.filter((l: any) => l && typeof l.uid === 'string')
+              : [];
+            firestoreList.push({
+              id: teachingId,
+              title: data.title || 'Sacred Islamic Teaching',
+              imageUrl: data.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1000',
+              category: data.category || 'spirituality',
+              categoryLabel: data.categoryLabel || this.getCategoryLabel(data.category || 'spirituality'),
+              arabicText: data.arabicText || data.arabic || '',
+              arabic: data.arabicText || data.arabic || '',
+              content: data.content || '',
+              scholarOrSource: data.scholarOrSource || data.scholar || 'Islamic Classical Tradition',
+              scholar: data.scholarOrSource || data.scholar || 'Islamic Classical Tradition',
+              featured: !!data.featured,
+              isVisible: data.isVisible !== false,
+              likes: Math.max(Number(data.likesCount || data.likes || 0), likedBy.length),
+              likedBy,
+              recentLikers,
+              sharesCount: Number(data.sharesCount || data.shares || 0),
+              commentsCount: Number(data.commentsCount || 0),
+              views: data.views || 0,
+              createdAt: parsedCreatedAt,
+              addedBy: data.addedBy || 'Admin'
+            });
           });
+
+          const defaultsToAdd = DEFAULT_ISLAMIC_TEACHINGS.filter(
+            def => !deletedIds.has(def.id) && !seenIds.has(def.id)
+          );
+
+          const combined = [...firestoreList, ...defaultsToAdd];
+
+          combined.sort((a, b) => {
+            if (a.featured && !b.featured) return -1;
+            if (!a.featured && b.featured) return 1;
+            const timeA = new Date(a.createdAt || 0).getTime();
+            const timeB = new Date(b.createdAt || 0).getTime();
+            return timeB - timeA;
+          });
+
+          this.saveLocalTeachings(combined);
+          callback(combined);
+
+          try {
+            window.dispatchEvent(new CustomEvent('sanctuary_teachings_synced', {
+              detail: { count: combined.length }
+            }));
+          } catch (e) {}
+        }, (error) => {
+          console.warn("Firestore islamic_teachings subscription fallback:", error);
+          callback(this.getLocalTeachings());
         });
+      } catch (e) {
+        console.warn("Error setting up islamic_teachings listener:", e);
+      }
+    });
 
-        // Merge built-in defaults that haven't been deleted or overridden
-        const defaultsToAdd = DEFAULT_ISLAMIC_TEACHINGS.filter(
-          def => !deletedIds.has(def.id) && !seenIds.has(def.id)
-        );
-
-        const combined = [...firestoreList, ...defaultsToAdd];
-
-        // Sort by featured first, then by creation date
-        combined.sort((a, b) => {
-          if (a.featured && !b.featured) return -1;
-          if (!a.featured && b.featured) return 1;
-          const timeA = new Date(a.createdAt || 0).getTime();
-          const timeB = new Date(b.createdAt || 0).getTime();
-          return timeB - timeA;
-        });
-
-        this.saveLocalTeachings(combined);
-        callback(combined);
-
-        // Also broadcast window event for multi-tab/sub-component reactivity
-        try {
-          window.dispatchEvent(new CustomEvent('sanctuary_teachings_synced', {
-            detail: { count: combined.length }
-          }));
-        } catch (e) {}
-      }, (error) => {
-        console.warn("Firestore islamic_teachings subscription fallback:", error);
-        callback(this.getLocalTeachings());
-      });
-
-      return unsubscribe;
-    } catch (e) {
-      console.warn("Error setting up islamic_teachings listener:", e);
-      return () => {};
-    }
+    return () => {
+      if (unsubscribe) unsubscribe();
+      unsubAuth();
+    };
   }
 
   private static isCallerAdmin(): boolean {
     if (auth.currentUser && AdminConfigService.isAdminUser(auth.currentUser)) {
       return true;
     }
-    try {
-      const cachedRaw = localStorage.getItem('sanctuary_local_user');
-      if (cachedRaw) {
-        const cached = JSON.parse(cachedRaw);
-        if (cached && AdminConfigService.isAdminUser(cached)) return true;
-      }
-    } catch {}
     return false;
   }
 
@@ -729,6 +971,151 @@ export class IslamicWisdomService {
     } catch {}
   }
 
+  /**
+   * Toggle like on an Islamic teaching card (shared with fellow users in Firestore)
+   */
+  static async toggleLikeTeaching(
+    teachingId: string,
+    user?: any
+  ): Promise<{ liked: boolean; likesCount: number }> {
+    const uid = resolveStorageUid(user || auth.currentUser) || (!auth.currentUser ? localStorage.getItem('guest_user_id') : null) || 'guest';
+    const userName = (user?.displayName || auth.currentUser?.displayName || 'Sanctuary Seeker').slice(0, 80);
+    const photoURL = user?.photoURL || auth.currentUser?.photoURL || undefined;
+
+    let added = false;
+    let nextLikesCount = 0;
+
+    const current = this.getLocalTeachings();
+    const updated = current.map(t => {
+      if (t.id !== teachingId) return t;
+      const existingLikedBy = Array.isArray(t.likedBy) ? t.likedBy : [];
+      const has = existingLikedBy.includes(uid);
+      added = !has;
+      const nextLikedBy = has ? existingLikedBy.filter(id => id !== uid) : [...existingLikedBy, uid];
+      const existingLikers = (Array.isArray(t.recentLikers) ? t.recentLikers : []).filter(l => l.uid !== uid);
+      const nextLikers = has
+        ? existingLikers.slice(0, 50)
+        : [{ uid, name: userName, ...(photoURL ? { photoURL } : {}) }, ...existingLikers].slice(0, 50);
+      nextLikesCount = Math.max(0, nextLikedBy.length);
+      return {
+        ...t,
+        likedBy: nextLikedBy,
+        recentLikers: nextLikers,
+        likes: nextLikesCount
+      };
+    });
+    this.saveLocalTeachings(updated);
+    window.dispatchEvent(new CustomEvent('islamic_teachings_updated'));
+
+    if (auth.currentUser) {
+      const ref = doc(db, 'islamic_teachings', teachingId);
+      try {
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) return;
+          const d = snap.data();
+          const remoteLikedBy: string[] = Array.isArray(d.likedBy) ? [...d.likedBy] : [];
+          const has = remoteLikedBy.includes(uid);
+          const nextLikedBy = has ? remoteLikedBy.filter(id => id !== uid) : Array.from(new Set([...remoteLikedBy, uid]));
+          const remoteLikers: TeachingLikerPreview[] = Array.isArray(d.recentLikers)
+            ? d.recentLikers.filter((l: any) => l && l.uid !== uid)
+            : [];
+          const nextLikers = has
+            ? remoteLikers.slice(0, 50)
+            : [{ uid, name: userName, ...(photoURL ? { photoURL } : {}) }, ...remoteLikers].slice(0, 50);
+          tx.update(ref, {
+            likedBy: nextLikedBy,
+            recentLikers: nextLikers,
+            likes: nextLikedBy.length,
+            likesCount: nextLikedBy.length,
+            updatedAt: serverTimestamp()
+          });
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `islamic_teachings/${teachingId}`);
+      }
+    }
+
+    return { liked: added, likesCount: nextLikesCount };
+  }
+
+  /**
+   * Increment shared share counter for a teaching card
+   */
+  static async recordShare(teachingId: string): Promise<void> {
+    if (!teachingId) return;
+    const current = this.getLocalTeachings();
+    const updated = current.map(t =>
+      t.id === teachingId ? { ...t, sharesCount: (t.sharesCount || 0) + 1 } : t
+    );
+    this.saveLocalTeachings(updated);
+    window.dispatchEvent(new CustomEvent('islamic_teachings_updated'));
+
+    if (auth.currentUser) {
+      try {
+        await updateDoc(doc(db, 'islamic_teachings', teachingId), {
+          sharesCount: increment(1),
+          shares: increment(1),
+          updatedAt: serverTimestamp()
+        });
+      } catch {}
+    }
+  }
+
+  /**
+   * Share an Islamic teaching card directly to Noor Talk Community Feed
+   */
+  static async shareTeachingToNoor(
+    teaching: IslamicTeachingItem,
+    user: any,
+    reflectionNote?: string
+  ): Promise<{ success: boolean; postId?: string; error?: string }> {
+    const uid = user?.uid || auth.currentUser?.uid;
+    if (!uid || !auth.currentUser) {
+      return { success: false, error: 'Please sign in to share to Noor Talk.' };
+    }
+    const note = reflectionNote?.trim();
+    const arabic = teaching.arabicText || teaching.arabic;
+    const source = teaching.scholarOrSource || teaching.scholar || 'Islamic Classical Tradition';
+    const content = [
+      note ? `${note}\n` : '',
+      `📜 ${teaching.title}`,
+      arabic ? `\n${arabic}\n` : '',
+      teaching.content,
+      `— ${source}`
+    ]
+      .filter(Boolean)
+      .join('\n')
+      .slice(0, 7500);
+
+    try {
+      const postRef = await addDoc(collection(db, 'posts'), {
+        userId: uid,
+        user: user?.displayName || auth.currentUser.displayName || 'Sanctuary Seeker',
+        content,
+        caption: teaching.categoryLabel || 'Prophetic Wisdom',
+        category: 'Hadith Wisdom',
+        privacy: 'public',
+        time: serverTimestamp(),
+        supportCount: 0,
+        reconsiderCount: 0,
+        viewsCount: 0,
+        sharesCount: 0,
+        userVotes: {},
+        comments: [],
+        isFlagged: false,
+        approved: true,
+        image: teaching.imageUrl || null,
+        bgStyle: 'emerald'
+      });
+      await this.recordShare(teaching.id);
+      return { success: true, postId: postRef.id };
+    } catch (err: any) {
+      handleFirestoreError(err, OperationType.CREATE, 'posts');
+      return { success: false, error: err?.message || 'Could not post to Noor Talk.' };
+    }
+  }
+
   static getLocalComments(teachingId: string): WisdomComment[] {
     try {
       const raw = localStorage.getItem(`sanctuary_wisdom_comments_${teachingId}`);
@@ -759,44 +1146,52 @@ export class IslamicWisdomService {
     callback(initialLocal);
 
     let unsub: (() => void) | null = null;
-    try {
-      const q = query(collection(db, 'islamic_teachings', teachingId, 'comments'), orderBy('createdAt', 'asc'));
-      unsub = onSnapshot(q, (snapshot) => {
-        const remoteList: WisdomComment[] = [];
-        snapshot.forEach((docSnap) => {
-          const d = docSnap.data();
-          remoteList.push({
-            id: docSnap.id,
-            teachingId,
-            userId: d.userId || 'seeker',
-            userName: d.userName || 'Sanctuary Seeker',
-            userAvatar: d.userAvatar || undefined,
-            userRole: d.userRole || undefined,
-            text: d.text || '',
-            parentCommentId: d.parentCommentId || undefined,
-            replyToUser: d.replyToUser || undefined,
-            likesCount: Number(d.likesCount || 0),
-            likedBy: Array.isArray(d.likedBy) ? d.likedBy : [],
-            createdAt: d.createdAt?.toDate ? d.createdAt.toDate().toISOString() : (d.createdAt || new Date().toISOString())
+    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
+      if (unsub) {
+        unsub();
+        unsub = null;
+      }
+      if (!fbUser) return;
+      try {
+        const q = query(collection(db, 'islamic_teachings', teachingId, 'comments'), orderBy('createdAt', 'asc'));
+        unsub = onSnapshot(q, (snapshot) => {
+          const remoteList: WisdomComment[] = [];
+          snapshot.forEach((docSnap) => {
+            const d = docSnap.data();
+            remoteList.push({
+              id: docSnap.id,
+              teachingId,
+              userId: d.userId || 'seeker',
+              userName: d.userName || 'Sanctuary Seeker',
+              userAvatar: d.userAvatar || undefined,
+              userRole: d.userRole || undefined,
+              text: d.text || '',
+              parentCommentId: d.parentCommentId || undefined,
+              replyToUser: d.replyToUser || undefined,
+              likesCount: Number(d.likesCount || 0),
+              likedBy: Array.isArray(d.likedBy) ? d.likedBy : [],
+              createdAt: d.createdAt?.toDate ? d.createdAt.toDate().toISOString() : (d.createdAt || new Date().toISOString())
+            });
           });
+          const mergedMap = new Map<string, WisdomComment>();
+          this.getLocalComments(teachingId).forEach(c => mergedMap.set(c.id, c));
+          remoteList.forEach(c => mergedMap.set(c.id, c));
+          const merged = Array.from(mergedMap.values()).sort(
+            (a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)
+          );
+          this.saveLocalComments(teachingId, merged);
+          callback(merged);
+        }, () => {
+          callback(this.getLocalComments(teachingId));
         });
-        const mergedMap = new Map<string, WisdomComment>();
-        this.getLocalComments(teachingId).forEach(c => mergedMap.set(c.id, c));
-        remoteList.forEach(c => mergedMap.set(c.id, c));
-        const merged = Array.from(mergedMap.values()).sort(
-          (a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)
-        );
-        this.saveLocalComments(teachingId, merged);
-        callback(merged);
-      }, () => {
-        callback(this.getLocalComments(teachingId));
-      });
-    } catch {
-      callback(initialLocal);
-    }
+      } catch {
+        callback(initialLocal);
+      }
+    });
 
     return () => {
       if (unsub) unsub();
+      unsubAuth();
     };
   }
 
@@ -807,7 +1202,7 @@ export class IslamicWisdomService {
     const cleanText = payload.text?.trim();
     if (!teachingId || !cleanText) return null;
 
-    const uid = payload.user?.uid || auth.currentUser?.uid || localStorage.getItem('guest_user_id') || `guest_${Date.now()}`;
+    const uid = resolveStorageUid(payload.user || auth.currentUser) || (!auth.currentUser ? localStorage.getItem('guest_user_id') : null) || `guest_${Date.now()}`;
     const userName = payload.user?.displayName || auth.currentUser?.displayName || 'Sanctuary Seeker';
     const userAvatar = payload.user?.photoURL || auth.currentUser?.photoURL || undefined;
     const isAdmin = AdminConfigService.isAdminUser(payload.user || auth.currentUser);
@@ -835,10 +1230,10 @@ export class IslamicWisdomService {
       try {
         await setDoc(doc(db, 'islamic_teachings', teachingId, 'comments', commentId), {
           teachingId,
-          userId: uid,
+          userId: auth.currentUser.uid,
           userName,
-          userAvatar: userAvatar || null,
-          userRole: commentObj.userRole || null,
+          ...(userAvatar ? { userAvatar } : {}),
+          ...(commentObj.userRole ? { userRole: commentObj.userRole } : {}),
           text: commentObj.text,
           ...(payload.parentCommentId ? { parentCommentId: payload.parentCommentId } : {}),
           ...(payload.replyToUser ? { replyToUser: payload.replyToUser } : {}),
@@ -856,7 +1251,7 @@ export class IslamicWisdomService {
   }
 
   static async reactToComment(teachingId: string, commentId: string, userId?: string): Promise<void> {
-    const uid = userId || auth.currentUser?.uid || localStorage.getItem('guest_user_id') || 'guest';
+    const uid = resolveStorageUid(userId || auth.currentUser) || (!auth.currentUser ? localStorage.getItem('guest_user_id') : null) || 'guest';
     let added = false;
     const updated = this.getLocalComments(teachingId).map(c => {
       if (c.id !== commentId) return c;

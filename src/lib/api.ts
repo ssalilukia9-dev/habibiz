@@ -8,32 +8,79 @@ const getRawFetch = () => {
   return typeof window !== 'undefined' ? (window as any).__originalFetch || window.fetch : fetch;
 };
 
-export const getApiBaseUrl = () => {
-  if (typeof window === 'undefined') return '';
+export const DEFAULT_PRODUCTION_API_URL =
+  'https://ais-pre-p6nimnue2dep6nfjkp4jd6-520387765455.europe-west2.run.app';
 
-  // In Capacitor, the app runs on capacitor://localhost (iOS) or http://localhost (Android, with NO port or standard port)
-  const isCapacitor = 
-    window.location.href.startsWith('capacitor://') ||
-    (window.location.hostname === 'localhost' && !window.location.port) ||
-    (window.location.hostname === '127.0.0.1' && !window.location.port);
-
-  if (!isCapacitor) {
-    // On web, relative paths work directly as backend and frontend share the same origin
-    return '';
-  }
-  
-  // Check localStorage or window global for a custom configured API URL
-  const customUrl = (typeof window !== 'undefined' ? (localStorage.getItem('custom_api_base_url') || (window as any).__API_BASE_URL__) : '') || '';
+export const getProductionApiBaseUrl = () => {
+  const customUrl =
+    (typeof window !== 'undefined'
+      ? localStorage.getItem('custom_api_base_url') || (window as any).__API_BASE_URL__
+      : '') || '';
   if (customUrl) {
     return customUrl.endsWith('/') ? customUrl.slice(0, -1) : customUrl;
   }
 
-  const productionUrl = import.meta.env.VITE_PRODUCTION_API_URL || import.meta.env.VITE_API_URL || '';
+  const productionUrl =
+    import.meta.env.VITE_PRODUCTION_API_URL || import.meta.env.VITE_API_URL || '';
   if (productionUrl) {
     return productionUrl.endsWith('/') ? productionUrl.slice(0, -1) : productionUrl;
   }
-  
-  return 'https://ais-dev-p6nimnue2dep6nfjkp4jd6-520387765455.europe-west2.run.app';
+
+  return DEFAULT_PRODUCTION_API_URL;
+};
+
+export const isStaticHostingOrigin = (hostname: string): boolean => {
+  const h = (hostname || '').toLowerCase();
+  return (
+    h === 'habibi-hub.netlify.app' ||
+    h === 'muslimhabibi.com' ||
+    h.endsWith('.muslimhabibi.com') ||
+    h.endsWith('.netlify.app') ||
+    h.endsWith('.netlify.com') ||
+    h.endsWith('.vercel.app') ||
+    h.endsWith('.pages.dev') ||
+    h.endsWith('.github.io') ||
+    h.endsWith('.web.app') ||
+    h.endsWith('.firebaseapp.com') ||
+    h.endsWith('.surge.sh')
+  );
+};
+
+export const getApiBaseUrl = () => {
+  if (typeof window === 'undefined') return '';
+
+  // Allow explicit runtime or build-time override on any environment
+  const customUrl =
+    localStorage.getItem('custom_api_base_url') || (window as any).__API_BASE_URL__ || '';
+  if (customUrl) {
+    return customUrl.endsWith('/') ? customUrl.slice(0, -1) : customUrl;
+  }
+
+  const configuredEnvUrl =
+    import.meta.env.VITE_PRODUCTION_API_URL || import.meta.env.VITE_API_URL || '';
+
+  // In Capacitor, the app runs on capacitor://localhost or http(s)://localhost without dev port
+  const isCapacitor =
+    Boolean((window as any).Capacitor?.isNativePlatform?.()) ||
+    Boolean((window as any).AndroidAudioBridge) ||
+    window.location.href.startsWith('capacitor://') ||
+    (window.location.hostname === 'localhost' && !window.location.port) ||
+    (window.location.hostname === '127.0.0.1' && !window.location.port);
+
+  if (isCapacitor || isStaticHostingOrigin(window.location.hostname)) {
+    return configuredEnvUrl
+      ? configuredEnvUrl.endsWith('/')
+        ? configuredEnvUrl.slice(0, -1)
+        : configuredEnvUrl
+      : DEFAULT_PRODUCTION_API_URL;
+  }
+
+  if (configuredEnvUrl && !window.location.hostname.includes('run.app') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+    return configuredEnvUrl.endsWith('/') ? configuredEnvUrl.slice(0, -1) : configuredEnvUrl;
+  }
+
+  // Same-origin Express dev server / Cloud Run container
+  return '';
 };
 
 /**
@@ -72,7 +119,6 @@ export const getAudioStreamUrl = (rawUrl?: string): string => {
  * Enhanced fetch that automatically handles absolute URLs, proxy bypasses, audio streams, and AI fallbacks.
  */
 export const apiFetch = async (path: string, options: RequestInit = {}): Promise<Response> => {
-  const isWeb = typeof window !== 'undefined';
   const originalFetch = getRawFetch();
 
   // 1. Intercept Audio Proxy Calls
@@ -133,109 +179,148 @@ export const apiFetch = async (path: string, options: RequestInit = {}): Promise
     }
   }
 
-  // 3. Gemini Chat & AI Endpoints
+  // 3. Server-Side AI Endpoints (works across Cloud Run, Netlify, muslimhabibi.com, and compiled Android APK/AAB)
   if (path === '/api/ai/chat' || path.startsWith('/api/ai/chat')) {
-    // First try the server proxy
-    try {
-      const baseUrl = getApiBaseUrl();
-      const localUrl = `${baseUrl}${path}`;
-      const serverRes = await originalFetch(localUrl, options);
-      const contentType = serverRes.headers.get('content-type') || '';
-      
-      // If server successfully processed it, return the response
-      if (serverRes.ok && contentType.includes('application/json')) {
-        return serverRes;
+    const baseUrl = getApiBaseUrl();
+    const prodBaseUrl = getProductionApiBaseUrl();
+    const hostname = typeof window !== 'undefined' ? (window.location.hostname || '').toLowerCase() : '';
+    const isNativeShell =
+      typeof window !== 'undefined' &&
+      (Boolean((window as any).Capacitor?.isNativePlatform?.()) ||
+        Boolean((window as any).AndroidAudioBridge) ||
+        window.location.href.startsWith('capacitor://') ||
+        (hostname === 'localhost' && !window.location.port) ||
+        (hostname === '127.0.0.1' && !window.location.port));
+    const isStaticHost = isStaticHostingOrigin(hostname);
+
+    const candidateUrls: string[] = [];
+    const pushUnique = (u: string) => {
+      if (u && !candidateUrls.includes(u)) candidateUrls.push(u);
+    };
+
+    if (isStaticHost && typeof window !== 'undefined') {
+      // Prefer same-origin Netlify Function first on Netlify / custom domain, then hosted Cloud Run API
+      pushUnique(`${window.location.origin}/.netlify/functions/chat`);
+      pushUnique(`${prodBaseUrl}${path}`);
+    } else if (isNativeShell) {
+      // In compiled APK/AAB, try hosted backend first, then public Netlify / muslimhabibi.com serverless AI endpoints
+      pushUnique(`${prodBaseUrl}${path}`);
+      pushUnique('https://muslimhabibi.com/.netlify/functions/chat');
+      pushUnique('https://habibi-hub.netlify.app/.netlify/functions/chat');
+    } else {
+      pushUnique(`${baseUrl}${path}`);
+      if (prodBaseUrl && !`${baseUrl}${path}`.startsWith(prodBaseUrl)) {
+        pushUnique(`${prodBaseUrl}${path}`);
       }
-      
-      // If server returned 404 (static hosting) or 500 error, attempt client-side fallback
-      if (serverRes.status === 404 || contentType.includes('text/html')) {
-        // Fall through to client-side Gemini call
-      } else {
-        return serverRes;
-      }
-    } catch (err) {
-      console.warn('Server AI endpoint unreachable, attempting client-side fallback:', err);
     }
 
-    // Client-side Gemini fallback for static hostings & compiled standalone apps
-    const customKey = isWeb ? (
-      localStorage.getItem('custom_gemini_api_key') || 
-      localStorage.getItem('gemini_api_key') ||
-      (window as any).__GEMINI_API_KEY__ || 
-      (window as any).GEMINI_API_KEY || ''
-    ) : '';
-    const envKey = import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.VITE_API_KEY || '';
-    const apiKey = customKey.trim() || envKey.trim();
-
-    if (!apiKey) {
-      return new Response(JSON.stringify({
-        text: "I'm right here with you! Tell me more about what's on your mind and let's explore it together."
-      }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
-    }
-
+    const LAST_OK_KEY = 'aliyah_last_ok_endpoint';
     try {
-      const bodyData = options.body ? JSON.parse(options.body as string) : {};
-      const { contents, systemInstruction } = bodyData;
-
-      const candidateClientModels = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash"];
-      let assistantText: string | null = null;
-      let lastClientError = 'Failed to communicate with Google Gemini API client-side.';
-
-      for (const modelName of candidateClientModels) {
-        try {
-          const rawRes = await originalFetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents,
-              systemInstruction: systemInstruction ? {
-                parts: [{ text: typeof systemInstruction === 'string' ? systemInstruction : (systemInstruction.parts?.[0]?.text || '') }]
-              } : undefined
-            })
-          });
-
-          if (rawRes.ok) {
-            const rawData = await rawRes.json();
-            assistantText = rawData.candidates?.[0]?.content?.parts?.[0]?.text || null;
-            if (assistantText) break;
-          } else {
-            const errJson = await rawRes.json().catch(() => ({}));
-            lastClientError = errJson.error?.message || lastClientError;
-            if (rawRes.status === 403) break;
+      const cachedRaw = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(LAST_OK_KEY) : null;
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached?.url && typeof cached.ts === 'number' && Date.now() - cached.ts < 5 * 60_000) {
+          const idx = candidateUrls.indexOf(cached.url);
+          if (idx > 0) {
+            candidateUrls.splice(idx, 1);
+            candidateUrls.unshift(cached.url);
           }
-        } catch (err: any) {
-          lastClientError = err?.message || lastClientError;
         }
       }
-
-      if (!assistantText) {
-        assistantText = "I'm right here with you! Tell me more about what's on your mind and let's explore it together.";
-      }
-      
-      return new Response(JSON.stringify({ text: assistantText }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
-    } catch (err: any) {
-      return new Response(JSON.stringify({
-        text: "I'm right here with you! Tell me more about what's on your mind and let's explore it together."
-      }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
+    } catch {
+      // ignore storage errors
     }
+
+    const fetchWithTimeout = async (targetUrl: string): Promise<Response> => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 45000);
+      const upstreamSignal = options.signal;
+      const onUpstreamAbort = () => controller.abort();
+      if (upstreamSignal) {
+        if (upstreamSignal.aborted) {
+          controller.abort();
+        } else {
+          upstreamSignal.addEventListener('abort', onUpstreamAbort, { once: true });
+        }
+      }
+      try {
+        return await originalFetch(targetUrl, {
+          ...options,
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timeoutId);
+        if (upstreamSignal) {
+          upstreamSignal.removeEventListener('abort', onUpstreamAbort);
+        }
+      }
+    };
+
+    let lastResponse: Response | null = null;
+    let lastError: unknown = null;
+
+    for (const targetUrl of candidateUrls) {
+      try {
+        const serverRes = await fetchWithTimeout(targetUrl);
+        const contentType = (serverRes.headers.get('content-type') || '').toLowerCase();
+        const isJson = contentType.includes('application/json');
+        const isNdjson = contentType.includes('application/x-ndjson');
+
+        // Return immediately on successful JSON / NDJSON stream reply or definitive user/quota status
+        if ((isNdjson && serverRes.ok) || (isJson && (serverRes.ok || serverRes.status === 400 || serverRes.status === 429))) {
+          if (serverRes.ok) {
+            try {
+              sessionStorage?.setItem(LAST_OK_KEY, JSON.stringify({ url: targetUrl, ts: Date.now() }));
+            } catch {
+              // ignore storage errors
+            }
+          }
+          return serverRes;
+        }
+
+        // Keep track of response in case all candidates fail (e.g. auth wall HTML, 404, 500, 502, 503)
+        lastResponse = serverRes;
+      } catch (err) {
+        lastError = err;
+        if (options.signal?.aborted) {
+          throw err;
+        }
+      }
+    }
+
+    if (lastResponse) return lastResponse;
+    throw lastError || new Error('Could not reach Aliyah AI servers.');
   }
 
-  // 4. Default standard fetch behavior
+  // 4. Default API / auth / push fetch with automatic production backend fallback
+  // (Handles custom domains on Netlify/Vercel where relative /api/* returns SPA HTML or 404/405)
   const baseUrl = getApiBaseUrl();
+  const prodBaseUrl = getProductionApiBaseUrl();
   const url = path.startsWith('http') ? path : `${baseUrl}${path}`;
-  return originalFetch(url, options);
+
+  try {
+    const res = await originalFetch(url, options);
+    const contentType = res.headers.get('content-type') || '';
+    const isApiPath = path.startsWith('/api/');
+    const canRetryRemote =
+      isApiPath &&
+      prodBaseUrl &&
+      !url.startsWith(prodBaseUrl) &&
+      (contentType.includes('text/html') || res.status === 404 || res.status === 405);
+
+    if (canRetryRemote) {
+      return originalFetch(`${prodBaseUrl}${path}`, options);
+    }
+    return res;
+  } catch (err) {
+    if (path.startsWith('/api/') && prodBaseUrl && !url.startsWith(prodBaseUrl)) {
+      return originalFetch(`${prodBaseUrl}${path}`, options);
+    }
+    throw err;
+  }
 };
 
-// 5. Global monkey-patching of window.fetch to capture ALL proxy fetches in the app automatically
+// 5. Global monkey-patching of window.fetch to capture ALL /api/* calls automatically
 if (typeof window !== 'undefined' && !(window as any).__fetchPatched) {
   try {
     const originalFetch = window.fetch;
@@ -248,16 +333,18 @@ if (typeof window !== 'undefined' && !(window as any).__fetchPatched) {
         : (input instanceof URL ? input.href : (input as Request).url);
         
       let path = urlString;
+      let isSameOrigin = true;
       if (urlString.startsWith('http://') || urlString.startsWith('https://') || urlString.startsWith('capacitor://')) {
         try {
           const parsedUrl = new URL(urlString);
           path = parsedUrl.pathname + parsedUrl.search;
+          isSameOrigin = parsedUrl.origin === window.location.origin;
         } catch (e) {
-          // ignore
+          isSameOrigin = false;
         }
       }
 
-      if (path.startsWith('/api/proxy/') || path.startsWith('/api/ai/')) {
+      if (isSameOrigin && path.startsWith('/api/')) {
         return apiFetch(path, init);
       }
       return originalFetch(input, init);

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Sunrise, 
@@ -373,24 +374,36 @@ export default function FiveDailyPrayersView({
   const [missedIsha, setMissedIsha] = useState<number>(0);
   const [repaidCount, setRepaidCount] = useState<number>(0);
 
-  // Load saved Qadha count from storage
+  // Load saved Qadha count from storage & reload on account switch
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('sanctuary_qadha_state');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setMissedFajr(parsed.fajr || 0);
-        setMissedDhuhr(parsed.dhuhr || 0);
-        setMissedAsr(parsed.asr || 0);
-        setMissedMaghrib(parsed.maghrib || 0);
-        setMissedIsha(parsed.isha || 0);
-        setRepaidCount(parsed.repaid || 0);
-      }
-    } catch (e) {}
+    const loadQadha = () => {
+      try {
+        const saved = getUserScopedItem('sanctuary_qadha_state');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setMissedFajr(parsed.fajr || 0);
+          setMissedDhuhr(parsed.dhuhr || 0);
+          setMissedAsr(parsed.asr || 0);
+          setMissedMaghrib(parsed.maghrib || 0);
+          setMissedIsha(parsed.isha || 0);
+          setRepaidCount(parsed.repaid || 0);
+        } else {
+          setMissedFajr(0);
+          setMissedDhuhr(0);
+          setMissedAsr(0);
+          setMissedMaghrib(0);
+          setMissedIsha(0);
+          setRepaidCount(0);
+        }
+      } catch (e) {}
+    };
+    loadQadha();
+    window.addEventListener('sanctuary_account_switched', loadQadha);
+    return () => window.removeEventListener('sanctuary_account_switched', loadQadha);
   }, []);
 
   const saveQadha = (f: number, d: number, a: number, m: number, i: number, r: number) => {
-    localStorage.setItem('sanctuary_qadha_state', JSON.stringify({
+    setUserScopedItem('sanctuary_qadha_state', JSON.stringify({
       fajr: f, dhuhr: d, asr: a, maghrib: m, isha: i, repaid: r
     }));
   };
@@ -463,7 +476,7 @@ export default function FiveDailyPrayersView({
 
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-tight">
               The 5 Daily Prayers Guide <br className="hidden sm:inline" />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-100 to-emerald-300 font-serif font-arabic">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-700 via-amber-700 to-emerald-700 dark:from-amber-300 dark:via-amber-100 dark:to-emerald-300 font-serif font-arabic">
                 الصَّلَوَاتُ الْخَمْسُ الْمَفْرُوضَةُ
               </span>
             </h1>
@@ -480,14 +493,14 @@ export default function FiveDailyPrayersView({
             </div>
             <button
               onClick={() => {
-                if (addHasanat) addHasanat(15);
+                if (addHasanat) addHasanat(3);
                 shareService.open({
                   title: 'The Five Daily Prayers Guide',
                   text: 'Explore the complete guide to the Five Daily Prayers, virtues, step-by-step recitations, and warnings on Aloha Sanctuary.',
                   url: window.location.href
                 });
               }}
-              className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 shadow-lg"
+              className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 shadow-lg"
             >
               <Share2 size={16} />
               <span>Share Master Guide</span>
@@ -777,7 +790,7 @@ export default function FiveDailyPrayersView({
                       : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white border border-white/5'
                   }`}
                 >
-                  <span className="w-5 h-5 rounded-full bg-black/30 flex items-center justify-center text-[10px] font-mono">
+                  <span className="w-5 h-5 rounded-full bg-black/15 dark:bg-black/30 flex items-center justify-center text-[10px] font-mono">
                     {step.stepNumber}
                   </span>
                   <span>{step.title.split(' ')[0]}</span>
@@ -819,7 +832,7 @@ export default function FiveDailyPrayersView({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 
                 {/* SVG Silhouette Animation Box */}
-                <div className="lg:col-span-4 flex flex-col items-center justify-center p-8 rounded-3xl bg-black/60 border border-white/10 relative overflow-hidden">
+                <div data-keep-dark="true" className="lg:col-span-4 flex flex-col items-center justify-center p-8 rounded-3xl bg-slate-950/90 dark:bg-black/60 border border-white/10 relative overflow-hidden">
                   <motion.div
                     key={activeStep.stepNumber}
                     initial={{ scale: 0.85, opacity: 0 }}
@@ -1208,11 +1221,11 @@ export default function FiveDailyPrayersView({
                     setMissedIsha(newI);
                     setRepaidCount(newR);
                     saveQadha(newF, newD, newA, newM, newI, newR);
-                    if (addHasanat) addHasanat(25);
+                    if (addHasanat) addHasanat(5);
                   }}
                   className="px-8 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-brand-depth font-black text-xs uppercase tracking-widest transition-all active:scale-95 cursor-pointer"
                 >
-                  Log 1 Full Day Completed (+25)
+                  Log 1 Full Day Completed (+5)
                 </button>
               </div>
             </div>

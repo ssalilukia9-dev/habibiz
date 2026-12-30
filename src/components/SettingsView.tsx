@@ -1,14 +1,27 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Moon, Sun, Globe, Bell, Shield, Info, Database, LogOut, ArrowRight, ChevronRight, Sparkles, MessageSquare, RefreshCw, CheckCircle2, AlertCircle, Zap, Waves, Tent, Trash2, WifiOff, Compass, Heart, Flame, Palette, Sliders, Type, BookOpen, Volume2, VolumeX, CloudRain, Wind, Radio, Play, Pause, Music, Mic } from 'lucide-react';
+import { Moon, Sun, Globe, Bell, Shield, Info, Database, LogOut, ArrowRight, ChevronRight, Sparkles, MessageSquare, RefreshCw, CheckCircle2, AlertCircle, Zap, Waves, Tent, Trash2, WifiOff, Compass, Heart, Flame, Palette, Sliders, Type, BookOpen, Volume2, VolumeX, CloudRain, Wind, Radio, Play, Pause, Music, Mic, Smartphone, Calendar, Trophy } from 'lucide-react';
 import { LANGUAGES } from '../constants.ts';
 import { notificationService } from '../services/notificationService';
+import { getUpcomingWhiteDays, getUpcomingSpecialIslamicDays } from '../services/islamicScheduleService';
 import { offlineService, SyncProgress } from '../services/offlineService';
 import { CURATED_THEMES, ThemeService, FONT_STYLE_PRESETS, ARABIC_FONT_OPTIONS, FONT_SIZE_OPTIONS } from '../services/themeService';
 import { DuaAudioService, DUA_RECITERS, DUA_AMBIENT_SOUNDS, DuaReciter, DuaAmbientSound } from '../services/duaAudioService';
 import { VoiceService } from '../services/voiceService';
+import {
+  auth,
+  signInWithGoogle,
+  deleteUser,
+  getAuthProviderKind,
+  resetPasswordWithEmail,
+  resendVerificationEmail,
+  mapFirebaseAuthError,
+  normalizeEmailInput,
+  isValidEmailAddress,
+} from '../lib/sanctuaryAuth';
 import { NativeAudioBridge } from '../services/nativeAudioService';
 import { motion, AnimatePresence } from 'motion/react';
+import ConfirmDialog from './ConfirmDialog.tsx';
 
 interface SettingsViewProps {
   theme: string;
@@ -16,12 +29,22 @@ interface SettingsViewProps {
   darkMode: boolean;
   setDarkMode: (val: boolean) => void;
   onLogout: () => void;
+  onAccountDeleted?: () => void;
   language: string;
   setLanguage: (val: string) => void;
 }
 
-export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, onLogout, language, setLanguage }: SettingsViewProps) {
+export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, onLogout, onAccountDeleted, language, setLanguage }: SettingsViewProps) {
   const navigate = useNavigate();
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    variant: 'danger' | 'warning' | 'primary';
+    requireConfirmationText?: string;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
 
   // Typography & Font Style State
   const [fontStyle, setFontStyle] = useState<string>(() => {
@@ -222,31 +245,52 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
     });
   };
 
-  const toggleOfflineMode = async () => {
+  const toggleOfflineMode = () => {
     if (!offlineMode) {
-      if (confirm('Enable Offline Sanctuary? This will download the entire Quran text and basic audio references (~50MB) for disconnected access.')) {
-        startSync();
-      }
+      setPendingConfirm({
+        title: 'Enable Offline Sanctuary',
+        message: 'Download the entire Quran text and basic audio references (~50MB) for disconnected access?',
+        confirmLabel: 'Enable Offline',
+        variant: 'primary',
+        onConfirm: async () => {
+          setPendingConfirm(null);
+          startSync();
+        }
+      });
     } else {
-      if (confirm('Disable Offline Mode and clear cache?')) {
-        await offlineService.clearCache();
-        setOfflineMode(false);
-        setCacheSize(null);
-        localStorage.removeItem('last-sync-time');
-        setLastSyncTime(null);
-      }
+      setPendingConfirm({
+        title: 'Disable Offline Mode',
+        message: 'Disable Offline Mode and clear cached Quran data?',
+        confirmLabel: 'Disable & Clear',
+        variant: 'warning',
+        onConfirm: async () => {
+          setPendingConfirm(null);
+          await offlineService.clearCache();
+          setOfflineMode(false);
+          setCacheSize(null);
+          localStorage.removeItem('last-sync-time');
+          setLastSyncTime(null);
+        }
+      });
     }
   };
 
-  const clearCacheManual = async () => {
-    if (confirm('Are you sure you want to clear the Quran data cache? You will need to re-download for offline access.')) {
-      await offlineService.clearCache();
-      const size = await offlineService.getCacheSize();
-      setCacheSize(size);
-      localStorage.removeItem('last-sync-time');
-      setLastSyncTime(null);
-      if (offlineMode) setOfflineMode(false);
-    }
+  const clearCacheManual = () => {
+    setPendingConfirm({
+      title: 'Clear Quran Cache',
+      message: 'Are you sure you want to clear the Quran data cache? You will need to re-download for offline access.',
+      confirmLabel: 'Clear Cache',
+      variant: 'danger',
+      onConfirm: async () => {
+        setPendingConfirm(null);
+        await offlineService.clearCache();
+        const size = await offlineService.getCacheSize();
+        setCacheSize(size);
+        localStorage.removeItem('last-sync-time');
+        setLastSyncTime(null);
+        if (offlineMode) setOfflineMode(false);
+      }
+    });
   };
 
   // Prayer Notifications & Reminders
@@ -274,15 +318,22 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
     loadOfflineData();
   }, [offlineMode, syncProgress]);
 
-  const removeSura = async (metaKey: string) => {
+  const removeSura = (metaKey: string) => {
     const [num, reciter] = metaKey.split('_');
-    if (confirm(`Remove Sura ${num} from your offline cache?`)) {
-      await offlineService.removeDownloadedSurah(parseInt(num), reciter === 'default' ? undefined : parseInt(reciter));
-      const meta = await offlineService.getAllDownloadedSurahs();
-      setDownloadedSuras(meta);
-      const size = await offlineService.getCacheSize();
-      setCacheSize(size);
-    }
+    setPendingConfirm({
+      title: `Remove Sura ${num}`,
+      message: `Remove Sura ${num} from your offline cache?`,
+      confirmLabel: 'Remove',
+      variant: 'danger',
+      onConfirm: async () => {
+        setPendingConfirm(null);
+        await offlineService.removeDownloadedSurah(parseInt(num), reciter === 'default' ? undefined : parseInt(reciter));
+        const meta = await offlineService.getAllDownloadedSurahs();
+        setDownloadedSuras(meta);
+        const size = await offlineService.getCacheSize();
+        setCacheSize(size);
+      }
+    });
   };
 
   const [isRemindersExpanded, setIsRemindersExpanded] = useState(false);
@@ -294,21 +345,58 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
   });
 
   const [whiteDaysSettings, setWhiteDaysSettings] = useState(() => {
-    const saved = localStorage.getItem('whitedays-reminder-settings');
-    return saved ? JSON.parse(saved) : { enabled: true, eveningBefore: true, suhoorMorning: true };
+    try {
+      const saved = localStorage.getItem('whitedays-reminder-settings');
+      return saved
+        ? { enabled: true, advanceAlerts: true, threeDaysEarly: true, eveningBefore: true, suhoorMorning: true, ...JSON.parse(saved) }
+        : { enabled: true, advanceAlerts: true, threeDaysEarly: true, eveningBefore: true, suhoorMorning: true };
+    } catch {
+      return { enabled: true, advanceAlerts: true, threeDaysEarly: true, eveningBefore: true, suhoorMorning: true };
+    }
   });
 
+  const [islamicDaysSettings, setIslamicDaysSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('islamic-days-reminder-settings');
+      return saved
+        ? { enabled: true, eveBefore: true, morningOf: true, suhoorFasting: true, ...JSON.parse(saved) }
+        : { enabled: true, eveBefore: true, morningOf: true, suhoorFasting: true };
+    } catch {
+      return { enabled: true, eveBefore: true, morningOf: true, suhoorFasting: true };
+    }
+  });
+
+  const nextWhiteDay = getUpcomingWhiteDays().nextUpcomingDay;
+  const nextSpecialIslamicDay = getUpcomingSpecialIslamicDays(4)[0] || null;
+
   const toggleTahajjudSetting = (enabled: boolean) => {
-    const updated = { ...tahajjudSettings, enabled };
+    let latest: Record<string, any> = tahajjudSettings;
+    try {
+      const saved = localStorage.getItem('tahajjud-reminder-settings');
+      if (saved) latest = { ...latest, ...JSON.parse(saved) };
+    } catch {}
+    const updated = { ...latest, enabled };
     setTahajjudSettings(updated);
     localStorage.setItem('tahajjud-reminder-settings', JSON.stringify(updated));
+    if (enabled) {
+      void notificationService.requestPermission();
+    }
+    void notificationService.scheduleTahajjudNotifications({});
+    window.dispatchEvent(new CustomEvent('tahajjud_settings_updated', { detail: updated }));
     window.dispatchEvent(new CustomEvent('prayer_times_updated'));
   };
 
   const setTahajjudOffsetSetting = (offset: string) => {
-    const updated = { ...tahajjudSettings, offset };
+    let latest: Record<string, any> = tahajjudSettings;
+    try {
+      const saved = localStorage.getItem('tahajjud-reminder-settings');
+      if (saved) latest = { ...latest, ...JSON.parse(saved) };
+    } catch {}
+    const updated = { ...latest, offset };
     setTahajjudSettings(updated);
     localStorage.setItem('tahajjud-reminder-settings', JSON.stringify(updated));
+    void notificationService.scheduleTahajjudNotifications({});
+    window.dispatchEvent(new CustomEvent('tahajjud_settings_updated', { detail: updated }));
     window.dispatchEvent(new CustomEvent('prayer_times_updated'));
   };
 
@@ -316,7 +404,200 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
     const updated = { ...whiteDaysSettings, enabled };
     setWhiteDaysSettings(updated);
     localStorage.setItem('whitedays-reminder-settings', JSON.stringify(updated));
+    if (enabled) {
+      void notificationService.requestPermission();
+    }
+    void notificationService.scheduleWhiteDaysNotifications();
     window.dispatchEvent(new CustomEvent('prayer_times_updated'));
+  };
+
+  const toggleIslamicDaysSetting = (enabled: boolean) => {
+    const updated = { ...islamicDaysSettings, enabled };
+    setIslamicDaysSettings(updated);
+    localStorage.setItem('islamic-days-reminder-settings', JSON.stringify(updated));
+    if (enabled) {
+      void notificationService.requestPermission();
+    }
+    void notificationService.scheduleSpecialIslamicDaysNotifications();
+  };
+
+  useEffect(() => {
+    const syncTahajjud = () => {
+      try {
+        const saved = localStorage.getItem('tahajjud-reminder-settings');
+        if (saved) setTahajjudSettings(JSON.parse(saved));
+      } catch {}
+    };
+    window.addEventListener('tahajjud_settings_updated', syncTahajjud);
+    return () => window.removeEventListener('tahajjud_settings_updated', syncTahajjud);
+  }, []);
+
+  // Daily Adhkar & Dua Reminders State
+  const [adhkarReminders, setAdhkarReminders] = useState<{
+    enabled: boolean;
+    morning: boolean;
+    evening: boolean;
+    bedtime: boolean;
+    sound: boolean;
+  }>(() => {
+    try {
+      const saved = localStorage.getItem('adhkar-reminder-settings');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { enabled: true, morning: true, evening: true, bedtime: true, sound: true };
+  });
+  const [adhkarTestStatus, setAdhkarTestStatus] = useState<string | null>(null);
+  const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
+  const [googleAuthFeedback, setGoogleAuthFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [resetEmailTarget, setResetEmailTarget] = useState<string>(() => auth.currentUser?.email || '');
+
+  useEffect(() => {
+    const currentEmail = auth.currentUser?.email;
+    if (currentEmail && !resetEmailTarget) {
+      setResetEmailTarget(currentEmail);
+    }
+  }, [auth.currentUser?.email]);
+
+  useEffect(() => {
+    const syncAdhkarFromStorage = () => {
+      try {
+        const saved = localStorage.getItem('adhkar-reminder-settings');
+        if (saved) setAdhkarReminders(JSON.parse(saved));
+      } catch {}
+    };
+    window.addEventListener('adhkar_settings_updated', syncAdhkarFromStorage);
+    window.addEventListener('storage', syncAdhkarFromStorage);
+    return () => {
+      window.removeEventListener('adhkar_settings_updated', syncAdhkarFromStorage);
+      window.removeEventListener('storage', syncAdhkarFromStorage);
+    };
+  }, []);
+
+  const updateAdhkarSetting = async (patch: Partial<typeof adhkarReminders>) => {
+    const next = { ...adhkarReminders, ...patch };
+    setAdhkarReminders(next);
+    localStorage.setItem('adhkar-reminder-settings', JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent('adhkar_settings_updated', { detail: next }));
+    if (next.enabled) {
+      await notificationService.requestPermission();
+    }
+    await notificationService.scheduleDailyAdhkarAndDuaReminders();
+  };
+
+  const executeSettingsGoogleSwitch = async () => {
+    setPendingConfirm(null);
+    try {
+      setGoogleAuthLoading(true);
+      setGoogleAuthFeedback(null);
+      const { user } = await signInWithGoogle();
+      setGoogleAuthFeedback({
+        type: 'success',
+        message: `Signed in with Google as ${user.displayName || user.email}`,
+      });
+    } catch (err: any) {
+      setGoogleAuthFeedback({
+        type: 'error',
+        message: err?.cancelled ? 'Google account switch cancelled. You remain signed in.' : (err?.message || 'Could not switch Google account.'),
+      });
+    } finally {
+      setGoogleAuthLoading(false);
+    }
+  };
+
+  const handleSettingsGoogleSwitch = () => {
+    setPendingConfirm({
+      title: 'Switch Google Account?',
+      message: 'Choose another Google account to sign into Habibi Sanctuary. If you cancel, you will stay signed in to your current account.',
+      confirmLabel: 'Switch Account',
+      variant: 'warning',
+      onConfirm: executeSettingsGoogleSwitch,
+    });
+  };
+
+  const executeSettingsDeleteAccount = async () => {
+    const activeUser = auth.currentUser;
+    if (!activeUser) return;
+    setPendingConfirm(null);
+    setIsDeletingAccount(true);
+    try {
+      await offlineService.clearCache().catch(() => {});
+      await deleteUser(activeUser);
+      notificationService.notify('Account Deleted', 'Your account and data have been permanently deleted.', 'system');
+      if (onAccountDeleted) {
+        await onAccountDeleted();
+      } else {
+        window.location.reload();
+      }
+    } catch (err: any) {
+      const msg =
+        err?.code === 'auth/requires-recent-login'
+          ? 'For your security, please sign out and sign back in before deleting your account.'
+          : (err?.message || 'Could not delete account right now.');
+      setGoogleAuthFeedback({ type: 'error', message: msg });
+      notificationService.notify('Delete Account Notice', msg, 'system');
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
+
+  const handleSettingsDeleteAccount = () => {
+    if (!auth.currentUser) return;
+    setPendingConfirm({
+      title: 'Delete Account Permanently?',
+      message: 'This will permanently erase your Habibi Sanctuary account, Hasanat, bookmarks, and settings. This action cannot be undone.',
+      confirmLabel: 'Delete Permanently',
+      variant: 'danger',
+      requireConfirmationText: 'DELETE',
+      onConfirm: executeSettingsDeleteAccount,
+    });
+  };
+
+  const handleSettingsPasswordReset = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const targetEmail = normalizeEmailInput(resetEmailTarget || auth.currentUser?.email || '');
+    if (!targetEmail || !isValidEmailAddress(targetEmail)) {
+      setGoogleAuthFeedback({
+        type: 'error',
+        message: 'Please enter a valid email address (for example, name@domain.com).',
+      });
+      return;
+    }
+    try {
+      setGoogleAuthLoading(true);
+      setGoogleAuthFeedback(null);
+      await resetPasswordWithEmail(targetEmail);
+      setGoogleAuthFeedback({
+        type: 'success',
+        message: `Password reset link sent to ${targetEmail}. Check your Inbox, Promotions, or Spam folder.`,
+      });
+    } catch (err: any) {
+      setGoogleAuthFeedback({
+        type: 'error',
+        message: mapFirebaseAuthError(err, 'reset'),
+      });
+    } finally {
+      setGoogleAuthLoading(false);
+    }
+  };
+
+  const handleSettingsResendVerification = async () => {
+    if (!auth.currentUser) return;
+    try {
+      setGoogleAuthLoading(true);
+      setGoogleAuthFeedback(null);
+      await resendVerificationEmail(auth.currentUser);
+      setGoogleAuthFeedback({
+        type: 'success',
+        message: `Verification email sent to ${auth.currentUser.email}.`,
+      });
+    } catch (err: any) {
+      setGoogleAuthFeedback({
+        type: 'error',
+        message: mapFirebaseAuthError(err),
+      });
+    } finally {
+      setGoogleAuthLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -330,7 +611,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
     if (newVal) {
       const granted = await notificationService.requestPermission();
       if (!granted) {
-        alert('Please enable notifications in your browser settings to receive alerts.');
+        notificationService.notify('Browser Permission Needed', 'Please enable notifications in your browser settings to receive alerts.', 'system');
         return;
       }
       
@@ -396,16 +677,53 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       <section className="space-y-6 pb-8 border-b border-white/10">
         <div className="flex items-center justify-between">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
-            <Moon size={14} /> Global Appearance & Spiritual Atmosphere
+            {darkMode ? <Moon size={14} /> : <Sun size={14} />} Global Appearance & Spiritual Atmosphere
           </h3>
           <button
             type="button"
             onClick={() => navigate('/settings/theme')}
-            className="text-xs font-bold text-brand-primary hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="text-xs font-bold text-brand-primary hover:text-app-text flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <span>Advanced Studio</span>
             <ChevronRight size={14} />
           </button>
+        </div>
+
+        {/* Universal Light / Dark Mode Switch */}
+        <div className="py-3 border-b border-white/10 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            {darkMode ? (
+              <Moon size={20} className="text-brand-primary shrink-0" />
+            ) : (
+              <Sun size={20} className="text-amber-500 shrink-0" />
+            )}
+            <div>
+              <p className="font-bold text-slate-200">Display Mode ({darkMode ? 'Dark Mode' : 'Light Mode'})</p>
+              <p className="text-xs text-slate-400">Switch any curated or custom theme between Dark &amp; Light canvases</p>
+            </div>
+          </div>
+          <div className="inline-flex items-center p-1 rounded-xl bg-white/5 border border-white/10 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDarkMode(true)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                darkMode ? 'bg-brand-primary text-brand-depth shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Moon size={13} />
+              <span>Dark</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDarkMode(false)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                !darkMode ? 'bg-brand-primary text-brand-depth shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Sun size={13} />
+              <span>Light</span>
+            </button>
+          </div>
         </div>
 
         {/* Open Spiritual Studio Launch Strip */}
@@ -470,13 +788,13 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                   >
                     <div
                       className={`w-12 h-12 rounded-full flex items-center justify-center text-black transition-transform group-hover:scale-110 relative ${
-                        isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-transparent' : ''
+                        isSelected ? 'ring-2 ring-brand-primary dark:ring-white ring-offset-2 ring-offset-transparent' : ''
                       }`}
                       style={{ backgroundColor: t.colors.primary }}
                     >
                       <Sparkles size={18} />
                       {isSelected && (
-                        <div className="absolute -top-1 -right-1 w-4 h-4 bg-white text-black rounded-full flex items-center justify-center">
+                        <div className="absolute -top-1 -right-1 w-4 h-4 bg-white text-black border border-slate-900/20 shadow-sm rounded-full flex items-center justify-center">
                           <CheckCircle2 size={12} />
                         </div>
                       )}
@@ -913,6 +1231,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                 const granted = await notificationService.requestPermission();
                 if (granted) {
                   notificationService.notify('Access Granted', 'Your sanctuary is now connected for background and lock-screen alerts.', 'system');
+                  void notificationService.syncAndroidBackgroundPush(undefined, true);
                   const readiness = await notificationService.getNativeBackgroundReadiness();
                   if (readiness.isNative && !readiness.exactAlarmsGranted) {
                     await notificationService.openExactAlarmSettings();
@@ -921,7 +1240,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                     notificationService.requestBatteryOptimizationExemption();
                   }
                 } else {
-                  alert("Notifications are blocked. Please allow alerts in your device or browser settings.");
+                  notificationService.notify('Permission Blocked', 'Please allow notifications in your device or browser settings.', 'system');
                 }
               }}
               className="w-full md:w-auto bg-brand-primary text-brand-depth px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all cursor-pointer min-h-[44px]"
@@ -929,6 +1248,29 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
               Grant Permission
             </button>
           </div>
+
+          {NativeAudioBridge.isAndroidNative() && (
+            <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <h4 className="text-sm font-bold text-white">Unrestricted Closed-App Delivery</h4>
+                <p className="text-xs text-slate-400">
+                  {NativeAudioBridge.isIgnoringBatteryOptimizations()
+                    ? 'Battery optimization is disabled for faster background & closed-app notifications.'
+                    : 'Allow unrestricted battery usage so prayer alarms, chat alerts, and Khatam videos arrive even when the app is closed.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  notificationService.requestBatteryOptimizationExemption();
+                  void notificationService.syncAndroidBackgroundPush(undefined, true);
+                }}
+                className="shrink-0 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition cursor-pointer"
+              >
+                {NativeAudioBridge.isIgnoringBatteryOptimizations() ? 'Re-Sync Now' : 'Allow Unrestricted'}
+              </button>
+            </div>
+          )}
 
           {/* Prayer Notifications */}
           <div>
@@ -1041,20 +1383,107 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
           </div>
 
           {/* White Days */}
-          <div className="flex items-center justify-between py-4">
-            <div className="flex items-center gap-4">
-              <Flame size={20} className="text-amber-400" />
-              <div>
+          <div className="flex items-center justify-between gap-4 py-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <Flame size={20} className="text-amber-400 shrink-0" />
+              <div className="min-w-0">
                 <p className="font-bold text-slate-200">White Days (Ayyam al-Beed) Alarms</p>
-                <p className="text-xs text-slate-400">Sunnah fasting reminders on 13th, 14th, 15th</p>
+                <p className="text-xs text-slate-400">
+                  {nextWhiteDay
+                    ? `Active alarm-level fasting alerts (13th–15th) · Next: ${nextWhiteDay.hijriDay}th ${nextWhiteDay.hijriMonthName} (${nextWhiteDay.dateStr})`
+                    : 'Active alarm-level Sunnah fasting reminders on 13th, 14th, 15th'}
+                </p>
               </div>
             </div>
             <button
-              onClick={() => toggleWhiteDaysSetting(!whiteDaysSettings.enabled)}
-              className={`w-14 h-8 rounded-full transition-all relative cursor-pointer ${whiteDaysSettings.enabled ? 'bg-amber-500' : 'bg-slate-800'}`}
+              onClick={() => toggleWhiteDaysSetting(whiteDaysSettings.enabled === false)}
+              className={`w-14 h-8 shrink-0 rounded-full transition-all relative cursor-pointer ${whiteDaysSettings.enabled !== false ? 'bg-amber-500' : 'bg-slate-800'}`}
             >
-              <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${whiteDaysSettings.enabled ? 'left-7' : 'left-1'} shadow-md`} />
+              <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${whiteDaysSettings.enabled !== false ? 'left-7' : 'left-1'} shadow-md`} />
             </button>
+          </div>
+
+          {/* Special Islamic Days of Each Month */}
+          <div className="flex items-center justify-between gap-4 py-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <Calendar size={20} className="text-emerald-400 shrink-0" />
+              <div className="min-w-0">
+                <p className="font-bold text-slate-200">Special Islamic Days Reminders</p>
+                <p className="text-xs text-slate-400">
+                  {nextSpecialIslamicDay
+                    ? `All 12 Hijri months (eve, morning & Suhoor fasts) · Next: ${nextSpecialIslamicDay.title} (${nextSpecialIslamicDay.dateStr})`
+                    : 'Eve, morning & recommended fasting reminders across all 12 Hijri months'}
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => toggleIslamicDaysSetting(islamicDaysSettings.enabled === false)}
+              className={`w-14 h-8 shrink-0 rounded-full transition-all relative cursor-pointer ${islamicDaysSettings.enabled !== false ? 'bg-emerald-500' : 'bg-slate-800'}`}
+            >
+              <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${islamicDaysSettings.enabled !== false ? 'left-7' : 'left-1'} shadow-md`} />
+            </button>
+          </div>
+
+          {/* Daily Adhkar & Dua Reminders */}
+          <div className="py-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <Sparkles size={20} className="text-emerald-400" />
+                <div>
+                  <p className="font-bold text-slate-200">Daily Adhkar & Dua Reminders</p>
+                  <p className="text-xs text-slate-400">Morning (7:00 AM), Evening (5:30 PM) & Bedtime (10:00 PM) wake-up alerts</p>
+                </div>
+              </div>
+              <button
+                onClick={() => updateAdhkarSetting({ enabled: !adhkarReminders.enabled })}
+                className={`w-14 h-8 rounded-full transition-all relative cursor-pointer ${adhkarReminders.enabled ? 'bg-emerald-500' : 'bg-slate-800'}`}
+              >
+                <div className={`absolute top-1 w-6 h-6 bg-white rounded-full transition-all ${adhkarReminders.enabled ? 'left-7' : 'left-1'} shadow-md`} />
+              </button>
+            </div>
+
+            {adhkarReminders.enabled && (
+              <div className="pl-9 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[
+                    { key: 'morning' as const, label: 'Morning Adhkar (7:00 AM)' },
+                    { key: 'evening' as const, label: 'Evening Adhkar (5:30 PM)' },
+                    { key: 'bedtime' as const, label: 'Bedtime Adhkar (10:00 PM)' },
+                    { key: 'sound' as const, label: 'Audible Adhkar Alert Sound' },
+                  ].map((item) => (
+                    <div key={item.key} className="flex items-center justify-between py-1.5 px-3 rounded-xl bg-white/[0.03] border border-white/10">
+                      <span className="text-xs font-semibold text-slate-300">{item.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateAdhkarSetting({ [item.key]: !adhkarReminders[item.key] })}
+                        className={`w-10 h-6 rounded-full transition-all relative cursor-pointer ${adhkarReminders[item.key] ? 'bg-emerald-500/80' : 'bg-slate-800'}`}
+                      >
+                        <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${adhkarReminders[item.key] ? 'left-5' : 'left-1'}`} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setAdhkarTestStatus('Scheduling...');
+                      const ok = await notificationService.triggerTestAdhkarAlarm(2, 'morning');
+                      setAdhkarTestStatus(ok ? 'Test Adhkar alert will chime in 2s' : 'Enable notification permission first');
+                      setTimeout(() => setAdhkarTestStatus(null), 5000);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer"
+                  >
+                    <Volume2 size={14} />
+                    <span>Test Adhkar Alert (with Sound)</span>
+                  </button>
+                  {adhkarTestStatus && (
+                    <span className="text-[11px] font-semibold text-emerald-300">{adhkarTestStatus}</span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Community Notifications */}
@@ -1246,7 +1675,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
           </div>
           <button
             onClick={() => navigate('/premium')}
-            className="px-6 py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-brand-depth rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 active:scale-95 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
+            className="btn-3d btn-3d-aurora sheen-3d px-6 py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-brand-depth rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
           >
             Manage Subscription <ArrowRight size={14} />
           </button>
@@ -1270,7 +1699,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
             </div>
             <button
               onClick={() => navigate('/about-creators')}
-              className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-brand-depth font-black text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
+              className="btn-3d btn-3d-aurora px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
             >
               <span>View Creators Page</span>
               <ArrowRight size={14} />
@@ -1287,7 +1716,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
             </div>
             <button
               onClick={() => navigate('/resources', { state: { initialTab: 'mobile' } })}
-              className="px-5 py-2.5 border border-white/15 hover:bg-white/5 text-white font-bold text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
+              className="btn-3d px-5 py-2.5 border border-white/15 hover:bg-white/5 text-white font-bold text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
             >
               <span>Mobile Build Guide</span>
               <ArrowRight size={14} />
@@ -1303,19 +1732,138 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
         </h3>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h4 className="text-base font-black text-white uppercase tracking-tight">Admin & Governance Hub</h4>
-            <p className="text-xs text-slate-400">Manage pilgrim deeds, grant Hasanat, broadcast Ummah announcements, and inspect Firestore entities.</p>
+            <h4 className="text-base font-black text-white uppercase tracking-tight">Admin &amp; Governance Hub</h4>
+            <p className="text-xs text-slate-400">Manage pilgrim deeds, grant Hasanat, broadcast Ummah announcements, and inspect Firebase Cloud Firestore records.</p>
           </div>
           <button
             onClick={() => window.dispatchEvent(new CustomEvent('app_navigate', { detail: { tab: 'admin' } }))}
-            className="px-6 py-3 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 active:scale-95 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
+            className="btn-3d btn-3d-aurora px-6 py-3 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
           >
             Launch Admin Hub <ArrowRight size={14} />
           </button>
         </div>
       </section>
 
-      {/* Logout Section */}
+      {/* Account & Cloud Sync Section */}
+      {(() => {
+        const providerKind = getAuthProviderKind(auth.currentUser);
+        const isGoogleAccount = providerKind === 'google';
+        const userEmail = auth.currentUser?.email || '';
+        const needsEmailVerification = !isGoogleAccount && Boolean(auth.currentUser) && !auth.currentUser?.emailVerified;
+
+        return (
+          <section className="space-y-4 pb-8 border-b border-white/10">
+            <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
+              <Shield size={14} /> {isGoogleAccount ? 'Google Account & Cloud Sync' : 'Email Account & Security'}
+            </h3>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-3 border-t border-white/10">
+              <div className="space-y-1">
+                <h4 className="text-base font-black text-white">
+                  {auth.currentUser?.displayName || 'Sanctuary Account'}
+                </h4>
+                <p className="text-xs text-slate-400">
+                  {userEmail
+                    ? isGoogleAccount
+                      ? `Signed in via Google as ${userEmail}`
+                      : `Signed in with Email (${userEmail})${auth.currentUser?.emailVerified ? ' · Verified' : ' · Verification pending'}`
+                    : 'Sign in with your Google account or Email & Password to sync across devices.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {isGoogleAccount && (
+                  <button
+                    type="button"
+                    onClick={handleSettingsGoogleSwitch}
+                    disabled={googleAuthLoading}
+                    className="btn-3d px-5 py-3 bg-white hover:bg-slate-100 text-slate-900 rounded-xl font-bold text-xs flex items-center justify-center gap-2.5 shadow-md transition-all cursor-pointer disabled:opacity-50 shrink-0 min-h-[44px]"
+                  >
+                    {googleAuthLoading ? (
+                      <RefreshCw size={14} className="animate-spin" />
+                    ) : (
+                      <Smartphone size={15} className="text-emerald-700 shrink-0" />
+                    )}
+                    <span>Switch Google Account</span>
+                  </button>
+                )}
+                {needsEmailVerification && (
+                  <button
+                    type="button"
+                    onClick={handleSettingsResendVerification}
+                    disabled={googleAuthLoading}
+                    className="btn-3d btn-3d-aurora px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
+                  >
+                    <CheckCircle2 size={14} />
+                    <span>Verify Email</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleSettingsPasswordReset}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2"
+            >
+              <input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={resetEmailTarget}
+                onChange={(e) => setResetEmailTarget(e.target.value)}
+                placeholder="Enter any email address (e.g. name@domain.com)"
+                disabled={googleAuthLoading}
+                className="flex-1 min-h-[44px] bg-white/5 border border-white/15 rounded-xl px-4 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-brand-primary transition-colors"
+              />
+              <button
+                type="submit"
+                disabled={googleAuthLoading}
+                className="btn-3d px-5 py-3 bg-white/10 hover:bg-white/15 text-white border border-white/15 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50 shrink-0 min-h-[44px]"
+              >
+                {googleAuthLoading ? (
+                  <RefreshCw size={14} className="animate-spin" />
+                ) : (
+                  <Shield size={14} className="text-brand-primary shrink-0" />
+                )}
+                <span>Send Password Reset Link</span>
+              </button>
+            </form>
+            {googleAuthFeedback && (
+              <div className={`text-xs font-semibold flex items-center gap-2 px-3.5 py-2.5 rounded-xl border ${
+                googleAuthFeedback.type === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-red-500/10 border-red-500/30 text-red-300'
+              }`}>
+                {googleAuthFeedback.type === 'success' ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                <span>{googleAuthFeedback.message}</span>
+              </div>
+            )}
+          </section>
+        );
+      })()}
+
+      {/* Hidden Hall of Fame Entry inside Diagnostics */}
+      <section className="space-y-3 pb-8 border-b border-white/10">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400/80 flex items-center gap-2.5">
+          <Trophy size={14} /> Community Records
+        </h3>
+        <button
+          type="button"
+          onClick={() => navigate('/leaderboard')}
+          className="w-full flex items-center justify-between py-4 border-t border-white/10 hover:border-amber-400/40 transition-all group cursor-pointer"
+        >
+          <div className="flex items-center gap-4 text-left">
+            <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
+              <Trophy size={19} />
+            </div>
+            <div>
+              <p className="font-black text-slate-100 group-hover:text-amber-300 transition-colors">Hall of Fame</p>
+              <p className="text-xs text-slate-400">Open global Hasanat rankings &amp; Habibi King standings</p>
+            </div>
+          </div>
+          <ChevronRight size={18} className="text-slate-400 group-hover:text-amber-300 group-hover:translate-x-1 transition-all shrink-0" />
+        </button>
+      </section>
+
+      {/* Logout & Delete Account Section */}
       <section className="space-y-3">
         <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-red-400/80 flex items-center gap-2.5">
           <LogOut size={14} /> Critical Actions
@@ -1328,11 +1876,30 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
             <LogOut size={22} className="text-red-400" />
             <div>
               <p className="font-black text-slate-100">Sign Out of Sanctuary</p>
-              <p className="text-xs text-red-400/70 font-medium">Safe departure from your digital session</p>
+              <p className="text-xs text-red-400/70 font-medium">You stay signed in automatically unless you confirm sign out</p>
             </div>
           </div>
           <ArrowRight size={18} className="text-red-400 group-hover:translate-x-1 transition-transform" />
         </button>
+
+        {auth.currentUser && (
+          <button
+            onClick={handleSettingsDeleteAccount}
+            disabled={isDeletingAccount}
+            className="w-full flex items-center justify-between py-4 border-b border-rose-500/20 hover:border-rose-500/50 transition-all group cursor-pointer disabled:opacity-50"
+          >
+            <div className="flex items-center gap-4 text-left">
+              <Trash2 size={22} className="text-rose-500" />
+              <div>
+                <p className="font-black text-rose-400">
+                  {isDeletingAccount ? 'Deleting Account...' : 'Delete Account Permanently'}
+                </p>
+                <p className="text-xs text-rose-400/70 font-medium">Permanently erase your account and personal records</p>
+              </div>
+            </div>
+            <ArrowRight size={18} className="text-rose-500 group-hover:translate-x-1 transition-transform" />
+          </button>
+        )}
       </section>
 
       <div className="pt-12 text-center space-y-4">
@@ -1340,6 +1907,17 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
         <div className="h-[1px] w-12 bg-brand-primary/20 mx-auto" />
         <p className="text-[10px] text-brand-primary/30 font-mono uppercase tracking-[0.4em]">Digital Sanctuary © 2026</p>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingConfirm)}
+        title={pendingConfirm?.title || ''}
+        message={pendingConfirm?.message || ''}
+        confirmLabel={pendingConfirm?.confirmLabel || 'Confirm'}
+        variant={pendingConfirm?.variant || 'warning'}
+        requireConfirmationText={pendingConfirm?.requireConfirmationText}
+        onConfirm={() => pendingConfirm?.onConfirm()}
+        onCancel={() => setPendingConfirm(null)}
+      />
     </div>
   );
 }

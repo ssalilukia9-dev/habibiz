@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { auth, db } from '../lib/firebase';
-import { doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore';
+import { auth } from '../lib/sanctuaryAuth.ts';
+import { db, doc, updateDoc, serverTimestamp, getDoc } from '../lib/sanctuaryStore.ts';
 import { handleFirestoreError, OperationType } from '../lib/utils';
+import { getUserScopedItem, removeUserScopedItem } from '../lib/userStorage.ts';
 import { 
   Sparkles, 
   Check, 
@@ -44,8 +45,9 @@ import { trialService } from '../services/trialService';
 import { DuaAudioService } from '../services/duaAudioService';
 import { NativeAudioBridge } from '../services/nativeAudioService';
 import { isVipPlanTier, redirectToPayTrust } from '../config/paymentLinks';
+import { AdminConfigService } from '../services/adminConfigService';
+import HaramainLiveSection from './HaramainLiveSection';
 import kaabaPilgrimageBg from '../assets/images/resource_kaaba_pilgrimage_1795771955872.jpg';
-import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
 
 interface SoundscapeTrack {
   id: string;
@@ -87,14 +89,23 @@ const SACRED_SOUNDSCAPES: SoundscapeTrack[] = [
   }
 ];
 
-export default function PremiumView() {
-  const [user, setUser] = useState<any>(null);
+export default function PremiumView({
+  currentUser,
+  addHasanat,
+}: {
+  currentUser?: any;
+  addHasanat?: (amount: number) => void;
+} = {}) {
+  const navigate = useNavigate();
+  const [user, setUser] = useState<any>(currentUser || null);
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
   const [currentTier, setCurrentTier] = useState<string>('free');
   const [activatedAtDate, setActivatedAtDate] = useState<Date | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<'standard' | 'vip'>('vip');
   const [loading, setLoading] = useState<boolean>(false);
   const [activeSoundId, setActiveSoundId] = useState<string | null>(null);
+  const standardPriceLabel = '$3.00';
+  const vipPriceLabel = '$21.00';
   const [isPlayingSound, setIsPlayingSound] = useState<boolean>(false);
   const [soundVolume, setSoundVolume] = useState<number>(0.75);
   const location = useLocation();
@@ -108,6 +119,7 @@ export default function PremiumView() {
   const [showCancelModal, setShowCancelModal] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const usingNativeSoundServiceRef = useRef<boolean>(false);
 
   useEffect(() => {
     const nextTab = (location.state as any)?.tab;
@@ -133,7 +145,7 @@ export default function PremiumView() {
         }
 
         const status = await trialService.syncExpiration(candidateUser);
-        const isActivePaid = status.isPremium || (!!candidateUser.isHabibiKing && !status.subscriptionExpired);
+        const isActivePaid = status.isPremium;
 
         setUser(candidateUser);
         setIsSubscribed(isActivePaid);
@@ -149,21 +161,12 @@ export default function PremiumView() {
           setIsPlayingSound(false);
         }
       } else {
-        const local = localStorage.getItem('sanctuary_local_user');
-        const parsed = local ? JSON.parse(local) : null;
-        const status = trialService.getStatus(parsed);
-        const isActivePaid = status.isPremium || (!!parsed?.isHabibiKing && !status.subscriptionExpired);
-
-        setUser(parsed);
-        setIsSubscribed(isActivePaid);
-        setSubscriptionExpiredNotice(!isActivePaid && status.subscriptionExpired);
-        setCurrentTier(isActivePaid ? (parsed?.subscriptionTier || status.tier || 'standard_monthly') : 'free');
-        if (isActivePaid && parsed?.premiumActivatedAt) {
-          setActivatedAtDate(new Date(parsed.premiumActivatedAt));
-        } else {
-          setActivatedAtDate(null);
-        }
-        if (!isActivePaid && audioRef.current) {
+        setUser(null);
+        setIsSubscribed(false);
+        setSubscriptionExpiredNotice(false);
+        setCurrentTier('free');
+        setActivatedAtDate(null);
+        if (audioRef.current) {
           audioRef.current.pause();
           setIsPlayingSound(false);
         }
@@ -198,6 +201,13 @@ export default function PremiumView() {
     if (activeSoundId === track.id && isPlayingSound) {
       if (audioRef.current) {
         audioRef.current.pause();
+        audioRef.current.src = '';
+        audioRef.current = null;
+        NativeAudioBridge.clearBrowserMediaSession();
+      }
+      if (usingNativeSoundServiceRef.current) {
+        usingNativeSoundServiceRef.current = false;
+        NativeAudioBridge.mediaStop();
       }
       NativeAudioBridge.stopUrlNative();
       DuaAudioService.stopAmbient();
@@ -205,7 +215,13 @@ export default function PremiumView() {
     } else {
       if (audioRef.current) {
         audioRef.current.pause();
+        audioRef.current.src = '';
         audioRef.current = null;
+        NativeAudioBridge.clearBrowserMediaSession();
+      }
+      if (usingNativeSoundServiceRef.current) {
+        usingNativeSoundServiceRef.current = false;
+        NativeAudioBridge.mediaStop();
       }
       NativeAudioBridge.stopUrlNative();
       DuaAudioService.stopAmbient();
@@ -214,10 +230,36 @@ export default function PremiumView() {
         DuaAudioService.playAmbient(track.id, soundVolume);
       };
 
+      if (NativeAudioBridge.hasBackgroundMediaService()) {
+        const startedService = NativeAudioBridge.playMediaSingleNative({
+          url: track.audioUrl,
+          title: track.name,
+          subtitle: track.tag || 'Sanctuary Soundscape',
+          volume: soundVolume,
+          loop: true,
+          sessionId: `soundscape_${track.id}`,
+          route: '/#/premium',
+        });
+        if (startedService) {
+          usingNativeSoundServiceRef.current = true;
+          setActiveSoundId(track.id);
+          setIsPlayingSound(true);
+          return;
+        }
+      }
+
       const audio = new Audio(track.audioUrl);
       audio.setAttribute('playsinline', 'true');
       audio.loop = true;
       audio.volume = soundVolume;
+      audio.onplay = () => {
+        setIsPlayingSound(true);
+        NativeAudioBridge.updateBrowserMediaPlaybackState('playing');
+      };
+      audio.onpause = () => {
+        setIsPlayingSound(false);
+        NativeAudioBridge.updateBrowserMediaPlaybackState('paused');
+      };
       audio.onerror = () => {
         if (NativeAudioBridge.isAndroidNative()) {
           const started = NativeAudioBridge.playUrlNative(track.audioUrl, {
@@ -229,6 +271,25 @@ export default function PremiumView() {
         }
         synthFallback();
       };
+      NativeAudioBridge.setBrowserMediaSession({
+        title: track.name,
+        artist: track.tag || 'Sanctuary Soundscape',
+        album: 'Muslim Habibi • Sanctuary Soundscapes',
+        playbackState: 'playing',
+        onPlay: () => {
+          audio.play().catch(() => {});
+        },
+        onPause: () => {
+          audio.pause();
+        },
+        onStop: () => {
+          audio.pause();
+          audio.src = '';
+          audioRef.current = null;
+          setIsPlayingSound(false);
+          NativeAudioBridge.clearBrowserMediaSession();
+        },
+      });
       audio.play().catch(e => {
         console.warn("Soundscape HTMLAudio fallback triggered:", e);
         if (NativeAudioBridge.isAndroidNative()) {
@@ -248,8 +309,26 @@ export default function PremiumView() {
   };
 
   useEffect(() => {
+    const unsub = NativeAudioBridge.onAndroidMediaState((state) => {
+      if (!usingNativeSoundServiceRef.current) return;
+      if (state.event === 'stopped' || !state.active || !state.sessionId?.startsWith('soundscape_')) {
+        usingNativeSoundServiceRef.current = false;
+        setIsPlayingSound(false);
+        return;
+      }
+      const soundId = state.sessionId.replace('soundscape_', '');
+      setActiveSoundId(soundId);
+      setIsPlayingSound(Boolean(state.isPlaying));
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
     if (audioRef.current) {
       audioRef.current.volume = soundVolume;
+    }
+    if (usingNativeSoundServiceRef.current) {
+      NativeAudioBridge.mediaSetVolume(soundVolume);
     }
     NativeAudioBridge.setNativeUrlVolume(soundVolume);
     if (DuaAudioService.isAmbientPlaying()) {
@@ -262,6 +341,11 @@ export default function PremiumView() {
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
+        NativeAudioBridge.clearBrowserMediaSession();
+      }
+      if (usingNativeSoundServiceRef.current) {
+        usingNativeSoundServiceRef.current = false;
+        NativeAudioBridge.mediaStop();
       }
       NativeAudioBridge.stopUrlNative();
       DuaAudioService.stopAmbient();
@@ -278,28 +362,19 @@ export default function PremiumView() {
         const userRef = doc(db, 'users', auth.currentUser.uid);
         await updateDoc(userRef, {
           isPremium: false,
-          isHabibiKing: false,
           subscriptionTier: 'free',
-          cancelledAt: serverTimestamp()
+          updatedAt: serverTimestamp()
         });
       }
 
-      // Update local storage
-      localStorage.removeItem('sanctuary_is_premium');
-      localStorage.removeItem('sanctuary_premium_tier');
-      localStorage.removeItem('sanctuary_premium_expires_at');
-      localStorage.removeItem('sanctuary_premium_started_at');
-      localStorage.removeItem('sanctuary_paid_amount');
-      localStorage.removeItem('sanctuary_confirmed_payment_sync');
-      const local = localStorage.getItem('sanctuary_local_user');
-      if (local) {
-        const parsed = JSON.parse(local);
-        parsed.isPremium = false;
-        parsed.isHabibiKing = false;
-        parsed.subscriptionTier = 'free';
-        delete parsed.paidAmount;
-        localStorage.setItem('sanctuary_local_user', JSON.stringify(parsed));
-      }
+      const targetUid = auth.currentUser?.uid || user?.uid;
+      removeUserScopedItem('sanctuary_is_premium', targetUid);
+      removeUserScopedItem('sanctuary_premium_uid', targetUid);
+      removeUserScopedItem('sanctuary_premium_tier', targetUid);
+      removeUserScopedItem('sanctuary_premium_expires_at', targetUid);
+      removeUserScopedItem('sanctuary_premium_started_at', targetUid);
+      removeUserScopedItem('sanctuary_paid_amount', targetUid);
+      removeUserScopedItem('sanctuary_confirmed_payment_sync', targetUid);
 
       setIsSubscribed(false);
       setCurrentTier('free');
@@ -332,7 +407,7 @@ export default function PremiumView() {
   const getExpirationDisplay = () => {
     if (!isSubscribed) return 'Subscription Expired — Plan Locked';
     if (String(currentTier).toLowerCase().includes('lifetime')) return 'Lifetime Access (Never expires)';
-    const exp = user?.premiumExpiresAt || localStorage.getItem('sanctuary_premium_expires_at');
+    const exp = user?.premiumExpiresAt || getUserScopedItem('sanctuary_premium_expires_at', user);
     if (exp) {
       const diff = new Date(exp).getTime() - Date.now();
       if (diff <= 0) return 'Subscription Expired — Plan Locked';
@@ -341,7 +416,7 @@ export default function PremiumView() {
     }
     if (activatedAtDate) {
       const lowerTier = String(currentTier).toLowerCase();
-      const isVipUser = isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount'));
+      const isVipUser = isVipPlanTier(currentTier, user?.paidAmount ?? getUserScopedItem('sanctuary_paid_amount', user));
       const planDays = isVipUser || (!lowerTier.includes('standard') && !lowerTier.includes('monthly') && (lowerTier.includes('annual') || lowerTier.includes('yearly') || lowerTier.includes('365'))) ? 365 : 30;
       const expiryDate = new Date(activatedAtDate.getTime() + planDays * 24 * 60 * 60 * 1000);
       const diff = expiryDate.getTime() - Date.now();
@@ -349,7 +424,7 @@ export default function PremiumView() {
       const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
       return `${Math.min(planDays, Math.max(1, days))} Days Remaining (Expires ${expiryDate.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })})`;
     }
-    return isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount'))
+    return isVipPlanTier(currentTier, user?.paidAmount ?? getUserScopedItem('sanctuary_paid_amount', user))
       ? '365 Days Remaining (Active VIP Access)'
       : '30 Days Remaining (Active Standard Access)';
   };
@@ -433,9 +508,9 @@ export default function PremiumView() {
           src={kaabaPilgrimageBg}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none"
+          className="absolute inset-0 w-full h-full object-cover opacity-[0.07] dark:opacity-15 pointer-events-none"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-brand-depth/60 via-[#081b28]/80 to-brand-depth/95 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-brand-depth/85 via-white/90 to-brand-depth/95 dark:from-brand-depth/60 dark:via-[#081b28]/80 dark:to-brand-depth/95 pointer-events-none" />
 
         <div className="relative z-10 space-y-4">
           <div className="inline-flex items-center gap-2 text-amber-400 text-[11px] font-black uppercase tracking-[0.25em]">
@@ -444,7 +519,7 @@ export default function PremiumView() {
           </div>
           
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tighter italic">
-            Elevate Your <span className="bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 bg-clip-text text-transparent">Spiritual Journey</span>
+            Elevate Your <span className="bg-gradient-to-r from-amber-700 via-orange-600 to-blue-700 dark:from-amber-300 dark:via-amber-400 dark:to-orange-400 bg-clip-text text-transparent">Spiritual Journey</span>
           </h1>
           
           <p className="text-slate-300 max-w-2xl mx-auto text-sm md:text-base font-normal leading-relaxed">
@@ -536,147 +611,16 @@ export default function PremiumView() {
         </div>
       )}
 
-      {/* TAB 2: HARAMAIN 4K LIVE STREAMS */}
+      {/* TAB 2: HARAMAIN 4K LIVE STREAMS (Khatam-style Interactive Video Hub) */}
       {activeTab === 'streams' && (
-        <div className="space-y-8">
-          <div className="text-center space-y-2">
-            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-red-400 flex items-center justify-center gap-2">
-              <Radio size={12} /> 24/7 Global Sanctuary Feeds
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-black text-white italic">
-              Live from the Sacred Harams
-            </h2>
-            <p className="text-xs text-slate-400 max-w-lg mx-auto">
-              Watch live prayers, circumambulation around the Kaaba, and serene scenes from the Prophet's Mosque in Madinah.
-            </p>
-          </div>
-
-          {!isSubscribed && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-amber-500/15 via-[#081b28]/90 to-brand-depth/95 border border-amber-500/30 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4 max-w-4xl mx-auto"
-            >
-              <div className="flex items-center gap-3.5 text-center sm:text-left">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
-                  <Lock size={22} />
-                </div>
-                <div>
-                  <h4 className="text-sm font-black text-white">4K Haramain Streams (Sanctuary Elite Only)</h4>
-                  <p className="text-xs text-slate-400">Upgrade to an Elite pass to unlock continuous 24/7 ultra-HD feeds with zero interruptions.</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setActiveTab('plans')}
-                className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-brand-depth font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg shrink-0 cursor-pointer"
-              >
-                Unlock 4K Streams
-              </button>
-            </motion.div>
-          )}
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Makkah Live Frame */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-4 overflow-hidden relative group">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <h3 className="text-sm font-black text-white uppercase tracking-wider">Makkah Al-Mukarramah</h3>
-                </div>
-                <span className="text-red-400 text-[10px] font-black uppercase font-mono flex items-center gap-1">
-                  {!isSubscribed && <Lock size={10} />} LIVE 4K
-                </span>
-              </div>
-
-              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black relative">
-                {isSubscribed ? (
-                  <iframe
-                    className="w-full h-full"
-                    src="https://www.youtube-nocookie.com/embed/live_stream?channel=UC4_o6i_FfF6r7q9_y6pT7vg&autoplay=1"
-                    title="Makkah Live Stream"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                ) : (
-                  <div className="relative w-full h-full">
-                    <img 
-                      src={kaabaPilgrimageBg} 
-                      alt="Makkah Preview" 
-                      className="w-full h-full object-cover blur-sm scale-105 opacity-45"
-                    />
-                    <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                        <Crown size={24} />
-                      </div>
-                      <h4 className="text-base font-black text-white italic">Makkah 4K Kaaba Live Feed</h4>
-                      <p className="text-xs text-slate-300 max-w-xs">Reserved for Sanctuary Elite members. Experience direct 4K feeds from the Holy Kaaba courtyard.</p>
-                      <button
-                        onClick={() => setActiveTab('plans')}
-                        className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer"
-                      >
-                        Unlock Feed ($3.00 / 30d)
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Direct view of the Holy Kaaba and the Tawaf courtyard. Experience the continuous recitation of the Holy Quran and adhan broadcasts.
-              </p>
-            </div>
-
-            {/* Madinah Live Frame */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-4 overflow-hidden relative group">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <h3 className="text-sm font-black text-white uppercase tracking-wider">Madinah Al-Munawwarah</h3>
-                </div>
-                <span className="text-red-400 text-[10px] font-black uppercase font-mono flex items-center gap-1">
-                  {!isSubscribed && <Lock size={10} />} LIVE 4K
-                </span>
-              </div>
-
-              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black relative">
-                {isSubscribed ? (
-                  <iframe
-                    className="w-full h-full"
-                    src="https://www.youtube-nocookie.com/embed/live_stream?channel=UC_wG9fP9jJ3v8cT6gH_6u4w&autoplay=1"
-                    title="Madinah Live Stream"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                ) : (
-                  <div className="relative w-full h-full">
-                    <img 
-                      src={islamicGeometryBg} 
-                      alt="Madinah Preview" 
-                      className="w-full h-full object-cover blur-sm scale-105 opacity-45"
-                    />
-                    <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                        <Crown size={24} />
-                      </div>
-                      <h4 className="text-base font-black text-white italic">Prophet&apos;s Mosque 4K Feed</h4>
-                      <p className="text-xs text-slate-300 max-w-xs">Direct high-definition broadcast of Al-Masjid An-Nabawi in Madinah Al-Munawwarah.</p>
-                      <button
-                        onClick={() => setActiveTab('plans')}
-                        className="px-5 py-2.5 rounded-xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider hover:bg-amber-300 transition-all cursor-pointer"
-                      >
-                        Unlock Feed ($3.00 / 30d)
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Direct view of the Prophet&apos;s Mosque (Al-Masjid An-Nabawi), the Green Dome, and the illuminated minarets.
-              </p>
-            </div>
-          </div>
-        </div>
+        <HaramainLiveSection
+          currentUser={currentUser || user}
+          isAdmin={AdminConfigService.isAdminUser(currentUser || user)}
+          isSubscribed={isSubscribed}
+          addHasanat={addHasanat}
+          onUpgradeClick={() => setActiveTab('plans')}
+          onOpenAdmin={() => navigate('/admin')}
+        />
       )}
 
       {/* TAB 3: SACRED SOUNDSCAPES */}
@@ -744,13 +688,13 @@ export default function PremiumView() {
               return (
                 <div
                   key={sound.id}
-                  className={`p-4 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border transition-all space-y-4 relative overflow-hidden shadow-xl ${
+                  className={`card-3d p-4 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border transition-all space-y-4 relative overflow-hidden shadow-xl ${
                     isPlaying 
                       ? 'border-amber-400/60' 
                       : 'border-white/10 hover:border-white/25'
                   }`}
                 >
-                  <div className="relative h-44 rounded-2xl overflow-hidden group">
+                  <div data-keep-dark="true" className="relative h-44 rounded-2xl overflow-hidden group bg-slate-950">
                     <img 
                       src={sound.coverImage} 
                       alt={sound.name} 
@@ -839,7 +783,7 @@ export default function PremiumView() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-amber-300 font-black text-[10px] uppercase tracking-wider">
-                        {isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount'))
+                        {isVipPlanTier(currentTier, user?.paidAmount ?? getUserScopedItem('sanctuary_paid_amount', user))
                           ? 'VIP ALL-ACCESS ($21.00 USD)'
                           : 'STANDARD PASS ($3.00 USD)'}
                       </span>
@@ -848,7 +792,7 @@ export default function PremiumView() {
                       </span>
                     </div>
                     <p className="text-sm font-black text-white mt-1">
-                      {isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount'))
+                      {isVipPlanTier(currentTier, user?.paidAmount ?? getUserScopedItem('sanctuary_paid_amount', user))
                         ? 'VIP All-Access Sanctuary Pass (365 Days)'
                         : 'Standard Sanctuary Pass (30 Days)'}
                     </p>
@@ -885,7 +829,7 @@ export default function PremiumView() {
             </motion.div>
           )}
 
-          {/* Complete 3-Tier Pricing Cards */}
+          {/* Complete 3-Tier Pricing Cards (Free, Standard PayTrust, VIP PayTrust) */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 max-w-6xl mx-auto items-stretch">
             {/* 1. FREE PLAN */}
             <div 
@@ -923,13 +867,14 @@ export default function PremiumView() {
                   <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>Standard Quran & Reciters</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>5 Daily Prayer Times & Qibla</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>Digital Tasbih & Adhkar Library</span></div>
-                  <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>Community Chat & Faith Feed</span></div>
+                  <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>Community Chat</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-emerald-400 shrink-0" /> <span>1X Standard Hasanat Velocity</span></div>
                 </div>
 
                 {/* Locked in Free */}
                 <div className="space-y-1.5 pt-2 border-t border-white/5 text-[11px] text-slate-400/80">
-                  <p className="text-[9px] font-black uppercase text-amber-400/80 tracking-wider">Requires Elite Pass:</p>
+                  <p className="text-[9px] font-black uppercase text-amber-400/80 tracking-wider">Requires Premium Pass:</p>
+                  <div className="flex items-center gap-1.5 text-slate-500 line-through"><Lock size={11} className="text-amber-500/70 shrink-0" /> <span>NoorTalk Community Feed & Stories</span></div>
                   <div className="flex items-center gap-1.5 text-slate-500 line-through"><Lock size={11} className="text-amber-500/70 shrink-0" /> <span>Haramain 4K Live Streams</span></div>
                   <div className="flex items-center gap-1.5 text-slate-500 line-through"><Lock size={11} className="text-amber-500/70 shrink-0" /> <span>Sacred Soundscapes Vault</span></div>
                   <div className="flex items-center gap-1.5 text-slate-500 line-through"><Lock size={11} className="text-amber-500/70 shrink-0" /> <span>Habibi Aliyah AI Companion</span></div>
@@ -952,10 +897,10 @@ export default function PremiumView() {
               )}
             </div>
 
-            {/* 2. STANDARD ANNUAL TIER ($3.00 USD) */}
+            {/* 2. STANDARD 30-DAY TIER ($3.00 USD) */}
             <div 
               onClick={() => setSelectedPlan('standard')}
-              className={`p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border transition-all cursor-pointer relative space-y-6 flex flex-col justify-between shadow-xl ${
+              className={`card-3d p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border transition-all cursor-pointer relative space-y-6 flex flex-col justify-between shadow-xl ${
                 selectedPlan === 'standard'
                   ? 'border-amber-400/60'
                   : 'border-white/10 opacity-90 hover:opacity-100'
@@ -971,13 +916,16 @@ export default function PremiumView() {
 
                 <div className="space-y-1">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-black text-white font-mono tabular-nums">$3.00</span>
+                    <span className="text-4xl font-black text-white font-mono tabular-nums">{standardPriceLabel}</span>
                     <span className="text-xs text-amber-400 font-bold">/ 30 days</span>
                   </div>
-                  <p className="text-xs text-slate-400">Standard 30-day spiritual access across all devices. Activates immediately after PayTrust confirmation.</p>
+                  <p className="text-xs text-slate-400">
+                    Standard 30-day spiritual access across all devices. Activates immediately after PayTrust confirmation.
+                  </p>
                 </div>
 
                 <div className="space-y-2.5 pt-3 border-t border-white/10 text-xs text-slate-300">
+                  <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>NoorTalk Community Feed & Stories</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>24/7 Haramain 4K Streams</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>Sacred Soundscapes Audio</span></div>
                   <div className="flex items-center gap-2"><Check size={14} className="text-amber-400 shrink-0" /> <span>Habibi Aliyah Voice AI</span></div>
@@ -987,9 +935,10 @@ export default function PremiumView() {
               </div>
 
               <div className="space-y-2">
-                {isSubscribed && !isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount')) && (
+                {isSubscribed &&
+                  !isVipPlanTier(currentTier, user?.paidAmount ?? getUserScopedItem('sanctuary_paid_amount', user)) && (
                   <div className="w-full py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-black text-[10px] uppercase tracking-widest text-center">
-                    Current Plan • Standard $3.00 (30 Days)
+                    Current Plan • Standard {standardPriceLabel} (30 Days)
                   </div>
                 )}
                 <button
@@ -999,10 +948,14 @@ export default function PremiumView() {
                     setSelectedPlan('standard');
                     void redirectToPayTrust('standard', user);
                   }}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                  className="btn-3d btn-3d-aurora sheen-3d w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <ExternalLink size={14} />
-                  <span>{isSubscribed ? 'Renew $3.00 Standard via PayTrust' : 'Pay $3.00 via PayTrust'}</span>
+                  <span>
+                    {isSubscribed
+                      ? 'Renew $3.00 Standard via PayTrust'
+                      : 'Pay $3.00 via PayTrust'}
+                  </span>
                   <ArrowRight size={14} />
                 </button>
               </div>
@@ -1011,7 +964,7 @@ export default function PremiumView() {
             {/* 3. VIP ALL-ACCESS 365-DAY TIER ($21.00 USD) */}
             <div 
               onClick={() => setSelectedPlan('vip')}
-              className={`p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-500/15 via-[#081b28]/90 to-brand-depth/95 border transition-all cursor-pointer relative space-y-6 flex flex-col justify-between shadow-2xl ${
+              className={`card-3d p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-500/15 via-[#081b28]/90 to-brand-depth/95 border transition-all cursor-pointer relative space-y-6 flex flex-col justify-between shadow-2xl ${
                 selectedPlan === 'vip'
                   ? 'border-amber-400/70'
                   : 'border-amber-500/30 opacity-95 hover:opacity-100'
@@ -1027,10 +980,12 @@ export default function PremiumView() {
 
                 <div className="space-y-1">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-black text-amber-400 font-mono tabular-nums">$21.00</span>
+                    <span className="text-4xl font-black text-amber-400 font-mono tabular-nums">{vipPriceLabel}</span>
                     <span className="text-xs text-amber-300 font-black font-mono">/ 365 days</span>
                   </div>
-                  <p className="text-xs text-amber-300 font-bold">Comprehensive spiritual power suite · Auto-activates immediately when PayTrust confirms $21.00 USD</p>
+                  <p className="text-xs text-amber-300 font-bold">
+                    Comprehensive spiritual power suite · Auto-activates immediately when PayTrust confirms $21.00 USD
+                  </p>
                 </div>
 
                 <div className="space-y-2.5 pt-3 border-t border-white/10 text-xs text-slate-300">
@@ -1044,7 +999,7 @@ export default function PremiumView() {
               </div>
 
               <div className="space-y-2">
-                {isSubscribed && isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount')) && (
+                {isSubscribed && isVipPlanTier(currentTier, user?.paidAmount ?? getUserScopedItem('sanctuary_paid_amount', user)) && (
                   <div className="w-full py-2 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 font-black text-[10px] uppercase tracking-widest text-center">
                     Current Plan • VIP $21.00 (365 Days)
                   </div>
@@ -1056,10 +1011,14 @@ export default function PremiumView() {
                     setSelectedPlan('vip');
                     void redirectToPayTrust('vip', user);
                   }}
-                  className="w-full py-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="btn-3d btn-3d-aurora sheen-3d w-full py-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <ExternalLink size={15} />
-                  <span>{isSubscribed && isVipPlanTier(currentTier, user?.paidAmount ?? localStorage.getItem('sanctuary_paid_amount')) ? 'Renew $21.00 VIP via PayTrust' : 'Pay $21.00 via PayTrust'}</span>
+                  <span>
+                    {isSubscribed && isVipPlanTier(currentTier, user?.paidAmount ?? getUserScopedItem('sanctuary_paid_amount', user))
+                      ? 'Renew $21.00 VIP via PayTrust'
+                      : 'Pay $21.00 via PayTrust'}
+                  </span>
                   <ArrowRight size={15} />
                 </button>
               </div>
@@ -1081,7 +1040,7 @@ export default function PremiumView() {
               <button
                 type="button"
                 onClick={() => { void redirectToPayTrust('vip', user); }}
-                className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 flex items-center justify-between text-xs transition-all group cursor-pointer text-left"
+                className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 border border-white/10 flex items-center justify-between text-xs transition-all group cursor-pointer text-left"
               >
                 <div>
                   <span className="font-bold text-amber-300 block text-[11px]">VIP Pass ($21.00 USD)</span>
@@ -1093,7 +1052,7 @@ export default function PremiumView() {
               <button
                 type="button"
                 onClick={() => { void redirectToPayTrust('standard', user); }}
-                className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 flex items-center justify-between text-xs transition-all group cursor-pointer text-left"
+                className="p-3.5 rounded-2xl bg-black/30 hover:bg-black/45 border border-white/10 flex items-center justify-between text-xs transition-all group cursor-pointer text-left"
               >
                 <div>
                   <span className="font-bold text-white block text-[11px]">Standard Pass ($3.00 USD)</span>

@@ -16,12 +16,15 @@ import {
   orderBy, 
   serverTimestamp, 
   increment,
-  arrayUnion
-} from 'firebase/firestore';
-import { db } from '../lib/firebase.ts';
-import { restDbClient } from '../lib/restDbClient.ts';
+  arrayUnion,
+  db
+} from '../lib/sanctuaryStore.ts';
 import { UserStory, StoryComment } from '../types.ts';
 import { AdminConfigService } from '../services/adminConfigService.ts';
+import { auth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
+import { formatStoryTimeRemaining, isStoryExpired } from '../lib/storyExpiry.ts';
+import { getUserScopedItem, resolveStorageUid, setUserScopedItem } from '../lib/userStorage.ts';
+import { notificationService } from '../services/notificationService.ts';
 
 const playHapticAudio = (type: 'like' | 'publish' | 'swipe' | 'send') => {
   try {
@@ -128,6 +131,8 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   const elapsedBeforePauseRef = useRef<number>(0);
   const recordedStoryViewRef = useRef<Set<string>>(new Set());
 
+  const [clockNow, setClockNow] = useState<number>(() => Date.now());
+
   // Initialize and track seen stories
   useEffect(() => {
     if (isOpen && stories.length > 0) {
@@ -139,7 +144,35 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
     }
   }, [isOpen, initialIndex, stories]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setClockNow(Date.now());
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [isOpen]);
+
   const currentStory: UserStory | undefined = stories[currentIndex];
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!currentStory) {
+      onClose();
+      return;
+    }
+    if (isStoryExpired(currentStory, clockNow)) {
+      const nextValidIndex = stories.findIndex(
+        (story, idx) => idx > currentIndex && !isStoryExpired(story, clockNow)
+      );
+      if (nextValidIndex !== -1) {
+        setCurrentIndex(nextValidIndex);
+        setProgress(0);
+        elapsedBeforePauseRef.current = 0;
+        startTimeRef.current = Date.now();
+      } else {
+        onClose();
+      }
+    }
+  }, [isOpen, currentStory, currentIndex, stories, clockNow, onClose]);
 
   // Real-time Firestore + REST sync for comments sub-collection: /stories/{storyId}/comments
   useEffect(() => {
@@ -183,61 +216,69 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
       setComments([]);
     }
 
-    // 2. REST comments fetch (works for all users including REST/APK sessions)
-    restDbClient.getStoryComments(storyId).then((restList) => {
-      if (isMounted && Array.isArray(restList) && restList.length > 0) {
-        mergeAndSetComments(restList);
-      }
-    }).catch(() => {});
-
-    // 3. Real-time Firestore onSnapshot listener for comments & parent story stats
+    // Real-time Firestore onSnapshot listener for comments & parent story stats (auth-gated)
     let unsubComments: (() => void) | null = null;
     let unsubStoryDoc: (() => void) | null = null;
 
-    try {
-      const commentsCollRef = collection(db, 'stories', storyId, 'comments');
-      const q = query(commentsCollRef, orderBy('createdAt', 'asc'));
+    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
+      if (unsubComments) {
+        unsubComments();
+        unsubComments = null;
+      }
+      if (unsubStoryDoc) {
+        unsubStoryDoc();
+        unsubStoryDoc = null;
+      }
+      if (!fbUser || !isMounted) return;
 
-      unsubComments = onSnapshot(q, (snapshot) => {
-        const fetched: StoryComment[] = [];
-        snapshot.forEach((docSnap) => {
-          const data = docSnap.data();
-          fetched.push({
-            id: docSnap.id,
-            storyId,
-            userId: data.userId || 'anonymous',
-            userName: data.userName || 'Muslim Seeker',
-            userAvatar: data.userAvatar || undefined,
-            userRole: data.userRole || undefined,
-            text: data.text || '',
-            createdAt: data.createdAt ? (data.createdAt.toDate ? data.createdAt.toDate().toISOString() : data.createdAt) : new Date().toISOString(),
-            likesCount: data.likesCount || 0,
-            likedBy: data.likedBy || []
+      try {
+        const commentsCollRef = collection(db, 'stories', storyId, 'comments');
+        const q = query(commentsCollRef, orderBy('createdAt', 'asc'));
+
+        unsubComments = onSnapshot(q, (snapshot) => {
+          const fetched: StoryComment[] = [];
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            fetched.push({
+              id: docSnap.id,
+              storyId,
+              userId: data.userId || 'anonymous',
+              userName: data.userName || 'Muslim Seeker',
+              userAvatar: data.userAvatar || undefined,
+              userRole: data.userRole || undefined,
+              text: data.text || '',
+              createdAt: data.createdAt ? (data.createdAt.toDate ? data.createdAt.toDate().toISOString() : data.createdAt) : new Date().toISOString(),
+              likesCount: data.likesCount || 0,
+              likedBy: data.likedBy || []
+            });
           });
+          mergeAndSetComments(fetched);
+        }, (err) => {
+          console.warn("Real-time story comments listener warning:", err);
         });
-        mergeAndSetComments(fetched);
-      }, (err) => {
-        console.warn("Real-time story comments listener warning:", err);
-      });
 
-      unsubStoryDoc = onSnapshot(doc(db, 'stories', storyId), (docSnap) => {
-        if (!isMounted || !docSnap.exists()) return;
-        const d = docSnap.data();
-        if (typeof d.viewsCount === 'number') {
-          setLocalViewsCount(prev => ({ ...prev, [storyId]: Math.max(prev[storyId] || 0, d.viewsCount) }));
-        }
-        if (typeof d.likesCount === 'number') {
-          setLocalLikesCount(prev => ({ ...prev, [storyId]: d.likesCount }));
-        }
-      }, () => {});
-    } catch (err) {
-      console.warn("Failed to subscribe to story comments sub-collection:", err);
-    }
+        unsubStoryDoc = onSnapshot(doc(db, 'stories', storyId), (docSnap) => {
+          if (!isMounted || !docSnap.exists()) return;
+          const d = docSnap.data();
+          const resolvedViews = typeof d.views === 'number' ? d.views : d.viewsCount;
+          const resolvedLikes = typeof d.likes === 'number' ? d.likes : d.likesCount;
+          if (typeof resolvedViews === 'number') {
+            setLocalViewsCount(prev => ({ ...prev, [storyId]: Math.max(prev[storyId] || 0, resolvedViews) }));
+          }
+          if (typeof resolvedLikes === 'number') {
+            setLocalLikesCount(prev => ({ ...prev, [storyId]: resolvedLikes }));
+          }
+        }, () => {});
+      } catch (err) {
+        console.warn("Failed to subscribe to story comments sub-collection:", err);
+      }
+    });
 
     return () => {
       isMounted = false;
       if (unsubComments) unsubComments();
       if (unsubStoryDoc) unsubStoryDoc();
+      unsubAuth();
     };
   }, [isOpen, currentStory?.id]);
 
@@ -245,28 +286,28 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   useEffect(() => {
     if (!currentStory || !isOpen) return;
 
-    const viewerId = currentUser?.uid || localStorage.getItem('guest_user_id') || 'sanctuary_guest';
+    const viewerId = resolveStorageUid(currentUser) || (!currentUser ? localStorage.getItem('guest_user_id') : null) || 'sanctuary_guest';
     const storyId = currentStory.id;
 
     try {
-      const raw = localStorage.getItem('sanctuary_seen_stories') || '[]';
+      const raw = getUserScopedItem('sanctuary_seen_stories', currentUser) || '[]';
       const seenList: string[] = JSON.parse(raw);
       if (!seenList.includes(storyId)) {
         seenList.push(storyId);
-        localStorage.setItem('sanctuary_seen_stories', JSON.stringify(seenList));
+        setUserScopedItem('sanctuary_seen_stories', JSON.stringify(seenList), currentUser);
       }
     } catch {}
 
     const viewKey = `${storyId}:${viewerId}`;
     let alreadyCountedLocally = recordedStoryViewRef.current.has(viewKey);
     try {
-      const viewedRaw = localStorage.getItem('sanctuary_viewed_story_keys') || '[]';
+      const viewedRaw = getUserScopedItem('sanctuary_viewed_story_keys', currentUser) || '[]';
       const viewedKeys: string[] = JSON.parse(viewedRaw);
       if (viewedKeys.includes(viewKey) || (Array.isArray(currentStory.viewedBy) && currentStory.viewedBy.includes(viewerId))) {
         alreadyCountedLocally = true;
       } else {
         viewedKeys.push(viewKey);
-        localStorage.setItem('sanctuary_viewed_story_keys', JSON.stringify(viewedKeys.slice(-500)));
+        setUserScopedItem('sanctuary_viewed_story_keys', JSON.stringify(viewedKeys.slice(-500)), currentUser);
       }
     } catch {}
 
@@ -277,12 +318,10 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
     setLocalViewsCount(prev => ({ ...prev, [storyId]: nextCount }));
     if (onStoryViewed) onStoryViewed(storyId, nextCount, viewerId);
 
-    // Sync view increment to REST + Firestore
-    restDbClient.recordStoryView(storyId, viewerId).catch(() => {});
-    if (!currentUser?.isRest) {
+    // Sync view increment to Firestore
+    if (currentUser?.uid) {
       updateDoc(doc(db, 'stories', storyId), {
-        viewsCount: increment(1),
-        viewedBy: arrayUnion(viewerId)
+        views: increment(1)
       }).catch(() => {});
     }
   }, [currentStory?.id, isOpen, currentUser?.uid]);
@@ -410,10 +449,10 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
 
   if (!isOpen || !currentStory) return null;
 
-  const isAdmin = AdminConfigService.isAdminUser(currentUser);
-  const isAuthor = currentUser && (
-    currentUser.uid === currentStory.userId ||
-    isAdmin
+  const isAuthor = Boolean(
+    currentUser?.uid &&
+    currentStory?.userId &&
+    currentUser.uid === currentStory.userId
   );
 
   const ringGradient = currentStory.ringStyle || 'from-amber-400 via-rose-500 to-emerald-400';
@@ -432,7 +471,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
     }));
 
     if (newLikedState && addHasanat) {
-      addHasanat(5);
+      addHasanat(1);
     }
 
     if (onLikeStory) {
@@ -444,23 +483,27 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   const handleSendComment = async (e?: React.FormEvent, customText?: string) => {
     if (e) e.preventDefault();
     const textToSend = (customText !== undefined ? customText : replyText).trim();
-    if (!textToSend || !currentStory) return;
+    if (!textToSend || !currentStory || !auth.currentUser) return;
 
     playHapticAudio('send');
     setIsSubmittingComment(true);
 
     const unifiedCommentId = `sc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const avatarUrl = currentUser?.photoURL || currentUser?.avatar;
+    const roleStr = currentUser?.role;
     const newCommentObj: StoryComment = {
       id: unifiedCommentId,
       storyId: currentStory.id,
-      userId: currentUser?.uid || 'guest_' + Date.now(),
-      userName: currentUser?.displayName || currentUser?.name || 'Muslim Seeker',
-      userAvatar: currentUser?.photoURL || currentUser?.avatar || undefined,
-      userRole: currentUser?.role || 'Seeker',
+      userId: auth.currentUser.uid,
+      userName: currentUser?.displayName || currentUser?.name || auth.currentUser.displayName || 'Muslim Seeker',
+      ...(avatarUrl ? { userAvatar: avatarUrl } : {}),
+      ...(roleStr ? { userRole: roleStr } : {}),
       text: textToSend,
       createdAt: new Date().toISOString(),
       likesCount: 0
     };
+
+    const prevCount = comments.length;
 
     // Optimistic local state update
     setComments(prev => [...prev.filter(c => c.id !== unifiedCommentId), newCommentObj]);
@@ -468,10 +511,8 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
     setHasSentReply(true);
 
     if (onStoryCommented) {
-      onStoryCommented(currentStory.id, comments.length + 1);
+      onStoryCommented(currentStory.id, prevCount + 1);
     }
-
-    if (addHasanat) addHasanat(10);
 
     setTimeout(() => {
       setHasSentReply(false);
@@ -484,56 +525,61 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
       }
     }, 100);
 
-    // Persist to local cache
     const cacheKey = `sanctuary_story_comments_${currentStory.id}`;
-    try {
-      const cached = localStorage.getItem(cacheKey);
-      const list = cached ? JSON.parse(cached) : [];
-      list.push(newCommentObj);
-      localStorage.setItem(cacheKey, JSON.stringify(list));
-    } catch {}
 
-    // Synchronize to both REST & Firestore Sub-Collection with unified ID so all users see comments
+    // Save to Firestore sub-collection and update story commentsCount
     try {
-      restDbClient.addStoryComment(currentStory.id, {
-        id: unifiedCommentId,
-        text: textToSend,
-        userId: newCommentObj.userId,
+      const commentDocRef = doc(db, 'stories', currentStory.id, 'comments', unifiedCommentId);
+      await setDoc(commentDocRef, {
+        userId: auth.currentUser.uid,
         userName: newCommentObj.userName,
-        userAvatar: newCommentObj.userAvatar,
-        userRole: newCommentObj.userRole
+        userPhoto: avatarUrl || '',
+        text: textToSend,
+        createdAt: serverTimestamp(),
+        likes: 0,
+        likedBy: []
+      });
+
+      await updateDoc(doc(db, 'stories', currentStory.id), {
+        commentsCount: increment(1)
       }).catch(() => {});
 
-      if (!currentUser?.isRest) {
-        const commentDocRef = doc(db, 'stories', currentStory.id, 'comments', unifiedCommentId);
-        await setDoc(commentDocRef, {
+      if (currentStory.userId && currentStory.userId !== auth.currentUser.uid) {
+        void notificationService.dispatchStoryCommentNotification({
+          recipientId: currentStory.userId,
+          commenterId: auth.currentUser.uid,
+          commenterName: newCommentObj.userName,
           storyId: currentStory.id,
-          userId: newCommentObj.userId,
-          userName: newCommentObj.userName,
-          userAvatar: newCommentObj.userAvatar || null,
-          userRole: newCommentObj.userRole || null,
-          text: textToSend,
-          createdAt: serverTimestamp(),
-          likesCount: 0
+          commentText: textToSend,
         });
-
-        try {
-          const storyDocRef = doc(db, 'stories', currentStory.id);
-          await updateDoc(storyDocRef, {
-            commentsCount: increment(1)
-          });
-        } catch {}
       }
+
+      if (addHasanat) addHasanat(2);
+
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        const list = cached ? JSON.parse(cached) : [];
+        list.push(newCommentObj);
+        localStorage.setItem(cacheKey, JSON.stringify(list));
+      } catch {}
     } catch (err) {
-      console.warn("Firestore story comment write fallback:", err);
+      setComments(prev => prev.filter(c => c.id !== unifiedCommentId));
+      if (onStoryCommented) {
+        onStoryCommented(currentStory.id, prevCount);
+      }
+      setReplyText(textToSend);
+      setHasSentReply(false);
+      console.warn("Firestore story comment write notice:", err);
     } finally {
       setIsSubmittingComment(false);
     }
   };
 
-  // Delete a comment from the sub-collection
+  // Delete a comment from the sub-collection (strictly comment owner only)
   const handleDeleteComment = async (commentId: string) => {
-    if (!currentStory?.id) return;
+    if (!currentStory?.id || !currentUser?.uid) return;
+    const targetComment = comments.find(c => c.id === commentId);
+    if (!targetComment || targetComment.userId !== currentUser.uid) return;
     setComments(prev => prev.filter(c => c.id !== commentId));
     
     // Update local cache
@@ -547,7 +593,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
     } catch {}
 
     try {
-      if (!commentId.startsWith('local_')) {
+      if (auth.currentUser && !commentId.startsWith('local_')) {
         const commentDocRef = doc(db, 'stories', currentStory.id, 'comments', commentId);
         await deleteDoc(commentDocRef);
         
@@ -564,6 +610,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   };
 
   const handleDelete = () => {
+    if (!isAuthor) return;
     if (onDeleteStory && currentStory) {
       onDeleteStory(currentStory.id);
       setShowDeleteConfirm(false);
@@ -586,6 +633,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
 
         {/* Story Card Container */}
         <div 
+          data-keep-dark="true"
           className="relative w-full h-full sm:h-[92vh] sm:max-w-md sm:rounded-[2.8rem] overflow-hidden bg-slate-950 shadow-2xl border border-white/10 flex flex-col justify-between z-10"
           onMouseDown={() => !isCommentsDrawerOpen && setIsPaused(true)}
           onMouseUp={() => !isCommentsDrawerOpen && setIsPaused(false)}
@@ -668,8 +716,12 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-300 tabular-nums">
+                  <div className="flex items-center gap-2 text-[11px] text-slate-300 tabular-nums flex-wrap">
                     <span>{currentStory.timeDisplay || 'Recently'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-slate-200/90" title="Stories automatically delete after 24 hours">
+                      {formatStoryTimeRemaining(currentStory, clockNow)}
+                    </span>
                     <span aria-hidden="true">·</span>
                     <span className="text-amber-300 font-bold">{currentStory.category || 'Reflection'}</span>
                     <span aria-hidden="true">·</span>
@@ -809,9 +861,10 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
                     </div>
                   ) : (
                     comments.map((comment) => {
-                      const isCommentAuthor = currentUser && (
-                        currentUser.uid === comment.userId ||
-                        isAdmin
+                      const isCommentAuthor = Boolean(
+                        currentUser?.uid &&
+                        comment.userId &&
+                        currentUser.uid === comment.userId
                       );
 
                       return (

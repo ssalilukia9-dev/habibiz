@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   WifiOff, 
@@ -15,6 +16,7 @@ import {
   Layers
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { apiFetch } from '../lib/api';
 
 interface OfflineStatusIndicatorProps {
   compact?: boolean;
@@ -36,13 +38,30 @@ export default function OfflineStatusIndicator({ compact = false }: OfflineStatu
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    const syncNetworkState = () => {
+      if (typeof navigator !== 'undefined') {
+        const currentOnline = navigator.onLine;
+        setIsOnline((prev) => {
+          if (currentOnline && !prev) {
+            setJustReconnected(true);
+            if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+            reconnectTimeoutRef.current = setTimeout(() => {
+              setJustReconnected(false);
+            }, 4000);
+          }
+          return currentOnline;
+        });
+      }
+      setIsOfflineModeSetting(localStorage.getItem('offline-mode') === 'true');
+    };
+
     const handleOnline = () => {
       setIsOnline(true);
       setJustReconnected(true);
       if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
       reconnectTimeoutRef.current = setTimeout(() => {
         setJustReconnected(false);
-      }, 5000);
+      }, 4000);
     };
 
     const handleOffline = () => {
@@ -54,50 +73,44 @@ export default function OfflineStatusIndicator({ compact = false }: OfflineStatu
       setIsOfflineModeSetting(localStorage.getItem('offline-mode') === 'true');
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncNetworkState();
+      }
+    };
+
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    window.addEventListener('focus', syncNetworkState);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('offline_mode_toggled', handleStorageChange);
-
-    // Periodic check for local storage settings & connectivity
-    const interval = setInterval(() => {
-      if (typeof navigator !== 'undefined') {
-        const currentOnline = navigator.onLine;
-        if (currentOnline !== isOnline) {
-          setIsOnline(currentOnline);
-          if (currentOnline) {
-            setJustReconnected(true);
-            setTimeout(() => setJustReconnected(false), 5000);
-          }
-        }
-      }
-      setIsOfflineModeSetting(localStorage.getItem('offline-mode') === 'true');
-    }, 2000);
 
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('focus', syncNetworkState);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('offline_mode_toggled', handleStorageChange);
-      clearInterval(interval);
       if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
     };
-  }, [isOnline]);
+  }, []);
 
   const handleTestConnection = async () => {
     setIsTestingConnection(true);
     setTestResult(null);
     try {
-      // Test connectivity with a fast ping
+      // Test connectivity with a fast ping (works on web and Capacitor APK/AAB)
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 4000);
-      const res = await fetch(`/api/health?t=${Date.now()}`, { 
+      const res = await apiFetch(`/api/health?t=${Date.now()}`, {
         method: 'GET',
         cache: 'no-store',
-        signal: controller.signal 
+        signal: controller.signal
       });
       clearTimeout(timeoutId);
-      
+
       if (res.ok) {
         setTestResult('success');
         setIsOnline(true);
@@ -109,6 +122,21 @@ export default function OfflineStatusIndicator({ compact = false }: OfflineStatu
     } finally {
       setIsTestingConnection(false);
     }
+  };
+
+  const handleTurnOffManualOfflineMode = () => {
+    localStorage.setItem('offline-mode', 'false');
+    setIsOfflineModeSetting(false);
+    window.dispatchEvent(new Event('offline_mode_toggled'));
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      setIsOnline(true);
+      setJustReconnected(true);
+      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = setTimeout(() => {
+        setJustReconnected(false);
+      }, 4000);
+    }
+    setShowDetailsModal(false);
   };
 
   const isOfflineActive = !isOnline || isOfflineModeSetting;
@@ -156,10 +184,11 @@ export default function OfflineStatusIndicator({ compact = false }: OfflineStatu
         )}
       </AnimatePresence>
 
-      {/* DETAILED OFFLINE-FIRST STATUS MODAL */}
-      <AnimatePresence>
-        {showDetailsModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+      {/* DETAILED OFFLINE-FIRST STATUS MODAL (Portaled out of transform-gpu header) */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {showDetailsModal && (
+            <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -247,6 +276,16 @@ export default function OfflineStatusIndicator({ compact = false }: OfflineStatu
 
               {/* Action Buttons */}
               <div className="space-y-2 pt-2 border-t border-white/5">
+                {isOfflineModeSetting && (
+                  <button
+                    type="button"
+                    onClick={handleTurnOffManualOfflineMode}
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <Wifi size={14} />
+                    <span>Switch to Online Mode</span>
+                  </button>
+                )}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -284,9 +323,11 @@ export default function OfflineStatusIndicator({ compact = false }: OfflineStatu
                 )}
               </div>
             </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </>
   );
 }

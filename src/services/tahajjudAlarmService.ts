@@ -43,6 +43,7 @@ class TahajjudAlarmManager {
   private customAudioEl: HTMLAudioElement | null = null;
   private isRinging: boolean = false;
   private ringInterval: any = null;
+  private autoDismissTimer: any = null;
   private listeners: Set<(ringing: boolean, info?: any) => void> = new Set();
   private checkInterval: any = null;
   private lastTriggeredDateStr: string = '';
@@ -51,6 +52,9 @@ class TahajjudAlarmManager {
   private snoozeMinutes: number = 0;
 
   constructor() {
+    try {
+      this.lastTriggeredDateStr = localStorage.getItem('sanctuary_tahajjud_last_triggered') || '';
+    } catch {}
     this.startBackgroundMonitor();
   }
 
@@ -67,7 +71,17 @@ class TahajjudAlarmManager {
   public saveSettings(settings: Partial<TahajjudAlarmSettings>) {
     const current = this.getSettings();
     const updated = { ...current, ...settings };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    } catch {}
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('tahajjud_settings_updated', { detail: updated }));
+    }
+    const stored = this.getStoredPrayerTimes();
+    const timings: Record<string, string> = {};
+    if (stored.Maghrib) timings.Maghrib = stored.Maghrib;
+    if (stored.Fajr) timings.Fajr = stored.Fajr;
+    void notificationService.scheduleTahajjudNotifications(timings);
     return updated;
   }
 
@@ -275,22 +289,33 @@ class TahajjudAlarmManager {
     this.isRinging = true;
 
     const settings = this.getSettings();
-    
-    // Play initial chime
+    const pulseVibrate = () => {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([350, 150, 350]);
+        }
+      } catch {}
+    };
+
+    // Play initial chime and gentle vibration
     this.playAlarmChime(settings.sound, settings.volume);
+    pulseVibrate();
 
     // Repeat chime every 3.5 seconds
     if (this.ringInterval) clearInterval(this.ringInterval);
     this.ringInterval = setInterval(() => {
       if (!this.isRinging) {
         clearInterval(this.ringInterval);
+        this.ringInterval = null;
         return;
       }
       this.playAlarmChime(settings.sound, settings.volume);
+      pulseVibrate();
     }, 3500);
 
     // Auto-dismiss after set minutes
-    setTimeout(() => {
+    if (this.autoDismissTimer) clearTimeout(this.autoDismissTimer);
+    this.autoDismissTimer = setTimeout(() => {
       this.stopAlarm();
     }, (settings.autoDismissMinutes || 5) * 60 * 1000);
 
@@ -298,7 +323,7 @@ class TahajjudAlarmManager {
   }
 
   /**
-   * Stop / Dismiss the ringing alarm
+   * Stop / Dismiss the ringing alarm (including Android native foreground alarm service)
    */
   public stopAlarm() {
     this.isRinging = false;
@@ -306,12 +331,21 @@ class TahajjudAlarmManager {
       clearInterval(this.ringInterval);
       this.ringInterval = null;
     }
+    if (this.autoDismissTimer) {
+      clearTimeout(this.autoDismissTimer);
+      this.autoDismissTimer = null;
+    }
     if (this.customAudioEl) {
       try {
         this.customAudioEl.pause();
         this.customAudioEl.currentTime = 0;
       } catch {}
     }
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(0);
+      }
+    } catch {}
     NativeAudioBridge.stopUrlNative();
     if (this.audioCtx && this.audioCtx.state === 'running') {
       try {
@@ -322,17 +356,20 @@ class TahajjudAlarmManager {
   }
 
   /**
-   * Defer wake-up alarm by 5 or 10 minutes (Snooze)
+   * Defer wake-up alarm by 5 or 10 minutes (works even if phone locks or closes)
    */
   public snooze(minutes: 5 | 10 = 10) {
     this.stopAlarm();
     if (this.snoozeTimer) {
       clearTimeout(this.snoozeTimer);
     }
-    
+
     this.snoozeMinutes = minutes;
     const targetMs = Date.now() + minutes * 60 * 1000;
     this.snoozeUntil = new Date(targetMs);
+
+    // Schedule OS-level / Service Worker background snooze so lock screen still rings
+    void notificationService.scheduleTahajjudSnooze(minutes);
 
     this.snoozeTimer = setTimeout(() => {
       this.snoozeUntil = null;
@@ -346,13 +383,13 @@ class TahajjudAlarmManager {
     }, minutes * 60 * 1000);
 
     // Broadcast snooze event
-    window.dispatchEvent(new CustomEvent('tahajjud_snoozed', { 
-      detail: { minutes, snoozeUntil: this.snoozeUntil } 
+    window.dispatchEvent(new CustomEvent('tahajjud_snoozed', {
+      detail: { minutes, snoozeUntil: this.snoozeUntil }
     }));
   }
 
   /**
-   * Cancel any active snooze
+   * Cancel any active snooze (including native Android scheduled snooze alarm)
    */
   public cancelSnooze() {
     if (this.snoozeTimer) {
@@ -361,6 +398,10 @@ class TahajjudAlarmManager {
     }
     this.snoozeUntil = null;
     this.snoozeMinutes = 0;
+    if (Capacitor.isNativePlatform()) {
+      NativeAudioBridge.cancelNativeAlarmsByPrefix('tahajjud-snooze-');
+      void LocalNotifications.cancel({ notifications: [{ id: 4049 }] }).catch(() => {});
+    }
     window.dispatchEvent(new CustomEvent('tahajjud_snooze_cancelled'));
   }
 
@@ -375,36 +416,61 @@ class TahajjudAlarmManager {
     };
   }
 
+  private getStoredPrayerTimes(): { Maghrib?: string; Fajr?: string } {
+    try {
+      const raw = localStorage.getItem('sanctuary_last_prayer_times');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          Maghrib: parsed?.Maghrib,
+          Fajr: parsed?.Fajr
+        };
+      }
+    } catch {}
+    return {};
+  }
+
   /**
    * Calculate precise alarm trigger date for next Tahajjud
    */
   public getNextAlarmTarget(maghribTimeStr?: string, fajrTimeStr?: string): { targetDate: Date; displayTime: string; label: string } {
     const settings = this.getSettings();
-    const tahajjudInfo = calculateTahajjudTimings(maghribTimeStr || '18:40', fajrTimeStr || '05:15');
-
+    const stored = this.getStoredPrayerTimes();
+    const maghrib = maghribTimeStr || stored.Maghrib || '18:40';
+    const fajr = fajrTimeStr || stored.Fajr || '05:15';
     const now = new Date();
-    const [fH, fM] = (fajrTimeStr || '05:15').split(':').map(Number);
-    const fajrDate = new Date(now);
-    fajrDate.setHours(fH, fM, 0, 0);
-    if (fajrDate <= now) {
-      fajrDate.setDate(fajrDate.getDate() + 1);
-    }
 
-    let targetDate = new Date(tahajjudInfo.startTime);
-    if (targetDate <= now) {
-      targetDate.setDate(targetDate.getDate() + 1);
-    }
+    const computeForNight = (ref: Date) => {
+      const tahajjudInfo = calculateTahajjudTimings(maghrib, fajr, ref);
+      const [rawFH, rawFM] = fajr.split(':').map(Number);
+      const fH = Number.isFinite(rawFH) ? rawFH : 5;
+      const fM = Number.isFinite(rawFM) ? rawFM : 15;
+      const fajrDate = new Date(tahajjudInfo.startTime);
+      fajrDate.setHours(fH, fM, 0, 0);
+      if (fajrDate.getTime() <= tahajjudInfo.startTime.getTime()) {
+        fajrDate.setDate(fajrDate.getDate() + 1);
+      }
 
-    let label = 'Last 1/3 of Night';
-    if (settings.offset === '60_min_before_fajr') {
-      targetDate = new Date(fajrDate.getTime() - 60 * 60 * 1000);
-      label = '60 mins before Fajr';
-    } else if (settings.offset === '45_min_before_fajr') {
-      targetDate = new Date(fajrDate.getTime() - 45 * 60 * 1000);
-      label = '45 mins before Fajr';
-    } else if (settings.offset === '30_min_before_fajr') {
-      targetDate = new Date(fajrDate.getTime() - 30 * 60 * 1000);
-      label = '30 mins before Fajr';
+      let targetDate = new Date(tahajjudInfo.startTime);
+      let label = 'Last 1/3 of Night';
+      if (settings.offset === '60_min_before_fajr') {
+        targetDate = new Date(fajrDate.getTime() - 60 * 60 * 1000);
+        label = '60 mins before Fajr';
+      } else if (settings.offset === '45_min_before_fajr') {
+        targetDate = new Date(fajrDate.getTime() - 45 * 60 * 1000);
+        label = '45 mins before Fajr';
+      } else if (settings.offset === '30_min_before_fajr') {
+        targetDate = new Date(fajrDate.getTime() - 30 * 60 * 1000);
+        label = '30 mins before Fajr';
+      }
+      return { targetDate, label };
+    };
+
+    let { targetDate, label } = computeForNight(now);
+    // Only advance to next night if target is already more than 2 minutes in the past
+    if (targetDate.getTime() < now.getTime() - 120 * 1000) {
+      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      ({ targetDate, label } = computeForNight(tomorrow));
     }
 
     const displayTime = targetDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -424,31 +490,34 @@ class TahajjudAlarmManager {
       if (!settings.enabled || this.isRinging) return;
 
       const now = new Date();
-      const todayStr = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}_${now.getHours()}:${now.getMinutes()}`;
-
-      // Prevent triggering multiple times in the same minute
-      if (this.lastTriggeredDateStr === todayStr) return;
-
-      // Check if current hour & minute match alarm target
+      // Check if current time is at or within 120 seconds after alarm target (resists tab throttling)
       const { targetDate, displayTime, label } = this.getNextAlarmTarget();
-      const diffMs = Math.abs(now.getTime() - targetDate.getTime());
+      const targetDayKey = `${targetDate.getFullYear()}-${targetDate.getMonth() + 1}-${targetDate.getDate()}_${targetDate.getHours()}:${targetDate.getMinutes()}`;
 
-      // If within 45 seconds of target alarm time
-      if (diffMs <= 45 * 1000) {
-        this.lastTriggeredDateStr = todayStr;
+      // Prevent triggering multiple times for the same scheduled alarm
+      if (this.lastTriggeredDateStr === targetDayKey) return;
+
+      const deltaMs = now.getTime() - targetDate.getTime();
+      if (deltaMs >= -15 * 1000 && deltaMs <= 120 * 1000) {
+        this.lastTriggeredDateStr = targetDayKey;
+        try {
+          localStorage.setItem('sanctuary_tahajjud_last_triggered', targetDayKey);
+        } catch {}
         this.triggerAlarm({
           timeStr: displayTime,
           label,
           message: "The Lord descends to the lowest heaven in the last third of the night. Stand in Qiyam Al-Layl."
         });
 
-        // Trigger system notification
-        notificationService.notify(
-          `🌌 Tahajjud Alarm • ${displayTime}`,
-          "The blessed hours of Qiyam Al-Layl are here. Answer the call to private devotion.",
-          'tahajjud',
-          '/resources?tab=adhkar'
-        );
+        // Trigger web/in-app notification (on Android native, AlarmManager handles the OS alarm alert)
+        if (!Capacitor.isNativePlatform() || !NativeAudioBridge.isAndroidNative()) {
+          notificationService.notify(
+            `🌌 Tahajjud Alarm • ${displayTime}`,
+            "The blessed hours of Qiyam Al-Layl are here. Answer the call to private devotion.",
+            'tahajjud',
+            `/?tahajjud=ringing&time=${encodeURIComponent(displayTime)}#/resources?resId=adhkar&category=sleep`
+          );
+        }
       }
     }, 20000);
   }

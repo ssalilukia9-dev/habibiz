@@ -116,7 +116,12 @@ class DailyWisdomManager {
     const body = `"${summary.mainText}" — ${summary.source}`;
 
     // 1. In-App Notification Center & Push Notification
-    notificationService.notify(title, body, 'hadith', '/home');
+    notificationService.notify(
+      title,
+      body,
+      'hadith',
+      `/home?wisdomSection=daily&wisdomMode=${encodeURIComponent(mode)}#tour-salam-soul`
+    );
 
     // 2. Browser Web Push Notification
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {

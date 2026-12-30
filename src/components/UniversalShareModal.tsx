@@ -21,10 +21,18 @@ export default function UniversalShareModal() {
   const [payload, setPayload] = useState<ShareablePayload | null>(null);
   const [copiedText, setCopiedText] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [noorNote, setNoorNote] = useState('');
+  const [isPostingToNoor, setIsPostingToNoor] = useState(false);
+  const [noorStatus, setNoorStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const unsub = shareService.subscribe(setPayload);
+    const unsub = shareService.subscribe((next) => {
+      setPayload(next);
+      setNoorNote('');
+      setNoorStatus(null);
+      setIsPostingToNoor(false);
+    });
     return () => unsub();
   }, []);
 
@@ -32,6 +40,29 @@ export default function UniversalShareModal() {
 
   const handleClose = () => {
     shareService.close();
+  };
+
+  const trackShare = () => {
+    try {
+      payload.onShared?.();
+    } catch {}
+  };
+
+  const handleShareToNoorClick = async () => {
+    if (!payload.onShareToNoor || isPostingToNoor) return;
+    setIsPostingToNoor(true);
+    setNoorStatus(null);
+    const res = await payload.onShareToNoor(noorNote);
+    setIsPostingToNoor(false);
+    if (res.success) {
+      setNoorStatus({ ok: true, msg: 'Shared to Noor Talk Community Feed!' });
+      setNoorNote('');
+      setTimeout(() => {
+        shareService.close();
+      }, 1300);
+    } else {
+      setNoorStatus({ ok: false, msg: res.error || 'Could not post to Noor Talk.' });
+    }
   };
 
   const handleCopyFormatted = () => {
@@ -44,6 +75,7 @@ export default function UniversalShareModal() {
     ].filter(Boolean).join('\n');
 
     navigator.clipboard.writeText(textToCopy);
+    trackShare();
     setCopiedText(true);
     setTimeout(() => setCopiedText(false), 2500);
   };
@@ -51,6 +83,7 @@ export default function UniversalShareModal() {
   const handleCopyLink = () => {
     const link = payload.url || window.location.href;
     navigator.clipboard.writeText(link);
+    trackShare();
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);
   };
@@ -58,6 +91,7 @@ export default function UniversalShareModal() {
   const handleNativeShare = async () => {
     const ok = await shareService.triggerNativeShare(payload);
     if (ok) {
+      trackShare();
       handleClose();
     }
   };
@@ -68,14 +102,20 @@ export default function UniversalShareModal() {
       icon: MessageCircle,
       color: 'bg-emerald-600 hover:bg-emerald-500 text-white',
       borderColor: 'border-emerald-500/30',
-      action: () => window.open(shareService.getWhatsAppUrl(payload), '_blank')
+      action: () => {
+        trackShare();
+        window.open(shareService.getWhatsAppUrl(payload), '_blank');
+      }
     },
     {
       name: 'Telegram',
       icon: Send,
       color: 'bg-sky-500 hover:bg-sky-400 text-white',
       borderColor: 'border-sky-500/30',
-      action: () => window.open(shareService.getTelegramUrl(payload), '_blank')
+      action: () => {
+        trackShare();
+        window.open(shareService.getTelegramUrl(payload), '_blank');
+      }
     },
     {
       name: 'X (Twitter)',
@@ -84,21 +124,30 @@ export default function UniversalShareModal() {
       ),
       color: 'bg-stone-900 hover:bg-black text-white border border-white/20',
       borderColor: 'border-white/20',
-      action: () => window.open(shareService.getTwitterUrl(payload), '_blank')
+      action: () => {
+        trackShare();
+        window.open(shareService.getTwitterUrl(payload), '_blank');
+      }
     },
     {
       name: 'Facebook',
       icon: Globe,
       color: 'bg-blue-600 hover:bg-blue-500 text-white',
       borderColor: 'border-blue-500/30',
-      action: () => window.open(shareService.getFacebookUrl(payload), '_blank')
+      action: () => {
+        trackShare();
+        window.open(shareService.getFacebookUrl(payload), '_blank');
+      }
     },
     {
       name: 'Email',
       icon: Mail,
       color: 'bg-indigo-600 hover:bg-indigo-500 text-white',
       borderColor: 'border-indigo-500/30',
-      action: () => window.location.href = shareService.getEmailUrl(payload)
+      action: () => {
+        trackShare();
+        window.location.href = shareService.getEmailUrl(payload);
+      }
     }
   ];
 
@@ -165,6 +214,38 @@ export default function UniversalShareModal() {
                 )}
               </div>
             </div>
+
+            {payload.onShareToNoor && (
+              <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                    <Sparkles size={13} />
+                    <span>Share to Noor Talk Community</span>
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={noorNote}
+                  onChange={(e) => setNoorNote(e.target.value)}
+                  placeholder="Add an optional reflection note for fellow believers..."
+                  className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-emerald-400 text-xs text-white placeholder-slate-500 outline-none"
+                />
+                {noorStatus && (
+                  <p className={`text-[11px] font-bold ${noorStatus.ok ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    {noorStatus.msg}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={handleShareToNoorClick}
+                  disabled={isPostingToNoor}
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <Send size={13} />
+                  <span>{isPostingToNoor ? 'Publishing to Noor Talk...' : 'Post to Noor Talk Feed'}</span>
+                </button>
+              </div>
+            )}
 
             {/* Direct Platform Share Icons */}
             <div className="space-y-2">

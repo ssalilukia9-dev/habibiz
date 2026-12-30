@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { doc, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, setDoc, db } from '../lib/sanctuaryStore.ts';
+import { setUserScopedItem, userScopedKey } from '../lib/userStorage.ts';
 import { 
   Sparkles, 
   CheckCircle2, 
@@ -297,7 +297,7 @@ export const DESKTOP_TOUR_STEPS: TourStep[] = [
     targetTab: "home",
     title: "Fixed Navigation Rail 🚀",
     subtitle: "Glued to Screen with Instant Access",
-    description: "The persistent sidebar rail is fixed to the screen edge for fast one-click access across Home, Resources, Market, Habibi Aliyah, Ummah, Hall of Fame, and Profile.",
+    description: "The persistent sidebar rail is fixed to the screen edge for fast one-click access across Home, Resources, Market, Habibi Aliyah, Diagnostics, and Profile.",
     mobileTip: "Hover over any icon to view quick tooltips and keyboard shortcuts.",
     badge: "Navigation Rail • 2/17",
     icon: Layers,
@@ -522,8 +522,9 @@ export default function WalkthroughTour({
   const rawSteps = isMobile ? MOBILE_TOUR_STEPS : DESKTOP_TOUR_STEPS;
   const lockedTabs = new Set(['khatam', 'companion', 'market', 'leaderboard', 'babynames']);
   const activeSteps = React.useMemo(() => {
-    if (canAccessPremium !== false) return rawSteps;
-    return rawSteps.filter((step) => !step.targetTab || !lockedTabs.has(step.targetTab));
+    const visibleSteps = rawSteps.filter((step) => step.targetTab !== 'leaderboard');
+    if (canAccessPremium !== false) return visibleSteps;
+    return visibleSteps.filter((step) => !step.targetTab || !lockedTabs.has(step.targetTab));
   }, [rawSteps, canAccessPremium]);
 
   const currentStep = activeSteps[currentStepIndex] || activeSteps[0];
@@ -631,7 +632,7 @@ export default function WalkthroughTour({
       } else if (e.key === 'ArrowLeft') {
         handlePrev();
       } else if (e.key === 'Escape') {
-        handleFinish();
+        handleFinish(false);
       }
     };
 
@@ -668,7 +669,7 @@ export default function WalkthroughTour({
       setCurrentStepIndex(prev => prev + 1);
       triggerPulse();
     } else {
-      handleFinish();
+      handleFinish(true);
     }
   };
 
@@ -692,25 +693,32 @@ export default function WalkthroughTour({
     triggerPulse();
   };
 
-  const handleFinish = () => {
+  const handleFinish = (completedAll: boolean = false) => {
     if (isMobile && onOpenDrawerRef.current) {
       onOpenDrawerRef.current(false);
     }
-    if (addHasanat) {
-      addHasanat(50);
+    const rewardKey = userScopedKey('sanctuary_tour_rewarded', userId);
+    if (completedAll && addHasanat && localStorage.getItem(rewardKey) !== 'true') {
+      try {
+        localStorage.setItem(rewardKey, 'true');
+      } catch {}
+      addHasanat(10);
       window.dispatchEvent(new CustomEvent('hasanat_earned_popup', { 
-        detail: { amount: 50, reason: "Sanctuary Tour Completed! +50 Hasanat!" } 
+        detail: { amount: 10, reason: "Sanctuary Tour Completed! +10 Hasanat!" } 
       }));
     }
-    localStorage.setItem('sanctuary_tour_completed', 'true');
-    if (userId) {
-      localStorage.setItem(`sanctuary_tour_completed_${userId}`, 'true');
-      localStorage.removeItem(`sanctuary_tour_pending_${userId}`);
-      localStorage.removeItem(`sanctuary_is_new_user_${userId}`);
-      if (!userId.startsWith('local_') && !userId.startsWith('guest_') && !userId.startsWith('usr_')) {
-        setDoc(doc(db, 'users', userId), { tourCompleted: true }, { merge: true }).catch(() => {});
+    try {
+      if (userId) {
+        localStorage.setItem(`sanctuary_tour_completed_${userId}`, 'true');
+        localStorage.removeItem(`sanctuary_tour_pending_${userId}`);
+        localStorage.removeItem(`sanctuary_is_new_user_${userId}`);
+        if (!userId.startsWith('local_') && !userId.startsWith('guest_') && !userId.startsWith('rest_') && !userId.startsWith('usr_')) {
+          setDoc(doc(db, 'users', userId), { tourCompleted: true }, { merge: true }).catch(() => {});
+        }
+      } else {
+        setUserScopedItem('sanctuary_tour_completed', 'true');
       }
-    }
+    } catch {}
     onNavigateRef.current('home');
     onClose();
     setCurrentStepIndex(0);
@@ -823,7 +831,7 @@ export default function WalkthroughTour({
           </div>
 
           <button
-            onClick={handleFinish}
+            onClick={() => handleFinish(false)}
             className="px-3 py-1.5 sm:px-3.5 sm:py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white border border-white/10 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 min-h-[36px]"
           >
             <span>Skip</span>
@@ -863,7 +871,7 @@ export default function WalkthroughTour({
                   </div>
                   <div>
                     <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-brand-primary px-2.5 py-0.5 rounded-full bg-brand-primary/10 border border-brand-primary/20">
-                      {currentStep.badge}
+                      {currentStep.badge.replace(/\d+\/\d+/, `${currentStepIndex + 1}/${activeSteps.length}`)}
                     </span>
                     <h3 className="text-base sm:text-2xl font-black text-white tracking-tight mt-0.5 leading-tight">
                       {currentStep.title}
