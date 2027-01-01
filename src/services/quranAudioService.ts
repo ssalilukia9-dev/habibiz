@@ -14,6 +14,12 @@ import {
 import { Surah } from '../types';
 import { NativeAudioBridge, NativeMediaPlaylistTrack, NativeMediaState } from './nativeAudioService';
 import { getAudioStreamUrl } from '../lib/api';
+import {
+  AyahTimingEntry,
+  fetchFullSurahTimings,
+  getCachedFullSurahTimings,
+  getActiveAyahByTimeMs
+} from './mp3QuranTimingService';
 
 export interface QuranTrack {
   number: number;           // Global Ayah number (1-6236)
@@ -62,6 +68,8 @@ class QuranAudioEngine {
   private isUsingNativeMediaService: boolean = false;
   private isLoadingNextSurah: boolean = false;
   private activeFallbackIndex: number = 0;
+  private fullSurahTimings: AyahTimingEntry[] | null = null;
+  private fullSurahTimingsKey: string = '';
 
   private state: QuranAudioState = {
     isPlaying: false,
@@ -159,6 +167,7 @@ class QuranAudioEngine {
       this.state.currentTime = cur;
       this.state.duration = dur;
       this.state.progress = dur > 0 ? cur / dur : 0;
+      this.syncFullSurahTrackAyah(cur);
       this.notify();
       this.updateMediaSessionPosition();
     });
@@ -400,6 +409,11 @@ class QuranAudioEngine {
       }
     }
 
+    if (this.state.currentTrack?.isFullSurahStream) {
+      this.ensureFullSurahTimings(this.activeReciterId, this.state.currentTrack.surahNumber);
+      this.syncFullSurahTrackAyah(this.state.currentTime);
+    }
+
     this.notify();
 
     if (
@@ -514,6 +528,9 @@ class QuranAudioEngine {
 
     if (ok) {
       this.isUsingNativeMediaService = true;
+      if (this.state.currentTrack?.isFullSurahStream) {
+        this.ensureFullSurahTimings(this.activeReciterId, this.state.currentTrack.surahNumber);
+      }
       if (this.state.currentTrack) {
         this.updateMediaSessionMetadata(this.state.currentTrack, this.currentSurahData);
       }
@@ -763,6 +780,13 @@ class QuranAudioEngine {
     this.state.currentTrack = track;
     this.state.isLoading = true;
 
+    if (track.isFullSurahStream) {
+      this.ensureFullSurahTimings(this.activeReciterId, track.surahNumber);
+    } else {
+      this.fullSurahTimings = null;
+      this.fullSurahTimingsKey = '';
+    }
+
     this.updateMediaSessionMetadata(track, this.currentSurahData);
 
     const streamUrl = this.getDirectOrProxiedAudioUrl(track.audioUrl);
@@ -876,12 +900,21 @@ class QuranAudioEngine {
   }
 
   public seek(seconds: number) {
+    const targetSec = Math.max(0, seconds);
     if (this.isUsingNativeMediaService) {
-      NativeAudioBridge.mediaSeekTo(Math.max(0, seconds) * 1000);
+      NativeAudioBridge.mediaSeekTo(targetSec * 1000);
+      this.state.currentTime = targetSec;
+      this.syncFullSurahTrackAyah(targetSec);
+      this.notify();
       return;
     }
     if (this.audio && this.audio.duration) {
-      this.audio.currentTime = Math.max(0, Math.min(this.audio.duration, seconds));
+      const clamped = Math.max(0, Math.min(this.audio.duration, targetSec));
+      this.audio.currentTime = clamped;
+      this.state.currentTime = clamped;
+      this.state.progress = this.audio.duration > 0 ? clamped / this.audio.duration : 0;
+      this.syncFullSurahTrackAyah(clamped);
+      this.notify();
     }
   }
 
@@ -889,12 +922,22 @@ class QuranAudioEngine {
     const clamped = Math.max(0, Math.min(1, fraction));
     if (this.isUsingNativeMediaService) {
       if (this.state.duration > 0) {
-        NativeAudioBridge.mediaSeekTo(clamped * this.state.duration * 1000);
+        const targetSec = clamped * this.state.duration;
+        NativeAudioBridge.mediaSeekTo(targetSec * 1000);
+        this.state.currentTime = targetSec;
+        this.state.progress = clamped;
+        this.syncFullSurahTrackAyah(targetSec);
+        this.notify();
       }
       return;
     }
     if (this.audio && this.audio.duration) {
-      this.audio.currentTime = clamped * this.audio.duration;
+      const targetSec = clamped * this.audio.duration;
+      this.audio.currentTime = targetSec;
+      this.state.currentTime = targetSec;
+      this.state.progress = clamped;
+      this.syncFullSurahTrackAyah(targetSec);
+      this.notify();
     }
   }
 
@@ -1000,6 +1043,12 @@ class QuranAudioEngine {
       const updatedTrack = this.playlist[this.currentTrackIndex];
       this.activeFallbackIndex = 0;
       this.state.currentTrack = updatedTrack;
+      if (updatedTrack.isFullSurahStream) {
+        this.ensureFullSurahTimings(resolvedId, updatedTrack.surahNumber);
+      } else {
+        this.fullSurahTimings = null;
+        this.fullSurahTimingsKey = '';
+      }
       this.updateMediaSessionMetadata(updatedTrack, this.currentSurahData);
 
       const wasPlaying =
@@ -1090,8 +1139,61 @@ class QuranAudioEngine {
     this.state.progress = 0;
     this.currentTrackIndex = -1;
     this.playlist = [];
+    this.fullSurahTimings = null;
+    this.fullSurahTimingsKey = '';
     NativeAudioBridge.clearBrowserMediaSession();
     this.notify();
+  }
+
+  private ensureFullSurahTimings(reciterId: number, surahNumber: number) {
+    const key = `${reciterId}:${surahNumber}`;
+    if (this.fullSurahTimingsKey === key) return;
+    this.fullSurahTimingsKey = key;
+
+    const cached = getCachedFullSurahTimings(reciterId, surahNumber);
+    if (cached && cached.length > 0) {
+      this.fullSurahTimings = cached;
+      if (this.syncFullSurahTrackAyah(this.state.currentTime)) {
+        this.notify();
+      }
+      return;
+    }
+
+    this.fullSurahTimings = null;
+    void fetchFullSurahTimings(reciterId, surahNumber).then((entries) => {
+      if (this.fullSurahTimingsKey !== key || !entries || entries.length === 0) return;
+      this.fullSurahTimings = entries;
+      if (this.syncFullSurahTrackAyah(this.state.currentTime)) {
+        this.notify();
+      }
+    });
+  }
+
+  private syncFullSurahTrackAyah(currentTimeSec: number): boolean {
+    const track = this.state.currentTrack;
+    if (!track || !track.isFullSurahStream) return false;
+    const expectedKey = `${this.activeReciterId}:${track.surahNumber}`;
+    if (this.fullSurahTimingsKey !== expectedKey) {
+      this.ensureFullSurahTimings(this.activeReciterId, track.surahNumber);
+      return false;
+    }
+    if (!this.fullSurahTimings || this.fullSurahTimings.length === 0) return false;
+
+    const activeInSurah = getActiveAyahByTimeMs(this.fullSurahTimings, Math.max(0, currentTimeSec) * 1000);
+    if (!activeInSurah || activeInSurah === track.numberInSurah) return false;
+
+    const globalStart = this.getSurahGlobalStartAyah(track.surahNumber);
+    const updatedTrack: QuranTrack = {
+      ...track,
+      numberInSurah: activeInSurah,
+      number: globalStart + activeInSurah - 1,
+    };
+    this.state.currentTrack = updatedTrack;
+    if (this.currentTrackIndex >= 0 && this.currentTrackIndex < this.playlist.length) {
+      this.playlist[this.currentTrackIndex] = updatedTrack;
+    }
+    this.updateMediaSessionMetadata(updatedTrack, this.currentSurahData);
+    return true;
   }
 
   public getAudioElement(): HTMLAudioElement | null {

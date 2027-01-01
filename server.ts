@@ -11,9 +11,21 @@ import { sanctuaryDb, hashUserPassword, verifyUserPassword } from "./src/db/sanc
 
 dotenv.config();
 
+process.on("unhandledRejection", (reason) => {
+  console.warn("[SanctuaryServer] Unhandled promise rejection:", reason);
+});
+
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const portArgIdx = process.argv.indexOf("--port");
+  const cliPort = portArgIdx !== -1 ? Number(process.argv[portArgIdx + 1]) : NaN;
+  const envPort = Number(process.env.PORT);
+  const PORT =
+    Number.isInteger(cliPort) && cliPort > 0
+      ? cliPort
+      : Number.isInteger(envPort) && envPort > 0
+        ? envPort
+        : 3000;
 
   app.use(
     express.json({
@@ -29,8 +41,8 @@ async function startServer() {
     "https://habibi-hub.netlify.app",
     "https://muslimhabibi.com",
     "https://www.muslimhabibi.com",
-    "https://ais-dev-p6nimnue2dep6nfjkp4jd6-520387765455.europe-west2.run.app",
-    "https://ais-pre-p6nimnue2dep6nfjkp4jd6-520387765455.europe-west2.run.app",
+    "https://ais-dev-76pavphwwrsnvxct7fkfit-271069005357.europe-west3.run.app",
+    "https://ais-pre-76pavphwwrsnvxct7fkfit-271069005357.europe-west3.run.app",
     "capacitor://localhost",
     "ionic://localhost",
     "https://localhost",
@@ -149,7 +161,7 @@ async function startServer() {
         }
       }
     } catch {
-      // fallback to default habibi-hub project ID below
+      // fallback to default applet project ID below
     }
     return "gen-lang-client-0898633710";
   };
@@ -373,7 +385,7 @@ async function startServer() {
       authProvider: "firebase-google-android",
       androidNativeAuth: true,
       productionApiUrl:
-        (process.env.APP_URL || process.env.PRODUCTION_API_URL || "https://ais-pre-p6nimnue2dep6nfjkp4jd6-520387765455.europe-west2.run.app").replace(/\/$/, ""),
+        (process.env.APP_URL || process.env.PRODUCTION_API_URL || "https://ais-pre-76pavphwwrsnvxct7fkfit-271069005357.europe-west3.run.app").replace(/\/$/, ""),
     });
   });
 
@@ -1970,13 +1982,14 @@ async function startServer() {
             actionUrl: "/#/home",
           });
         } else if (segments.length === 4 && topCol === "rooms" && segments[2] === "messages" && isAdd) {
+          const isFirdausRoom = segments[1] === "group_firdaws_charity";
           const roomDoc = await readSqlDocument(["rooms", segments[1]]);
           const rawParticipants = Array.isArray(roomDoc?.participants)
             ? roomDoc.participants.filter((pid: any) => typeof pid === "string" && pid.trim()).slice(0, 200)
             : [];
-          if (rawParticipants.length > 0 && saved?.type !== "system") {
-            const isGroup = roomDoc?.type !== "private";
-            const senderName = String(saved?.senderName || "Habibi Chat").trim().slice(0, 60);
+          if ((isFirdausRoom || rawParticipants.length > 0) && saved?.type !== "system") {
+            const isGroup = isFirdausRoom || roomDoc?.type !== "private";
+            const senderName = String(saved?.senderName || (isFirdausRoom ? "Firdaus Charity Team" : "Habibi Chat")).trim().slice(0, 60);
             const rawText = String(saved?.text || "").trim().replace(/\s+/g, " ");
             const snippet = rawText
               ? rawText.slice(0, 140)
@@ -1985,8 +1998,10 @@ async function startServer() {
               : saved?.imageUrl
               ? "📷 Photo"
               : "New message received";
-            const roomName = String(roomDoc?.name || "Habibi Chat").trim().slice(0, 60);
-            dispatchWebPushToUsers(rawParticipants, {
+            const roomName = isFirdausRoom
+              ? "Firdaus Charity Group"
+              : String(roomDoc?.name || "Habibi Chat").trim().slice(0, 60);
+            dispatchWebPushToUsers(isFirdausRoom ? "ALL" : rawParticipants, {
               title: isGroup ? `💬 ${roomName}` : `💬 ${senderName}`,
               body: isGroup ? `${senderName}: ${snippet}` : snippet,
               type: "chat_message",
@@ -2246,6 +2261,44 @@ async function startServer() {
 
   const aiChatRateBuckets = new Map<string, { count: number; resetAt: number }>();
 
+  let cachedGeminiClient: GoogleGenAI | null = null;
+  let cachedGeminiApiKey = "";
+  function getCachedGeminiClient(apiKey: string): GoogleGenAI {
+    if (cachedGeminiClient && cachedGeminiApiKey === apiKey) {
+      return cachedGeminiClient;
+    }
+    cachedGeminiApiKey = apiKey;
+    cachedGeminiClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+    return cachedGeminiClient;
+  }
+
+  // Dedicated v1beta client for Gemini 3.8 TTS (Charon Storyteller default)
+  let cachedAudioAiClient: GoogleGenAI | null = null;
+  let cachedAudioAiApiKey = "";
+  function getCachedAudioAiClient(apiKey: string): GoogleGenAI {
+    if (cachedAudioAiClient && cachedAudioAiApiKey === apiKey) {
+      return cachedAudioAiClient;
+    }
+    cachedAudioAiApiKey = apiKey;
+    cachedAudioAiClient = new GoogleGenAI({
+      apiKey,
+      apiVersion: "v1beta",
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+    return cachedAudioAiClient;
+  }
+
   interface LiveWebItem {
     title: string;
     url: string;
@@ -2336,6 +2389,20 @@ async function startServer() {
     }
   }
 
+  function needsLiveWebSearch(rawMessage: string): boolean {
+    const text = String(rawMessage || "").trim();
+    if (!text || text.length < 6) return false;
+    if (/https?:\/\/[^\s<>"{}|\\^`[\]]+/i.test(text)) return true;
+    if (
+      /\b(today|tonight|yesterday|tomorrow|this week|this month|this year|right now|currently|current|latest|recent|recently|news|headline|breaking|live|update|updated|score|standings|weather|forecast|temperature|price|cost|stock|crypto|bitcoin|exchange rate|currency|release date|schedule|upcoming|election|president|prime minister|ceo|winner|won|2025|2026|2027|search|look up|lookup|google|browse|online|internet|source|sources|website|official site|near me|open now)\b/i.test(
+        text
+      )
+    ) {
+      return true;
+    }
+    return false;
+  }
+
   async function fetchLiveWebResults(rawMessage: string): Promise<{ query: string; items: LiveWebItem[] }> {
     const q = buildSearchQuery(rawMessage);
     if (!q) return { query: "", items: [] };
@@ -2356,9 +2423,9 @@ async function startServer() {
     const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=2&utf8=1&format=json&srsearch=${encoded}`;
 
     const [bingXml, gnewsXml, wikiJson] = await Promise.all([
-      fetchTextWithTimeout(bingUrl, 1600),
-      fetchTextWithTimeout(gnewsUrl, 1600),
-      fetchTextWithTimeout(wikiUrl, 1200),
+      fetchTextWithTimeout(bingUrl, 900),
+      fetchTextWithTimeout(gnewsUrl, 900),
+      fetchTextWithTimeout(wikiUrl, 750),
     ]);
 
     const seenUrls = new Set<string>();
@@ -2504,269 +2571,6 @@ async function startServer() {
     return { sources, searchQueries };
   }
 
-  // Standalone, app-owned Noor AI endpoints (Interactions API with streaming, Google Search grounding & multimodal input)
-  const NOOR_ALLOWED_MODELS = new Set([
-    "gemini-helium",
-    "gemini-3.5-flash-lite",
-    "gemini-4-hydrogen",
-  ]);
-
-  const extractNoorSourcesFromSteps = (steps: any[]): Array<{ title: string; url: string; domain: string }> => {
-    const seen = new Set<string>();
-    const out: Array<{ title: string; url: string; domain: string }> = [];
-    for (const step of steps || []) {
-      if (step?.type === "model_output") {
-        for (const block of step?.content || []) {
-          if (block?.type === "text") {
-            for (const ann of block?.annotations || []) {
-              if (ann?.type === "url_citation" && typeof ann?.url === "string" && ann.url.startsWith("http")) {
-                const cleanUrl = ann.url.trim();
-                if (seen.has(cleanUrl)) continue;
-                seen.add(cleanUrl);
-                let domain = "source";
-                try {
-                  domain = new URL(cleanUrl).hostname.replace(/^www\./, "");
-                } catch {}
-                out.push({
-                  title: typeof ann.title === "string" && ann.title.trim() ? ann.title.trim().slice(0, 110) : domain,
-                  url: cleanUrl,
-                  domain,
-                });
-                if (out.length >= 8) return out;
-              }
-            }
-          }
-        }
-      }
-    }
-    return out;
-  };
-
-  const mapNoorApiError = (err: any): { status: number; message: string; code: string } => {
-    const rawStatus = Number(err?.status || err?.statusCode || 500);
-    const status = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
-    const rawMsg = String(err?.message || "");
-    if (/reported as leaked/i.test(rawMsg)) {
-      return {
-        status: 403,
-        message: "The server Gemini API key was blocked because it was reported as leaked. Create a new key and update GEMINI_API_KEY in AI Studio Settings > Secrets.",
-        code: "API_KEY_LEAKED",
-      };
-    }
-    if (status === 403 || (status === 400 && /api[_\s]?key/i.test(rawMsg))) {
-      return {
-        status,
-        message: "The server Gemini API key was rejected or invalid. Check GEMINI_API_KEY in AI Studio Settings > Secrets.",
-        code: "API_KEY_INVALID",
-      };
-    }
-    if (status === 429 || status === 503) {
-      return {
-        status,
-        message: "Aliyah is temporarily rate-limited or busy. Please wait a moment and try again.",
-        code: "RATE_LIMITED",
-      };
-    }
-    return {
-      status,
-      message: rawMsg || "Unable to reach Aliyah right now.",
-      code: "NOOR_ERROR",
-    };
-  };
-
-  app.get("/api/noor/status", (_req, res) => {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    return res.json({
-      configured: Boolean(apiKey),
-      endpoint: "/api/noor/chat",
-      sdkMode: "interactions-api",
-      models: Array.from(NOOR_ALLOWED_MODELS),
-      defaultModel: "gemini-helium",
-    });
-  });
-
-  app.post("/api/noor/chat", async (req, res) => {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    if (!apiKey) {
-      return res.status(503).json({
-        error: "Aliyah is not configured yet because GEMINI_API_KEY is missing in Settings > Secrets.",
-        code: "MISSING_API_KEY",
-      });
-    }
-
-    const { messages, systemInstruction, model, responseLength, webSearch, stream } = req.body || {};
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({ error: "Please provide at least one message." });
-    }
-
-    const selectedModel =
-      typeof model === "string" && NOOR_ALLOWED_MODELS.has(model.trim())
-        ? model.trim()
-        : "gemini-helium";
-
-    const depthMode =
-      responseLength === "short" || responseLength === "long" ? responseLength : "balanced";
-
-    const depthGuidance =
-      depthMode === "short"
-        ? "\n\nDepth preference: Quick — give a crisp, direct answer (2–4 concise sentences or short bullets)."
-        : depthMode === "long"
-          ? "\n\nDepth preference: Deep — give a thorough, well-structured answer with rich context, nuances, references, and practical next steps."
-          : "\n\nDepth preference: Auto — give a clear, balanced, complete answer tailored to the question.";
-
-    const baseSystem =
-      typeof systemInstruction === "string" && systemInstruction.trim()
-        ? systemInstruction.trim().slice(0, 4500)
-        : "You are Aliyah, a sharp, warm, and trustworthy AI assistant inside Habibi Sanctuary guided by Islamic ethics. Help with everyday topics, web research, learning, coding, and authentic Islamic guidance grounded in the Holy Quran and authentic Hadith without inventing quotes or references.";
-
-    const sanitizedSystem = `${baseSystem}${depthGuidance}`;
-
-    // Build Interactions API input steps preserving any inline image/document attachments
-    const normalizedSteps = messages
-      .slice(-18)
-      .map((m: any) => {
-        if (!m || typeof m !== "object") return null;
-        const blocks: any[] = [];
-        if (typeof m.content === "string" && m.content.trim()) {
-          blocks.push({ type: "text", text: m.content.trim().slice(0, 12000) });
-        }
-        if (Array.isArray(m.attachments)) {
-          for (const att of m.attachments.slice(0, 4)) {
-            if (!att || typeof att.base64 !== "string" || !att.base64) continue;
-            const rawB64 = att.base64.includes(",") ? att.base64.split(",")[1] : att.base64;
-            const mime = typeof att.mimeType === "string" && att.mimeType ? att.mimeType : "image/jpeg";
-            if (mime.startsWith("image/")) {
-              blocks.push({ type: "image", mime_type: mime, data: rawB64 });
-            } else if (mime === "application/pdf" || mime.startsWith("text/")) {
-              blocks.push({ type: "document", mime_type: mime, data: rawB64 });
-            }
-          }
-        }
-        if (blocks.length === 0) return null;
-        return {
-          type: m.role === "model" ? "model_output" : "user_input",
-          content: blocks,
-        };
-      })
-      .filter(Boolean) as any[];
-
-    if (normalizedSteps.length === 0) {
-      return res.status(400).json({ error: "Message content cannot be empty." });
-    }
-
-    const aiClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          "User-Agent": "aistudio-build",
-        },
-      },
-    });
-
-    const useSingleInput =
-      normalizedSteps.length === 1 &&
-      normalizedSteps[0].content.length === 1 &&
-      normalizedSteps[0].content[0].type === "text";
-
-    const requestPayload: any = {
-      model: selectedModel,
-      input: useSingleInput ? normalizedSteps[0].content[0].text : normalizedSteps,
-      system_instruction: sanitizedSystem,
-      store: false,
-    };
-
-    if (webSearch !== false) {
-      requestPayload.tools = [{ type: "google_search" }];
-    }
-
-    if (depthMode === "short") {
-      requestPayload.generation_config = { thinking_level: "low" };
-    } else if (depthMode === "long") {
-      requestPayload.generation_config = { thinking_level: "high" };
-    }
-
-    if (stream) {
-      res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
-      res.setHeader("Cache-Control", "no-cache, no-transform");
-      res.setHeader("Connection", "keep-alive");
-
-      const writeEvent = (obj: Record<string, any>) => {
-        if (!res.writableEnded) {
-          res.write(`${JSON.stringify(obj)}\n`);
-        }
-      };
-
-      try {
-        const aiStream = await aiClient.interactions.create({
-          ...requestPayload,
-          stream: true,
-        });
-
-        let accumulatedText = "";
-        let finalSteps: any[] = [];
-
-        for await (const event of aiStream as any) {
-          if (event?.event_type === "step.delta" && event?.delta?.type === "text" && event?.delta?.text) {
-            accumulatedText += event.delta.text;
-            writeEvent({ type: "delta", text: event.delta.text });
-          } else if (event?.event_type === "interaction.completed" && Array.isArray(event?.interaction?.steps)) {
-            finalSteps = event.interaction.steps;
-          }
-        }
-
-        const sources = extractNoorSourcesFromSteps(finalSteps);
-        if (sources.length > 0) {
-          writeEvent({ type: "sources", sources, webSearchUsed: true });
-        }
-
-        if (!accumulatedText.trim()) {
-          writeEvent({ type: "error", error: "Aliyah returned an empty response. Please try again." });
-        } else {
-          writeEvent({
-            type: "done",
-            text: accumulatedText.trim(),
-            sources,
-            webSearchUsed: sources.length > 0,
-            model: selectedModel,
-          });
-        }
-      } catch (err: any) {
-        const mapped = mapNoorApiError(err);
-        if (!res.headersSent) {
-          return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
-        }
-        writeEvent({ type: "error", error: mapped.message, code: mapped.code });
-      } finally {
-        if (!res.writableEnded) res.end();
-      }
-      return;
-    }
-
-    try {
-      const interaction = await aiClient.interactions.create(requestPayload);
-      const text = (interaction?.output_text || "").trim();
-      const sources = extractNoorSourcesFromSteps((interaction as any)?.steps || []);
-      if (!text) {
-        return res.status(502).json({
-          error: "Aliyah returned an empty response. Please try again.",
-          code: "EMPTY_RESPONSE",
-        });
-      }
-      return res.json({
-        text,
-        sources,
-        webSearchUsed: sources.length > 0,
-        model: selectedModel,
-      });
-    } catch (err: any) {
-      const mapped = mapNoorApiError(err);
-      return res.status(mapped.status).json({
-        error: mapped.message,
-        code: mapped.code,
-      });
-    }
-  });
-
   // Server-side Aliyah AI Chat Proxy (Gemini 4 Hydrogen + live Google Search grounding & multi-source web retrieval)
   app.post("/api/ai/chat", async (req, res) => {
     try {
@@ -2825,18 +2629,14 @@ async function startServer() {
         lastUserMessage.includes("Tajweed Audit") ||
         lastUserMessage.includes("Return only the bio text");
 
-      const shouldUseWebSearch = !isStructuredJsonPrompt && webSearch !== false;
       const hasHttpUrl = /https?:\/\/[^\s<>"{}|\\^`[\]]+/i.test(lastUserMessage);
+      const shouldUseWebSearch =
+        !isStructuredJsonPrompt &&
+        webSearch !== false &&
+        (hasHttpUrl || needsLiveWebSearch(lastUserMessage));
       const todayIso = new Date().toISOString().slice(0, 10);
 
-      const client = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          headers: {
-            "User-Agent": "aistudio-build",
-          },
-        },
-      });
+      const client = getCachedGeminiClient(apiKey);
 
       let baseInstruction =
         "You are Aliyah, Habibi Sanctuary's warm, highly intelligent AI assistant guided by Islamic values (honesty, wisdom, clarity, and kindness). You help with ANY topic—live web research, current events, science, coding, business, health education, study help, travel, writing, and everyday life—as well as deep, accurate Islamic guidance grounded in the Holy Quran and authentic Sunnah.";
@@ -2866,7 +2666,7 @@ async function startServer() {
       let normalizedContents: any[] = [];
       if (Array.isArray(contents)) {
         const cleaned: any[] = [];
-        for (const item of contents.slice(-12)) {
+        for (const item of contents.slice(-8)) {
           const role = item?.role === "model" ? "model" : "user";
           const validParts: any[] = [];
           for (const p of Array.isArray(item?.parts) ? item.parts.slice(0, 8) : []) {
@@ -2915,21 +2715,15 @@ async function startServer() {
       }
 
       const baseCandidates: Array<{ name: string; thinkingLevel?: ThinkingLevel }> =
-        lengthMode === "short"
+        lengthMode === "long"
           ? [
+              { name: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
+              { name: "gemini-3.5-flash-lite" },
+            ]
+          : [
               { name: "gemini-3.5-flash-lite" },
               { name: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
-            ]
-          : lengthMode === "long"
-            ? [
-                { name: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.MEDIUM },
-                { name: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
-                { name: "gemini-3.5-flash-lite" },
-              ]
-            : [
-                { name: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
-                { name: "gemini-3.5-flash-lite" },
-              ];
+            ];
 
       const nowMs = Date.now();
       // De-prioritize any model currently experiencing a brief 503 demand spike
@@ -2997,7 +2791,7 @@ async function startServer() {
           try {
             const config: Record<string, any> = {
               systemInstruction: baseSysInstructionStr,
-              thinkingConfig: { thinkingLevel: lengthMode === "long" ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW },
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               tools,
             };
 
@@ -3071,7 +2865,14 @@ async function startServer() {
       // Phase 2: Fast compiled generation with prefetched live web snippets (streamed immediately when requested)
       if (!responseText && !fatalAuth && !clientClosed) {
         let sysInstructionWithWeb = baseSysInstructionStr;
-        const fetchedWeb = await prefetchedWebPromise;
+        const fetchedWeb = shouldUseWebSearch
+          ? await Promise.race([
+              prefetchedWebPromise,
+              new Promise<{ query: string; items: LiveWebItem[] }>((resolve) =>
+                setTimeout(() => resolve({ query: "", items: [] }), 900)
+              ),
+            ])
+          : { query: "", items: [] };
 
         if (fetchedWeb.items.length > 0) {
           sources = fetchedWeb.items.map(({ title, url, domain }) => ({ title, url, domain }));
@@ -3174,15 +2975,12 @@ async function startServer() {
 
       if (!responseText) {
         const statusCode = extractUpstreamStatusCode(lastErr);
-        const rawErrMsg = String(lastErr?.message || "");
-        const isLeakedKey = /reported as leaked/i.test(rawErrMsg);
-        const errorMessage = isLeakedKey
-          ? "The server Gemini API key was blocked because it was reported as leaked. Create a new key and update GEMINI_API_KEY in AI Studio Settings > Secrets."
-          : statusCode === 403
+        const errorMessage =
+          statusCode === 403
             ? "The server Gemini API key was rejected. Please verify GEMINI_API_KEY in Settings > Secrets."
             : statusCode === 429 || statusCode === 503
               ? "Aliyah is experiencing a brief traffic spike right now. Tap Retry to try again."
-              : rawErrMsg || "Aliyah could not reach the Gemini AI service right now.";
+              : lastErr?.message || "Aliyah could not reach the Gemini AI service right now.";
         console.error("/api/ai/chat upstream error:", statusCode, errorMessage);
         if (streamOpened) {
           writeStreamEvent({ type: "error", error: errorMessage });
@@ -3414,9 +3212,29 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     }
   });
 
-  // Health check
-  app.get("/api/health", (req, res) => {
-    res.json({ status: "ok" });
+  // Health checks (reports genuine AI & Charon TTS readiness without invoking Gemini)
+  app.get("/api/health", (_req, res) => {
+    const aiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+    res.json({
+      status: "ok",
+      aiConfigured,
+      ttsVoice: "Charon",
+      ttsModel: "gemini-3.8-flash-lite-tts",
+      streaming: true,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.get("/api/ai/health", (_req, res) => {
+    const aiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+    res.status(aiConfigured ? 200 : 503).json({
+      status: aiConfigured ? "ok" : "unconfigured",
+      aiConfigured,
+      ttsVoice: "Charon",
+      ttsModel: "gemini-3.8-flash-lite-tts",
+      streaming: true,
+      timestamp: new Date().toISOString(),
+    });
   });
 
   // In-memory cache for Quran text, translations, and prayer times (Static / High TTL)
@@ -3913,98 +3731,416 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     }
   });
 
-  // High-Fidelity Universal Text-To-Speech (TTS) Proxy for Arabic Athkar, Hadiths & 99 Names
-  const ttsCache = new Map<string, { buffer: Buffer; contentType: string }>();
+  // High-Fidelity Universal Text-To-Speech (TTS) — Default: Gemini Charon Storyteller Voice
+  interface CachedTtsAudio {
+    buffer: Buffer;
+    contentType: string;
+    voice: string;
+    provider: "gemini-tts" | "fallback-translate";
+    model?: string;
+  }
+  interface TtsErrorResult {
+    error: string;
+    code: string;
+    status: number;
+    retryAfterSeconds?: number;
+  }
+  const ttsCache = new Map<string, CachedTtsAudio>();
+  const ttsInFlight = new Map<string, Promise<CachedTtsAudio | TtsErrorResult>>();
+  const ttsModelCooldownUntil = new Map<string, number>();
+  const ttsModelCooldownReason = new Map<string, string>();
+  const ALLOWED_GEMINI_VOICES = new Set(["Charon", "Kore", "Puck", "Fenrir", "Zephyr", "Aoede", "Leda", "Orus"]);
+  const GEMINI_TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
+  const DEFAULT_TTS_VOICE = "Charon";
+  const DEFAULT_TTS_STYLE = "Warm, calm, cinematic storyteller pacing";
+
+  function parseTtsRetryAfterSeconds(message: string, err?: any): number | null {
+    const headerVal = err?.headers?.get?.("retry-after") ?? err?.response?.headers?.get?.("retry-after");
+    if (headerVal) {
+      const numeric = Number(headerVal);
+      if (Number.isFinite(numeric) && numeric > 0) return Math.ceil(numeric);
+      const dateMs = Date.parse(String(headerVal));
+      if (Number.isFinite(dateMs) && dateMs > Date.now()) {
+        return Math.max(1, Math.ceil((dateMs - Date.now()) / 1000));
+      }
+    }
+    const match = /retry\s+in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i.exec(message || "");
+    if (match && (match[1] || match[2] || match[3])) {
+      const hours = Number(match[1] || 0);
+      const minutes = Number(match[2] || 0);
+      const seconds = Number(match[3] || 0);
+      const total = Math.ceil(hours * 3600 + minutes * 60 + seconds);
+      if (total > 0) return total;
+    }
+    return null;
+  }
+
+  function isRateLimitError(err: any, message: string): boolean {
+    const status = Number(err?.status ?? err?.statusCode ?? err?.code);
+    if (status === 429) return true;
+    return /\b429\b|rate\s*limit|resource_exhausted|quota/i.test(message || "");
+  }
+
+  function formatCooldownDuration(seconds: number): string {
+    if (seconds >= 3600) {
+      const h = Math.floor(seconds / 3600);
+      const m = Math.round((seconds % 3600) / 60);
+      return m > 0 ? `${h}h ${m}m` : `${h}h`;
+    }
+    if (seconds >= 60) {
+      return `${Math.ceil(seconds / 60)}m`;
+    }
+    return `${Math.max(1, Math.ceil(seconds))}s`;
+  }
+
+  async function synthesizeSpeechAudio(params: {
+    text: string;
+    lang: string;
+    voice: string;
+    style: string;
+    allowFallback?: boolean;
+  }): Promise<CachedTtsAudio | TtsErrorResult> {
+    const cleanText = params.text.replace(/\s+/g, " ").trim().slice(0, 600);
+    if (!cleanText) {
+      return { error: "Text is required for speech synthesis.", code: "TTS_EMPTY_TEXT", status: 400 };
+    }
+
+    const resolvedVoice = ALLOWED_GEMINI_VOICES.has(params.voice) ? params.voice : DEFAULT_TTS_VOICE;
+    const resolvedStyle = (params.style || DEFAULT_TTS_STYLE).replace(/\s+/g, " ").trim().slice(0, 160);
+    const allowFallback = Boolean(params.allowFallback);
+    const cacheKey = `${resolvedVoice}:${params.lang}:${resolvedStyle}:${cleanText}`;
+
+    const cached = ttsCache.get(cacheKey);
+    if (cached && (allowFallback || cached.provider === "gemini-tts")) {
+      return cached;
+    }
+
+    // Coalesce identical concurrent synthesis requests (e.g. prefetch + immediate play)
+    const inflightKey = `${allowFallback ? "fb" : "strict"}:${cacheKey}`;
+    const existingInflight = ttsInFlight.get(inflightKey);
+    if (existingInflight) {
+      return existingInflight;
+    }
+
+    const runSynthesis = (async (): Promise<CachedTtsAudio | TtsErrorResult> => {
+      let audioResult: CachedTtsAudio | null = null;
+      let geminiFailureReason = "";
+      let allModelsRateLimited = true;
+      let earliestRetryAfterSeconds: number | null = null;
+      let attemptedAnyGeminiModel = false;
+
+      // 1. Primary Studio Voice: Gemini TTS (Charon Storyteller default)
+      //    Try flash-lite-tts first, then fail over to flash-tts on 429/unavailable while keeping exact Charon voice.
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        geminiFailureReason = "GEMINI_API_KEY is missing on the server.";
+        allModelsRateLimited = false;
+      } else {
+        const audioAi = getCachedAudioAiClient(apiKey);
+        const now = Date.now();
+
+        for (const modelName of GEMINI_TTS_MODELS) {
+          const cooldownUntil = ttsModelCooldownUntil.get(modelName) || 0;
+          if (cooldownUntil > now) {
+            const remainingSec = Math.max(1, Math.ceil((cooldownUntil - now) / 1000));
+            earliestRetryAfterSeconds =
+              earliestRetryAfterSeconds === null
+                ? remainingSec
+                : Math.min(earliestRetryAfterSeconds, remainingSec);
+            geminiFailureReason =
+              ttsModelCooldownReason.get(modelName) ||
+              `Rate limit exceeded for model ${modelName}.`;
+            continue;
+          }
+
+          attemptedAnyGeminiModel = true;
+          try {
+            const interaction = await audioAi.interactions.create({
+              model: modelName,
+              input: [
+                {
+                  type: "text",
+                  text: cleanText,
+                  annotations: [
+                    {
+                      type: "speech_metadata",
+                      style: resolvedStyle,
+                    },
+                  ],
+                },
+              ],
+              response_format: { type: "audio" },
+              generation_config: {
+                speech_config: [
+                  {
+                    voice: resolvedVoice,
+                  },
+                ],
+              },
+              store: false,
+            });
+
+            const audioOut = interaction.output_audio;
+            if (audioOut?.data) {
+              const candidate = Buffer.from(audioOut.data, "base64");
+              if (candidate.length >= 256) {
+                audioResult = {
+                  buffer: candidate,
+                  contentType: (audioOut.mime_type || "audio/wav").toLowerCase(),
+                  voice: resolvedVoice,
+                  provider: "gemini-tts",
+                  model: modelName,
+                };
+                ttsModelCooldownUntil.delete(modelName);
+                ttsModelCooldownReason.delete(modelName);
+                break;
+              }
+              geminiFailureReason = `Gemini ${resolvedVoice} voice (${modelName}) returned invalid audio data.`;
+              allModelsRateLimited = false;
+            } else {
+              geminiFailureReason = `Gemini ${resolvedVoice} voice (${modelName}) returned no audio output.`;
+              allModelsRateLimited = false;
+            }
+          } catch (geminiErr: any) {
+            const msg = geminiErr?.message || `Gemini ${resolvedVoice} TTS request failed.`;
+            geminiFailureReason = msg;
+            if (isRateLimitError(geminiErr, msg)) {
+              const parsedRetry = parseTtsRetryAfterSeconds(msg, geminiErr);
+              // Cap server-side cooldown at 15m if retry hint is huge (e.g. 23h) so upgrading the API key
+              // in Secrets takes effect quickly, while still stopping immediate retry storms and log spam.
+              const retrySec = parsedRetry ?? 60;
+              const cooldownSec = Math.min(Math.max(retrySec, 60), 900);
+              const wasInCooldown = (ttsModelCooldownUntil.get(modelName) || 0) > Date.now();
+              ttsModelCooldownUntil.set(modelName, Date.now() + cooldownSec * 1000);
+              ttsModelCooldownReason.set(modelName, msg);
+              earliestRetryAfterSeconds =
+                earliestRetryAfterSeconds === null
+                  ? retrySec
+                  : Math.min(earliestRetryAfterSeconds, retrySec);
+              if (!wasInCooldown) {
+                console.warn(
+                  `[/api/tts] Gemini ${resolvedVoice} (${modelName}) rate limited — pausing retries for ${formatCooldownDuration(cooldownSec)}:`,
+                  msg
+                );
+              }
+              continue;
+            }
+            allModelsRateLimited = false;
+            console.warn(`[/api/tts] Gemini ${resolvedVoice} TTS (${modelName}) failed:`, msg);
+          }
+        }
+      }
+
+      // 2. Only fall back to upstream Translate TTS when the caller explicitly opts in (never silently replace Aliyah's Charon voice)
+      if (!audioResult && allowFallback) {
+        let truncated = cleanText;
+        if (truncated.length > 190) {
+          const slice = truncated.slice(0, 190);
+          const lastSpace = slice.lastIndexOf(" ");
+          truncated = lastSpace > 90 ? slice.slice(0, lastSpace).trim() : slice.trim();
+        }
+        const upstreamUrls = [
+          `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(truncated)}&tl=${params.lang}&client=tw-ob`,
+          `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${params.lang}&q=${encodeURIComponent(truncated)}`
+        ];
+        for (const upstreamUrl of upstreamUrls) {
+          try {
+            const response = await fetch(upstreamUrl, {
+              headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+                "Referer": "https://translate.google.com/",
+                "Accept": "audio/mpeg, audio/*;q=0.9, */*;q=0.8"
+              }
+            });
+            if (response.ok) {
+              const ct = (response.headers.get("content-type") || "").toLowerCase();
+              if (ct.includes("text/html") || ct.includes("application/json")) continue;
+              const candidate = Buffer.from(await response.arrayBuffer());
+              const headAscii = candidate.subarray(0, 32).toString("utf8").trimStart().toLowerCase();
+              if (
+                candidate.length < 512 ||
+                headAscii.startsWith("<!doctype") ||
+                headAscii.startsWith("<html") ||
+                headAscii.startsWith("{")
+              ) {
+                continue;
+              }
+              audioResult = {
+                buffer: candidate,
+                contentType: ct.includes("audio/") ? ct : "audio/mpeg",
+                voice: "fallback-translate",
+                provider: "fallback-translate",
+              };
+              break;
+            }
+          } catch (e) {
+            console.warn("TTS upstream fallback attempt failed:", e);
+          }
+        }
+      }
+
+      if (!audioResult || audioResult.buffer.length < 256) {
+        if (!apiKey) {
+          return {
+            error: `Aliyah's ${resolvedVoice} voice is unavailable because GEMINI_API_KEY is missing on the server.`,
+            code: "MISSING_API_KEY",
+            status: 503,
+          };
+        }
+        if (allModelsRateLimited && earliestRetryAfterSeconds !== null) {
+          const waitHint = formatCooldownDuration(earliestRetryAfterSeconds);
+          return {
+            error: `Aliyah's ${resolvedVoice} voice has reached today's Gemini free-tier limit. Try again in ${waitHint}, or upgrade to a billing-enabled API key in Settings > Secrets.`,
+            code: "TTS_RATE_LIMITED",
+            status: 429,
+            retryAfterSeconds: earliestRetryAfterSeconds,
+          };
+        }
+        return {
+          error: !attemptedAnyGeminiModel
+            ? `Aliyah's ${resolvedVoice} voice is temporarily rate-limited.`
+            : geminiFailureReason || `Failed to synthesize Aliyah's ${resolvedVoice} voice right now.`,
+          code: "TTS_VOICE_UNAVAILABLE",
+          status: 502,
+        };
+      }
+
+      // Cache up to 600 recent speech clips (instant replay for Arabic letters, feedback, and prompts)
+      if (ttsCache.size > 600) {
+        const firstKey = ttsCache.keys().next().value;
+        if (firstKey) ttsCache.delete(firstKey);
+      }
+      // Never overwrite a genuine Gemini voice cache entry with a fallback clip
+      if (audioResult.provider === "gemini-tts" || !ttsCache.has(cacheKey)) {
+        ttsCache.set(cacheKey, audioResult);
+      }
+      return audioResult;
+    })();
+
+    ttsInFlight.set(inflightKey, runSynthesis);
+    try {
+      return await runSynthesis;
+    } finally {
+      ttsInFlight.delete(inflightKey);
+    }
+  }
+
+  function applyTtsCorsHeaders(req: express.Request, res: express.Response) {
+    const matchedOrigin = isAllowedCorsOrigin(req.headers.origin);
+    if (matchedOrigin) {
+      res.setHeader("Access-Control-Allow-Origin", matchedOrigin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader("Vary", "Origin");
+    }
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Range, Authorization");
+    res.setHeader("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Retry-After, X-TTS-Voice, X-TTS-Provider, X-TTS-Model");
+  }
+
+  function sendAudioWithRangeSupport(
+    req: express.Request,
+    res: express.Response,
+    audio: CachedTtsAudio
+  ) {
+    const totalLength = audio.buffer.length;
+    applyTtsCorsHeaders(req, res);
+    res.setHeader("Content-Type", audio.contentType);
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Cache-Control", "public, max-age=604800, immutable");
+    res.setHeader("X-TTS-Voice", audio.voice);
+    res.setHeader("X-TTS-Provider", audio.provider);
+    if (audio.model) {
+      res.setHeader("X-TTS-Model", audio.model);
+    }
+
+    const rangeHeader = req.headers.range;
+    if (rangeHeader) {
+      const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
+      if (match) {
+        const start = match[1] ? parseInt(match[1], 10) : 0;
+        const end = match[2] ? Math.min(totalLength - 1, parseInt(match[2], 10)) : totalLength - 1;
+        if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && start < totalLength) {
+          const chunk = audio.buffer.subarray(start, end + 1);
+          res.status(206);
+          res.setHeader("Content-Range", `bytes ${start}-${end}/${totalLength}`);
+          res.setHeader("Content-Length", chunk.length.toString());
+          return res.send(chunk);
+        }
+      }
+    }
+
+    res.setHeader("Content-Length", totalLength.toString());
+    return res.send(audio.buffer);
+  }
+
+  app.options("/api/tts", (req, res) => {
+    applyTtsCorsHeaders(req, res);
+    return res.status(204).end();
+  });
 
   app.get("/api/tts", async (req, res) => {
     try {
-      const text = (req.query.text as string || "").trim();
-      const lang = (req.query.lang as string || "ar").toLowerCase();
+      applyTtsCorsHeaders(req, res);
+      const text = ((req.query.text as string) || "").trim();
+      const lang = ((req.query.lang as string) || "en").toLowerCase();
+      const voice = ((req.query.voice as string) || DEFAULT_TTS_VOICE).trim();
+      const style = ((req.query.style as string) || DEFAULT_TTS_STYLE).trim();
+      const strictFlag = req.query.strict === "1" || req.query.strict === "true";
+      const allowFallback = !strictFlag && (req.query.allowFallback === "1" || req.query.allowFallback === "true");
 
       if (!text) {
         return res.status(400).json({ error: "Text query parameter is required." });
       }
 
-      const cacheKey = `${lang}:${text.slice(0, 200)}`;
-      if (ttsCache.has(cacheKey)) {
-        const cached = ttsCache.get(cacheKey)!;
-        res.setHeader("Content-Type", cached.contentType);
-        res.setHeader("Cache-Control", "public, max-age=604800, immutable");
-        res.setHeader("Access-Control-Allow-Origin", "*");
-        return res.send(cached.buffer);
-      }
-
-      // Encode and limit text chunk size cleanly on word boundary for reliable upstream TTS
-      let truncated = text;
-      if (truncated.length > 190) {
-        const slice = truncated.slice(0, 190);
-        const lastSpace = slice.lastIndexOf(" ");
-        truncated = lastSpace > 90 ? slice.slice(0, lastSpace).trim() : slice.trim();
-      }
-      const upstreamUrls = [
-        `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(truncated)}&tl=${lang}&client=tw-ob`,
-        `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${lang}&q=${encodeURIComponent(truncated)}`
-      ];
-
-      let audioBuffer: Buffer | null = null;
-      let contentType = "audio/mpeg";
-
-      for (const upstreamUrl of upstreamUrls) {
-        try {
-          const response = await fetch(upstreamUrl, {
-            headers: {
-              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-              "Referer": "https://translate.google.com/",
-              "Accept": "audio/mpeg, audio/*;q=0.9, */*;q=0.8"
-            }
-          });
-
-          if (response.ok) {
-            const ct = (response.headers.get("content-type") || "").toLowerCase();
-            if (ct.includes("text/html") || ct.includes("application/json")) {
-              console.warn("TTS upstream returned non-audio content-type:", ct);
-              continue;
-            }
-            const arrayBuffer = await response.arrayBuffer();
-            const candidate = Buffer.from(arrayBuffer);
-            const headAscii = candidate.subarray(0, 32).toString("utf8").trimStart().toLowerCase();
-            if (
-              candidate.length < 512 ||
-              headAscii.startsWith("<!doctype") ||
-              headAscii.startsWith("<html") ||
-              headAscii.startsWith("{")
-            ) {
-              console.warn("TTS upstream returned invalid audio payload length/header:", candidate.length);
-              continue;
-            }
-            audioBuffer = candidate;
-            contentType = ct.includes("audio/") ? ct : "audio/mpeg";
-            break;
-          }
-        } catch (e) {
-          console.warn("TTS upstream attempt failed, trying next...", e);
+      const result = await synthesizeSpeechAudio({ text, lang, voice, style, allowFallback });
+      if ("error" in result) {
+        if (result.retryAfterSeconds) {
+          res.setHeader("Retry-After", String(result.retryAfterSeconds));
         }
+        return res.status(result.status).json({
+          error: result.error,
+          code: result.code,
+          voice,
+          ...(result.retryAfterSeconds ? { retryAfterSeconds: result.retryAfterSeconds } : {}),
+        });
       }
-
-      if (!audioBuffer || audioBuffer.length < 512) {
-        return res.status(502).json({ error: "Failed to synthesize valid speech audio from upstream." });
-      }
-
-      // Cache up to 300 recent speech audio clips
-      if (ttsCache.size > 300) {
-        const firstKey = ttsCache.keys().next().value;
-        if (firstKey) ttsCache.delete(firstKey);
-      }
-      ttsCache.set(cacheKey, { buffer: audioBuffer, contentType });
-
-      res.setHeader("Content-Type", contentType);
-      res.setHeader("Content-Length", audioBuffer.length.toString());
-      res.setHeader("Cache-Control", "public, max-age=604800, immutable");
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      res.send(audioBuffer);
+      return sendAudioWithRangeSupport(req, res, result);
     } catch (err: any) {
       console.error("TTS synthesis error:", err);
-      res.status(500).json({ error: "Internal TTS synthesis failure", details: err?.message });
+      return res.status(500).json({ error: "Internal TTS synthesis failure", details: err?.message });
+    }
+  });
+
+  app.post("/api/tts", async (req, res) => {
+    try {
+      applyTtsCorsHeaders(req, res);
+      const text = (typeof req.body?.text === "string" ? req.body.text : "").trim();
+      const lang = (typeof req.body?.lang === "string" ? req.body.lang : "en").toLowerCase();
+      const voice = (typeof req.body?.voice === "string" && req.body.voice.trim() ? req.body.voice : DEFAULT_TTS_VOICE).trim();
+      const style = (typeof req.body?.style === "string" && req.body.style.trim() ? req.body.style : DEFAULT_TTS_STYLE).trim();
+      const strictFlag = req.body?.strict === true || req.body?.strict === "1";
+      const allowFallback = !strictFlag && req.body?.allowFallback === true;
+
+      if (!text) {
+        return res.status(400).json({ error: "Text is required." });
+      }
+
+      const result = await synthesizeSpeechAudio({ text, lang, voice, style, allowFallback });
+      if ("error" in result) {
+        if (result.retryAfterSeconds) {
+          res.setHeader("Retry-After", String(result.retryAfterSeconds));
+        }
+        return res.status(result.status).json({
+          error: result.error,
+          code: result.code,
+          voice,
+          ...(result.retryAfterSeconds ? { retryAfterSeconds: result.retryAfterSeconds } : {}),
+        });
+      }
+      return sendAudioWithRangeSupport(req, res, result);
+    } catch (err: any) {
+      console.error("TTS synthesis error:", err);
+      return res.status(500).json({ error: "Internal TTS synthesis failure", details: err?.message });
     }
   });
 
@@ -4374,19 +4510,20 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     }
   };
 
-  const resolvePaytrustVerifyConfig = (): { apiKey: string; verifyUrl: URL; rawTemplate: string } | null => {
-    const rawApiKey = (process.env.PAYTRUST_API_KEY || "").trim();
+  const resolvePaytrustVerifyConfig = (): { apiKey: string; publicKey: string; verifyUrl: URL; rawTemplate: string } | null => {
+    const rawApiKey = (process.env.PAYTRUST_SECRET_KEY || process.env.PAYTRUST_API_KEY || "").trim();
+    const rawPublicKey = (process.env.PAYTRUST_PUBLIC_KEY || "").trim();
     const rawVerifyUrl = (process.env.PAYTRUST_VERIFY_URL || "").trim();
 
     const parsedVerifyUrl = parsePaytrustVerifyUrl(rawVerifyUrl);
     if (parsedVerifyUrl && rawApiKey) {
-      return { apiKey: rawApiKey, verifyUrl: parsedVerifyUrl, rawTemplate: rawVerifyUrl };
+      return { apiKey: rawApiKey, publicKey: rawPublicKey, verifyUrl: parsedVerifyUrl, rawTemplate: rawVerifyUrl };
     }
 
     // Handle swapped env vars gracefully if PAYTRUST_VERIFY_URL holds the key and PAYTRUST_API_KEY holds the URL
     const parsedFromApiKey = parsePaytrustVerifyUrl(rawApiKey);
     if (parsedFromApiKey && rawVerifyUrl && !parsePaytrustVerifyUrl(rawVerifyUrl)) {
-      return { apiKey: rawVerifyUrl, verifyUrl: parsedFromApiKey, rawTemplate: rawApiKey };
+      return { apiKey: rawVerifyUrl, publicKey: rawPublicKey, verifyUrl: parsedFromApiKey, rawTemplate: rawApiKey };
     }
 
     return null;
@@ -4416,7 +4553,8 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
 
   const verifyPaytrustRemoteTransaction = async (
     referenceOrToken: string,
-    expectedAmountUsd?: number
+    expectedAmountUsd?: number,
+    options?: { allowNotFoundAsPending?: boolean }
   ): Promise<{ verified: boolean; pending: boolean; failed?: boolean; transactionId?: string; message?: string }> => {
     const config = resolvePaytrustVerifyConfig();
     if (!config || !referenceOrToken) {
@@ -4432,22 +4570,35 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 6000);
+      const verifyHeaders: Record<string, string> = {
+        "X-Secret-Key": config.apiKey,
+        Authorization: `Bearer ${config.apiKey}`,
+        "x-api-key": config.apiKey,
+        Accept: "application/json",
+      };
+      if (config.publicKey) {
+        verifyHeaders["X-Public-Key"] = config.publicKey;
+      }
       const verifyResp = await fetch(targetUrl.toString(), {
-        headers: {
-          Authorization: `Bearer ${config.apiKey}`,
-          "x-api-key": config.apiKey,
-          Accept: "application/json",
-        },
+        headers: verifyHeaders,
         signal: controller.signal,
       });
       clearTimeout(timer);
       if (!verifyResp.ok) {
         if (verifyResp.status === 404 || verifyResp.status === 400 || verifyResp.status === 422) {
+          if (options?.allowNotFoundAsPending) {
+            return {
+              verified: false,
+              pending: true,
+              failed: false,
+              message: "PayTrust has not settled this transaction yet. Waiting for confirmation before Premium activates.",
+            };
+          }
           return {
             verified: false,
-            pending: false,
-            failed: true,
-            message: "PayTrust could not find a confirmed payment for this reference. Premium was not activated.",
+            pending: true,
+            failed: false,
+            message: "PayTrust could not verify that reference yet. Please double-check your receipt ID or try again shortly.",
           };
         }
         return { verified: false, pending: true };
@@ -4688,7 +4839,8 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     if (session.status === "pending" && resolvePaytrustVerifyConfig()) {
       const remoteCheck = await verifyPaytrustRemoteTransaction(
         session.submittedTransactionId || session.transactionId || token || session.checkoutToken,
-        session.amount
+        session.amount,
+        { allowNotFoundAsPending: true }
       );
       if (remoteCheck.verified) {
         session = await markCheckoutSessionPaid(
@@ -4786,7 +4938,7 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         });
       }
 
-      if (session.status === "failed" || session.status === "cancelled") {
+      if (session.status === "cancelled" || (session.status === "failed" && session.reviewedBy)) {
         return res.json({
           success: false,
           paid: false,
@@ -4820,6 +4972,10 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       }
 
       // Persist submitted receipt reference on the pending session (NEVER activates Premium by itself!)
+      if (session.status === "failed" && !session.reviewedBy) {
+        session.status = "pending";
+        session.rejectionReason = undefined;
+      }
       session.submittedTransactionId = cleanTxn;
       session.submittedAt = new Date().toISOString();
       session.updatedAt = Date.now();
@@ -5000,7 +5156,8 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         // Server-to-server PayTrust verification API is configured -> authoritative check
         const remoteCheck = await verifyPaytrustRemoteTransaction(
           hasDistinctGatewayTxn ? gatewayTxnRef : checkoutToken,
-          session.amount
+          session.amount,
+          { allowNotFoundAsPending: true }
         );
         if (remoteCheck.verified) {
           session = await markCheckoutSessionPaid(
@@ -5029,11 +5186,12 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
           shouldActivate = false;
           callbackMessage = remoteCheck.message || "PayTrust payment is still pending. Premium package was not activated.";
         }
-      } else if (hasExplicitPaidSignal || hasPendingSignal) {
+      } else if (hasExplicitPaidSignal || hasPendingSignal || callbackStage === "return") {
         // CRITICAL SECURITY RULE:
         // Never activate Premium solely from an unsigned browser redirect URL!
         // Keep the session pending (storing any gateway transaction reference for PayTrust webhook/Admin verification)
         // so Premium ONLY activates once PayTrust confirms via signed webhook, PayTrust Verify API, or Admin confirmation.
+        // Also keeps bare `return_url` redirects pending so real paid users can submit their receipt reference.
         if (hasDistinctGatewayTxn && !usedTransactionRefs.has(gatewayTxnRef)) {
           session.submittedTransactionId = gatewayTxnRef;
           session.submittedAt = new Date().toISOString();
@@ -5047,7 +5205,7 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         callbackMessage =
           "Awaiting PayTrust confirmation. Your Premium package will activate automatically once PayTrust confirms your payment.";
       } else {
-        // Callback hit without verified paid proof (not paid / abandoned / failed without params)
+        // Callback hit without verified paid proof or return stage
         // Still complete the return callback back to the app, and DO NOT activate Premium!
         session = markCheckoutSessionNotPaid(
           session,
@@ -5250,7 +5408,7 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
   const handlePaytrustWebhook = async (req: express.Request, res: express.Response) => {
     try {
       const secret = (process.env.PAYTRUST_WEBHOOK_SECRET || "").trim();
-      const rawApiKey = (process.env.PAYTRUST_API_KEY || "").trim();
+      const rawApiKey = (process.env.PAYTRUST_SECRET_KEY || process.env.PAYTRUST_API_KEY || "").trim();
       const rawVerifyUrl = (process.env.PAYTRUST_VERIFY_URL || "").trim();
       const apiKey =
         rawApiKey && !/^https?:\/\//i.test(rawApiKey)
@@ -5287,18 +5445,22 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       ).trim();
       const providedSig = providedSigRaw.replace(/^sha256=/i, "").trim();
       const providedHeaderSecret = String(
-        req.headers["x-webhook-secret"] || req.headers["x-paytrust-secret"] || ""
+        req.headers["x-webhook-secret"] ||
+          req.headers["x-paytrust-secret"] ||
+          req.headers["x-secret-key"] ||
+          ""
       ).trim();
 
       let sigValid = false;
-      if (secret && providedSig) {
+      const hmacKey = secret || apiKey;
+      if (hmacKey && providedSig) {
         const rawPayload: Buffer | string =
           Buffer.isBuffer((req as any).rawBody) && (req as any).rawBody.length > 0
             ? (req as any).rawBody
             : JSON.stringify(req.body || {});
-        const expectedHex = crypto.createHmac("sha256", secret).update(rawPayload).digest("hex");
+        const expectedHex = crypto.createHmac("sha256", hmacKey).update(rawPayload).digest("hex");
         const expectedJsonHex = crypto
-          .createHmac("sha256", secret)
+          .createHmac("sha256", hmacKey)
           .update(JSON.stringify(req.body || {}))
           .digest("hex");
         sigValid = timingSafeMatch(providedSig.toLowerCase(), expectedHex) || timingSafeMatch(providedSig.toLowerCase(), expectedJsonHex);
@@ -5382,6 +5544,19 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         targetSession = Array.from(checkoutSessions.values())
           .filter((s) => s.status === "pending" && (s.submittedTransactionId === txnId || s.transactionId === txnId))
           .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+        if (!targetSession) {
+          try {
+            const kvList = await sanctuaryDb.listKvCollection<CheckoutSessionRecord>("payment_sessions", 200);
+            const matchedByTxn = kvList
+              .map((r) => r.data)
+              .filter((s) => s && s.status === "pending" && (s.submittedTransactionId === txnId || s.transactionId === txnId))
+              .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+            if (matchedByTxn) {
+              targetSession = matchedByTxn;
+              checkoutSessions.set(matchedByTxn.checkoutToken, matchedByTxn);
+            }
+          } catch {}
+        }
       }
       if (!targetSession && (uid || email)) {
         const matchesUser = (s: CheckoutSessionRecord) =>
@@ -5516,7 +5691,33 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         (process.env.PAYTRUST_WEBHOOK_SECRET || "").trim() ||
           ((process.env.PAYTRUST_API_KEY || "").trim() && !/^https?:\/\//i.test((process.env.PAYTRUST_API_KEY || "").trim()))
       );
-      const origin = `${req.protocol}://${req.get("host")}`;
+      const forwardedProto = String(req.headers["x-forwarded-proto"] || req.protocol || "https")
+        .split(",")[0]
+        .trim();
+      const rawHost = String(req.headers["x-forwarded-host"] || req.get("host") || "")
+        .split(",")[0]
+        .trim();
+      const hostOnly = rawHost.replace(/:\d+$/, "");
+      const configuredPublicOrigin = String(
+        process.env.APP_URL || process.env.VITE_PRODUCTION_API_URL || process.env.PUBLIC_BACKEND_URL || ""
+      )
+        .trim()
+        .replace(/\/+$/, "");
+      const isPreviewHost = (value: string) => {
+        try {
+          const parsed = new URL(value.startsWith("http") ? value : `https://${value}`);
+          return /^ais-(dev|pre)-/i.test(parsed.hostname) || isPrivateOrLocalHostname(parsed.hostname);
+        } catch {
+          return true;
+        }
+      };
+      const isValidPublicHost = Boolean(hostOnly) && !isPreviewHost(hostOnly);
+      const origin =
+        configuredPublicOrigin && /^https?:\/\//i.test(configuredPublicOrigin) && !isPreviewHost(configuredPublicOrigin)
+          ? configuredPublicOrigin
+          : isValidPublicHost
+            ? `${forwardedProto}://${rawHost}`
+            : "https://habibi-hub.netlify.app";
       return res.json({
         sessions,
         summary,
@@ -5998,6 +6199,17 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     "market",
     "market_listing",
     "market_inquiry",
+    "market_order",
+    "seller_order_new",
+    "seller_payment_sent",
+    "seller_order_received",
+    "seller_order_cancelled",
+    "seller_new_review",
+    "seller_low_stock",
+    "seller_out_of_stock",
+    "seller_payout_update",
+    "seller_verification",
+    "order_status_update",
     "khatam",
     "khatam_video",
     "video",
@@ -6046,22 +6258,50 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         }
       }
 
+      const isFirdausBroadcast =
+        req.body?.broadcastAll === true && req.body?.roomId === "group_firdaws_charity";
       const rawRecipients = req.body?.recipientIds;
-      if (!Array.isArray(rawRecipients) || rawRecipients.length === 0) {
+      if (!isFirdausBroadcast && (!Array.isArray(rawRecipients) || rawRecipients.length === 0)) {
         return res.status(400).json({ error: "recipientIds array is required" });
       }
 
       const cleanRecipientSet = new Set<string>();
-      for (const entry of rawRecipients) {
-        if (typeof entry !== "string") continue;
-        const trimmed = entry.trim();
-        if (!trimmed || trimmed.length > 128 || trimmed === caller.uid) continue;
-        cleanRecipientSet.add(trimmed);
-        if (cleanRecipientSet.size >= 100) break;
+      if (Array.isArray(rawRecipients)) {
+        for (const entry of rawRecipients) {
+          if (typeof entry !== "string") continue;
+          const trimmed = entry.trim();
+          if (!trimmed || trimmed.length > 128 || trimmed === caller.uid) continue;
+          cleanRecipientSet.add(trimmed);
+          if (cleanRecipientSet.size >= 100) break;
+        }
       }
 
-      if (cleanRecipientSet.size === 0) {
+      if (!isFirdausBroadcast && cleanRecipientSet.size === 0) {
         return res.json({ success: true, targeted: 0 });
+      }
+
+      if (isFirdausBroadcast) {
+        const firdausTitle =
+          typeof req.body?.title === "string" && req.body.title.trim()
+            ? req.body.title.trim().slice(0, 160)
+            : "Firdaus Charity Group";
+        const firdausBody =
+          typeof req.body?.body === "string" && req.body.body.trim()
+            ? req.body.body.trim().slice(0, 400)
+            : "New message in Firdaus Charity Organisation group chat.";
+        const firdausTag =
+          typeof req.body?.tag === "string" && req.body.tag.trim()
+            ? req.body.tag.trim().slice(0, 128)
+            : `firdaus-group-${Date.now()}`;
+        dispatchWebPushToUsers("ALL", {
+          title: firdausTitle,
+          body: firdausBody,
+          type: "chat_message",
+          actionUrl: "/#/chat?room=group_firdaws_charity",
+          excludeUserId: caller.uid,
+          tag: firdausTag,
+        });
+        return res.json({ success: true, broadcast: "ALL" });
       }
 
       const rawType = typeof req.body?.type === "string" ? req.body.type.trim().toLowerCase() : "feed";
@@ -6097,6 +6337,70 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       return res.json({ success: true, targeted: targets.length });
     } catch (err: any) {
       return res.status(500).json({ error: err?.message || "Failed to dispatch user notifications" });
+    }
+  });
+
+  app.post("/api/push/admin-broadcast", async (req, res) => {
+    try {
+      const caller = await verifyCaller(req);
+      if (!caller || !(await isAdminCaller(caller))) {
+        return res.status(403).json({ error: "Admin authorization required" });
+      }
+
+      const rawRecipients = req.body?.recipientIds;
+      const isBroadcastAll =
+        rawRecipients === "ALL" ||
+        rawRecipients === undefined ||
+        rawRecipients === null;
+
+      let targets: "ALL" | string[] = "ALL";
+      if (!isBroadcastAll) {
+        if (!Array.isArray(rawRecipients) || rawRecipients.length === 0) {
+          return res.status(400).json({ error: "recipientIds must be 'ALL' or a non-empty array" });
+        }
+        const cleaned = new Set<string>();
+        for (const entry of rawRecipients) {
+          if (typeof entry !== "string") continue;
+          const trimmed = entry.trim();
+          if (trimmed && trimmed.length <= 128) cleaned.add(trimmed);
+          if (cleaned.size >= 500) break;
+        }
+        if (cleaned.size === 0) {
+          return res.json({ success: true, targeted: 0 });
+        }
+        targets = Array.from(cleaned);
+      }
+
+      const rawType = typeof req.body?.type === "string" ? req.body.type.trim().toLowerCase() : "announcement";
+      const safeType = ALLOWED_USER_PUSH_TYPES.has(rawType) ? rawType : "announcement";
+      const safeTitle =
+        typeof req.body?.title === "string" && req.body.title.trim()
+          ? req.body.title.trim().slice(0, 160)
+          : "Habibi Sanctuary Announcement";
+      const safeBody =
+        typeof req.body?.body === "string" && req.body.body.trim()
+          ? req.body.body.trim().slice(0, 400)
+          : "You have a new message from Habibi Sanctuary Admin.";
+      const safeActionUrl = sanitizeInternalActionUrl(req.body?.actionUrl, "/#/notifications");
+      const safeTag =
+        typeof req.body?.tag === "string" && req.body.tag.trim()
+          ? req.body.tag.trim().slice(0, 128)
+          : `admin-${Date.now()}`;
+
+      dispatchWebPushToUsers(targets, {
+        title: safeTitle,
+        body: safeBody,
+        type: safeType,
+        actionUrl: safeActionUrl,
+        tag: safeTag,
+      });
+
+      return res.json({
+        success: true,
+        targeted: targets === "ALL" ? "ALL" : targets.length,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Failed to dispatch admin push" });
     }
   });
 
@@ -6236,8 +6540,19 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       case "market":
       case "market_listing":
       case "market_inquiry":
+      case "market_order":
+      case "seller_order_new":
+      case "seller_payment_sent":
+      case "seller_order_received":
+      case "seller_order_cancelled":
+      case "seller_new_review":
+      case "seller_low_stock":
+      case "seller_out_of_stock":
+      case "seller_payout_update":
+      case "seller_verification":
+      case "order_status_update":
       case "halal_suq":
-        return "market_v4";
+        return "habibi_seller";
       case "adhkar":
       case "hadith":
         return "adhkar_v4";
@@ -6780,10 +7095,10 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       "Mobile Money (MTN / Airtel)",
       "Bank / SWIFT Transfer",
     ],
-    totalRaisedUsd: 18450,
+    totalRaisedUsd: 0,
     totalGoalUsd: 35000,
-    totalCoinsDonated: 42500,
-    beneficiariesCount: 3200,
+    totalCoinsDonated: 0,
+    beneficiariesCount: 0,
     deletedDefaultIds: [] as string[],
     slowModeSeconds: 0,
     welcomeMessage: "Assalamu Alaikum! Welcome to the official Firdaus Charity Organisation community group.",
@@ -6802,9 +7117,9 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         "Drilling deep solar-powered boreholes to deliver clean, safe drinking water for over 900 villagers and students daily.",
       location: "Eastern Uganda",
       goalUsd: 8500,
-      raisedUsd: 5400,
-      coinsContributed: 14200,
-      donorsCount: 84,
+      raisedUsd: 0,
+      coinsContributed: 0,
+      donorsCount: 0,
       status: "active",
       featured: true,
       isDefaultSeed: true,
@@ -6817,9 +7132,9 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         "Full annual academic sponsorship, daily nutritious meals, Quran literacy books, and healthcare checkups for orphans.",
       location: "Kampala & Jinja Districts",
       goalUsd: 12000,
-      raisedUsd: 7900,
-      coinsContributed: 18500,
-      donorsCount: 112,
+      raisedUsd: 0,
+      coinsContributed: 0,
+      donorsCount: 0,
       status: "active",
       featured: true,
       isDefaultSeed: true,
@@ -6832,9 +7147,9 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
         "Expanding prayer hall capacity, solar lighting, wudu stations, and classrooms for evening Hifz students.",
       location: "East Africa Region",
       goalUsd: 14500,
-      raisedUsd: 5150,
-      coinsContributed: 9800,
-      donorsCount: 59,
+      raisedUsd: 0,
+      coinsContributed: 0,
+      donorsCount: 0,
       status: "active",
       featured: false,
       isDefaultSeed: true,
@@ -7168,9 +7483,12 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
   };
 
   const getFirdausServerSnapshot = async (includeModerationPii = false) => {
-    const [storedConfig, moderation] = await Promise.all([
+    const [storedConfig, moderation, allDonations, storedRows, updates] = await Promise.all([
       sanctuaryDb.getKvRecord<Record<string, any>>("firdaus_charity_config", "main"),
       readFirdausModeration().catch(() => ({ mutedMembers: [], bannedMembers: [] })),
+      listFirdausDonations(500).catch(() => []),
+      sanctuaryDb.listKvCollection<Record<string, any>>("firdaus_charity_campaigns", 300),
+      listFirdausUpdates(20).catch(() => []),
     ]);
     const hasConfigOverride = Boolean(storedConfig) || moderation.mutedMembers.length > 0 || moderation.bannedMembers.length > 0;
     const mergedCurrencies = Array.isArray(storedConfig?.acceptedCurrencies)
@@ -7186,10 +7504,61 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     const bannedEmailHashes = moderation.bannedMembers
       .map((m) => (m.email ? hashFirdausEmail(m.email) : ""))
       .filter(Boolean);
+
+    // Strictly aggregate ONLY real confirmed (status === "verified") contributions
+    const verifiedDonations = allDonations.filter((d) => d && d.status === "verified");
+    let confirmedRaisedUsd = 0;
+    let confirmedCoinsDonated = 0;
+    const verifiedDonorKeys = new Set<string>();
+    const perCampaignTotals = new Map<string, { raisedUsd: number; coinsContributed: number; donorKeys: Set<string>; giftsCount: number }>();
+
+    for (const d of verifiedDonations) {
+      const usd = Math.max(0, Number(d.amountUsd) || 0);
+      const coins = Math.max(0, Math.floor(Number(d.coinsAmount) || 0));
+      confirmedRaisedUsd += usd;
+      confirmedCoinsDonated += coins;
+      const donorKey = String(d.donorId && d.donorId !== "guest" ? d.donorId : d.donorEmail || d.donorName || d.id).trim().toLowerCase();
+      if (donorKey) verifiedDonorKeys.add(donorKey);
+
+      const cid = typeof d.campaignId === "string" ? d.campaignId.trim() : "";
+      if (cid) {
+        let bucket = perCampaignTotals.get(cid);
+        if (!bucket) {
+          bucket = { raisedUsd: 0, coinsContributed: 0, donorKeys: new Set<string>(), giftsCount: 0 };
+          perCampaignTotals.set(cid, bucket);
+        }
+        bucket.raisedUsd += usd;
+        bucket.coinsContributed += coins;
+        bucket.giftsCount += 1;
+        if (donorKey) bucket.donorKeys.add(donorKey);
+      }
+    }
+
+    const totalRaisedUsd = Number(confirmedRaisedUsd.toFixed(2));
+    const totalCoinsDonated = Math.floor(confirmedCoinsDonated);
+    const verifiedDonorsCount = verifiedDonorKeys.size;
+    const verifiedDonationsCount = verifiedDonations.length;
+
+    // Public anonymized feed of recently confirmed gifts (zero email/phone/uid PII)
+    const recentConfirmedGifts = verifiedDonations.slice(0, 12).map((d) => ({
+      id: String(d.id || ""),
+      donorName: d.anonymous ? "Anonymous Supporter" : String(d.donorName || "Community Supporter").slice(0, 60),
+      campaignId: String(d.campaignId || "general_fund"),
+      campaignTitle: String(d.campaignTitle || "General Relief Fund").slice(0, 140),
+      amountUsd: Number((Number(d.amountUsd) || 0).toFixed(2)),
+      coinsAmount: Math.max(0, Math.floor(Number(d.coinsAmount) || 0)),
+      intention: String(d.intention || "sadaqah"),
+      confirmedAt: String(d.reviewedAt || d.updatedAt || d.createdAt || ""),
+    }));
+
     const rawSlowMode = Number(storedConfig?.slowModeSeconds ?? 0);
     const mergedConfig: Record<string, any> = {
       ...DEFAULT_FIRDAUS_SERVER_CONFIG,
       ...(storedConfig || {}),
+      totalRaisedUsd,
+      totalCoinsDonated,
+      verifiedDonorsCount,
+      verifiedDonationsCount,
       donationUrl:
         typeof storedConfig?.donationUrl === "string" && storedConfig.donationUrl.trim().startsWith("https://")
           ? storedConfig.donationUrl.trim()
@@ -7216,7 +7585,6 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       delete mergedConfig.bannedMembers;
     }
     const deletedSet = new Set<string>(mergedConfig.deletedDefaultIds);
-    const storedRows = await sanctuaryDb.listKvCollection<Record<string, any>>("firdaus_charity_campaigns", 300);
     const normalizedOverrides = unwrapKvList(storedRows as any[]);
     const overrideMap = new Map<string, Record<string, any>>();
     for (const body of normalizedOverrides) {
@@ -7226,20 +7594,35 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
     for (const seed of DEFAULT_FIRDAUS_SERVER_CAMPAIGNS) {
       if (deletedSet.has(seed.id)) continue;
       const override = overrideMap.get(seed.id);
-      campaigns.push(override ? { ...seed, ...override, id: seed.id } : seed);
+      const baseCamp = override ? { ...seed, ...override, id: seed.id } : seed;
+      const stats = perCampaignTotals.get(seed.id);
+      campaigns.push({
+        ...baseCamp,
+        raisedUsd: stats ? Number(stats.raisedUsd.toFixed(2)) : 0,
+        coinsContributed: stats ? stats.coinsContributed : 0,
+        donorsCount: stats ? stats.donorKeys.size : 0,
+      });
       overrideMap.delete(seed.id);
     }
     for (const custom of overrideMap.values()) {
-      if (!deletedSet.has(custom.id)) campaigns.push(custom);
+      if (!deletedSet.has(custom.id)) {
+        const stats = perCampaignTotals.get(custom.id);
+        campaigns.push({
+          ...custom,
+          raisedUsd: stats ? Number(stats.raisedUsd.toFixed(2)) : 0,
+          coinsContributed: stats ? stats.coinsContributed : 0,
+          donorsCount: stats ? stats.donorKeys.size : 0,
+        });
+      }
     }
     campaigns.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
-    const updates = await listFirdausUpdates(20).catch(() => []);
 
     return {
-      hasServerChanges: hasConfigOverride || normalizedOverrides.length > 0 || updates.length > 0,
+      hasServerChanges: true,
       config: mergedConfig,
       campaigns,
       updates,
+      recentConfirmedGifts,
       rawCampaignOverrides: normalizedOverrides,
       rawConfigOverride: storedConfig || null,
     };
@@ -8016,44 +8399,34 @@ Your output MUST be a valid JSON array of these objects. Do not include markdown
       };
       await sanctuaryDb.putKvRecord("firdaus_charity_donations", rawId, updated);
 
-      if (nextStatus === "verified" && prevStatus !== "verified") {
-        const creditUsd = Math.max(0, Number(existing.amountUsd) || 0);
-        const targetCampId = typeof existing.campaignId === "string" ? existing.campaignId.trim() : "";
-        if (targetCampId && targetCampId !== "general_fund" && creditUsd > 0) {
-          const existingCamp = await sanctuaryDb.getKvRecord<Record<string, any>>(
-            "firdaus_charity_campaigns",
-            targetCampId
-          );
-          const seedCamp = DEFAULT_FIRDAUS_SERVER_CAMPAIGNS.find((s) => s.id === targetCampId);
-          const baseCamp = existingCamp || seedCamp;
-          if (baseCamp) {
-            await sanctuaryDb.putKvRecord("firdaus_charity_campaigns", targetCampId, {
-              ...baseCamp,
-              id: targetCampId,
-              raisedUsd: Number(((Number(baseCamp.raisedUsd) || 0) + creditUsd).toFixed(2)),
-              donorsCount: (Number(baseCamp.donorsCount) || 0) + 1,
-              updatedAt: nowIso,
-            });
-            emitStoreEvent("firdaus_charity_campaigns", "firdaus_charity_campaigns", { id: targetCampId });
-          }
-        }
-        if (creditUsd > 0) {
-          const existingCfg =
-            (await sanctuaryDb.getKvRecord<Record<string, any>>("firdaus_charity_config", "main")) || {};
-          const currentTotal = Number(existingCfg.totalRaisedUsd ?? DEFAULT_FIRDAUS_SERVER_CONFIG.totalRaisedUsd) || 0;
-          await sanctuaryDb.putKvRecord("firdaus_charity_config", "main", {
-            ...DEFAULT_FIRDAUS_SERVER_CONFIG,
-            ...existingCfg,
-            totalRaisedUsd: Number((currentTotal + creditUsd).toFixed(2)),
+      // Recompute authoritative confirmed totals directly from verified records (prevents double-counting or drift)
+      const [donations, snap] = await Promise.all([listFirdausDonations(500), getFirdausServerSnapshot()]);
+      const targetCampId = typeof existing.campaignId === "string" ? existing.campaignId.trim() : "";
+      if (targetCampId && targetCampId !== "general_fund") {
+        const refreshedCamp = snap.campaigns.find((c: any) => c.id === targetCampId);
+        if (refreshedCamp) {
+          await sanctuaryDb.putKvRecord("firdaus_charity_campaigns", targetCampId, {
+            ...refreshedCamp,
+            id: targetCampId,
             updatedAt: nowIso,
-            updatedBy: authCtx.actor,
           });
-          emitStoreEvent("firdaus_charity_config", "firdaus_charity_config", { id: "main" });
+          emitStoreEvent("firdaus_charity_campaigns", "firdaus_charity_campaigns", { id: targetCampId });
         }
       }
-
+      const existingCfg =
+        (await sanctuaryDb.getKvRecord<Record<string, any>>("firdaus_charity_config", "main")) || {};
+      await sanctuaryDb.putKvRecord("firdaus_charity_config", "main", {
+        ...DEFAULT_FIRDAUS_SERVER_CONFIG,
+        ...existingCfg,
+        totalRaisedUsd: snap.config.totalRaisedUsd,
+        totalCoinsDonated: snap.config.totalCoinsDonated,
+        verifiedDonorsCount: snap.config.verifiedDonorsCount,
+        verifiedDonationsCount: snap.config.verifiedDonationsCount,
+        updatedAt: nowIso,
+        updatedBy: authCtx.actor,
+      });
+      emitStoreEvent("firdaus_charity_config", "firdaus_charity_config", { id: "main" });
       emitStoreEvent("firdaus_charity_donations", "firdaus_charity_donations", { id: rawId });
-      const [donations, snap] = await Promise.all([listFirdausDonations(300), getFirdausServerSnapshot()]);
       return res.json({ success: true, donation: updated, donations, ...snap });
     } catch (err: any) {
       return res.status(500).json({ error: err?.message || "Failed to update donation status" });

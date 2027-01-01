@@ -19,6 +19,12 @@ import {
 } from './SellerQuestionnaireModal.tsx';
 import { db, doc, getDoc } from '../lib/sanctuaryStore.ts';
 import { auth } from '../lib/sanctuaryAuth.ts';
+import { getLocalSellerPayout, hasAnyPayoutMethod } from '../services/marketOrdersService.ts';
+import {
+  SELLER_TRIAL_DAYS,
+  getSellerTrialState,
+  startSellerTrial,
+} from '../services/sellerTrialService.ts';
 
 interface SellerOnboardingPageProps {
   currentUser: any;
@@ -36,11 +42,19 @@ export default function SellerOnboardingPage({
   const wantsCreateAfterSave = new URLSearchParams(location.search).get('next') === 'create';
 
   const uid: string | undefined = auth.currentUser?.uid || currentUser?.uid;
-  const isEligibleSeller = Boolean(isPremium || isAdmin);
+  const [sellerTrialTick, setSellerTrialTick] = useState(0);
+  void sellerTrialTick;
 
   const [existingProfile, setExistingProfile] = useState<SellerProfile | null>(() =>
     getLocalSellerProfile(uid)
   );
+  const sellerTrial = getSellerTrialState({
+    uid,
+    isPremium,
+    isAdmin,
+    sellerCompletedAt: existingProfile?.completedAt,
+  });
+  const isEligibleSeller = sellerTrial.isEligibleSeller;
   const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(Boolean(uid));
   const [savedProfile, setSavedProfile] = useState<SellerProfile | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -189,7 +203,7 @@ export default function SellerOnboardingPage({
                     : 'Become a verified seller'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-                Store identity · Order steps · Regions served · Fulfillment
+                Store identity · Order steps · Regions served · Fulfillment · Protected payout details
               </p>
             </div>
           </div>
@@ -274,19 +288,29 @@ export default function SellerOnboardingPage({
                   {savedProfile.deliveryMethods.length} selected
                 </dd>
               </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-slate-400">Payout details (2-way release)</dt>
+                <dd className="font-semibold text-emerald-300 mt-0.5">
+                  {hasAnyPayoutMethod(getLocalSellerPayout(uid))
+                    ? 'Configured — hidden until both you and the buyer confirm delivery'
+                    : 'Not added yet — you can add a payment link or mobile money number anytime'}
+                </dd>
+              </div>
             </dl>
 
             <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row gap-3">
               <button
                 type="button"
-                onClick={() => navigate('/market?openCreate=1')}
+                onClick={() =>
+                  navigate(wantsCreateAfterSave ? '/seller-hub?section=products&create=1' : '/seller-hub')
+                }
                 className="flex-1 min-h-[46px] px-5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-bold text-sm hover:brightness-105 transition-all cursor-pointer inline-flex items-center justify-center gap-2"
               >
                 <PackagePlus size={17} />
                 <span>
                   {wantsCreateAfterSave
-                    ? 'Continue to post product'
-                    : 'Go to Market & post product'}
+                    ? 'Open Seller Hub & post product'
+                    : 'Open Habibi Shop Seller Hub'}
                 </span>
               </button>
               <button
@@ -301,26 +325,58 @@ export default function SellerOnboardingPage({
           </div>
         ) : (
           <>
-            {!isEligibleSeller && (
+            {!isEligibleSeller ? (
               <div className="rounded-2xl bg-amber-500/10 border border-amber-400/35 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3">
                   <Crown size={19} className="text-amber-300 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <p className="text-sm font-bold text-white">Premium membership required</p>
+                    <p className="text-sm font-bold text-white">
+                      {sellerTrial.canStartTrial
+                        ? `Start selling free for ${SELLER_TRIAL_DAYS} days`
+                        : 'Seller trial ended — upgrade to continue'}
+                    </p>
                     <p className="text-xs sm:text-sm text-amber-100/80">
-                      An active Sanctuary Pass is needed to submit your verified seller profile and list products in the Market.
+                      {sellerTrial.canStartTrial
+                        ? `Set up your storefront and publish listings free for ${SELLER_TRIAL_DAYS} days, then upgrade to Sanctuary Pass to keep selling.`
+                        : 'Browsing the Market is always free. Upgrade to Sanctuary Pass to reactivate your seller storefront.'}
                     </p>
                   </div>
                 </div>
+                {sellerTrial.canStartTrial ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      startSellerTrial(uid);
+                      setSellerTrialTick((t) => t + 1);
+                    }}
+                    className="min-h-[42px] px-4 rounded-xl bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm hover:brightness-105 transition-all cursor-pointer shrink-0"
+                  >
+                    Start {SELLER_TRIAL_DAYS}-Day Trial
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/premium')}
+                    className="min-h-[42px] px-4 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm hover:brightness-105 transition-all cursor-pointer shrink-0"
+                  >
+                    View Sanctuary Pass
+                  </button>
+                )}
+              </div>
+            ) : sellerTrial.trialActive ? (
+              <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <p className="text-emerald-200 font-medium">
+                  Free seller trial active · <strong className="text-white">{sellerTrial.daysRemaining} day{sellerTrial.daysRemaining === 1 ? '' : 's'} remaining</strong> before Sanctuary Pass is required.
+                </p>
                 <button
                   type="button"
                   onClick={() => navigate('/premium')}
-                  className="min-h-[42px] px-4 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm hover:brightness-105 transition-all cursor-pointer shrink-0"
+                  className="text-emerald-300 font-semibold hover:underline self-start sm:self-auto cursor-pointer whitespace-nowrap"
                 >
-                  View Sanctuary Pass
+                  View plans
                 </button>
               </div>
-            )}
+            ) : null}
 
             {isLoadingProfile ? (
               <div className="rounded-2xl bg-slate-900/75 border border-white/10 py-16 flex flex-col items-center justify-center gap-3">
@@ -334,7 +390,8 @@ export default function SellerOnboardingPage({
                 cancelLabel="Back to Market"
                 onClose={() => navigate('/market')}
                 currentUser={currentUser}
-                isPremiumUser={isPremium}
+                isPremiumUser={isEligibleSeller}
+                isPaidPremium={Boolean(isPremium && sellerTrial.isPaidSeller)}
                 isAdmin={isAdmin}
                 existingProfile={existingProfile}
                 onCompleted={(profile) => {

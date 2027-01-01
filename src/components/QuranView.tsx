@@ -31,6 +31,7 @@ import { offlineService } from '../services/offlineService';
 import { QuranAudioService, QuranAudioState } from '../services/quranAudioService';
 import { notificationService } from '../services/notificationService';
 import { resolveReciterInfo } from '../constants';
+import { getUserScopedItem } from '../lib/userStorage';
 
 interface QuranViewProps {
   selectedSurah: Surah | null;
@@ -353,6 +354,26 @@ export default function QuranView({
             }`}
           >
             By Juz (30)
+          </button>
+          <button
+            onClick={() => {
+              try { localStorage.setItem('quran_reader_view_mode', 'mushaf'); } catch {}
+              let lastSurahNum = 1;
+              try {
+                const raw = getUserScopedItem('last-read-quran') || localStorage.getItem('last-read-quran');
+                if (raw) {
+                  const parsed = JSON.parse(raw);
+                  if (parsed?.number >= 1 && parsed?.number <= 114) lastSurahNum = parsed.number;
+                }
+              } catch {}
+              const targetSurah = SURAH_LIST.find(s => s.number === lastSurahNum) || SURAH_LIST[0];
+              if (targetSurah) onSelectSurah(targetSurah);
+            }}
+            className="flex-1 sm:flex-none px-4 md:px-6 py-2 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all cursor-pointer text-amber-300 hover:bg-amber-500/15 flex items-center justify-center gap-1.5"
+            title="Open flowing Mushaf pages for personal reading and listening to reciters"
+          >
+            <BookOpen size={13} />
+            <span>Mushaf</span>
           </button>
         </div>
 

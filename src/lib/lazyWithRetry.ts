@@ -59,7 +59,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
 
   return React.lazy(async () => {
     let lastError: unknown;
-    const delays = [350, 900, 1500];
+    const delays = [150, 450, 900];
 
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {

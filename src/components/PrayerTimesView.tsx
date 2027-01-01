@@ -9,6 +9,7 @@ import {
   Calendar, 
   ChevronRight, 
   ChevronLeft,
+  ChevronDown,
   Loader2,
   BellRing,
   Globe,
@@ -36,7 +37,7 @@ import { GLOBAL_ADHAN_LIST } from '../constants.ts';
 import { getPrayerTimes as computeLocalPrayerTimes } from '../services/prayerService.ts';
 import WaveformVisualizer from './WaveformVisualizer.tsx';
 import { calculateTahajjudTimings, getUpcomingWhiteDays, TahajjudTiming, WhiteDayInfo } from '../services/islamicScheduleService.ts';
-import { TahajjudAlarmService, TahajjudAlarmSettings } from '../services/tahajjudAlarmService.ts';
+import { TahajjudAlarmService, TahajjudAlarmSettings, TAHAJJUD_SOUND_OPTIONS } from '../services/tahajjudAlarmService.ts';
 import { resolveCurrentLocation } from '../services/geolocationService.ts';
 import { NativeAudioBridge } from '../services/nativeAudioService.ts';
 import sanctuaryClockBg from '../assets/images/sanctuary_clock_bg_1795771954680.jpg';
@@ -84,6 +85,9 @@ export default function PrayerTimesView() {
   const [testingAdhan, setTestingAdhan] = useState(false);
   const [testCountdown, setTestCountdown] = useState<number | null>(null);
   const [showClosedAppGuide, setShowClosedAppGuide] = useState(false);
+  const [openClosedAppSection, setOpenClosedAppSection] = useState(false);
+  const [openTahajjudSection, setOpenTahajjudSection] = useState(false);
+  const [openWhiteDaysSection, setOpenWhiteDaysSection] = useState(false);
   const [notificationPerm, setNotificationPerm] = useState<NotificationPermission>(() => {
     return typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default';
   });
@@ -104,6 +108,7 @@ export default function PrayerTimesView() {
   const [tahajjudSettings, setTahajjudSettings] = useState<TahajjudAlarmSettings>(() => TahajjudAlarmService.getSettings());
   const [tahajjudAlarmEnabled, setTahajjudAlarmEnabled] = useState<boolean>(() => TahajjudAlarmService.getSettings().enabled);
   const [tahajjudOffset, setTahajjudOffset] = useState<string>(() => TahajjudAlarmService.getSettings().offset);
+  const [tahajjudCustomTime, setTahajjudCustomTime] = useState<string>(() => TahajjudAlarmService.getSettings().customTime || '03:15');
   const [tahajjudSound, setTahajjudSound] = useState<string>(() => TahajjudAlarmService.getSettings().sound);
   const [tahajjudCustomUrl, setTahajjudCustomUrl] = useState<string>(() => TahajjudAlarmService.getSettings().customSoundUrl || '');
   const [tahajjudCustomName, setTahajjudCustomName] = useState<string>(() => TahajjudAlarmService.getSettings().customSoundName || '');
@@ -403,7 +408,12 @@ export default function PrayerTimesView() {
   const handleToggleTahajjudAlarm = async () => {
     const nextState = !tahajjudAlarmEnabled;
     setTahajjudAlarmEnabled(nextState);
-    TahajjudAlarmService.saveSettings({ enabled: nextState, offset: tahajjudOffset as any, sound: tahajjudSound as any });
+    TahajjudAlarmService.saveSettings({
+      enabled: nextState,
+      offset: tahajjudOffset as any,
+      customTime: tahajjudCustomTime,
+      sound: tahajjudSound as any,
+    });
     
     if (nextState) {
       await notificationService.requestPermission();
@@ -415,10 +425,28 @@ export default function PrayerTimesView() {
 
   const handleChangeTahajjudOffset = (offset: string) => {
     setTahajjudOffset(offset);
-    TahajjudAlarmService.saveSettings({ enabled: tahajjudAlarmEnabled, offset: offset as any });
+    TahajjudAlarmService.saveSettings({
+      enabled: tahajjudAlarmEnabled,
+      offset: offset as any,
+      customTime: tahajjudCustomTime,
+    });
     const maghrib = prayerData.find(p => p.id === 'Maghrib')?.time || '18:40';
     const fajr = prayerData.find(p => p.id === 'Fajr')?.time || '05:15';
-    notificationService.scheduleTahajjudNotifications({ Maghrib: maghrib, Fajr: fajr });
+    void notificationService.scheduleTahajjudNotifications({ Maghrib: maghrib, Fajr: fajr });
+  };
+
+  const handleChangeTahajjudCustomTime = (timeStr: string) => {
+    setTahajjudCustomTime(timeStr);
+    setTahajjudOffset('custom_time');
+    setTahajjudAlarmEnabled(true);
+    TahajjudAlarmService.saveSettings({
+      enabled: true,
+      offset: 'custom_time',
+      customTime: timeStr,
+    });
+    const maghrib = prayerData.find(p => p.id === 'Maghrib')?.time || '18:40';
+    const fajr = prayerData.find(p => p.id === 'Fajr')?.time || '05:15';
+    void notificationService.scheduleTahajjudNotifications({ Maghrib: maghrib, Fajr: fajr });
   };
 
   const handleChangeTahajjudSound = (sound: string) => {
@@ -464,8 +492,9 @@ export default function PrayerTimesView() {
       return;
     }
     setIsPlayingChimePreview(true);
-    TahajjudAlarmService.playAlarmChime(sound as any, 0.9, tahajjudCustomUrl);
-    setTimeout(() => setIsPlayingChimePreview(false), 3000);
+    TahajjudAlarmService.playAlarmChime(sound as any, 0.55, tahajjudCustomUrl, () => {
+      setIsPlayingChimePreview(false);
+    });
   };
 
   const handleTestTahajjud = async () => {
@@ -964,23 +993,39 @@ export default function PrayerTimesView() {
         </div>
       </section>
 
-      {/* Closed-App Athan Calls Container */}
-      <section className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#071926]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <ShieldCheck size={20} className="text-brand-primary shrink-0" />
-              <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+      {/* Closed-App Athan Calls Dropdown */}
+      <section className="rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#071926]/80 to-brand-depth/95 border border-white/10 shadow-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setOpenClosedAppSection((v) => !v)}
+          className="w-full p-4 sm:p-6 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.02] transition-colors"
+        >
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <ShieldCheck size={19} className="text-brand-primary shrink-0" />
+              <h3 className="text-base sm:text-xl font-black text-white tracking-tight">
                 Closed-App Athan Calls
               </h3>
               <span className="text-[10px] font-black tracking-wider uppercase text-emerald-400">
                 · Lockscreen Active
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-300 font-medium max-w-xl">
-              Receive the sacred Call to Prayer with real audio alerts on your lockscreen even when Sanctuary is closed or your device is asleep.
+            <p className="text-xs text-slate-400 truncate">
+              Audio alerts &amp; 20-minute prayer reminders even when the app is closed
             </p>
           </div>
+          <ChevronDown
+            size={18}
+            className={`text-slate-400 shrink-0 transition-transform duration-200 ${openClosedAppSection ? 'rotate-180' : ''}`}
+          />
+        </button>
+
+        {openClosedAppSection && (
+        <div className="px-4 sm:px-6 pb-5 sm:pb-6 space-y-5 border-t border-white/10 pt-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs sm:text-sm text-slate-300 font-medium max-w-xl">
+            Receive the sacred Call to Prayer with real audio alerts on your lockscreen even when Sanctuary is closed or your device is asleep.
+          </p>
 
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -1074,6 +1119,8 @@ export default function PrayerTimesView() {
             </motion.div>
           )}
         </AnimatePresence>
+        </div>
+        )}
       </section>
 
       {/* Tahajjud (Night Vigil) & White Days (Ayyam al-Beed) Alarms Hub */}
@@ -1097,42 +1144,57 @@ export default function PrayerTimesView() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Column 1: Tahajjud (Night Vigil & Last Third of Night) */}
-              <div id="tour-tahajjud-hub" className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-purple-950/60 via-brand-sidebar/85 to-brand-depth/95 border border-purple-400/25 shadow-2xl space-y-6">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+              {/* Column 1: Tahajjud (Night Vigil & Last Third of Night) — Collapsible Dropdown */}
+              <div id="tour-tahajjud-hub" className="rounded-3xl bg-gradient-to-br from-purple-950/60 via-brand-sidebar/85 to-brand-depth/95 border border-purple-400/25 shadow-2xl overflow-hidden">
+                <div className="p-4 sm:p-6 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setOpenTahajjudSection((v) => !v)}
+                    className="flex items-center gap-3 text-left min-w-0 flex-1 cursor-pointer"
+                  >
                     <Moon size={22} className="text-purple-300 shrink-0" />
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-xl font-black text-white tracking-tight">Tahajjud Vigil</h4>
+                        <h4 className="text-base sm:text-xl font-black text-white tracking-tight">Tahajjud Vigil</h4>
+                        <span className="text-xs font-mono text-purple-300 tabular-nums">· {tahajjudInfo.startTimeStr}</span>
                         {tahajjudInfo.isLastThirdNow && (
                           <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
-                            · Active Right Now
+                            · Active
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-purple-200/70 font-medium">Last 1/3 of the Night & Qiyam</p>
+                      <p className="text-[11px] text-purple-200/75 font-medium truncate">
+                        Calm Adhan wake alarm · Last 1/3 of the Night
+                      </p>
                     </div>
-                  </div>
+                    <ChevronDown
+                      size={18}
+                      className={`text-purple-300 shrink-0 ml-auto transition-transform duration-200 ${openTahajjudSection ? 'rotate-180' : ''}`}
+                    />
+                  </button>
 
                   <button
                     onClick={handleToggleTahajjudAlarm}
-                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 border cursor-pointer min-h-[40px] ${
+                    className={`px-3 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 border cursor-pointer shrink-0 min-h-[38px] ${
                       tahajjudAlarmEnabled
                         ? 'bg-purple-500 text-white border-purple-400'
                         : 'text-slate-300 border-white/15 hover:text-white'
                     }`}
                   >
-                    <Bell size={14} />
-                    {tahajjudAlarmEnabled ? 'Alarm ON' : 'Alarm OFF'}
+                    <Bell size={13} />
+                    {tahajjudAlarmEnabled ? 'ON' : 'OFF'}
                   </button>
                 </div>
+
+                {openTahajjudSection && (
+                <div className="px-4 sm:px-6 pb-5 sm:pb-6 space-y-5 border-t border-white/10 pt-4">
 
                 {/* Live Tahajjud Countdown */}
                 {(() => {
                   const now = new Date();
-                  const targetTime = tahajjudInfo.startTime;
-                  const isDuringNight = tahajjudInfo.isLastThirdNow;
+                  const nextTargetObj = TahajjudAlarmService.getNextAlarmTarget(maghribTime, fajrTime);
+                  const isCustomMode = tahajjudOffset === 'custom_time';
+                  const isDuringNight = !isCustomMode && tahajjudInfo.isLastThirdNow && tahajjudOffset === 'last_third';
                   let diffMs = 0;
 
                   if (isDuringNight) {
@@ -1142,13 +1204,7 @@ export default function PrayerTimesView() {
                     if (fajrD <= now) fajrD.setDate(fajrD.getDate() + 1);
                     diffMs = Math.max(0, fajrD.getTime() - now.getTime());
                   } else {
-                    if (targetTime.getTime() <= now.getTime()) {
-                      const nextTarget = new Date(targetTime);
-                      nextTarget.setDate(nextTarget.getDate() + 1);
-                      diffMs = Math.max(0, nextTarget.getTime() - now.getTime());
-                    } else {
-                      diffMs = Math.max(0, targetTime.getTime() - now.getTime());
-                    }
+                    diffMs = Math.max(0, nextTargetObj.targetDate.getTime() - now.getTime());
                   }
 
                   const cdHours = Math.floor(diffMs / (1000 * 60 * 60));
@@ -1161,7 +1217,11 @@ export default function PrayerTimesView() {
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-black uppercase tracking-widest text-purple-300 flex items-center gap-1.5">
                           <Clock size={12} className="text-amber-400" />
-                          {isDuringNight ? 'Active Tahajjud Window' : 'Countdown to Next Tahajjud'}
+                          {isDuringNight
+                            ? 'Active Tahajjud Window'
+                            : isCustomMode
+                              ? 'Countdown to Your Custom Alarm'
+                              : 'Countdown to Next Tahajjud'}
                         </span>
                         {snoozeInfo.isSnoozed && (
                           <span className="text-[10px] font-bold text-amber-300 flex items-center gap-1">
@@ -1180,7 +1240,9 @@ export default function PrayerTimesView() {
                           <span className="text-xs font-bold text-purple-300/80">s</span>
                         </div>
                         <span className="text-xs font-medium text-purple-200/75">
-                          {isDuringNight ? `Until Fajr at ${fajrTime}` : `Begins at ${tahajjudInfo.startTimeStr}`}
+                          {isDuringNight
+                            ? `Until Fajr at ${fajrTime}`
+                            : `Rings at ${nextTargetObj.displayTime}`}
                         </span>
                       </div>
                     </div>
@@ -1201,21 +1263,28 @@ export default function PrayerTimesView() {
                 </div>
 
                 {/* Alarm Timing Trigger Picker */}
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                    Alarm Wake-up Window
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                      Alarm Wake-up Window
+                    </label>
+                    <span className="text-[11px] font-semibold text-purple-300 tabular-nums">
+                      Active: {TahajjudAlarmService.getNextAlarmTarget(maghribTime, fajrTime).displayTime}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                     {[
-                      { id: 'last_third', label: 'Last 1/3 Start' },
+                      { id: 'last_third', label: 'Last 1/3' },
                       { id: '60_min_before_fajr', label: '60m pre-Fajr' },
                       { id: '45_min_before_fajr', label: '45m pre-Fajr' },
-                      { id: '30_min_before_fajr', label: '30m pre-Fajr' }
+                      { id: '30_min_before_fajr', label: '30m pre-Fajr' },
+                      { id: 'custom_time', label: 'My Time' },
                     ].map((opt) => (
                       <button
                         key={opt.id}
+                        type="button"
                         onClick={() => handleChangeTahajjudOffset(opt.id)}
-                        className={`py-2 px-2.5 text-[11px] font-bold text-center transition-all border-b-2 cursor-pointer min-h-[38px] ${
+                        className={`py-2 px-2.5 text-[11px] font-bold text-center transition-all border-b-2 cursor-pointer min-h-[38px] whitespace-nowrap ${
                           tahajjudOffset === opt.id
                             ? 'border-purple-400 text-purple-200 font-black'
                             : 'border-white/10 text-slate-400 hover:text-white'
@@ -1224,6 +1293,40 @@ export default function PrayerTimesView() {
                         {opt.label}
                       </button>
                     ))}
+                  </div>
+
+                  {/* Personal Custom Alarm Time Picker */}
+                  <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-white/10">
+                    <div className="flex items-center gap-3">
+                      <label htmlFor="tahajjud-custom-time" className="text-xs font-semibold text-purple-200 whitespace-nowrap">
+                        Set your own alarm time:
+                      </label>
+                      <input
+                        id="tahajjud-custom-time"
+                        type="time"
+                        value={tahajjudCustomTime}
+                        onChange={(e) => {
+                          if (e.target.value) handleChangeTahajjudCustomTime(e.target.value);
+                        }}
+                        className="min-h-[40px] px-3 rounded-xl bg-black/40 border border-purple-400/40 text-white font-mono font-bold text-sm focus:outline-none focus:border-purple-300 tabular-nums cursor-pointer"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {['02:00', '02:30', '03:00', '03:30', '04:00'].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => handleChangeTahajjudCustomTime(preset)}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold tabular-nums transition-colors cursor-pointer min-h-[32px] ${
+                            tahajjudOffset === 'custom_time' && tahajjudCustomTime === preset
+                              ? 'bg-purple-500 text-white'
+                              : 'bg-white/5 text-slate-300 hover:bg-purple-500/20 hover:text-white'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -1243,22 +1346,17 @@ export default function PrayerTimesView() {
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {[
-                      { id: 'noor_chime', label: 'Noor Chime' },
-                      { id: 'madinah_melody', label: 'Madinah Dawn' },
-                      { id: 'makkah_dawn', label: 'Makkah Subh' },
-                      { id: 'gentle_breeze', label: 'Serene Breeze' },
-                      { id: 'golden_adhan', label: 'Golden Adhan' },
-                      { id: 'tranquil_ney', label: 'Sufi Ney' },
-                      { id: 'desert_dawn', label: 'Desert Birds' },
-                      { id: 'custom', label: 'Custom Audio' }
-                    ].map((tone) => (
+                    {TAHAJJUD_SOUND_OPTIONS.map((tone) => (
                       <button
                         key={tone.id}
                         onClick={() => {
                           handleChangeTahajjudSound(tone.id);
                           if (tone.id !== 'custom') {
-                            handlePreviewTahajjudSound(tone.id);
+                            TahajjudAlarmService.stopPreview();
+                            setIsPlayingChimePreview(true);
+                            TahajjudAlarmService.playAlarmChime(tone.id, 0.55, tahajjudCustomUrl, () => {
+                              setIsPlayingChimePreview(false);
+                            });
                           }
                         }}
                         className={`py-2 px-2 text-[11px] font-bold text-center transition-all border-b-2 cursor-pointer min-h-[38px] ${
@@ -1323,37 +1421,68 @@ export default function PrayerTimesView() {
                     {testingTahajjud ? <Loader2 size={13} className="animate-spin" /> : <Smartphone size={13} />}
                     {testingTahajjud ? 'Triggering Alarm...' : 'Test Tahajjud Wake Alarm'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetPrayer = nextPrayer?.name || 'Dhuhr';
+                      const targetTime = prayerData.find(p => p.id === targetPrayer)?.time || '12:30';
+                      notificationService.notify(
+                        `Have you prayed ${targetPrayer}?`,
+                        `It has been 20 minutes since ${targetPrayer} (${targetTime}). Take a calm moment to pray if you haven't yet.`,
+                        'prayer',
+                        '/#/prayers',
+                        { prayerName: targetPrayer, prayerTime: targetTime }
+                      );
+                    }}
+                    className="px-4 py-2.5 border border-emerald-500/45 text-emerald-700 dark:text-emerald-200 hover:bg-emerald-500/15 rounded-xl text-xs font-bold transition-all flex items-center gap-2 active:scale-95 cursor-pointer min-h-[40px]"
+                  >
+                    <Bell size={13} />
+                    <span>Test 20m Prayer Notification</span>
+                  </button>
                   <span className="text-[11px] text-emerald-400 font-bold flex items-center gap-1">
                     <Sparkles size={12} /> Armed
                   </span>
                 </div>
+                </div>
+                )}
               </div>
 
-              {/* Column 2: White Days (Ayyam al-Beed) Sunnah Fasting Hub */}
-              <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-amber-950/45 via-brand-sidebar/85 to-brand-depth/95 border border-amber-400/25 shadow-2xl space-y-6">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+              {/* Column 2: White Days (Ayyam al-Beed) Sunnah Fasting Hub — Collapsible Dropdown */}
+              <div className="rounded-3xl bg-gradient-to-br from-amber-950/45 via-brand-sidebar/85 to-brand-depth/95 border border-amber-400/25 shadow-2xl overflow-hidden">
+                <div className="p-4 sm:p-6 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setOpenWhiteDaysSection((v) => !v)}
+                    className="flex items-center gap-3 text-left min-w-0 flex-1 cursor-pointer"
+                  >
                     <Flame size={22} className="text-amber-400 shrink-0" />
-                    <div>
-                      <h4 className="text-xl font-black text-white tracking-tight">White Days Fasting</h4>
-                      <p className="text-xs text-amber-200/70 font-medium">
-                        Ayyam al-Beed (13th, 14th, 15th {whiteDaysData.currentHijriMonthName})
+                    <div className="min-w-0">
+                      <h4 className="text-base sm:text-xl font-black text-white tracking-tight">White Days Fasting</h4>
+                      <p className="text-[11px] text-amber-200/75 font-medium truncate">
+                        Ayyam al-Beed · 13th, 14th, 15th {whiteDaysData.currentHijriMonthName}
                       </p>
                     </div>
-                  </div>
+                    <ChevronDown
+                      size={18}
+                      className={`text-amber-300 shrink-0 ml-auto transition-transform duration-200 ${openWhiteDaysSection ? 'rotate-180' : ''}`}
+                    />
+                  </button>
 
                   <button
                     onClick={handleToggleWhiteDaysAlarm}
-                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 border cursor-pointer min-h-[40px] ${
+                    className={`px-3 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 border cursor-pointer shrink-0 min-h-[38px] ${
                       whiteDaysAlarmEnabled
                         ? 'bg-amber-500 text-black border-amber-400'
                         : 'text-slate-300 border-white/15 hover:text-white'
                     }`}
                   >
-                    <Bell size={14} />
-                    {whiteDaysAlarmEnabled ? 'Alarms ON' : 'Alarms OFF'}
+                    <Bell size={13} />
+                    {whiteDaysAlarmEnabled ? 'ON' : 'OFF'}
                   </button>
                 </div>
+
+                {openWhiteDaysSection && (
+                <div className="px-4 sm:px-6 pb-5 sm:pb-6 space-y-5 border-t border-white/10 pt-4">
 
                 {/* 3-Day Early Alert Toggle Row */}
                 <div className="py-3 border-y border-white/10 flex items-center justify-between gap-3">
@@ -1425,6 +1554,8 @@ export default function PrayerTimesView() {
                     <Sparkles size={12} /> 3-Day Countdown
                   </span>
                 </div>
+                </div>
+                )}
               </div>
             </div>
           </section>

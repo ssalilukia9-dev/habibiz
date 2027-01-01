@@ -1,3 +1,4 @@
+import { copyTextWithDownloadLink } from '../services/shareService.ts';
 import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -160,17 +161,22 @@ export default function MarriageDuasCategoryView({
   const handleCopy = (dua: MarriageDuaItemExtended, e?: React.MouseEvent) => {
     e?.stopPropagation();
     const text = `${dua.arabic}\n\n${dua.transliteration || ''}\n\n"${dua.english}"\n\nBenefit & Hadith: ${dua.benefit}\n(Habibi Sanctuary • Duas for Marriage)`;
-    navigator.clipboard.writeText(text);
+    void copyTextWithDownloadLink(text, true);
     setCopiedId(dua.id);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const fontClass = fontSizeScale === 'lg' ? 'text-3xl sm:text-4xl' : fontSizeScale === 'sm' ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl';
+  const fontClass =
+    fontSizeScale === 'lg'
+      ? 'text-2xl sm:text-3xl'
+      : fontSizeScale === 'sm'
+      ? 'text-base sm:text-xl'
+      : 'text-lg sm:text-2xl';
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300 pb-20">
-      {/* Atmospheric Hero */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-rose-950/60 via-[#081b28]/90 to-brand-depth/95 border border-rose-500/20 p-6 sm:p-8 shadow-2xl space-y-4">
+    <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-300 pb-20">
+      {/* Atmospheric Hero (Compact on mobile) */}
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-rose-950/60 via-[#081b28]/90 to-brand-depth/95 border border-rose-500/20 p-4 sm:p-6 shadow-xl">
         <img
           src={duaTasbihBg}
           alt=""
@@ -178,35 +184,32 @@ export default function MarriageDuasCategoryView({
           className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/95 via-brand-depth/75 to-transparent pointer-events-none" />
-        <div className="relative z-10 space-y-4">
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-pink-300 flex items-center gap-2">
-            <Heart size={13} className="fill-pink-400/40 text-pink-400" />
-            <span>Sacred Marital Bond &bull; Hadith &amp; Quranic Supplications</span>
+        <div className="relative z-10 space-y-2.5 sm:space-y-3">
+          <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] text-pink-300 flex items-center gap-1.5">
+            <Heart size={11} className="fill-pink-400/40 text-pink-400" />
+            <span>Sacred Marital Bond &bull; Quran &amp; Sunnah</span>
           </p>
 
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
-            <div className="space-y-2">
-              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-                Duas for <span className="text-brand-primary">Marriage &amp; Spousal Harmony</span>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
+                Marriage &amp; <span className="text-brand-primary">Spousal Duas</span>
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl font-light leading-relaxed">
-                Authentic prayers from the Noble Quran and established Hadith collections (Bukhari, Muslim, Tirmidhi, Abu Dawud) for those seeking a righteous spouse, easing marital arrangements, and nurturing enduring love, affection (Mawaddah), and tranquility (Sakinah) in the home.
+              <p className="text-[11px] sm:text-xs text-slate-300 max-w-2xl leading-relaxed">
+                Authentic Quranic and Prophetic supplications for seeking a righteous spouse and nurturing love (Mawaddah) and peace (Sakinah).
               </p>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0 px-4 py-3 rounded-2xl bg-black/35 border border-rose-400/20">
-              <Users size={20} className="text-pink-400 shrink-0" />
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Authentic Duas</p>
-                <p className="text-lg font-black text-white tabular-nums">{allDuas.length} Supplications</p>
-              </div>
+            <div className="flex items-center gap-2 shrink-0 px-3 py-2 rounded-xl bg-black/35 border border-rose-400/20 w-fit">
+              <Users size={16} className="text-pink-400 shrink-0" />
+              <p className="text-xs font-black text-white tabular-nums">{allDuas.length} Duas</p>
             </div>
           </div>
         </div>
       </div>
 
       {/* Subcategory Tabs & Search Controls */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-lg">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-gradient-to-r from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-lg">
         {/* Underline Tabs */}
         <div className="flex gap-6 overflow-x-auto scrollbar-hide">
           {[
@@ -272,8 +275,8 @@ export default function MarriageDuasCategoryView({
         </div>
       </div>
 
-      {/* Duas Atmospheric Card Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {/* Duas Compact Card Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
         <AnimatePresence>
           {filteredDuas.map((dua, index) => {
             const count = counterMap[dua.id] || 0;
@@ -283,68 +286,66 @@ export default function MarriageDuasCategoryView({
             return (
               <motion.div
                 key={dua.id}
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2, delay: index * 0.03 }}
-                className={`p-5 sm:p-6 rounded-2xl border flex flex-col justify-between group shadow-xl transition-all ${
+                transition={{ duration: 0.18, delay: index * 0.02 }}
+                className={`p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border flex flex-col justify-between group shadow-lg transition-all ${
                   isCompleted
                     ? 'bg-gradient-to-br from-emerald-950/60 via-[#081b28]/85 to-brand-depth/95 border-emerald-500/35'
                     : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-rose-400/35'
                 }`}
               >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
+                <div className="space-y-2 sm:space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${
                       dua.categoryType === 'seeking_marriage'
                         ? 'text-pink-300'
                         : dua.categoryType === 'married_couples'
                         ? 'text-rose-300'
                         : 'text-amber-300'
                     }`}>
-                      {dua.categoryType === 'seeking_marriage' ? <Heart size={12} className="fill-current" /> : <Users size={12} />}
-                      <span>{dua.categoryType === 'seeking_marriage' ? 'Seeking a Spouse' : dua.categoryType === 'married_couples' ? 'Spousal Harmony' : 'Prophetic Gem'}</span>
+                      {dua.categoryType === 'seeking_marriage' ? <Heart size={10} className="fill-current" /> : <Users size={10} />}
+                      <span>{dua.categoryType === 'seeking_marriage' ? 'Seeking Spouse' : dua.categoryType === 'married_couples' ? 'Spousal Peace' : 'Prophetic Gem'}</span>
                     </span>
 
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono font-bold text-slate-400 tabular-nums">
-                        {count} / {dua.targetCount}x
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-mono font-bold text-slate-400 tabular-nums">
+                        {count}/{dua.targetCount}x
                       </span>
                       {isCompleted && (
-                        <span className="flex items-center gap-1 text-emerald-400 text-[10px] font-bold">
-                          <CheckCircle2 size={14} /> Done
-                        </span>
+                        <CheckCircle2 size={13} className="text-emerald-400" />
                       )}
                     </div>
                   </div>
 
                   {/* Arabic Calligraphy */}
-                  <div className="py-2 text-right">
-                    <p className={`font-arabic font-bold text-slate-100 leading-loose select-all ${fontClass}`} dir="rtl">
+                  <div className="py-1 text-right">
+                    <p className={`font-arabic font-bold text-slate-100 leading-relaxed sm:leading-loose select-all ${fontClass}`} dir="rtl">
                       {dua.arabic}
                     </p>
                   </div>
 
                   {/* Transliteration */}
                   {showTransliteration && dua.transliteration && (
-                    <p className="text-xs sm:text-sm text-pink-200/90 italic font-medium leading-relaxed">
+                    <p className="text-[11px] sm:text-xs text-pink-200/90 italic font-medium leading-snug">
                       "{dua.transliteration}"
                     </p>
                   )}
 
                   {/* English Translation */}
-                  <p className="text-xs sm:text-sm text-slate-200 font-normal leading-relaxed">
+                  <p className="text-[11px] sm:text-xs text-slate-200 font-normal leading-relaxed">
                     {dua.english}
                   </p>
 
                   {/* Benefit & Sunnah Source Context */}
                   {dua.benefit && (
-                    <div className="pt-2 border-t border-white/5 space-y-1">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-pink-400 flex items-center gap-1.5">
-                        <ShieldCheck size={12} />
-                        <span>Virtue & Hadith Context</span>
+                    <div className="pt-1.5 border-t border-white/5 space-y-0.5">
+                      <p className="text-[9px] font-black uppercase tracking-wider text-pink-400 flex items-center gap-1">
+                        <ShieldCheck size={11} />
+                        <span>Virtue &amp; Source</span>
                       </p>
-                      <p className="text-[11px] text-slate-400 leading-normal">
+                      <p className="text-[10px] sm:text-[11px] text-slate-400 leading-snug line-clamp-2 sm:line-clamp-none">
                         {dua.benefit}
                       </p>
                     </div>
@@ -352,49 +353,49 @@ export default function MarriageDuasCategoryView({
                 </div>
 
                 {/* Bottom Action Footer */}
-                <div className="pt-5 mt-4 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-1.5">
+                <div className="pt-2.5 mt-2.5 border-t border-white/5 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
                     <button
                       onClick={(e) => handlePlayAudio(dua, e)}
-                      className={`p-2 rounded-lg transition-all cursor-pointer ${
+                      className={`p-1.5 sm:p-2 rounded-lg transition-all cursor-pointer ${
                         isPlaying
                           ? 'bg-pink-500 text-white'
                           : 'text-slate-300 hover:text-white hover:bg-white/10'
                       }`}
                       title={isPlaying ? 'Stop Audio' : 'Listen with Audio Recitation'}
                     >
-                      {isPlaying ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                      {isPlaying ? <VolumeX size={14} /> : <Volume2 size={14} />}
                     </button>
 
                     <button
                       onClick={(e) => handleCopy(dua, e)}
-                      className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                      className="p-1.5 sm:p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
                       title="Copy Supplication"
                     >
-                      {copiedId === dua.id ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
+                      {copiedId === dua.id ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
                     </button>
 
                     {count > 0 && (
                       <button
                         onClick={() => setCounterMap(prev => ({ ...prev, [dua.id]: 0 }))}
-                        className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                        className="p-1.5 sm:p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
                         title="Reset Counter"
                       >
-                        <RotateCcw size={14} />
+                        <RotateCcw size={13} />
                       </button>
                     )}
                   </div>
 
                   <button
                     onClick={(e) => handleIncrement(dua, e)}
-                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95 cursor-pointer tabular-nums ${
+                    className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer tabular-nums ${
                       isCompleted
                         ? 'bg-emerald-500/15 text-emerald-300'
                         : 'bg-brand-primary text-brand-depth hover:opacity-90'
                     }`}
                   >
-                    <Flame size={14} />
-                    <span>{isCompleted ? 'Recited ✓' : `Tap (${count}/${dua.targetCount})`}</span>
+                    <Flame size={12} />
+                    <span>{isCompleted ? 'Done ✓' : `Tap (${count}/${dua.targetCount})`}</span>
                   </button>
                 </div>
               </motion.div>

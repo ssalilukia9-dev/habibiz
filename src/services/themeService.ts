@@ -481,43 +481,199 @@ interface ResolvedColorPalette {
   textMuted: string;
   textDim: string;
   onPrimary: string;
+  // Creative Light Mode atmospheric & surface tokens
+  surface?: string;
+  surfaceMuted?: string;
+  gold?: string;
+  goldSoft?: string;
+  glow1?: string;
+  glow2?: string;
+  accentSoft?: string;
+  patternColor?: string;
 }
 
 /**
- * Strict 3-Color Light Mode Palette:
- * Polar Night (#0f172a / #1e293b / #334155),
- * Frost White (#ffffff / #f8fafc / #f1f5f9),
- * Aurora Green (#047857 / #059669 / #10b981).
+ * Curated Sunlit Sanctuary Daylight Palettes
+ * Warm architectural layering, crisp porcelain cards, subtle antique-brass accents,
+ * and WCAG-AA readable ink so Light Mode feels crafted and alive across every theme.
  */
-const POLAR_FROST_AURORA_LIGHT: ResolvedColorPalette = {
-  primary: '#047857',       // Aurora Green (AA contrast with Frost White)
-  secondary: '#0f172a',     // Polar Night Deep
-  accent: '#10b981',        // Aurora Green Luminous Highlight
-  depth: '#f8fafc',         // Frost White Canvas
-  sidebar: '#f1f5f9',       // Frost Mist Surface
-  border: 'rgba(15, 23, 42, 0.14)',
-  text: '#0f172a',          // Polar Night Ink
-  textMuted: '#047857',     // Aurora Green Supporting Ink
-  textDim: '#334155',       // Polar Night Muted Ink
-  onPrimary: '#f8fafc',     // Frost White on Aurora Green / Polar Night buttons
+const ANDALUSIAN_IVORY_LIGHT: ResolvedColorPalette = {
+  primary: '#046c4e',       // Deep sanctuary emerald
+  secondary: '#141e2b',     // Warm slate-obsidian ink
+  accent: '#059669',        // Luminous oasis emerald
+  depth: '#f6f2e9',         // Sunlit limestone ivory canvas
+  sidebar: '#ebe4d6',       // Warm travertine sidebar & chrome
+  border: 'rgba(20, 30, 43, 0.11)',
+  text: '#141e2b',          // Crisp rich ink
+  textMuted: '#3b4a5b',     // Readable supporting slate
+  textDim: '#525f6f',       // Accessible subtle caption ink (WCAG AA)
+  onPrimary: '#ffffff',
+  surface: '#fffdfa',
+  surfaceMuted: '#f0eadf',
+  gold: '#865700',
+  goldSoft: 'rgba(180, 130, 38, 0.12)',
+  glow1: 'rgba(217, 164, 65, 0.14)',
+  glow2: 'rgba(4, 120, 87, 0.10)',
+  accentSoft: 'rgba(4, 108, 78, 0.09)',
+  patternColor: '#046c4e',
 };
 
-const LIGHT_MODE_OVERRIDES: Record<string, Partial<ResolvedColorPalette>> = {
-  light_cool: POLAR_FROST_AURORA_LIGHT,
-  light_dawn: { ...POLAR_FROST_AURORA_LIGHT, depth: '#ffffff', sidebar: '#f8fafc' },
-  aloha: POLAR_FROST_AURORA_LIGHT,
-  aloha_calendar: POLAR_FROST_AURORA_LIGHT,
-  emerald: POLAR_FROST_AURORA_LIGHT,
-  amber: POLAR_FROST_AURORA_LIGHT,
-  sapphire: POLAR_FROST_AURORA_LIGHT,
-  crimson: POLAR_FROST_AURORA_LIGHT,
-  purple: POLAR_FROST_AURORA_LIGHT,
-  fajr: POLAR_FROST_AURORA_LIGHT,
-  olive: POLAR_FROST_AURORA_LIGHT,
-  samarkand: POLAR_FROST_AURORA_LIGHT,
-  cordoba: POLAR_FROST_AURORA_LIGHT,
-  aqsa: POLAR_FROST_AURORA_LIGHT,
-  dark: POLAR_FROST_AURORA_LIGHT,
+const COASTAL_CERAMIC_LIGHT: ResolvedColorPalette = {
+  primary: '#0b5f6e',       // Deep Aegean ceramic teal
+  secondary: '#102030',     // Deep harbor ink
+  accent: '#0e7490',        // Clear tilework cyan-teal
+  depth: '#eff5f7',         // Cool Silk-Road mist canvas
+  sidebar: '#e1ecef',       // Ceramic tide sidebar
+  border: 'rgba(16, 32, 48, 0.10)',
+  text: '#102030',
+  textMuted: '#3b4f61',
+  textDim: '#5b6f82',
+  onPrimary: '#ffffff',
+  surface: '#fcfeff',
+  surfaceMuted: '#e7f0f3',
+  gold: '#9a6700',
+  goldSoft: 'rgba(180, 130, 38, 0.11)',
+  glow1: 'rgba(14, 116, 144, 0.13)',
+  glow2: 'rgba(217, 164, 65, 0.10)',
+  accentSoft: 'rgba(11, 95, 110, 0.09)',
+  patternColor: '#0b5f6e',
+};
+
+const DAWN_LINEN_LIGHT: ResolvedColorPalette = {
+  primary: '#066e56',       // Grounded emerald-cedar
+  secondary: '#241a1d',     // Warm espresso-slate ink
+  accent: '#b45309',        // Soft sunrise amber
+  depth: '#faf3ed',         // Sunlit dawn linen canvas
+  sidebar: '#f0e4da',       // Blush-sand architectural rail
+  border: 'rgba(36, 26, 29, 0.10)',
+  text: '#241a1d',
+  textMuted: '#544348',
+  textDim: '#715d63',
+  onPrimary: '#ffffff',
+  surface: '#fffcfa',
+  surfaceMuted: '#f3e9e0',
+  gold: '#a16207',
+  goldSoft: 'rgba(217, 119, 6, 0.12)',
+  glow1: 'rgba(244, 140, 96, 0.16)',
+  glow2: 'rgba(217, 164, 65, 0.12)',
+  accentSoft: 'rgba(6, 110, 86, 0.09)',
+  patternColor: '#b45309',
+};
+
+const GARNET_ARCH_LIGHT: ResolvedColorPalette = {
+  primary: '#8c2d4b',       // Refined Cordoba garnet
+  secondary: '#22181c',     // Deep plum-charcoal ink
+  accent: '#be123c',        // Rich rosewood highlight
+  depth: '#f9f2f2',         // Soft rose-limestone canvas
+  sidebar: '#efe2e3',       // Muted terracotta-stone sidebar
+  border: 'rgba(34, 24, 28, 0.10)',
+  text: '#22181c',
+  textMuted: '#523e44',
+  textDim: '#6e5860',
+  onPrimary: '#ffffff',
+  surface: '#fffcfc',
+  surfaceMuted: '#f2e8e9',
+  gold: '#9a6700',
+  goldSoft: 'rgba(180, 130, 38, 0.12)',
+  glow1: 'rgba(190, 24, 93, 0.10)',
+  glow2: 'rgba(217, 164, 65, 0.13)',
+  accentSoft: 'rgba(140, 45, 75, 0.09)',
+  patternColor: '#8c2d4b',
+};
+
+const RAWDAH_SAGE_LIGHT: ResolvedColorPalette = {
+  primary: '#046c4e',       // Rich Rawdah emerald
+  secondary: '#122019',     // Deep cypress ink
+  accent: '#15803d',        // Fresh olive-leaf green
+  depth: '#f1f6f1',         // Serene garden daylight canvas
+  sidebar: '#e2ece3',       // Soft sage-stone sidebar
+  border: 'rgba(18, 32, 25, 0.11)',
+  text: '#122019',          // Deep cypress ink (>14:1 contrast)
+  textMuted: '#34493f',     // Crisp muted cypress (>8.8:1 contrast)
+  textDim: '#4d6257',       // Accessible caption ink (>5.7:1 even on sidebar)
+  onPrimary: '#ffffff',
+  surface: '#fbfdfb',       // Pure whisper-sage porcelain cards
+  surfaceMuted: '#e6efe7',  // Soft recessed sage well
+  gold: '#7a5c12',          // Antique brass (>5.3:1 contrast on daylight sage)
+  goldSoft: 'rgba(180, 140, 38, 0.12)',
+  glow1: 'rgba(4, 108, 78, 0.10)',
+  glow2: 'rgba(165, 130, 38, 0.09)',
+  accentSoft: 'rgba(4, 108, 78, 0.09)',
+  patternColor: '#046c4e',
+};
+
+const TWILIGHT_PEARL_LIGHT: ResolvedColorPalette = {
+  primary: '#4f3585',       // Royal plum-indigo
+  secondary: '#1b152a',     // Midnight-plum ink
+  accent: '#6d28d9',        // Luminous violet
+  depth: '#f4f1f9',         // Iridescent pearl canvas
+  sidebar: '#e7e1f1',       // Lavender-ash rail
+  border: 'rgba(27, 21, 42, 0.10)',
+  text: '#1b152a',
+  textMuted: '#4a4160',
+  textDim: '#675c7f',
+  onPrimary: '#ffffff',
+  surface: '#fdfcff',
+  surfaceMuted: '#ece7f5',
+  gold: '#9b701d',
+  goldSoft: 'rgba(180, 130, 38, 0.11)',
+  glow1: 'rgba(124, 58, 237, 0.12)',
+  glow2: 'rgba(217, 164, 65, 0.10)',
+  accentSoft: 'rgba(79, 53, 133, 0.09)',
+  patternColor: '#4f3585',
+};
+
+const LIGHT_MODE_OVERRIDES: Record<string, ResolvedColorPalette> = {
+  light_cool: COASTAL_CERAMIC_LIGHT,
+  light_dawn: DAWN_LINEN_LIGHT,
+  aloha: ANDALUSIAN_IVORY_LIGHT,
+  aloha_calendar: ANDALUSIAN_IVORY_LIGHT,
+  emerald: RAWDAH_SAGE_LIGHT,
+  amber: {
+    ...ANDALUSIAN_IVORY_LIGHT,
+    primary: '#9a5b04',
+    accent: '#b45309',
+    depth: '#f8f3ea',
+    sidebar: '#eee5d5',
+    surfaceMuted: '#f1e9db',
+    glow1: 'rgba(217, 119, 6, 0.16)',
+    glow2: 'rgba(180, 130, 38, 0.13)',
+    accentSoft: 'rgba(154, 91, 4, 0.09)',
+    patternColor: '#9a5b04',
+  },
+  sapphire: {
+    ...COASTAL_CERAMIC_LIGHT,
+    primary: '#1d4f8a',
+    accent: '#0369a1',
+    glow1: 'rgba(29, 79, 138, 0.12)',
+    glow2: 'rgba(14, 165, 233, 0.11)',
+    accentSoft: 'rgba(29, 79, 138, 0.09)',
+    patternColor: '#1d4f8a',
+  },
+  crimson: GARNET_ARCH_LIGHT,
+  purple: TWILIGHT_PEARL_LIGHT,
+  fajr: DAWN_LINEN_LIGHT,
+  olive: {
+    ...RAWDAH_SAGE_LIGHT,
+    primary: '#3f6212',
+    accent: '#4d7c0f',
+    depth: '#f4f6ee',
+    sidebar: '#e8ece0',
+    surfaceMuted: '#ebeede',
+    glow1: 'rgba(101, 163, 13, 0.13)',
+    glow2: 'rgba(202, 164, 64, 0.12)',
+    accentSoft: 'rgba(63, 98, 18, 0.09)',
+    patternColor: '#3f6212',
+  },
+  samarkand: COASTAL_CERAMIC_LIGHT,
+  cordoba: GARNET_ARCH_LIGHT,
+  aqsa: {
+    ...ANDALUSIAN_IVORY_LIGHT,
+    primary: '#046c4e',
+    glow1: 'rgba(234, 179, 8, 0.18)',
+    glow2: 'rgba(4, 108, 78, 0.11)',
+  },
+  dark: ANDALUSIAN_IVORY_LIGHT,
 };
 
 const DARK_MODE_OVERRIDES_FOR_LIGHT_THEMES: Record<string, Partial<ResolvedColorPalette>> = {
@@ -602,12 +758,10 @@ function getContrastOnColor(hex: string, mode: ThemeColorMode = 'dark'): string 
 
 export class ThemeService {
   static getColorMode(): ThemeColorMode {
-    if (typeof localStorage === 'undefined') return 'dark';
+    if (typeof localStorage === 'undefined') return 'light';
     const saved = localStorage.getItem(COLOR_MODE_KEY);
     if (saved === 'light' || saved === 'dark') return saved;
-    const activeTheme = localStorage.getItem(ACTIVE_THEME_KEY) || 'aloha';
-    if (activeTheme === 'light_cool' || activeTheme === 'light_dawn') return 'light';
-    return 'dark';
+    return 'light';
   }
 
   static setColorMode(mode: ThemeColorMode): void {
@@ -632,7 +786,25 @@ export class ThemeService {
   ): ResolvedColorPalette {
     if (themeId === 'custom' && customConfig) {
       if (mode === 'light') {
-        return { ...POLAR_FROST_AURORA_LIGHT };
+        const lightPrimary = darkenHexForLightSurface(customConfig.primary, 0.56);
+        const lightAccent = darkenHexForLightSurface(customConfig.accent, 0.62);
+        const lightCanvas = mixHex(customConfig.primary, '#f8f5ef', 0.055);
+        const lightSidebar = mixHex(customConfig.primary, '#efe9df', 0.085);
+        const lightMuted = mixHex(customConfig.primary, '#f1ece2', 0.07);
+        const rgb = hexToRgb(lightPrimary) || [4, 108, 78];
+        return {
+          ...ANDALUSIAN_IVORY_LIGHT,
+          primary: lightPrimary,
+          accent: lightAccent,
+          depth: lightCanvas,
+          sidebar: lightSidebar,
+          surfaceMuted: lightMuted,
+          glow1: `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.13)`,
+          glow2: 'rgba(217, 164, 65, 0.12)',
+          accentSoft: `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.09)`,
+          patternColor: lightPrimary,
+          onPrimary: '#ffffff',
+        };
       }
       return {
         primary: customConfig.primary,
@@ -650,11 +822,11 @@ export class ThemeService {
 
     const preset = CURATED_THEMES.find((t) => t.id === themeId) || CURATED_THEMES[2];
     if (mode === 'light') {
-      const override = LIGHT_MODE_OVERRIDES[preset.id] || {};
+      const override = LIGHT_MODE_OVERRIDES[preset.id] || ANDALUSIAN_IVORY_LIGHT;
       return {
-        ...POLAR_FROST_AURORA_LIGHT,
+        ...ANDALUSIAN_IVORY_LIGHT,
         ...override,
-        onPrimary: '#f8fafc',
+        onPrimary: '#ffffff',
       };
     }
 
@@ -716,11 +888,19 @@ export class ThemeService {
     root.style.setProperty('--color-app-text-muted', resolved.textMuted);
     root.style.setProperty('--color-app-text-dim', resolved.textDim);
     root.style.setProperty('--color-on-primary', resolved.onPrimary);
-    root.style.setProperty('--color-polar-night', '#0f172a');
-    root.style.setProperty('--color-polar-night-soft', '#1e293b');
-    root.style.setProperty('--color-frost-white', '#f8fafc');
-    root.style.setProperty('--color-aurora-green', '#047857');
-    root.style.setProperty('--color-aurora-bright', '#10b981');
+    root.style.setProperty('--light-surface', resolved.surface || '#fffdfa');
+    root.style.setProperty('--light-surface-muted', resolved.surfaceMuted || '#f0eadf');
+    root.style.setProperty('--light-gold', resolved.gold || '#9a6700');
+    root.style.setProperty('--light-gold-soft', resolved.goldSoft || 'rgba(180, 130, 38, 0.12)');
+    root.style.setProperty('--light-glow-1', resolved.glow1 || 'rgba(217, 164, 65, 0.16)');
+    root.style.setProperty('--light-glow-2', resolved.glow2 || 'rgba(4, 120, 87, 0.11)');
+    root.style.setProperty('--light-accent-soft', resolved.accentSoft || 'rgba(4, 108, 78, 0.09)');
+    root.style.setProperty('--light-pattern-color', resolved.patternColor || resolved.primary);
+    root.style.setProperty('--color-polar-night', '#141e2b');
+    root.style.setProperty('--color-polar-night-soft', '#2b394a');
+    root.style.setProperty('--color-frost-white', '#fffdfa');
+    root.style.setProperty('--color-aurora-green', '#046c4e');
+    root.style.setProperty('--color-aurora-bright', '#059669');
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
@@ -730,7 +910,7 @@ export class ThemeService {
     if (root.classList.contains('cap-maplibre-native-active')) {
       try {
         (window as any).AndroidAudioBridge?.setNativeWindowBackground?.(
-          mode === 'light' ? '#f8fafc' : resolved.depth
+          mode === 'light' ? resolved.depth : resolved.depth
         );
       } catch {}
     }
@@ -751,8 +931,8 @@ export class ThemeService {
    * Get Active Theme ID
    */
   static getActiveTheme(): string {
-    if (typeof localStorage === 'undefined') return 'aloha';
-    return localStorage.getItem(ACTIVE_THEME_KEY) || 'aloha';
+    if (typeof localStorage === 'undefined') return 'emerald';
+    return localStorage.getItem(ACTIVE_THEME_KEY) || 'emerald';
   }
 
   /**

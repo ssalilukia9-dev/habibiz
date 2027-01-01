@@ -22,6 +22,7 @@ import { GLOBAL_ADHAN_LIST } from '../constants.ts';
 import { getAudioStreamUrl } from '../lib/api.ts';
 import { VoiceService } from '../services/voiceService.ts';
 import { NativeAudioBridge } from '../services/nativeAudioService.ts';
+import { notificationService } from '../services/notificationService.ts';
 
 // Local storage key for persistent Adhan volume override
 const ADHAN_VOLUME_STORAGE_KEY = 'sanctuary_adhan_volume';
@@ -57,6 +58,7 @@ interface AdhanCallerModalProps {
   prayerName: string;
   prayerTime?: string;
   preferredAdhanId?: string;
+  previewOnly?: boolean;
   addHasanat?: (amount: number) => void;
   onNavigateToQibla?: () => void;
 }
@@ -74,6 +76,7 @@ export default function AdhanCallerModal({
   prayerName,
   prayerTime,
   preferredAdhanId,
+  previewOnly = false,
   addHasanat,
   onNavigateToQibla
 }: AdhanCallerModalProps) {
@@ -126,6 +129,38 @@ export default function AdhanCallerModal({
       setSelectedAdhanId(preferredAdhanId);
     }
   }, [preferredAdhanId]);
+
+  useEffect(() => {
+    if (!isOpen || !previewOnly || !isPlaying) return;
+    const timer = window.setTimeout(() => {
+      if (audioRef.current) {
+        try {
+          audioRef.current.pause();
+          audioRef.current.src = '';
+        } catch {}
+        audioRef.current = null;
+      }
+      if (usingNativeMediaServiceRef.current) {
+        NativeAudioBridge.mediaStop();
+        usingNativeMediaServiceRef.current = false;
+      }
+      if (usingNativeUrlRef.current) {
+        NativeAudioBridge.stopUrlNative();
+        usingNativeUrlRef.current = false;
+      }
+      setIsPlaying(false);
+      notificationService.notify(
+        `Listen to Full ${prayerName} Adhan`,
+        'First 10 seconds played. Open Habibi Sanctuary to listen to the full Adhan.',
+        'prayer',
+        `/?athan=${encodeURIComponent(prayerName)}&time=${encodeURIComponent(prayerTime || '')}&autoplay=true#/adhan`,
+        { prayerName, prayerTime: prayerTime || '' },
+        { immediate: true }
+      );
+      onClose();
+    }, 10000);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, previewOnly, isPlaying, prayerName, prayerTime, onClose]);
 
   useEffect(() => {
     const unsub = NativeAudioBridge.onAndroidMediaState((state) => {

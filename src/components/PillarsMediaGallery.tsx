@@ -1,3 +1,4 @@
+import { copyTextWithDownloadLink } from '../services/shareService.ts';
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -16,6 +17,7 @@ import {
   Clock, 
   ExternalLink,
   ChevronRight,
+  ChevronDown,
   Search,
   Check,
   Copy,
@@ -25,319 +27,15 @@ import {
   Volume2,
   X
 } from 'lucide-react';
+import {
+  PILLAR_MEDIA_GUIDES,
+  PillarMediaGuide,
+  VideoItem,
+} from '../data/fivePillarsMediaData.ts';
+import { FivePillarsMediaService } from '../services/fivePillarsMediaService.ts';
 
-export interface VideoItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  speaker: string;
-  duration: string;
-  videoUrl: string;
-  embedId: string;
-  thumbnailUrl: string;
-  category: 'Masterclass' | 'Step-by-Step' | 'Wudu & Prep' | 'Common Mistakes' | 'Pronunciation & Duas' | 'Animated Guide';
-  description: string;
-  keyTimestamps: { time: string; seconds: number; title: string; note: string }[];
-}
-
-export interface PillarMediaGuide {
-  pillarId: string;
-  pillarName: string;
-  pillarArabic: string;
-  videos: VideoItem[];
-  animationDetails: {
-    title: string;
-    description: string;
-    stages: { id: string; name: string; arabic: string; explanation: string }[];
-  };
-}
-
-export const PILLAR_MEDIA_GUIDES: Record<string, PillarMediaGuide> = {
-  shahada: {
-    pillarId: 'shahada',
-    pillarName: 'The Shahadah',
-    pillarArabic: 'الشَّهَادَةُ',
-    videos: [
-      {
-        id: 'shahada_main',
-        title: 'The Essence & 7 Conditions of the Shahadah',
-        subtitle: 'The foundational declaration of Islamic Monotheism (Tawhid)',
-        speaker: 'Comprehensive Islamic Guide',
-        duration: '14:20',
-        videoUrl: 'https://www.youtube.com/watch?v=F_f8rZp5gY8',
-        embedId: 'F_f8rZp5gY8',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1542816417-0983c9c9ad53?auto=format&fit=crop&w=1200&q=80',
-        category: 'Masterclass',
-        description: 'A profound visual exposition of the two testimonies: "Ash-hadu an la ilaha illallah wa ash-hadu anna Muhammadan Rasulullah." Understand the difference between mere tongue pronunciation and living the conditions of knowledge, certainty, sincere devotion, and love.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'The Weight of the Kalimah', note: 'Heavier on the scale than the seven heavens and earth' },
-          { time: '03:45', seconds: 225, title: 'Negation (La Ilaha) & Affirmation (Illallah)', note: 'Completely eradicating all false idols before affirming the Creator' },
-          { time: '08:15', seconds: 495, title: 'The 7 Essential Conditions', note: 'Knowledge (Ilm), Certainty (Yaqeen), Sincerity (Ikhlas), Truthfulness (Sidq), Love (Mahabbah), Submission (Inqiyad), and Acceptance (Qabul)' },
-          { time: '12:00', seconds: 720, title: 'The Testimony of Prophethood', note: 'Following the Sunnah and exemplary character of the Final Messenger ﷺ' }
-        ]
-      },
-      {
-        id: 'shahada_reverts',
-        title: 'How to Take the Shahadah for Beginners & Reverts',
-        subtitle: 'Arabic pronunciation, English translation, and immediate next steps',
-        speaker: 'Step-by-Step New Muslim Guide',
-        duration: '08:35',
-        videoUrl: 'https://www.youtube.com/watch?v=W9j3_22v3vY',
-        embedId: 'W9j3_22v3vY',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1590076215667-875d4ef2d7ee?auto=format&fit=crop&w=1200&q=80',
-        category: 'Step-by-Step',
-        description: 'Clear, phonetic step-by-step breakdown of how to recite the testimony of faith with conviction, understanding every word, followed by essential first practices (Ghusl, basic prayer steps, and community support).',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'Intention and Sincerity', note: 'Entering Islam with pure heart' },
-          { time: '02:10', seconds: 130, title: 'Slow Phonetic Recitation', note: 'Practicing the Arabic syllables clearly' },
-          { time: '05:00', seconds: 300, title: 'What Changes After Shahadah', note: 'All past sins forgiven, fresh clean slate' }
-        ]
-      }
-    ],
-    animationDetails: {
-      title: 'Tawhid Radiant Starburst & Spiritual Affirmation',
-      description: 'Watch the light of Monotheism disperse doubts and ignite the spiritual heart.',
-      stages: [
-        { id: '1', name: 'Al-Nafy (The Negation)', arabic: 'لا إِلٰهَ', explanation: 'Denial of all false deities, ego worshipping, materialism, and superstitions.' },
-        { id: '2', name: 'Al-Ithbat (The Affirmation)', arabic: 'إِلَّا اللّٰهُ', explanation: 'Affirming singular, undisputed sovereignty and worship exclusively to Allah.' },
-        { id: '3', name: 'Al-Risalah (The Messenger)', arabic: 'مُحَمَّدٌ رَسُولُ اللّٰهِ', explanation: 'Accepting the final revelation and following the living sunnah of Prophet Muhammad ﷺ.' }
-      ]
-    }
-  },
-  salah: {
-    pillarId: 'salah',
-    pillarName: 'The Salah (Prayer)',
-    pillarArabic: 'الصَّلَاةُ',
-    videos: [
-      {
-        id: 'salah_complete',
-        title: 'The Complete Step-by-Step Salah Guide (2, 3 & 4 Rak’ats)',
-        subtitle: 'Authentic guide to praying exactly as Prophet Muhammad ﷺ taught',
-        speaker: 'One Islam Productions / Authentic Sunnah Guide',
-        duration: '18:45',
-        videoUrl: 'https://www.youtube.com/watch?v=k4m_w0rQvG4',
-        embedId: 'k4m_w0rQvG4',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&w=1200&q=80',
-        category: 'Masterclass',
-        description: 'The definitive visual prayer masterclass. Follow from the opening Takbiratul Ihram, hand placement, recitation of Surat Al-Fatiha, precise Ruku bowing, rising in I’tidal, dual Sujud prostration, sitting in Jalsah, Tashahhud recitation, and concluding Tasleem.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'Prerequisites: Taharah & Qiblah', note: 'Purifying the body and orienting towards Makkah' },
-          { time: '02:30', seconds: 150, title: 'Takbiratul Ihram & Qiyam', note: 'Raising hands and placing right over left' },
-          { time: '06:10', seconds: 370, title: 'The Perfect Ruku (Bowing)', note: 'Flat back aligned horizontally with head' },
-          { time: '10:45', seconds: 645, title: 'The Peak of Proximity: Sujud', note: 'Prostrating on seven bones with total humility' },
-          { time: '15:20', seconds: 920, title: 'Tashahhud & Final Tasleem', note: 'Reciting At-Tahiyyat and turning right and left' }
-        ]
-      },
-      {
-        id: 'salah_wudu',
-        title: 'How to Perform Wudu (Ablution) Step by Step',
-        subtitle: 'The essential physical & spiritual purification key to prayer',
-        speaker: 'Prophetic Method Tutorial',
-        duration: '06:30',
-        videoUrl: 'https://www.youtube.com/watch?v=kQj_3z7M068',
-        embedId: 'kQj_3z7M068',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1200&q=80',
-        category: 'Wudu & Prep',
-        description: 'Complete guide to the ablution: washing hands 3 times, rinsing mouth and nose, washing face, arms up to elbows, wiping the head, ears, and washing feet up to ankles, with closing Dua.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'Intention & Bismillah', note: 'Initiating Wudu with clean water' },
-          { time: '01:15', seconds: 75, title: 'Washing Face & Forearms', note: 'Ensuring full coverage from hairline to chin' },
-          { time: '03:40', seconds: 220, title: 'Wiping Head & Washing Feet', note: 'Completing the Sunnah sequence' },
-          { time: '05:10', seconds: 310, title: 'Dua After Wudu', note: 'Eight gates of Paradise opened for the reciter' }
-        ]
-      },
-      {
-        id: 'salah_mistakes',
-        title: 'Common Mistakes in Salah & How to Correct Them',
-        subtitle: 'Rushing, improper back alignment, moving before the Imam, and distracted Khushu',
-        speaker: 'Fiqh of Prayer Mastery',
-        duration: '11:15',
-        videoUrl: 'https://www.youtube.com/watch?v=I0mQYgG_bEQ',
-        embedId: 'I0mQYgG_bEQ',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1507692049790-de58290a4334?auto=format&fit=crop&w=1200&q=80',
-        category: 'Common Mistakes',
-        description: 'Learn the most frequent errors made in daily prayers and how to achieve tranquility (Tuma’ninah) and deep focus in every single unit of prayer.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'Lack of Tuma’ninah (Tranquility)', note: 'Pausing until all joints rest before moving' },
-          { time: '03:20', seconds: 200, title: 'Looking Around & Eyes Focus', note: 'Fixing gaze upon the place of prostration' },
-          { time: '07:15', seconds: 435, title: 'Incorrect Sujud Hand & Foot Posture', note: 'Keeping toes pointed forward to Qiblah' }
-        ]
-      }
-    ],
-    animationDetails: {
-      title: '7-Stage Animated Salah Motion Visualizer',
-      description: 'Step-by-step kinetic visualization of the physical and spiritual prayer positions.',
-      stages: [
-        { id: 'takbir', name: 'Takbiratul Ihram', arabic: 'تَكْبِيرَةُ الْإِحْرَامِ', explanation: 'Hands raised to earlobes/shoulders declaring Allah is Greater than everything.' },
-        { id: 'qiyam', name: 'Qiyam (Standing)', arabic: 'الْقِيَامُ وَقِرَاءَةُ الْفَاتِحَةِ', explanation: 'Right hand over left upon the chest, reciting Surat Al-Fatihah with reverence.' },
-        { id: 'ruku', name: 'Ruku (Bowing)', arabic: 'الرُّكُوعُ وَالتَّسْبِيحُ', explanation: 'Bowing with flat back, hands grasping knees: Subhana Rabbiyal Azeem.' },
-        { id: 'itidal', name: 'I’tidal (Rising)', arabic: 'الِاعْتِدَالُ مِنَ الرُّكُوعِ', explanation: 'Standing straight: Sami Allahu liman hamidah, Rabbana wa lakal hamd.' },
-        { id: 'sujud', name: 'Sujud (Prostration)', arabic: 'السُّجُودُ عَلَى سَبْعَةِ أَعْظَامٍ', explanation: 'Seven limbs touching the ground in total humility before the Divine.' },
-        { id: 'jalsah', name: 'Jalsah (Sitting)', arabic: 'الْجُلُوسُ بَيْنَ السَّجْدَتَيْنِ', explanation: 'Peaceful pause between prostrations seeking forgiveness: Rabbighfir li.' },
-        { id: 'tasleem', name: 'Tasleem (Salutations)', arabic: 'التَّسْلِيمُ يَمِينًا وَشِمَالًا', explanation: 'Turning right then left: Assalamu alaykum wa rahmatullah.' }
-      ]
-    }
-  },
-  zakat: {
-    pillarId: 'zakat',
-    pillarName: 'The Zakat (Purifying Charity)',
-    pillarArabic: 'الزَّكَاةُ',
-    videos: [
-      {
-        id: 'zakat_main',
-        title: 'Zakat Explained: Calculating Nisab, Assets & The 8 Beneficiaries',
-        subtitle: 'Visual breakdown of Islamic economic social justice and wealth purification',
-        speaker: 'Islamic Relief / Global Scholars',
-        duration: '15:10',
-        videoUrl: 'https://www.youtube.com/watch?v=eBfG7eAdfu4',
-        embedId: 'eBfG7eAdfu4',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=1200&q=80',
-        category: 'Masterclass',
-        description: 'Zakat is not voluntary tipping—it is a divine right of the poor upon the surplus wealth of the capable. Learn how 2.5% on qualifying wealth held for one lunar year purifies savings, eliminates poverty, and establishes social balance.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'Why Zakat Means Purification & Growth', note: 'Wealth never decreases from giving charity' },
-          { time: '04:15', seconds: 255, title: 'Understanding Nisab & The Hawl', note: 'The minimum threshold and 1 full lunar year condition' },
-          { time: '08:40', seconds: 520, title: 'What is Zakatable? (Gold, Silver, Cash, Stocks)', note: 'Calculating net qualifying wealth easily' },
-          { time: '12:30', seconds: 750, title: 'The 8 Quranic Categories of Beneficiaries', note: 'Explicitly detailed in Surah At-Tawbah 9:60' }
-        ]
-      },
-      {
-        id: 'zakat_calc',
-        title: 'How to Calculate Your Zakat Step-by-Step',
-        subtitle: 'Practical numbers, examples, and deductions',
-        speaker: 'Practical Islamic Finance Guide',
-        duration: '09:45',
-        videoUrl: 'https://www.youtube.com/watch?v=4nU1Z5E3_6w',
-        embedId: '4nU1Z5E3_6w',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=1200&q=80',
-        category: 'Step-by-Step',
-        description: 'Step-by-step arithmetic worksheet showing how to add cash, gold, trade inventory, subtract immediate debts, check against gold/silver Nisab, and calculate 2.5%.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'Nisab Value Today', note: 'Using current gold and silver market prices' },
-          { time: '03:10', seconds: 190, title: 'Deducting Liabilities', note: 'Subtracting immediate due expenses' },
-          { time: '06:40', seconds: 400, title: 'Final 2.5% Multiplication', note: 'Paying promptly to qualified recipients' }
-        ]
-      }
-    ],
-    animationDetails: {
-      title: 'Wealth Flow & 2.5% Purification Balance',
-      description: 'Interactive visualization of how surplus wealth flows into societal nourishment.',
-      stages: [
-        { id: 'nisab', name: 'Nisab Threshold', arabic: 'نِصَابُ الزَّكَاةِ', explanation: 'Qualifying wealth exceeding approx 85g gold or 595g silver.' },
-        { id: 'hawl', name: 'The Lunar Year (Hawl)', arabic: 'حَوْلَانُ الْحَوْلِ', explanation: 'Maintaining qualifying surplus across 354 lunar days.' },
-        { id: 'purify', name: '2.5% Extraction', arabic: 'إِخْرَاجُ حَقِّ الْمَالِ', explanation: 'Deducting the pure 2.5% right belonging to the vulnerable.' },
-        { id: 'distribution', name: '8 Deserving Groups', arabic: 'مَصَارِفُ الزَّكَاةِ الثَّمَانِيَةُ', explanation: 'Direct distribution to the poor, needy, indebted, and community pillars.' }
-      ]
-    }
-  },
-  sawm: {
-    pillarId: 'sawm',
-    pillarName: 'The Sawm (Fasting of Ramadan)',
-    pillarArabic: 'الصَّوْمُ',
-    videos: [
-      {
-        id: 'sawm_main',
-        title: 'The Inner Secrets & Rules of Fasting in Ramadan',
-        subtitle: 'A cinematic journey through dawn-to-sunset discipline, Quran, and Laylatul Qadr',
-        speaker: 'Yaqeen Institute / Islamic Educational Cinema',
-        duration: '16:50',
-        videoUrl: 'https://www.youtube.com/watch?v=VzEw5hQ_5u4',
-        embedId: 'VzEw5hQ_5u4',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&w=1200&q=80',
-        category: 'Masterclass',
-        description: 'Fasting is an intimate shield between the servant and Allah. Experience the daily rhythm of Suhoor, intentional restraint of tongue and eyes, the joy of Iftar at sunset, and the spiritual high of Taraweeh nightly prayers.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'The Intention (Niyyah) & Suhoor', note: 'The blessed pre-dawn meal full of barakah' },
-          { time: '04:30', seconds: 270, title: 'The True Fast of the Limbs', note: 'Abstaining from backbiting, anger, and vain talk' },
-          { time: '09:15', seconds: 555, title: 'The Sweetness of Iftar', note: 'Two joys: one when breaking fast, one when meeting Lord' },
-          { time: '13:00', seconds: 780, title: 'The Last Ten Nights & Laylatul Qadr', note: 'A single night better than a thousand months of worship' }
-        ]
-      },
-      {
-        id: 'sawm_rules',
-        title: 'Essential Rules of Fasting: What Breaks & Does Not Break Fast',
-        subtitle: 'Medical inhalers, injections, swallowing saliva, accidental eating, and travel exemptions',
-        speaker: 'Fiqh of Ramadan Guide',
-        duration: '10:20',
-        videoUrl: 'https://www.youtube.com/watch?v=1T3PqU7vM8c',
-        embedId: '1T3PqU7vM8c',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&w=1200&q=80',
-        category: 'Step-by-Step',
-        description: 'Clear, reassuring fiqh answers on contemporary questions regarding what breaks the fast and what is permitted, ensuring peace of mind during Ramadan.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'Things That Invalidate the Fast', note: 'Eating, drinking, and intentional relations' },
-          { time: '03:45', seconds: 225, title: 'Things That DO NOT Break the Fast', note: 'Tasting food without swallowing, brushing teeth, eye drops' },
-          { time: '07:20', seconds: 440, title: 'Exemptions & Making Up Days (Qada / Fidyah)', note: 'Pregnant, nursing, ill, and elderly guidelines' }
-        ]
-      }
-    ],
-    animationDetails: {
-      title: 'Solar & Lunar Fasting Diurnal Cycle',
-      description: 'Visual animation tracing the sun from Suhoor, through the day of patience, to sunset Iftar.',
-      stages: [
-        { id: 'suhoor', name: 'Suhoor & Niyyah', arabic: 'السُّحُورُ وَالنِّيَّةُ', explanation: 'Pre-dawn nourishment and firm inward intention before True Dawn (Fajr).' },
-        { id: 'restraint', name: 'The Day of Patience (Sabr)', arabic: 'صَبْرُ النَّهَارِ وَحِفْظُ الْجَوَارِحِ', explanation: 'Guard the tongue, eyes, and heart while feeling empathy for the hungry.' },
-        { id: 'iftar', name: 'Maghrib Iftar (Sunset Joy)', arabic: 'فَرْحَةُ الإِفْطَارِ عِنْدَ الْغُرُوبِ', explanation: 'Breaking fast on dates and water with the accepted supplication of the fasting person.' },
-        { id: 'qiyam_night', name: 'Nightly Taraweeh & Quran', arabic: 'قِيَامُ اللَّيْلِ وَالتَّرَاوِيحُ', explanation: 'Immersing in communal recitation of the Holy Quran through the night.' }
-      ]
-    }
-  },
-  hajj: {
-    pillarId: 'hajj',
-    pillarName: 'The Hajj (Pilgrimage)',
-    pillarArabic: 'الْحَجُّ',
-    videos: [
-      {
-        id: 'hajj_main',
-        title: 'The Visual 3D Step-by-Step Hajj Pilgrimage Walkthrough',
-        subtitle: 'Following the blessed footsteps of Prophet Ibrahim and Muhammad ﷺ in Makkah',
-        speaker: 'Visual Islamic Pilgrimage Series',
-        duration: '22:15',
-        videoUrl: 'https://www.youtube.com/watch?v=J8tQoT6qC7w',
-        embedId: 'J8tQoT6qC7w',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&w=1200&q=80',
-        category: 'Animated Guide',
-        description: 'Hajj is the ultimate physical and spiritual journey of a lifetime. Follow the route from entering the sacred state of Ihram, circling the Kaaba (Tawaf), running between Safa and Marwa (Sa’i), standing on Mount Arafat, collecting pebbles in Muzdalifah, and stoning the Jamarat in Mina.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'The Miqat & Entering Ihram', note: 'Donning two seamless white garments—shedding all earthly status' },
-          { time: '05:20', seconds: 320, title: 'Tawaf around the Kaaba & Sa’i', note: 'Seven circuits aligning heart with the angels around the Throne' },
-          { time: '09:40', seconds: 580, title: 'Day 9: The Standing on Mount Arafat', note: '"Hajj is Arafat" — the grand rehearsal for the Day of Judgment' },
-          { time: '14:30', seconds: 870, title: 'Muzdalifah Night Under the Stars', note: 'Gathering pebbles in peaceful reflection' },
-          { time: '18:15', seconds: 1095, title: 'Mina Jamarat & The Farewell Tawaf', note: 'Rejecting Satan and returning home pure of all sins' }
-        ]
-      },
-      {
-        id: 'hajj_daybyday',
-        title: 'Day by Day Guide to Hajj & Umrah Rituals',
-        subtitle: '8th Dhul Hijjah (Tarwiyah) through 13th Dhul Hijjah (Tashreeq)',
-        speaker: 'Comprehensive Hajj Training Institute',
-        duration: '14:50',
-        videoUrl: 'https://www.youtube.com/watch?v=5P9vXy5u8qI',
-        embedId: '5P9vXy5u8qI',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&w=1200&q=80',
-        category: 'Step-by-Step',
-        description: 'Detailed daily checklist covering movement between Mina tent city, the plain of Arafat, Muzdalifah overnight stay, Ramy al-Jamarat stoning, sacrifice (Qurbani), shaving/trimming hair (Halq/Taqseer), and Tawaf Al-Ifadah.',
-        keyTimestamps: [
-          { time: '00:00', seconds: 0, title: 'Day 1 (8th Dhul Hijjah): Mina', note: 'Praying 5 prayers shortened in Mina' },
-          { time: '04:10', seconds: 250, title: 'Day 2 (9th Dhul Hijjah): Arafat & Muzdalifah', note: 'The pillar of Hajj and evening departure' },
-          { time: '08:30', seconds: 510, title: 'Day 3 (10th Dhul Hijjah): Eid Day in Mina', note: 'Jamarat, Qurbani, Halq, and Tawaf Ifadah' },
-          { time: '12:00', seconds: 720, title: 'Days 4-6 (11th-13th): Tashreeq Days', note: 'Stoning all 3 Jamarat and Farewell Tawaf' }
-        ]
-      }
-    ],
-    animationDetails: {
-      title: 'Dynamic Tawaf Orbit & Pilgrimage Geography Map',
-      description: 'Kinetic 3D-styled Kaaba circumambulation and journey milestones.',
-      stages: [
-        { id: 'ihram', name: '1. Ihram & Talbiyah', arabic: 'الإِحْرَامُ وَالتَّلْبِيَةُ', explanation: 'Labbaik Allahumma Labbaik — responding to the eternal call of Allah.' },
-        { id: 'tawaf', name: '2. Tawaf & Sa’i', arabic: 'الطَّوَافُ حَوْلَ الْكَعْبَةِ وَالسَّعْيُ', explanation: 'Circling the Kaaba 7 times and pacing between Safa and Marwa.' },
-        { id: 'arafat', name: '3. Standing at Arafat', arabic: 'الْوُقُوفُ بِعَرَفَةَ (يَوْمُ الْحَجِّ الأَكْبَرُ)', explanation: 'The supreme afternoon of weeping, repentance, and universal forgiveness.' },
-        { id: 'muzdalifah', name: '4. Muzdalifah & Mina Jamarat', arabic: 'الْمُزْدَلِفَةُ وَرَمْيُ الْجِمَارِ', explanation: 'Overnight beneath open skies, stoning the pillars of temptation.' },
-        { id: 'wida', name: '5. Farewell Tawaf (Wida’)', arabic: 'طَوَافُ الْوَدَاعِ', explanation: 'Final affectionate circumambulation before departing the Sacred City.' }
-      ]
-    }
-  }
-};
+export type { VideoItem, PillarMediaGuide };
+export { PILLAR_MEDIA_GUIDES };
 
 interface PillarsMediaGalleryProps {
   pillarId: string;
@@ -345,8 +43,19 @@ interface PillarsMediaGalleryProps {
 }
 
 export default function PillarsMediaGallery({ pillarId, onSelectPillar }: PillarsMediaGalleryProps) {
-  const guide = PILLAR_MEDIA_GUIDES[pillarId] || PILLAR_MEDIA_GUIDES.salah;
-  const [selectedVideoId, setSelectedVideoId] = useState<string>(guide.videos[0].id);
+  const [allGuides, setAllGuides] = useState<Record<string, PillarMediaGuide>>(() =>
+    FivePillarsMediaService.getGuides()
+  );
+
+  useEffect(() => {
+    const unsub = FivePillarsMediaService.subscribe((nextGuides) => {
+      setAllGuides(nextGuides);
+    });
+    return () => unsub();
+  }, []);
+
+  const guide = allGuides[pillarId] || allGuides.salah || PILLAR_MEDIA_GUIDES.salah;
+  const [selectedVideoId, setSelectedVideoId] = useState<string>(guide.videos[0]?.id || '');
   const [activeStageIdx, setActiveStageIdx] = useState<number>(0);
   const [isPlayingAnimation, setIsPlayingAnimation] = useState<boolean>(true);
   const [animationSpeed] = useState<number>(3500);
@@ -354,14 +63,18 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
   const [activeSeekSeconds, setActiveSeekSeconds] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [showChaptersDropdown, setShowChaptersDropdown] = useState<boolean>(false);
 
-  // Sync selected video if pillar changes
+  // Sync selected video if pillar or guide videos change
   useEffect(() => {
     if (guide.videos && guide.videos.length > 0) {
-      setSelectedVideoId(guide.videos[0].id);
-      setActiveSeekSeconds(0);
+      if (!guide.videos.some((v) => v.id === selectedVideoId)) {
+        setSelectedVideoId(guide.videos[0].id);
+        setActiveSeekSeconds(0);
+      }
     }
-  }, [pillarId]);
+    setShowChaptersDropdown(false);
+  }, [pillarId, guide.videos]);
 
   // Auto-advance kinetic stages when playing
   useEffect(() => {
@@ -383,7 +96,7 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
     
     const results: { pillarKey: string; pillarName: string; video: VideoItem; matchedTimestamp?: any }[] = [];
     
-    Object.entries(PILLAR_MEDIA_GUIDES).forEach(([pKey, pGuide]) => {
+    Object.entries(allGuides).forEach(([pKey, pGuide]) => {
       pGuide.videos.forEach(vid => {
         const titleMatch = vid.title.toLowerCase().includes(q);
         const subtitleMatch = vid.subtitle.toLowerCase().includes(q);
@@ -404,10 +117,10 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
     });
 
     return results;
-  }, [searchQuery]);
+  }, [searchQuery, allGuides]);
 
   const handleCopy = (text: string, key: string) => {
-    navigator.clipboard.writeText(text);
+    void copyTextWithDownloadLink(text, true);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2000);
   };
@@ -420,56 +133,49 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
   const currentStage = guide.animationDetails.stages[activeStageIdx] || guide.animationDetails.stages[0];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* 1. TOP VIDEO SEARCH & QUICK SEARCH CHIPS */}
-      <div className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest">
-              <span className="text-amber-300">
-                5 Pillars Video Guide Hub
-              </span>
+      <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-xl space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 text-[9px] sm:text-[10px] font-black uppercase tracking-widest">
+              <span className="text-amber-300">5 Pillars Video Hub</span>
               <span className="text-slate-600" aria-hidden="true">·</span>
-              <span className="text-xs text-slate-400 font-medium normal-case tracking-normal">Authentic YouTube Video Tutorials</span>
+              <span className="text-slate-400 font-medium normal-case tracking-normal">Curated Tutorials</span>
             </div>
-            <h3 className="text-xl sm:text-2xl font-black text-white">
-              Visual Learning & Video Guides for the 5 Pillars
+            <h3 className="text-base sm:text-xl font-black text-white">
+              Visual Video Guides
             </h3>
-            <p className="text-xs text-slate-300">
-              Watch step-by-step video guides, prayer tutorials, Wudu instructions, Zakat calculations, fasting fiqh, and 3D Hajj animations.
-            </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => {
-                setActiveSeekSeconds(0);
-                setShowVideoModal(true);
-              }}
-              className="px-5 py-3 rounded-2xl bg-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-xl shadow-amber-400/20 transition-all cursor-pointer hover:bg-amber-300"
-            >
-              <Play size={16} className="fill-current" />
-              <span>Watch Active Video</span>
-            </button>
-          </div>
+          <button
+            onClick={() => {
+              setActiveSeekSeconds(0);
+              setShowVideoModal(true);
+            }}
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-amber-400 text-brand-depth font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-lg shadow-amber-400/20 transition-all cursor-pointer hover:bg-amber-300"
+          >
+            <Play size={14} className="fill-current" />
+            <span>Watch Now</span>
+          </button>
         </div>
 
         {/* Search Bar */}
         <div className="relative">
-          <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search any guide (e.g., 'How to pray Salah', 'Wudu guide', 'Calculate Nisab', 'Ramadan fasting rules', 'Hajj 3D animation', 'Taking Shahadah')..."
-            className="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-black/60 border border-white/15 text-white placeholder-slate-400 text-sm focus:outline-none focus:border-amber-400/60 transition-all shadow-inner"
+            placeholder="Search Salah, Wudu, Zakat, fasting, Hajj..."
+            className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-amber-400/60 transition-all"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-white"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-white"
             >
-              <X size={16} />
+              <X size={14} />
             </button>
           )}
         </div>
@@ -548,19 +254,19 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
         )}
       </div>
 
-      {/* 2. PILLAR VIDEO SELECTOR TABS (If Multiple Videos in Current Pillar) */}
+      {/* 2. PILLAR VIDEO SELECTOR TABS (Compact cards on mobile) */}
       {guide.videos.length > 1 && (
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-300">
-              Available Video Guides for {guide.pillarName}:
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-black uppercase tracking-wider text-slate-300">
+              {guide.pillarName} Guides
             </span>
-            <span className="text-xs text-amber-300 font-mono font-bold">
-              {guide.videos.length} High-Definition Guides
+            <span className="text-amber-300 font-mono font-bold tabular-nums">
+              {guide.videos.length} Videos
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
             {guide.videos.map((vid) => {
               const isSelected = vid.id === activeVideo.id;
               return (
@@ -570,30 +276,29 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
                     setSelectedVideoId(vid.id);
                     setActiveSeekSeconds(0);
                   }}
-                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                  className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
                     isSelected
-                      ? 'bg-gradient-to-r from-amber-500/20 to-emerald-500/10 border-amber-400/50 shadow-lg shadow-amber-400/10 ring-1 ring-amber-400/30'
-                      : 'bg-black/40 hover:bg-black/60 border-white/10 text-slate-300'
+                      ? 'bg-gradient-to-r from-amber-500/20 to-emerald-500/10 border-amber-400/50 shadow-md ring-1 ring-amber-400/25'
+                      : 'bg-black/35 hover:bg-black/55 border-white/10 text-slate-300'
                   }`}
                 >
-                  <div className="space-y-1 truncate">
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-bold uppercase ${
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
                         isSelected ? 'bg-amber-400 text-brand-depth' : 'bg-white/10 text-slate-300'
                       }`}>
                         {vid.category}
                       </span>
-                      <span className="text-[10px] font-mono text-slate-400">{vid.duration}</span>
+                      <span className="text-[10px] font-mono text-slate-400 tabular-nums">{vid.duration}</span>
                     </div>
                     <h4 className={`text-xs font-black truncate ${isSelected ? 'text-white' : 'text-slate-200'}`}>
                       {vid.title}
                     </h4>
-                    <p className="text-[10px] text-slate-400 line-clamp-1">{vid.subtitle}</p>
                   </div>
-                  <div className={`p-2 rounded-xl shrink-0 mt-1 ${
+                  <div className={`p-1.5 rounded-lg shrink-0 ${
                     isSelected ? 'bg-amber-400 text-brand-depth' : 'bg-white/5 text-slate-400'
                   }`}>
-                    <Play size={12} className="fill-current ml-0.5" />
+                    <Play size={11} className="fill-current ml-0.5" />
                   </div>
                 </button>
               );
@@ -603,40 +308,36 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
       )}
 
       {/* 3. MAIN VIDEO PLAYER + INTERACTIVE CHAPTERS & KINETIC ANIMATOR */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         
         {/* COLUMN 1: EMBEDDED INLINE VIDEO PLAYER & CHAPTERS (7 cols) */}
-        <div className="lg:col-span-7 p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-6">
-          <div className="space-y-6">
+        <div className="lg:col-span-7 p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-4">
+          <div className="space-y-3.5 sm:space-y-5">
             
             {/* Active Video Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
-              <div>
-                <div className="flex items-center gap-2 mb-1 text-[11px] font-black uppercase">
-                  <span className="text-red-400">
-                    {activeVideo.category}
-                  </span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-white/10">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 mb-0.5 text-[10px] font-black uppercase">
+                  <span className="text-red-400">{activeVideo.category}</span>
                   <span className="text-slate-600" aria-hidden="true">·</span>
-                  <span className="font-mono text-slate-400 normal-case tabular-nums">{activeVideo.duration} Guide</span>
+                  <span className="font-mono text-slate-400 normal-case tabular-nums">{activeVideo.duration}</span>
                 </div>
-                <h4 className="text-base sm:text-lg font-black text-white">{activeVideo.title}</h4>
-                <p className="text-xs text-slate-400">{activeVideo.subtitle}</p>
+                <h4 className="text-sm sm:text-base font-black text-white leading-snug">{activeVideo.title}</h4>
+                <p className="text-[11px] text-slate-400 line-clamp-1">{activeVideo.subtitle}</p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setShowVideoModal(true)}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
-                  title="Expand to Fullscreen Cinema Mode"
-                >
-                  <Maximize2 size={14} />
-                  <span>Cinema Mode</span>
-                </button>
-              </div>
+              <button
+                onClick={() => setShowVideoModal(true)}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 w-fit"
+                title="Expand to Fullscreen Cinema Mode"
+              >
+                <Maximize2 size={13} />
+                <span>Cinema</span>
+              </button>
             </div>
 
             {/* In-Page Embedded Video Player */}
-            <div className="relative w-full aspect-video rounded-3xl overflow-hidden bg-black border border-white/10 shadow-2xl">
+            <div className="relative w-full aspect-video rounded-xl sm:rounded-2xl overflow-hidden bg-black border border-white/10 shadow-xl">
               <iframe
                 src={`https://www.youtube-nocookie.com/embed/${activeVideo.embedId}?start=${activeSeekSeconds}&rel=0&modestbranding=1`}
                 title={activeVideo.title}
@@ -647,70 +348,79 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
             </div>
 
             {/* Description and Quick Actions */}
-            <div className="space-y-3">
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-medium">
+            <div className="space-y-2.5">
+              <p className="text-xs text-slate-300 leading-relaxed">
                 {activeVideo.description}
               </p>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <div className="flex items-center gap-2 text-xs text-slate-400">
-                  <span className="font-bold text-amber-300">Presenter:</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <span className="font-bold text-amber-300">By:</span>
                   <span>{activeVideo.speaker}</span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     onClick={() => handleCopy(activeVideo.videoUrl, `url_${activeVideo.id}`)}
-                    className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
                   >
-                    {copiedKey === `url_${activeVideo.id}` ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                    <span>{copiedKey === `url_${activeVideo.id}` ? 'Copied' : 'Copy Link'}</span>
+                    {copiedKey === `url_${activeVideo.id}` ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                    <span>{copiedKey === `url_${activeVideo.id}` ? 'Copied' : 'Copy'}</span>
                   </button>
 
                   <a
                     href={activeVideo.videoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3.5 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 text-xs font-bold flex items-center gap-1.5 transition-all"
+                    className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 text-[11px] font-bold flex items-center gap-1 transition-all"
                   >
-                    <span>Watch on YouTube</span>
-                    <ExternalLink size={12} />
+                    <span>YouTube</span>
+                    <ExternalLink size={11} />
                   </a>
                 </div>
               </div>
             </div>
 
-            {/* Interactive Chapter Timestamps */}
+            {/* Interactive Chapter Timestamps (Collapsible — closed by default) */}
             {activeVideo.keyTimestamps.length > 0 && (
-              <div className="space-y-3 pt-4 border-t border-white/10">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase tracking-widest text-slate-300 flex items-center gap-2">
-                    <Clock size={14} className="text-amber-400" />
-                    <span>Interactive Chapters & Key Milestones</span>
+              <div className="pt-3 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setShowChaptersDropdown((prev) => !prev)}
+                  className="w-full py-2 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center justify-between text-xs font-bold text-slate-200 cursor-pointer transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Clock size={13} className="text-amber-400" />
+                    <span>Chapters &amp; Key Timestamps ({activeVideo.keyTimestamps.length})</span>
                   </span>
-                  <span className="text-[10px] text-slate-400">Tap to jump straight to timestamp</span>
-                </div>
+                  <ChevronDown
+                    size={15}
+                    className={`text-slate-400 transition-transform duration-200 ${showChaptersDropdown ? 'rotate-180 text-amber-300' : ''}`}
+                  />
+                </button>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {activeVideo.keyTimestamps.map((ts, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => handleSeekAndPlay(ts.seconds)}
-                      className="p-3 rounded-2xl bg-white/5 hover:bg-amber-400/10 border border-white/5 hover:border-amber-400/30 text-left transition-all cursor-pointer group space-y-1"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-amber-400 text-xs font-black bg-amber-400/15 px-2 py-0.5 rounded-md">
-                          {ts.time}
-                        </span>
-                        <ChevronRight size={14} className="text-slate-500 group-hover:text-amber-300 group-hover:translate-x-0.5 transition-all" />
-                      </div>
-                      <h6 className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors">
-                        {ts.title}
-                      </h6>
-                      <p className="text-[10px] text-slate-400 line-clamp-1">{ts.note}</p>
-                    </button>
-                  ))}
-                </div>
+                {showChaptersDropdown && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2.5">
+                    {activeVideo.keyTimestamps.map((ts, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => handleSeekAndPlay(ts.seconds)}
+                        className="p-2.5 rounded-xl bg-white/5 hover:bg-amber-400/10 border border-white/5 hover:border-amber-400/30 text-left transition-all cursor-pointer group space-y-0.5"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-amber-400 text-[11px] font-black bg-amber-400/15 px-1.5 py-0.5 rounded">
+                            {ts.time}
+                          </span>
+                          <ChevronRight size={13} className="text-slate-500 group-hover:text-amber-300 transition-all" />
+                        </div>
+                        <h6 className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors">
+                          {ts.title}
+                        </h6>
+                        <p className="text-[10px] text-slate-400 line-clamp-1">{ts.note}</p>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -718,8 +428,8 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
         </div>
 
         {/* COLUMN 2: KINETIC ANIMATION CANVAS (5 cols) */}
-        <div className="lg:col-span-5 p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-6">
-          <div className="space-y-6 relative">
+        <div className="lg:col-span-5 p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-4">
+          <div className="space-y-4 relative">
 
             {/* Animation Title & Control Bar */}
             <div className="relative z-10 flex items-center justify-between gap-4 border-b border-white/10 pb-4">
@@ -758,7 +468,7 @@ export default function PillarsMediaGallery({ pillarId, onSelectPillar }: Pillar
             </div>
 
             {/* Kinetic Animation Visual Stage Container */}
-            <div data-keep-dark="true" className="relative z-10 w-full h-64 sm:h-72 rounded-3xl bg-gradient-to-b from-slate-900 to-slate-950 border border-white/10 flex items-center justify-center p-6 overflow-hidden shadow-inner">
+            <div data-keep-dark="true" className="relative z-10 w-full h-52 sm:h-64 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-white/10 flex items-center justify-center p-4 sm:p-6 overflow-hidden shadow-inner">
               
               {/* SHAHADA KINETIC GRAPHIC */}
               {pillarId === 'shahada' && (

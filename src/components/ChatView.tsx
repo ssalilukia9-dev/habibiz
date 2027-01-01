@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Send, 
@@ -53,6 +53,7 @@ import {
   Layers,
   Heart,
   Coins,
+  Crown,
   ExternalLink,
   Megaphone
 } from 'lucide-react';
@@ -80,6 +81,7 @@ import { apiFetch, getAudioStreamUrl } from '../lib/api';
 import { NativeAudioBridge } from '../services/nativeAudioService';
 import { notificationService } from '../services/notificationService';
 import { AdminConfigService } from '../services/adminConfigService';
+import { ChatComposerEmojiPicker } from './ChatComposerEmojiPicker.tsx';
 import {
   firdausCharityService,
   FirdausCharityConfig,
@@ -106,6 +108,7 @@ export interface Message {
   isBusiness?: boolean;
   pinned?: boolean;
   forwardedFrom?: string;
+  pushTag?: string;
   reactions?: { [emoji: string]: string[] }; // emoji -> array of user uids
   replyTo?: {
     id: string;
@@ -165,24 +168,32 @@ export default function ChatView({
   isPremium = false, 
   searchQuery, 
   setSearchQuery, 
-  addHasanat 
+  addHasanat,
+  onShowPremium
 }: { 
   currentUser?: any; 
   isPremium?: boolean; 
   searchQuery: string; 
   setSearchQuery: (q: string) => void; 
   addHasanat?: (amount: number) => void; 
+  onShowPremium?: () => void;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [activeTab, setActiveTab] = useState<'messages' | 'ummah' | 'requests'>(() => {
-    const tabParam = new URLSearchParams(location.search).get('tab');
-    const stateTab = (location.state as { chatTab?: string } | null)?.chatTab;
-    const requested = tabParam || stateTab;
-    if (requested === 'requests' || requested === 'ummah' || requested === 'messages') {
-      return requested;
+  const resolveRequestedTab = (tab?: string | null, roomId?: string | null): 'inbox' | 'groups' | 'people' | 'requests' => {
+    if (roomId) {
+      return roomId.startsWith('direct_') || roomId.startsWith('private_') ? 'inbox' : 'groups';
     }
-    return 'messages';
+    if (tab === 'requests') return 'requests';
+    if (tab === 'people' || tab === 'ummah') return 'people';
+    if (tab === 'groups') return 'groups';
+    if (tab === 'inbox') return 'inbox';
+    return 'inbox';
+  };
+  const [activeTab, setActiveTab] = useState<'inbox' | 'groups' | 'people' | 'requests'>(() => {
+    const params = new URLSearchParams(location.search);
+    const stateObj = location.state as { chatTab?: string; roomId?: string } | null;
+    return resolveRequestedTab(params.get('tab') || stateObj?.chatTab, params.get('room') || stateObj?.roomId);
   });
   const [isKeyboardOpen, setIsKeyboardOpen] = useState<boolean>(false);
   const [showRoomMenu, setShowRoomMenu] = useState<boolean>(false);
@@ -214,29 +225,28 @@ export default function ChatView({
     const requested = tabParam || stateObj?.chatTab;
     const requestedRoomId = roomParam || stateObj?.roomId;
 
-    if (requested === 'requests' || requested === 'ummah' || requested === 'messages') {
-      setActiveTab(requested);
-      if (requested === 'requests' || requested === 'ummah') {
+    if (requested) {
+      const nextTab = resolveRequestedTab(requested, null);
+      setActiveTab(nextTab);
+      if (nextTab === 'requests' || nextTab === 'people') {
         setMobileViewState('list');
       }
     }
 
     if (requestedRoomId) {
       requestedRoomIdRef.current = requestedRoomId;
-      setActiveTab('messages');
+      setActiveTab(resolveRequestedTab(null, requestedRoomId));
     }
   }, [location.search, location.state]);
 
   useEffect(() => {
     const handleDeepLink = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ target?: string; chatTab?: string }>).detail;
+      const detail = (ev as CustomEvent<{ target?: string; chatTab?: string; roomId?: string }>).detail;
       if (detail?.target === 'chat') {
-        const nextTab = detail.chatTab;
-        if (nextTab === 'requests' || nextTab === 'ummah' || nextTab === 'messages') {
-          setActiveTab(nextTab);
-          if (nextTab === 'requests' || nextTab === 'ummah') {
-            setMobileViewState('list');
-          }
+        const nextTab = resolveRequestedTab(detail.chatTab, detail.roomId);
+        setActiveTab(nextTab);
+        if (nextTab === 'requests' || nextTab === 'people') {
+          setMobileViewState('list');
         }
       }
     };
@@ -459,6 +469,8 @@ export default function ChatView({
   const [rooms, setRooms] = useState<Room[]>([]);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
   const activeRoomRef = useRef<Room | null>(null);
+  const knownExistingRoomsRef = useRef<Set<string>>(new Set());
+  const messagesCacheRef = useRef<Map<string, Message[]>>(new Map());
   const shouldScrollToBottomRef = useRef<boolean>(true);
   const [chatNotice, setChatNotice] = useState<{ text: string; tone?: 'info' | 'error' } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<{
@@ -489,6 +501,11 @@ export default function ChatView({
     const matched = rooms.find((r) => r.id === pendingRoomId);
     if (matched) {
       selectActiveRoom(matched);
+      setActiveTab(
+        matched.id.startsWith('direct_') || matched.id.startsWith('private_') || matched.type === 'private'
+          ? 'inbox'
+          : 'groups'
+      );
       setMobileViewState('chat');
       requestedRoomIdRef.current = null;
     }
@@ -519,11 +536,53 @@ export default function ChatView({
   const [mobileViewState, setMobileViewState] = useState<'list' | 'chat'>('list');
 
   useEffect(() => {
-    if (mobileViewState !== 'chat' || !activeRoom || activeTab !== 'messages') {
+    if (mobileViewState !== 'chat' || !activeRoom || (activeTab !== 'inbox' && activeTab !== 'groups')) {
       keyboardWasShrunkRef.current = false;
       emitChatKeyboardState(false);
     }
   }, [mobileViewState, activeRoom?.id, activeTab]);
+
+  // Keep notification service informed of the actively viewed chat room/peer to suppress redundant alerts
+  useEffect(() => {
+    const syncActiveContext = () => {
+      if (typeof window === 'undefined' || typeof document === 'undefined') return;
+      const isDesktop = window.innerWidth >= 768;
+      const isViewingRoom =
+        (activeTab === 'inbox' || activeTab === 'groups') &&
+        Boolean(activeRoom?.id) &&
+        (isDesktop || mobileViewState === 'chat') &&
+        document.visibilityState === 'visible';
+
+      if (isViewingRoom && activeRoom) {
+        const isPriv =
+          activeRoom.id.startsWith('direct_') ||
+          activeRoom.id.startsWith('private_') ||
+          activeRoom.type === 'private';
+        const peerUid =
+          isPriv && Array.isArray(activeRoom.participants)
+            ? activeRoom.participants.find((pid) => pid && pid !== myUser?.uid) || ''
+            : '';
+        notificationService.setActiveChatContext({ roomId: activeRoom.id, peerUid });
+        notificationService.clearChatUnreadForRoom(activeRoom.id);
+      } else {
+        notificationService.setActiveChatContext(null);
+      }
+    };
+
+    syncActiveContext();
+    document.addEventListener('visibilitychange', syncActiveContext);
+    window.addEventListener('resize', syncActiveContext);
+    return () => {
+      document.removeEventListener('visibilitychange', syncActiveContext);
+      window.removeEventListener('resize', syncActiveContext);
+    };
+  }, [activeRoom?.id, activeRoom?.type, activeRoom?.participants, activeTab, mobileViewState, myUser?.uid]);
+
+  useEffect(() => {
+    return () => {
+      notificationService.setActiveChatContext(null);
+    };
+  }, []);
 
   // Media Lightbox Expansion State
   const [showLightbox, setShowLightbox] = useState(false);
@@ -583,9 +642,33 @@ export default function ChatView({
   const recordingTimerRef = useRef<any>(null);
   const chatTextareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Attachment Drawer State
+  // Attachment Drawer & Composer Emoji Picker State
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
+  const [showComposerEmojiPicker, setShowComposerEmojiPicker] = useState(false);
   const [showEmojiPickerFor, setShowEmojiPickerFor] = useState<string | null>(null);
+
+  const insertComposerEmoji = useCallback((emoji: string) => {
+    const el = chatTextareaRef.current;
+    if (!el) {
+      setNewMessage((prev) => `${prev}${emoji}`);
+      return;
+    }
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    setNewMessage((prev) => {
+      const next = prev.slice(0, start) + emoji + prev.slice(end);
+      requestAnimationFrame(() => {
+        if (chatTextareaRef.current) {
+          const caret = start + emoji.length;
+          chatTextareaRef.current.focus();
+          chatTextareaRef.current.setSelectionRange(caret, caret);
+          chatTextareaRef.current.style.height = 'auto';
+          chatTextareaRef.current.style.height = `${Math.min(chatTextareaRef.current.scrollHeight, 160)}px`;
+        }
+      });
+      return next;
+    });
+  }, []);
 
   // Typing emulation indicator
   const [isTyping, setIsTyping] = useState(false);
@@ -824,102 +907,150 @@ export default function ChatView({
 
   // Accept friend request
   const handleAcceptRequest = async (req: ChatRequest) => {
+    if (!myUser?.uid || !req?.fromId) return;
+
+    const myUid = myUser.uid;
+    const isRealAuth = Boolean(
+      auth.currentUser && !myUid.startsWith('local_') && !myUid.startsWith('rest_') && !myUid.startsWith('guest_')
+    );
+    const requesterName = String(req.fromName || 'Sanctuary Member').slice(0, 120);
+    const myDisplayName = String(
+      myUser.displayName || (myUser.email ? myUser.email.split('@')[0] : 'Sanctuary Member')
+    ).slice(0, 120);
+
+    try {
+      if (isRealAuth && req.id && !req.id.startsWith('req_')) {
+        await updateDoc(doc(db, 'friend_requests', req.id), {
+          status: 'accepted',
+          acceptedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (e: any) {
+      const code = String(e?.code || '');
+      const msg = String(e?.message || '').toLowerCase();
+      if (code === 'permission-denied' || msg.includes('permission')) {
+        showChatNotice('Could not accept request right now. Please sign out and back in, then try again.', 'error');
+        console.warn('Friend request accept permission error:', e);
+        return;
+      }
+      console.warn('Could not update friend request status:', e);
+    }
+
     const nextFriends = Array.from(new Set([...friends, req.fromId]));
     saveFriends(nextFriends);
-    
+
     const nextReqs = pendingRequests.filter(r => r.id !== req.id);
     saveReceivedRequests(nextReqs);
 
-    try {
-      if (req.id && !req.id.startsWith('req_')) {
-        await updateDoc(doc(db, 'friend_requests', req.id), {
-          status: 'accepted',
-          acceptedAt: serverTimestamp()
-        });
-      }
-    } catch (e) {
-      console.warn("Could not update friend request status", e);
-    }
-
     // Create or open private chat room with this new friend
-    const myUid = myUser?.uid || 'user';
     const sorted = [myUid, req.fromId].sort();
     const roomId = `direct_${sorted.join('_')}`;
-    let existingRoom = rooms.find(r => r.id === roomId || (r.type === 'private' && (r.id === `private_${req.fromId}` || r.name === req.fromName)));
+    let existingRoom = rooms.find(
+      r => r.id === roomId || (r.type === 'private' && (r.id === `private_${req.fromId}` || r.name === requesterName))
+    );
 
     if (!existingRoom) {
       existingRoom = {
         id: roomId,
-        name: req.fromName,
+        name: requesterName,
         type: 'private',
         isBusiness: false,
         participants: [myUid, req.fromId],
         participantNames: {
-          [req.fromId]: req.fromName,
-          [myUid]: myUser?.displayName || 'Seeker'
+          [req.fromId]: requesterName,
+          [myUid]: myDisplayName,
         },
         participantPhotos: {
           [req.fromId]: req.fromPhoto || '',
-          [myUid]: myUser?.photoURL || ''
+          [myUid]: myUser?.photoURL || '',
         },
         lastMessage: '🤝 Friend request accepted! You are now connected in Habibi Chat.',
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
       };
       const updatedRooms = [existingRoom, ...rooms];
       setRooms(updatedRooms);
-      const localKey = `sanctuary_rooms_${myUser?.uid || 'guest'}`;
+      const localKey = `sanctuary_rooms_${myUid || 'guest'}`;
       localStorage.setItem(localKey, JSON.stringify(updatedRooms));
+    }
 
-      // Persist to Firestore if authenticated
-      if (myUser?.uid) {
-        setDoc(doc(db, 'rooms', roomId), {
-          id: roomId,
-          name: req.fromName,
-          type: 'private',
-          isBusiness: false,
-          participants: [myUid, req.fromId],
-          participantNames: {
-            [req.fromId]: req.fromName,
-            [myUid]: myUser.displayName || 'Seeker'
-          },
-          participantPhotos: {
-            [req.fromId]: req.fromPhoto || '',
-            [myUid]: myUser.photoURL || ''
-          },
-          lastMessage: '🤝 Friend request accepted! You are now connected in Habibi Chat.',
-          updatedAt: serverTimestamp(),
-          createdBy: myUid
-        }, { merge: true }).catch(err => console.warn("Could not save room to firestore:", err));
+    // Persist or update room in Firestore without mutating createdBy on existing rooms
+    if (isRealAuth) {
+      const roomRef = doc(db, 'rooms', roomId);
+      const roomPayload = {
+        id: roomId,
+        name: requesterName,
+        type: 'private',
+        isBusiness: false,
+        participants: [myUid, req.fromId],
+        participantNames: {
+          [req.fromId]: requesterName,
+          [myUid]: myDisplayName,
+        },
+        participantPhotos: {
+          [req.fromId]: req.fromPhoto || '',
+          [myUid]: myUser?.photoURL || '',
+        },
+        lastMessage: '🤝 Friend request accepted! You are now connected in Habibi Chat.',
+        updatedAt: serverTimestamp(),
+      };
+
+      try {
+        const roomSnap = await getDoc(roomRef).catch(() => null);
+        if (roomSnap && roomSnap.exists()) {
+          await updateDoc(roomRef, roomPayload);
+        } else {
+          await setDoc(roomRef, { ...roomPayload, createdBy: myUid }, { merge: true });
+        }
+        knownExistingRoomsRef.current.add(roomId);
+      } catch (err) {
+        console.warn('Could not sync accepted chat room to Firestore:', err);
       }
     }
 
-    if (myUser?.uid && req.fromId && !req.fromId.startsWith('local_')) {
+    if (isRealAuth && req.fromId && !req.fromId.startsWith('local_')) {
       void notificationService.dispatchChatRequestAcceptedNotification({
         recipientId: req.fromId,
         accepterId: myUid,
-        accepterName: myUser.displayName || (myUser.email ? myUser.email.split('@')[0] : 'Sanctuary Member'),
+        accepterName: myDisplayName,
         roomId,
       });
     }
 
-    setActiveRoom(existingRoom);
-    setActiveTab('messages');
+    showChatNotice(`Connected with ${requesterName}!`);
+    selectActiveRoom(existingRoom);
+    setActiveTab('inbox');
     setMobileViewState('chat');
     if (addHasanat) addHasanat(2);
   };
 
   // Decline request
   const handleDeclineRequest = async (reqId: string) => {
+    const myUid = myUser?.uid || '';
+    const isRealAuth = Boolean(
+      auth.currentUser && myUid && !myUid.startsWith('local_') && !myUid.startsWith('rest_') && !myUid.startsWith('guest_')
+    );
+
+    if (isRealAuth && reqId && !reqId.startsWith('req_')) {
+      try {
+        await deleteDoc(doc(db, 'friend_requests', reqId));
+      } catch {
+        try {
+          await updateDoc(doc(db, 'friend_requests', reqId), {
+            status: 'rejected',
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          console.warn('Could not decline friend request in Firestore:', err);
+          showChatNotice('Could not decline request right now. Please try again.', 'error');
+          return;
+        }
+      }
+    }
+
     const nextReqs = pendingRequests.filter(r => r.id !== reqId);
     saveReceivedRequests(nextReqs);
-
-    try {
-      if (reqId && !reqId.startsWith('req_')) {
-        await deleteDoc(doc(db, 'friend_requests', reqId));
-      }
-    } catch (e) {
-      console.warn("Could not delete declined friend request", e);
-    }
+    showChatNotice('Chat request declined.');
   };
 
   // Start instant 1-on-1 private chat with any sanctuary member
@@ -975,17 +1106,33 @@ export default function ChatView({
       }
     }
 
-    setActiveRoom(existing);
-    setActiveTab('messages');
+    selectActiveRoom(existing);
+    setActiveTab('inbox');
     setMobileViewState('chat');
   };
 
   const recognitionRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const isStarterSharedGroup = (room: Room | null) => {
+    if (!room) return false;
+    return ['group_firdaws_charity', 'group_general_circle', 'group_quran_study', 'group_market_trade'].includes(room.id);
+  };
+
+  const isDirectPrivateRoom = (room: Room | null) => {
+    if (!room) return false;
+    if (room.id === 'group_firdaws_charity' || room.isPartner || isStarterSharedGroup(room)) return false;
+    return room.id.startsWith('direct_') || room.id.startsWith('private_') || room.type === 'private';
+  };
+
+  const getRoomPeerUid = (room: Room | null) => {
+    if (!room || !isDirectPrivateRoom(room) || !myUser) return '';
+    return room.participants?.find(uid => uid && uid !== myUser.uid) || '';
+  };
+
   const getRoomName = (room: Room) => {
     if (room.id === 'group_firdaws_charity') return firdausConfig.groupTitle || room.name;
-    if (room.type === 'group') return room.name;
+    if (!isDirectPrivateRoom(room)) return room.name;
     if (room.participantNames && myUser) {
       const otherId = room.participants?.find(uid => uid !== myUser.uid);
       if (otherId && room.participantNames[otherId]) {
@@ -996,7 +1143,7 @@ export default function ChatView({
   };
 
   const getRoomPhoto = (room: Room) => {
-    if (room.type === 'group') return null;
+    if (!isDirectPrivateRoom(room)) return null;
     if (room.participantPhotos && myUser) {
       const otherId = room.participants?.find(uid => uid !== myUser.uid);
       if (otherId && room.participantPhotos[otherId]) {
@@ -1009,12 +1156,9 @@ export default function ChatView({
   // Check whether a room is in business mode (preserved permanently)
   const isBusinessRoom = (room: Room | null) => {
     if (!room) return false;
-    return room.type === 'business' || !!room.isBusiness || room.id === 'group_firdaws_charity';
-  };
-
-  const isStarterSharedGroup = (room: Room | null) => {
-    if (!room) return false;
-    return ['group_firdaws_charity', 'group_general_circle', 'group_quran_study', 'group_market_trade'].includes(room.id);
+    if (room.id === 'group_firdaws_charity') return true;
+    if (room.isBusiness !== undefined) return Boolean(room.isBusiness);
+    return room.type === 'business';
   };
 
   const canManageRoom = (room: Room | null) => {
@@ -1022,7 +1166,7 @@ export default function ChatView({
     if (isAdmin) return true;
     if (room.id === 'group_firdaws_charity' && canModerateFirdaus) return true;
     if (room.isPartner || isStarterSharedGroup(room)) return false;
-    if (room.type === 'private') {
+    if (isDirectPrivateRoom(room)) {
       return !room.participants || room.participants.includes(myUser.uid);
     }
     return room.createdBy === myUser.uid;
@@ -1033,11 +1177,21 @@ export default function ChatView({
     if (room.isPartner || room.id === 'group_firdaws_charity') return false;
     if (isStarterSharedGroup(room)) return isAdmin;
     if (isAdmin) return true;
-    if (room.type === 'private') {
+    if (isDirectPrivateRoom(room)) {
       return !room.participants || room.participants.includes(myUser.uid);
     }
     return room.createdBy === myUser.uid;
   };
+
+  const privateInboxRooms = React.useMemo(
+    () => rooms.filter((r) => isDirectPrivateRoom(r)),
+    [rooms]
+  );
+
+  const groupRooms = React.useMemo(
+    () => rooms.filter((r) => !isDirectPrivateRoom(r)),
+    [rooms]
+  );
 
   const canDeleteMessage = (msg: Message) => {
     if (!myUser) return false;
@@ -1102,7 +1256,7 @@ export default function ChatView({
         const transcript = event.results[0][0].transcript;
         if (activeRoom) {
           setNewMessage(prev => (prev ? prev + ' ' + transcript : transcript));
-        } else if (activeTab === 'ummah' || activeTab === 'messages') {
+        } else if (activeTab === 'people' || activeTab === 'inbox' || activeTab === 'groups') {
           setSearchQuery(transcript);
         }
         setIsListening(false);
@@ -1205,6 +1359,9 @@ export default function ChatView({
       });
 
       const fetchedRooms = Array.from(roomMap.values());
+      fetchedRooms.forEach((r) => {
+        if (r?.id) knownExistingRoomsRef.current.add(r.id);
+      });
       const filteredOther = fetchedRooms.filter(r => r.id !== 'group_firdaws_charity' && !isBogusOrOldFirdawsRoom(r));
       defaultStarterRooms.forEach(sr => {
         if (sr.id !== 'group_firdaws_charity' && !filteredOther.some(r => r.id === sr.id)) {
@@ -1225,16 +1382,27 @@ export default function ChatView({
         const requestedMatch = finalRooms.find(r => r.id === requestedRoomId);
         if (requestedMatch) {
           selectActiveRoom(requestedMatch);
+          setActiveTab(isDirectPrivateRoom(requestedMatch) ? 'inbox' : 'groups');
           setMobileViewState('chat');
           requestedRoomIdRef.current = null;
         }
       } else if (!activeRoomRef.current && finalRooms.length > 0) {
         selectActiveRoom(finalRooms[0]);
       } else if (activeRoomRef.current) {
-        const currentActiveId = activeRoomRef.current.id;
-        const matching = finalRooms.find(r => r.id === currentActiveId);
+        const prev = activeRoomRef.current;
+        const matching = finalRooms.find(r => r.id === prev.id);
         if (matching) {
-          selectActiveRoom(matching);
+          const changed =
+            prev.lastMessage !== matching.lastMessage ||
+            prev.name !== matching.name ||
+            prev.type !== matching.type ||
+            prev.isBusiness !== matching.isBusiness ||
+            prev.description !== matching.description ||
+            prev.pinnedMessage?.id !== matching.pinnedMessage?.id ||
+            (prev.participants?.length || 0) !== (matching.participants?.length || 0);
+          if (changed) {
+            selectActiveRoom(matching);
+          }
         }
       }
       if (publicReady || privateReady) {
@@ -1355,11 +1523,13 @@ export default function ChatView({
     };
 
     const ensureParentRoomForStarter = async () => {
-      if (!isStarterSharedGroup(activeRoom)) return;
+      if (!isStarterSharedGroup(activeRoom) || knownExistingRoomsRef.current.has(activeRoom.id)) return;
       try {
         const roomRef = doc(db, 'rooms', activeRoom.id);
         const roomSnap = await getDoc(roomRef);
-        if (!roomSnap.exists() && auth.currentUser) {
+        if (roomSnap.exists()) {
+          knownExistingRoomsRef.current.add(activeRoom.id);
+        } else if (auth.currentUser) {
           const safeType = activeRoom.id === 'group_firdaws_charity' ? 'group' : (activeRoom.type || 'group');
           await setDoc(roomRef, {
             id: activeRoom.id,
@@ -1370,18 +1540,25 @@ export default function ChatView({
             lastMessage: (activeRoom.lastMessage || 'Welcome to the circle').slice(0, 500),
             updatedAt: serverTimestamp(),
           }, { merge: true });
+          knownExistingRoomsRef.current.add(activeRoom.id);
         }
       } catch (err) {
         console.warn("Could not ensure starter room doc in Firestore:", err);
       }
     };
 
+    const cachedMsgs = messagesCacheRef.current.get(activeRoom.id);
+    if (cachedMsgs && cachedMsgs.length > 0) {
+      setMessages(cachedMsgs);
+      scrollIfAppropriate();
+    }
+
     const attachMessagesListener = () => {
       if (cancelled) return;
       const msgsQuery = query(
         collection(db, `rooms/${activeRoom.id}/messages`),
-        orderBy('timestamp', 'asc'),
-        limit(200)
+        orderBy('timestamp', 'desc'),
+        limit(80)
       );
 
       unsubscribe = onSnapshot(msgsQuery, (snapshot) => {
@@ -1394,16 +1571,27 @@ export default function ChatView({
             timestamp: new Date().toISOString(),
             isBusiness: false
           };
+          messagesCacheRef.current.set(activeRoom.id, [welcomeStarter]);
           setMessages([welcomeStarter]);
         } else {
-          const fetched: Message[] = snapshot.docs.map(d => ({
-            id: d.id,
-            ...d.data()
-          })) as Message[];
+          const fetched: Message[] = snapshot.docs
+            .map(d => ({
+              id: d.id,
+              ...d.data()
+            }) as Message)
+            .reverse();
 
           // Filter out messages older than 48 hours for non-business chats
           const filtered = fetched.filter(m => !isMessageExpired(m, activeRoom));
-          setMessages(filtered);
+          const serverTags = new Set(filtered.map(m => m.pushTag).filter(Boolean));
+          setMessages(prev => {
+            const pendingOptimistic = prev.filter(
+              m => m.id.startsWith('msg_') && m.pushTag && !serverTags.has(m.pushTag)
+            );
+            const merged = pendingOptimistic.length > 0 ? [...filtered, ...pendingOptimistic] : filtered;
+            messagesCacheRef.current.set(activeRoom.id, merged);
+            return merged;
+          });
         }
 
         scrollIfAppropriate();
@@ -1412,9 +1600,9 @@ export default function ChatView({
       });
     };
 
-    void ensureParentRoomForStarter().then(() => {
-      attachMessagesListener();
-    });
+    // Attach listener immediately in parallel so room messages render without waiting on getDoc
+    void ensureParentRoomForStarter();
+    attachMessagesListener();
 
     return () => {
       cancelled = true;
@@ -1566,40 +1754,49 @@ export default function ChatView({
       return;
     }
 
-    // Real-time Firestore send (with immediate optimistic render & scroll)
+    // Real-time Firestore send (with immediate optimistic render, lightweight payload & parallel writes)
     const activeAuthUid = auth.currentUser.uid;
+    const pushTag = `chat-msg-${activeRoom.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const previewText = (audioToSend ? '🎙️ Voice Note' : (imageToSend ? '📷 Photo' : textToSend)).slice(0, 500);
+    const optimisticMsg: Message = { ...msgData, senderId: activeAuthUid, pushTag };
+    const safeSenderPhoto =
+      msgData.senderPhoto && (!msgData.senderPhoto.startsWith('data:') || msgData.senderPhoto.length < 4000)
+        ? msgData.senderPhoto.slice(0, 4000)
+        : '';
+
     shouldScrollToBottomRef.current = true;
-    setMessages(prev => [...prev, { ...msgData, senderId: activeAuthUid }]);
+    setMessages(prev => {
+      const next = [...prev, optimisticMsg];
+      messagesCacheRef.current.set(activeRoom.id, next);
+      return next;
+    });
+    setRooms(prev =>
+      prev.map(r =>
+        r.id === activeRoom.id
+          ? { ...r, lastMessage: previewText, lastSenderId: activeAuthUid, updatedAt: new Date().toISOString() }
+          : r
+      )
+    );
     setTimeout(() => {
       if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }, 30);
+    }, 20);
 
     try {
-      const previewText = (audioToSend ? '🎙️ Voice Note' : (imageToSend ? '📷 Photo' : textToSend)).slice(0, 500);
-      const safeType = activeRoom.id === 'group_firdaws_charity' ? 'group' : (activeRoom.type || 'group');
+      const safeType: Room['type'] = isDirectPrivateRoom(activeRoom) ? 'private' : 'group';
       const roomRef = doc(db, 'rooms', activeRoom.id);
 
-      // Ensure parent room document exists in Firestore BEFORE writing to /rooms/{roomId}/messages
-      // (Firestore rules require exists(/rooms/{roomId}) on message create)
-      const roomSnap = await getDoc(roomRef).catch(() => null);
-      if (!roomSnap || !roomSnap.exists()) {
-        await setDoc(roomRef, {
-          id: activeRoom.id,
-          name: (activeRoom.name || 'Sanctuary Room').slice(0, 160),
-          type: safeType,
-          isBusiness: Boolean(activeRoom.isBusiness || safeType === 'business' || activeRoom.id === 'group_firdaws_charity'),
-          ...(activeRoom.id === 'group_firdaws_charity' ? { isPartner: true, verified: true } : {}),
-          lastMessage: previewText,
-          lastSenderId: activeAuthUid,
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-      }
+      const roomMetaUpdate = {
+        name: (activeRoom.name || 'Sanctuary Room').slice(0, 160),
+        type: safeType,
+        lastMessage: previewText,
+        lastSenderId: activeAuthUid,
+        updatedAt: serverTimestamp(),
+      };
 
-      const pushTag = `chat-msg-${activeRoom.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const payload: any = {
         senderId: activeAuthUid,
         senderName: String(msgData.senderName || 'Anonymous Seeker').slice(0, 120),
-        senderPhoto: String(msgData.senderPhoto || '').slice(0, 290000),
+        senderPhoto: safeSenderPhoto,
         text: String(msgData.text || '').slice(0, 4000),
         pushTag,
         timestamp: serverTimestamp(),
@@ -1612,23 +1809,38 @@ export default function ChatView({
       }
       if (msgData.replyTo) payload.replyTo = msgData.replyTo;
 
-      await addDoc(collection(db, `rooms/${activeRoom.id}/messages`), payload);
-      if (addHasanat) addHasanat(1);
-
-      if (roomSnap && roomSnap.exists()) {
-        await setDoc(roomRef, {
-          name: (activeRoom.name || 'Sanctuary Room').slice(0, 160),
-          type: safeType,
-          lastMessage: previewText,
-          lastSenderId: activeAuthUid,
-          updatedAt: serverTimestamp()
-        }, { merge: true }).catch(() => {});
+      if (!knownExistingRoomsRef.current.has(activeRoom.id)) {
+        const roomSnap = await getDoc(roomRef).catch(() => null);
+        if (!roomSnap || !roomSnap.exists()) {
+          await setDoc(roomRef, {
+            id: activeRoom.id,
+            ...roomMetaUpdate,
+            isBusiness: Boolean((activeRoom.isBusiness !== undefined ? activeRoom.isBusiness : activeRoom.type === 'business') || activeRoom.id === 'group_firdaws_charity'),
+            ...(activeRoom.id === 'group_firdaws_charity' ? { isPartner: true, verified: true } : {}),
+          }, { merge: true });
+        }
+        knownExistingRoomsRef.current.add(activeRoom.id);
+        await addDoc(collection(db, `rooms/${activeRoom.id}/messages`), payload);
+      } else {
+        await Promise.all([
+          addDoc(collection(db, `rooms/${activeRoom.id}/messages`), payload),
+          setDoc(roomRef, roomMetaUpdate, { merge: true }).catch(() => {}),
+        ]);
       }
+
+      if (addHasanat) addHasanat(1);
 
       const recipientIds = Array.isArray((activeRoom as any).participants)
         ? (activeRoom as any).participants.filter((pid: any) => typeof pid === 'string' && pid && pid !== activeAuthUid)
         : [];
-      if (recipientIds.length > 0 && recipientIds.length <= 100) {
+      if (activeRoom.id === 'group_firdaws_charity') {
+        void notificationService.dispatchFirdausGroupNotification({
+          senderId: activeAuthUid,
+          senderName: msgData.senderName || myUser.displayName || 'Sanctuary Member',
+          text: previewText,
+          tag: pushTag,
+        });
+      } else if (recipientIds.length > 0 && recipientIds.length <= 100) {
         void notificationService.dispatchChatMessageNotification({
           recipientIds,
           senderId: activeAuthUid,
@@ -1636,12 +1848,16 @@ export default function ChatView({
           text: previewText,
           roomId: activeRoom.id,
           roomName: activeRoom.name,
-          isGroup: activeRoom.type !== 'private',
+          isGroup: !isDirectPrivateRoom(activeRoom),
           tag: pushTag,
         });
       }
     } catch (err: any) {
-      setMessages(prev => prev.filter(m => m.id !== msgData.id));
+      setMessages(prev => {
+        const next = prev.filter(m => m.id !== msgData.id);
+        messagesCacheRef.current.set(activeRoom.id, next);
+        return next;
+      });
       if (customPayload?.text === undefined && textToSend) {
         setNewMessage(textToSend);
       }
@@ -1659,49 +1875,72 @@ export default function ChatView({
     }
   };
 
-  // Toggle Room Mode (Business / Permanent vs 48h Ephemeral)
+  // Toggle Room Mode (Business / Permanent vs 48h Ephemeral) — Premium feature
   const handleToggleRoomBusinessMode = async () => {
     if (!activeRoom) return;
     if (!canManageRoom(activeRoom)) {
       showChatNotice('Only administrators or group creators can change room mode.', 'error');
       return;
     }
+    if (activeRoom.id === 'group_firdaws_charity' || activeRoom.isPartner) {
+      showChatNotice('Official partner channels keep permanent records.', 'info');
+      return;
+    }
+    if (!isPremium && !isAdmin) {
+      showChatNotice('Switching between 48h disappearing and Business mode is a Premium feature.', 'error');
+      if (onShowPremium) {
+        onShowPremium();
+      } else {
+        navigate('/premium');
+      }
+      return;
+    }
+
     const nextBusiness = !isBusinessRoom(activeRoom);
+    // Preserve room identity: private chats stay 'private', groups stay 'group'
+    const preservedType: Room['type'] = isDirectPrivateRoom(activeRoom) ? 'private' : 'group';
     const updatedRoom: Room = {
       ...activeRoom,
-      type: nextBusiness ? 'business' : (activeRoom.type === 'group' ? 'group' : 'private'),
+      type: preservedType,
       isBusiness: nextBusiness
     };
 
-    setActiveRoom(updatedRoom);
+    selectActiveRoom(updatedRoom);
     setRooms(prev => prev.map(r => r.id === activeRoom.id ? updatedRoom : r));
 
     // Update in LocalStorage
     const localRoomsKey = `sanctuary_rooms_${myUser?.uid || 'guest'}`;
-    const prevRoomsRaw = localStorage.getItem(localRoomsKey);
-    if (prevRoomsRaw) {
-      const prevRooms = JSON.parse(prevRoomsRaw);
-      const idx = prevRooms.findIndex((r: any) => r.id === activeRoom.id);
-      if (idx > -1) {
-        prevRooms[idx] = updatedRoom;
-        localStorage.setItem(localRoomsKey, JSON.stringify(prevRooms));
+    try {
+      const prevRoomsRaw = localStorage.getItem(localRoomsKey);
+      if (prevRoomsRaw) {
+        const prevRooms = JSON.parse(prevRoomsRaw);
+        const idx = prevRooms.findIndex((r: any) => r.id === activeRoom.id);
+        if (idx > -1) {
+          prevRooms[idx] = updatedRoom;
+          localStorage.setItem(localRoomsKey, JSON.stringify(prevRooms));
+        }
       }
-    }
+    } catch {}
 
     // Update in Firestore
     if (myUser?.uid && !activeRoom.id.startsWith('seeker_')) {
       try {
         await setDoc(doc(db, 'rooms', activeRoom.id), {
-          type: updatedRoom.type,
-          isBusiness: nextBusiness
+          type: preservedType,
+          isBusiness: nextBusiness,
+          updatedAt: serverTimestamp(),
         }, { merge: true });
-      } catch (e) {}
+      } catch (err) {
+        console.warn('Could not update room retention mode:', err);
+        showChatNotice('Could not save chat mode change. Please check your connection and try again.', 'error');
+        return;
+      }
     }
 
     // Post notice in chat
     const noticeText = nextBusiness 
-      ? '💼 Mode changed to Business & Trade: All messages in this conversation are now permanently archived.'
-      : '⏱️ Mode changed to Ephemeral: Messages in this conversation will automatically disappear after 48 hours.';
+      ? '💼 Mode changed to Business & Trade: New messages in this conversation are saved permanently.'
+      : '⏱️ Mode changed to 48h Disappearing: New messages will automatically disappear after 48 hours.';
     
     handleSendMessage(undefined, { text: noticeText, isBusiness: true });
   };
@@ -1869,11 +2108,15 @@ export default function ChatView({
     if (!myUser) return;
     
     const authUid = auth.currentUser?.uid || myUser.uid;
+    const safeFwdPhoto =
+      myUser.photoURL && (!String(myUser.photoURL).startsWith('data:') || String(myUser.photoURL).length < 4000)
+        ? String(myUser.photoURL).slice(0, 4000)
+        : '';
     const forwardPayload: any = {
       text: String(msgToForward.text || '').slice(0, 4000),
       senderId: authUid,
       senderName: String(myUser.displayName || 'Believer').slice(0, 120),
-      senderPhoto: String(myUser.photoURL || '').slice(0, 290000),
+      senderPhoto: safeFwdPhoto,
       forwardedFrom: String(msgToForward.senderName || 'Believer').slice(0, 120),
       timestamp: serverTimestamp(),
       reactions: {}
@@ -1889,31 +2132,41 @@ export default function ChatView({
     if (auth.currentUser && !targetRoomId.startsWith('seeker_')) {
       try {
         const targetRoomRef = doc(db, 'rooms', targetRoomId);
-        const targetRoomSnap = await getDoc(targetRoomRef).catch(() => null);
-        if (!targetRoomSnap || !targetRoomSnap.exists()) {
-          const targetRoomObj = rooms.find(r => r.id === targetRoomId);
-          const safeTargetType = targetRoomId === 'group_firdaws_charity' ? 'group' : (targetRoomObj?.type || 'group');
-          await setDoc(targetRoomRef, {
-            id: targetRoomId,
-            name: (targetRoomObj?.name || 'Sanctuary Room').slice(0, 160),
-            type: safeTargetType,
-            ...(targetRoomId === 'group_firdaws_charity' ? { isPartner: true, verified: true, isBusiness: true } : {}),
-            lastMessage: `Forwarded: ${(msgToForward.text || 'Media').slice(0, 30)}`,
-            lastSenderId: authUid,
-            updatedAt: serverTimestamp(),
-          }, { merge: true });
-        }
         const targetRoomObj = rooms.find(r => r.id === targetRoomId);
         const fwdPushTag = `chat-msg-${targetRoomId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-        await addDoc(collection(db, `rooms/${targetRoomId}/messages`), {
-          ...forwardPayload,
-          pushTag: fwdPushTag,
-        });
-        await updateDoc(targetRoomRef, {
-          lastMessage: `Forwarded: ${(msgToForward.text || 'Media').slice(0, 30)}`,
-          lastSenderId: authUid,
-          updatedAt: serverTimestamp()
-        }).catch(() => {});
+        const fwdPreview = `Forwarded: ${(msgToForward.text || 'Media').slice(0, 30)}`;
+        if (!knownExistingRoomsRef.current.has(targetRoomId)) {
+          const targetRoomSnap = await getDoc(targetRoomRef).catch(() => null);
+          if (!targetRoomSnap || !targetRoomSnap.exists()) {
+            const safeTargetType = targetRoomId === 'group_firdaws_charity' ? 'group' : (targetRoomObj?.type || 'group');
+            await setDoc(targetRoomRef, {
+              id: targetRoomId,
+              name: (targetRoomObj?.name || 'Sanctuary Room').slice(0, 160),
+              type: safeTargetType,
+              ...(targetRoomId === 'group_firdaws_charity' ? { isPartner: true, verified: true, isBusiness: true } : {}),
+              lastMessage: fwdPreview,
+              lastSenderId: authUid,
+              updatedAt: serverTimestamp(),
+            }, { merge: true });
+          }
+          knownExistingRoomsRef.current.add(targetRoomId);
+          await addDoc(collection(db, `rooms/${targetRoomId}/messages`), {
+            ...forwardPayload,
+            pushTag: fwdPushTag,
+          });
+        } else {
+          await Promise.all([
+            addDoc(collection(db, `rooms/${targetRoomId}/messages`), {
+              ...forwardPayload,
+              pushTag: fwdPushTag,
+            }),
+            updateDoc(targetRoomRef, {
+              lastMessage: fwdPreview,
+              lastSenderId: authUid,
+              updatedAt: serverTimestamp()
+            }).catch(() => {}),
+          ]);
+        }
         const fwdRecipients = Array.isArray((targetRoomObj as any)?.participants)
           ? (targetRoomObj as any).participants.filter((pid: any) => typeof pid === 'string' && pid && pid !== authUid)
           : [];
@@ -2424,7 +2677,7 @@ export default function ChatView({
   if (!myUser) return null;
 
   return (
-    <div className={`flex relative font-sans w-full max-w-full min-w-0 md:h-[calc(100dvh-104px)] md:min-h-[580px] md:max-h-[860px] md:rounded-2xl md:border md:border-white/10 md:bg-brand-sidebar/45 md:shadow-xl md:overflow-hidden ${isKeyboardOpen && mobileViewState === 'chat' ? 'h-[calc(100dvh-74px)] min-h-0' : 'h-[calc(100dvh-132px)] min-h-[440px]'}`}>
+    <div className={`flex relative font-sans w-full max-w-full min-w-0 md:h-[calc(100dvh-64px)] md:min-h-[540px] md:overflow-hidden ${isKeyboardOpen && mobileViewState === 'chat' ? 'h-[calc(100dvh-64px)] min-h-0' : 'h-[calc(100dvh-132px)] min-h-[440px]'}`}>
       {chatNotice && (
         <div
           className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-[150] px-4 py-2.5 rounded-xl border shadow-xl text-xs font-semibold backdrop-blur-md ${
@@ -2471,28 +2724,29 @@ export default function ChatView({
           </button>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="px-3 py-2.5 border-b border-white/10 shrink-0">
-          <div className="p-1 rounded-xl bg-white/[0.04] border border-white/10 grid grid-cols-3 gap-1">
+        {/* Navigation Tabs: Private Inboxes & Groups clearly separated from each other */}
+        <div className="px-2 border-b border-white/10 shrink-0">
+          <div className="grid grid-cols-4 gap-0.5">
             {[
-              { id: 'messages', label: 'Chats', icon: MessageCircle },
-              { id: 'ummah', label: 'Explore', icon: Globe },
+              { id: 'inbox', label: 'Inbox', icon: MessageCircle, count: privateInboxRooms.length },
+              { id: 'groups', label: 'Groups', icon: Users, count: groupRooms.length },
+              { id: 'people', label: 'People', icon: UserPlus },
               { id: 'requests', label: 'Requests', icon: Inbox, count: pendingRequests.length }
             ].map(tab => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                className={`min-h-[42px] px-1.5 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border-b-2 ${
                   activeTab === tab.id
-                    ? 'bg-brand-primary text-brand-depth shadow-sm font-bold'
-                    : 'text-app-text-muted hover:text-app-text hover:bg-white/[0.04]'
+                    ? 'border-brand-primary text-brand-primary font-bold'
+                    : 'border-transparent text-app-text-muted hover:text-app-text'
                 }`}
               >
-                <tab.icon size={14} className="shrink-0" />
+                <tab.icon size={13} className="shrink-0" />
                 <span className="truncate">{tab.label}</span>
-                {tab.count ? (
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none tabular-nums ${
+                {tab.id === 'requests' && tab.count ? (
+                  <span className={`px-1 py-0.5 rounded-full text-[9px] font-bold leading-none tabular-nums ${
                     activeTab === tab.id ? 'bg-brand-depth/20 text-brand-depth' : 'bg-red-500 text-white'
                   }`}>
                     {tab.count}
@@ -2505,12 +2759,33 @@ export default function ChatView({
 
         {/* Sidebar Chat List */}
         <div className="flex-1 overflow-y-auto no-scrollbar">
-          {activeTab === 'messages' && (
+          {(activeTab === 'inbox' || activeTab === 'groups') && (() => {
+            const visibleRooms = activeTab === 'inbox' ? privateInboxRooms : groupRooms;
+            return (
             <div className="p-2 space-y-0.5">
-              {rooms.map(room => {
+              <div className="px-2 pt-1 pb-1.5 flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-app-text-dim">
+                  {activeTab === 'inbox'
+                    ? `Private Chats (${visibleRooms.length})`
+                    : `Group Circles (${visibleRooms.length})`}
+                </p>
+                {activeTab === 'groups' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateGroup(true)}
+                    className="text-[10px] font-semibold text-brand-primary hover:underline cursor-pointer"
+                  >
+                    + New Group
+                  </button>
+                )}
+              </div>
+
+              {visibleRooms.map(room => {
                 const isActive = activeRoom?.id === room.id;
                 const isBiz = isBusinessRoom(room);
+                const isPrivate = isDirectPrivateRoom(room);
                 const isPartner = room.id === 'group_firdaws_charity' || room.isPartner;
+                const roomPhoto = getRoomPhoto(room);
                 return (
                   <div key={room.id} className="relative group/room">
                     <button
@@ -2519,12 +2794,12 @@ export default function ChatView({
                         selectActiveRoom(room);
                         setMobileViewState('chat');
                       }}
-                      className={`w-full text-left rounded-xl px-3 py-3 transition-colors flex items-center gap-3 cursor-pointer border ${
-                        canDeleteRoom(room) ? 'pr-11' : 'pr-3'
+                      className={`w-full text-left px-3.5 py-3 transition-colors flex items-center gap-3 cursor-pointer border-b border-white/[0.06] ${
+                        canDeleteRoom(room) ? 'pr-11' : 'pr-3.5'
                       } ${
                         isActive
-                          ? 'bg-brand-primary/14 border-brand-primary/30'
-                          : 'bg-transparent border-transparent hover:bg-white/[0.05]'
+                          ? 'bg-brand-primary/12'
+                          : 'bg-transparent hover:bg-white/[0.04]'
                       }`}
                     >
                       <div className={`relative w-11 h-11 rounded-full border flex items-center justify-center shrink-0 overflow-hidden ${
@@ -2534,16 +2809,18 @@ export default function ChatView({
                       }`}>
                         {isPartner ? (
                           <FirdawsLogo variant="icon" size="sm" dark={true} className="w-full h-full object-contain" />
-                        ) : room.type === 'business' || isBiz ? (
-                          <Briefcase size={19} className="text-brand-primary" />
-                        ) : room.type === 'group' ? (
-                          <Users size={19} className="text-brand-primary" />
-                        ) : (
-                          getRoomPhoto(room) ? (
-                            <img src={getRoomPhoto(room)} alt="" className="w-full h-full object-cover" />
+                        ) : isPrivate ? (
+                          roomPhoto ? (
+                            <img src={roomPhoto} alt="" className="w-full h-full object-cover" />
                           ) : (
-                            <UserIcon size={19} className="text-app-text-dim" />
+                            <span className="text-sm font-bold text-brand-primary">
+                              {getRoomName(room)?.[0]?.toUpperCase() || <UserIcon size={19} className="text-app-text-dim" />}
+                            </span>
                           )
+                        ) : isBiz ? (
+                          <Briefcase size={19} className="text-brand-primary" />
+                        ) : (
+                          <Users size={19} className="text-brand-primary" />
                         )}
                       </div>
 
@@ -2562,10 +2839,12 @@ export default function ChatView({
                               <span className="text-brand-primary">Partner</span>
                             ) : isBiz ? (
                               <span className="text-brand-primary">Business</span>
-                            ) : room.type === 'group' && room.participants && room.participants.length > 1 ? (
+                            ) : isPrivate ? (
+                              'Private'
+                            ) : room.participants && room.participants.length > 1 ? (
                               `${room.participants.length} members`
                             ) : (
-                              'Now'
+                              'Group'
                             )}
                           </span>
                         </div>
@@ -2590,18 +2869,36 @@ export default function ChatView({
                 );
               })}
 
-              {rooms.length === 0 && (
-                <div className="py-20 text-center text-app-text-dim">
-                  <MessageCircle size={34} className="mx-auto mb-2 opacity-30 text-brand-primary" />
-                  <p className="text-sm font-semibold">No chats yet</p>
-                  <p className="text-xs opacity-75 mt-0.5">Open Explore to connect with friends</p>
+              {visibleRooms.length === 0 && (
+                <div className="py-16 text-center text-app-text-dim px-4">
+                  {activeTab === 'inbox' ? (
+                    <>
+                      <MessageCircle size={34} className="mx-auto mb-2 opacity-30 text-brand-primary" />
+                      <p className="text-sm font-semibold text-app-text">No private chats yet</p>
+                      <p className="text-xs opacity-75 mt-1">Open People to message a brother or sister privately.</p>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('people')}
+                        className="mt-4 px-4 py-2 rounded-xl bg-brand-primary/15 hover:bg-brand-primary/25 text-brand-primary text-xs font-semibold cursor-pointer transition-colors"
+                      >
+                        Find People
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Users size={34} className="mx-auto mb-2 opacity-30 text-brand-primary" />
+                      <p className="text-sm font-semibold text-app-text">No group circles yet</p>
+                      <p className="text-xs opacity-75 mt-1">Create a circle to chat with multiple members.</p>
+                    </>
+                  )}
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
 
-          {/* Explore Sanctuary Community & Connect as Friends */}
-          {activeTab === 'ummah' && (
+          {/* People Directory to start private 1-on-1 chats */}
+          {activeTab === 'people' && (
             <div className="p-3 space-y-3">
               <div className="relative">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-app-text-dim" />
@@ -2897,18 +3194,23 @@ export default function ChatView({
                   type="button"
                   onClick={() => {
                     const roomPhoto = getRoomPhoto(activeRoom);
+                    const isPrivate = isDirectPrivateRoom(activeRoom);
+                    const peerUid = getRoomPeerUid(activeRoom);
+                    const peerMember = peerUid ? communityMembers.find((m) => m.id === peerUid) : null;
                     setSelectedProfileForLightbox({
                       name: getRoomName(activeRoom),
-                      photoUrl: roomPhoto || null,
-                      role: activeRoom.type === 'group' ? 'Group Circle' : (activeRoom.isPartner ? 'Strategic Partner' : 'Believer'),
+                      photoUrl: roomPhoto || peerMember?.photoURL || null,
+                      role: isPrivate ? 'Private Chat' : (activeRoom.isPartner ? 'Strategic Partner' : 'Group Circle'),
                       isPremium: !!activeRoom.verified,
-                      bio: activeRoom.description || (activeRoom.type === 'group' ? 'Sacred gathering of hearts in remembrance and barakah.' : 'Connected in spiritual kinship.'),
+                      bio: isPrivate
+                        ? (peerMember?.bio || '')
+                        : (activeRoom.description || 'Sacred gathering of hearts in remembrance and barakah.'),
                       isCurrentUser: false
                     });
                     setShowProfileLightbox(true);
                   }}
                   className="relative group/avatar cursor-pointer text-left focus:outline-none shrink-0"
-                  title="Expand profile picture"
+                  title="View profile"
                 >
                   <div className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 overflow-hidden font-bold transition-transform group-hover/avatar:scale-105 ${
                     activeRoom.id === 'group_firdaws_charity' || activeRoom.isPartner
@@ -2917,10 +3219,16 @@ export default function ChatView({
                   }`}>
                     {activeRoom.id === 'group_firdaws_charity' || activeRoom.isPartner ? (
                       <FirdawsLogo variant="icon" size="sm" dark={true} className="w-full h-full object-contain" />
+                    ) : isDirectPrivateRoom(activeRoom) ? (
+                      getRoomPhoto(activeRoom) ? (
+                        <img src={getRoomPhoto(activeRoom)} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-sm font-bold text-brand-primary">
+                          {getRoomName(activeRoom)?.[0]?.toUpperCase() || <UserIcon size={18} className="text-app-text-dim" />}
+                        </span>
+                      )
                     ) : isBusinessRoom(activeRoom) ? (
                       <Briefcase size={18} className="text-brand-primary" />
-                    ) : getRoomPhoto(activeRoom) ? (
-                      <img src={getRoomPhoto(activeRoom)} alt="" className="w-full h-full object-cover" />
                     ) : (
                       <Users size={18} className="text-brand-primary" />
                     )}
@@ -2952,9 +3260,11 @@ export default function ChatView({
                       <span className="text-brand-primary font-medium">Typing...</span>
                     ) : (
                       [
-                        activeRoom.participants && activeRoom.participants.length > 1
-                          ? `${activeRoom.participants.length} members`
-                          : 'Online',
+                        isDirectPrivateRoom(activeRoom)
+                          ? 'Private chat'
+                          : activeRoom.participants && activeRoom.participants.length > 1
+                            ? `${activeRoom.participants.length} members`
+                            : 'Group circle',
                         activeRoom.id === 'group_firdaws_charity' || activeRoom.isPartner
                           ? 'Global partner'
                           : isBusinessRoom(activeRoom)
@@ -2968,7 +3278,7 @@ export default function ChatView({
 
               {/* Clean Uniform Header Action Toolbar */}
               <div className="flex items-center gap-1.5 shrink-0 text-app-text-muted">
-                {activeRoom.type === 'group' &&
+                {!isDirectPrivateRoom(activeRoom) &&
                  activeRoom.id !== 'group_firdaws_charity' &&
                  !activeRoom.isPartner &&
                  !activeRoom.name?.toLowerCase().includes('firdauws') &&
@@ -3039,21 +3349,31 @@ export default function ChatView({
                           transition={{ duration: 0.14 }}
                           className="absolute right-0 mt-2 w-56 rounded-xl bg-brand-depth/98 border border-white/15 shadow-2xl p-1.5 z-40 backdrop-blur-xl"
                         >
+                          {activeRoom.id !== 'group_firdaws_charity' && !activeRoom.isPartner && (
                           <button
                             type="button"
                             onClick={() => {
                               setShowRoomMenu(false);
                               handleToggleRoomBusinessMode();
                             }}
-                            className="w-full min-h-[40px] px-3 py-2 rounded-lg text-left text-xs font-semibold text-app-text hover:bg-white/10 flex items-center gap-2.5 cursor-pointer transition-colors"
+                            className="w-full min-h-[40px] px-3 py-2 rounded-lg text-left text-xs font-semibold text-app-text hover:bg-white/10 flex items-center justify-between gap-2 cursor-pointer transition-colors"
                           >
-                            <Briefcase size={15} className="text-brand-primary shrink-0" />
-                            <span>
-                              {isBusinessRoom(activeRoom)
-                                ? 'Switch to 48h disappearing'
-                                : 'Enable business mode'}
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <Briefcase size={15} className="text-brand-primary shrink-0" />
+                              <span className="truncate">
+                                {isBusinessRoom(activeRoom)
+                                  ? 'Switch to 48h disappearing'
+                                  : 'Enable business mode'}
+                              </span>
                             </span>
+                            {!isPremium && !isAdmin && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold flex items-center gap-0.5 shrink-0">
+                                <Crown size={10} />
+                                PRO
+                              </span>
+                            )}
                           </button>
+                          )}
 
                           <button
                             type="button"
@@ -3264,11 +3584,12 @@ export default function ChatView({
                         <button
                           type="button"
                           onClick={() => {
+                            const senderMember = communityMembers.find((m) => m.id === msg.senderId);
                             setSelectedProfileForLightbox({
                               name: msg.senderName || 'Believer',
-                              photoUrl: msg.senderPhoto || null,
+                              photoUrl: msg.senderPhoto || senderMember?.photoURL || null,
                               role: msg.isBusiness ? 'Business Account' : 'Believer in Sanctuary',
-                              bio: 'Devoted seeker connected in faith and barakah.',
+                              bio: senderMember?.bio || '',
                               isCurrentUser: false
                             });
                             setShowProfileLightbox(true);
@@ -3334,11 +3655,12 @@ export default function ChatView({
                             <button
                               type="button"
                               onClick={() => {
+                                const senderMember = communityMembers.find((m) => m.id === msg.senderId);
                                 setSelectedProfileForLightbox({
                                   name: msg.senderName || 'Believer',
-                                  photoUrl: msg.senderPhoto || null,
+                                  photoUrl: msg.senderPhoto || senderMember?.photoURL || null,
                                   role: msg.isBusiness ? 'Business Account' : 'Believer in Sanctuary',
-                                  bio: 'Devoted seeker connected in faith and barakah.',
+                                  bio: senderMember?.bio || '',
                                   isCurrentUser: false
                                 });
                                 setShowProfileLightbox(true);
@@ -3667,6 +3989,16 @@ export default function ChatView({
                 )}
               </AnimatePresence>
 
+              {/* Composer Emoji Picker Drawer */}
+              <AnimatePresence>
+                {showComposerEmojiPicker && (
+                  <ChatComposerEmojiPicker
+                    onSelect={insertComposerEmoji}
+                    onClose={() => setShowComposerEmojiPicker(false)}
+                  />
+                )}
+              </AnimatePresence>
+
               {/* Rich Attachment Popup Drawer */}
               <AnimatePresence>
                 {showAttachmentMenu && (
@@ -3801,7 +4133,13 @@ export default function ChatView({
                   <div className="flex-1 min-w-0 flex items-end gap-1 rounded-2xl bg-white/[0.06] border border-white/15 px-1.5 py-1.5 focus-within:border-brand-primary/60 transition-colors">
                     <button
                       type="button"
-                      onClick={() => setShowAttachmentMenu(!showAttachmentMenu)}
+                      onClick={() => {
+                        setShowAttachmentMenu((prev) => {
+                          const next = !prev;
+                          if (next) setShowComposerEmojiPicker(false);
+                          return next;
+                        });
+                      }}
                       className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                         showAttachmentMenu
                           ? 'bg-brand-primary/20 text-brand-primary'
@@ -3811,6 +4149,27 @@ export default function ChatView({
                       aria-label="Open attachment menu"
                     >
                       <Paperclip size={18} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setShowComposerEmojiPicker((prev) => {
+                          const next = !prev;
+                          if (next) setShowAttachmentMenu(false);
+                          return next;
+                        });
+                      }}
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                        showComposerEmojiPicker
+                          ? 'bg-brand-primary/20 text-brand-primary'
+                          : 'text-app-text-muted hover:text-brand-primary hover:bg-white/10'
+                      }`}
+                      title="Insert emoji"
+                      aria-label="Toggle emoji picker"
+                    >
+                      <Smile size={18} />
                     </button>
 
                     <label
@@ -3856,8 +4215,14 @@ export default function ChatView({
                         e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px';
                       }}
                       onKeyDown={(e) => {
+                        if (e.key === 'Escape' && showComposerEmojiPicker) {
+                          e.preventDefault();
+                          setShowComposerEmojiPicker(false);
+                          return;
+                        }
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault();
+                          setShowComposerEmojiPicker(false);
                           handleSendMessage(e);
                         }
                       }}
@@ -4186,7 +4551,9 @@ export default function ChatView({
             >
               {/* Header */}
               <div className="flex items-center justify-between border-b border-white/10 pb-3 shrink-0">
-                <h3 className="text-base font-bold text-app-text">Group & Channel Information</h3>
+                <h3 className="text-base font-bold text-app-text">
+                  {isDirectPrivateRoom(activeRoom) ? 'Contact Information' : 'Group & Channel Information'}
+                </h3>
                 <button onClick={() => setShowRoomInfoModal(false)} className="text-app-text-muted hover:text-white p-1 rounded-lg hover:bg-white/5 cursor-pointer">
                   <X size={18} />
                 </button>
@@ -4194,21 +4561,45 @@ export default function ChatView({
 
               {/* Profile details */}
               <div className="flex flex-col items-center text-center space-y-2.5 py-2">
-                <div className={`w-20 h-20 rounded-full border-2 flex items-center justify-center overflow-hidden font-bold ${
-                  activeRoom.id === 'group_firdaws_charity' || activeRoom.isPartner
-                    ? 'bg-brand-depth border-brand-accent text-brand-accent p-2 shadow-lg shadow-brand-accent/20'
-                    : 'bg-white/5 border-brand-primary text-brand-primary'
-                }`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isDirectPrivateRoom(activeRoom)) return;
+                    const peerUid = getRoomPeerUid(activeRoom);
+                    const peerMember = peerUid ? communityMembers.find((m) => m.id === peerUid) : null;
+                    setShowRoomInfoModal(false);
+                    setSelectedProfileForLightbox({
+                      name: getRoomName(activeRoom),
+                      photoUrl: getRoomPhoto(activeRoom) || peerMember?.photoURL || null,
+                      bio: peerMember?.bio || '',
+                      isCurrentUser: false,
+                    });
+                    setShowProfileLightbox(true);
+                  }}
+                  className={`w-20 h-20 rounded-full border-2 flex items-center justify-center overflow-hidden font-bold ${
+                    isDirectPrivateRoom(activeRoom) ? 'cursor-pointer hover:scale-105 transition-transform' : 'cursor-default'
+                  } ${
+                    activeRoom.id === 'group_firdaws_charity' || activeRoom.isPartner
+                      ? 'bg-brand-depth border-brand-accent text-brand-accent p-2 shadow-lg shadow-brand-accent/20'
+                      : 'bg-white/5 border-brand-primary text-brand-primary'
+                  }`}
+                >
                   {activeRoom.id === 'group_firdaws_charity' || activeRoom.isPartner ? (
                     <FirdawsLogo variant="badge" size="md" dark={true} className="w-full h-full object-contain" />
+                  ) : isDirectPrivateRoom(activeRoom) ? (
+                    getRoomPhoto(activeRoom) ? (
+                      <img src={getRoomPhoto(activeRoom)} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-2xl font-bold text-brand-primary">
+                        {getRoomName(activeRoom)?.[0]?.toUpperCase() || <UserIcon size={36} className="text-brand-primary" />}
+                      </span>
+                    )
                   ) : isBusinessRoom(activeRoom) ? (
                     <Briefcase size={36} className="text-brand-primary" />
-                  ) : getRoomPhoto(activeRoom) ? (
-                    <img src={getRoomPhoto(activeRoom)} alt="" className="w-full h-full object-cover" />
                   ) : (
                     <Users size={36} className="text-brand-primary" />
                   )}
-                </div>
+                </button>
 
                 <div>
                   <div className="flex items-center justify-center gap-1.5">
@@ -4218,15 +4609,17 @@ export default function ChatView({
                     )}
                   </div>
                   {activeRoom.id === 'group_firdaws_charity' || activeRoom.isPartner ? (
-                    <p className="text-xs font-semibold text-brand-accent mt-0.5">🌟 Official Strategic Humanitarian Partner</p>
+                    <p className="text-xs font-semibold text-brand-accent mt-0.5">Official Strategic Humanitarian Partner</p>
                   ) : (
                     <p className="text-xs text-app-text-muted mt-0.5">
-                      {isBusinessRoom(activeRoom) ? '💼 Business Channel' : 'Sanctuary Group Circle'}
+                      {isDirectPrivateRoom(activeRoom)
+                        ? (isBusinessRoom(activeRoom) ? 'Private Chat · Business' : 'Private Chat')
+                        : (isBusinessRoom(activeRoom) ? 'Business Group Channel' : 'Sanctuary Group Circle')}
                     </p>
                   )}
                 </div>
 
-                {activeRoom.description && (
+                {activeRoom.description && !isDirectPrivateRoom(activeRoom) && (
                   <p className="text-xs text-app-text bg-white/5 p-3 rounded-2xl border border-white/10 text-left leading-relaxed w-full">
                     {activeRoom.description}
                   </p>
@@ -4238,16 +4631,47 @@ export default function ChatView({
                 <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
                   <p className="text-app-text-muted text-[10px] uppercase font-bold">Retention Policy</p>
                   <p className="font-semibold text-app-text flex items-center gap-1 mt-0.5">
-                    {isBusinessRoom(activeRoom) ? '💼 Permanent Storage' : '⏱️ 48h Disappearing'}
+                    {isBusinessRoom(activeRoom) ? 'Permanent (Business)' : '48h Disappearing'}
                   </p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                  <p className="text-app-text-muted text-[10px] uppercase font-bold">Total Members</p>
+                  <p className="text-app-text-muted text-[10px] uppercase font-bold">
+                    {isDirectPrivateRoom(activeRoom) ? 'Chat Type' : 'Total Members'}
+                  </p>
                   <p className="font-semibold text-brand-primary flex items-center gap-1 mt-0.5">
-                    👥 {activeRoom.participants?.length || 1} Participants
+                    {isDirectPrivateRoom(activeRoom)
+                      ? 'Private 1-on-1'
+                      : `${activeRoom.participants?.length || 1} Participants`}
                   </p>
                 </div>
               </div>
+
+              {/* Direct Toggle for Retention Policy inside Info Modal (Premium Only) */}
+              {canManageRoom(activeRoom) && activeRoom.id !== 'group_firdaws_charity' && !activeRoom.isPartner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowRoomInfoModal(false);
+                    handleToggleRoomBusinessMode();
+                  }}
+                  className="w-full py-2.5 px-3.5 rounded-xl border border-brand-primary/35 bg-brand-primary/10 hover:bg-brand-primary/20 text-app-text text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Briefcase size={14} className="text-brand-primary shrink-0" />
+                    <span>
+                      {isBusinessRoom(activeRoom)
+                        ? 'Switch back to 48h disappearing'
+                        : 'Switch to Business (permanent)'}
+                    </span>
+                  </span>
+                  {!isPremium && !isAdmin && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold flex items-center gap-0.5 shrink-0">
+                      <Crown size={10} />
+                      PRO
+                    </span>
+                  )}
+                </button>
+              )}
 
               {/* Participant list / Informational Notice */}
               <div className="space-y-2 border-t border-white/10 pt-3 flex-1 overflow-y-auto pr-1 no-scrollbar">
@@ -4264,8 +4688,12 @@ export default function ChatView({
                 )}
 
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-app-text">Group Participants ({activeRoom.participants?.length || 1})</p>
-                  {activeRoom.type === 'group' && 
+                  <p className="text-xs font-bold text-app-text">
+                    {isDirectPrivateRoom(activeRoom)
+                      ? 'Conversation Members'
+                      : `Group Participants (${activeRoom.participants?.length || 1})`}
+                  </p>
+                  {!isDirectPrivateRoom(activeRoom) &&
                    activeRoom.id !== 'group_firdaws_charity' && 
                    !activeRoom.isPartner && 
                    !activeRoom.name?.toLowerCase().includes('firdauws') && 

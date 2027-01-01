@@ -22,6 +22,7 @@ import {
 import { NativeAudioBridge } from '../services/nativeAudioService';
 import { motion, AnimatePresence } from 'motion/react';
 import ConfirmDialog from './ConfirmDialog.tsx';
+import { getUserScopedItem, setUserScopedItem, removeUserScopedItem } from '../lib/userStorage.ts';
 
 interface SettingsViewProps {
   theme: string;
@@ -37,6 +38,8 @@ interface SettingsViewProps {
 export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, onLogout, onAccountDeleted, language, setLanguage }: SettingsViewProps) {
   const navigate = useNavigate();
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const toggleGroup = (id: string) => setOpenGroup((prev) => (prev === id ? null : id));
   const [pendingConfirm, setPendingConfirm] = useState<{
     title: string;
     message: string;
@@ -186,14 +189,16 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
     };
   }, []);
 
-  // Force Ramadan Mode State & Toggle
+  // Activate Ramadan Mode State & Toggle (syncs both user-scoped and fallback storage)
   const [forceRamadan, setForceRamadan] = useState(() => {
-    return localStorage.getItem('force-ramadan-mode') === 'true';
+    return getUserScopedItem('force-ramadan-mode') === 'true' || localStorage.getItem('force-ramadan-mode') === 'true';
   });
 
   useEffect(() => {
     const handleRamadanUpdate = () => {
-      setForceRamadan(localStorage.getItem('force-ramadan-mode') === 'true');
+      setForceRamadan(
+        getUserScopedItem('force-ramadan-mode') === 'true' || localStorage.getItem('force-ramadan-mode') === 'true'
+      );
     };
     window.addEventListener('ramadan_mode_updated', handleRamadanUpdate);
     return () => window.removeEventListener('ramadan_mode_updated', handleRamadanUpdate);
@@ -202,7 +207,11 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
   const toggleForceRamadan = () => {
     const newValue = !forceRamadan;
     setForceRamadan(newValue);
+    setUserScopedItem('force-ramadan-mode', String(newValue));
     localStorage.setItem('force-ramadan-mode', String(newValue));
+    if (newValue) {
+      removeUserScopedItem('sanctuary_ramadan_exited_year');
+    }
     window.dispatchEvent(new CustomEvent('ramadan_mode_updated'));
   };
 
@@ -600,8 +609,14 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
     }
   };
 
+  const remindersDidMountRef = useRef(false);
   useEffect(() => {
+    if (!remindersDidMountRef.current) {
+      remindersDidMountRef.current = true;
+      return;
+    }
     localStorage.setItem('prayer-reminders', JSON.stringify(reminders));
+    notificationService.persistPrayerConfigNatively();
     window.dispatchEvent(new CustomEvent('prayer_times_updated'));
   }, [reminders]);
 
@@ -673,8 +688,42 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
         </button>
       </div>
 
-      {/* Appearance & Theme Previewer Section */}
-      <section className="space-y-6 pb-8 border-b border-white/10">
+      {/* 8-Group Closed-by-Default Single-Open Settings Accordion */}
+      <div className="divide-y divide-white/10 border-b border-white/10">
+        {/* 1. Appearance */}
+        <section className="py-1">
+          <button
+            type="button"
+            id="settings-trigger-appearance"
+            aria-expanded={openGroup === 'appearance'}
+            aria-controls="settings-panel-appearance"
+            onClick={() => toggleGroup('appearance')}
+            className="w-full min-h-[56px] py-3.5 flex items-center justify-between gap-4 text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-brand-primary/15 border border-brand-primary/25 flex items-center justify-center text-brand-primary shrink-0">
+                {darkMode ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-white tracking-tight">Appearance</p>
+                <p className="text-xs text-slate-400 truncate">Display mode, theme presets, language &amp; Ramadan preview</p>
+              </div>
+            </div>
+            <ChevronRight size={18} aria-hidden="true" className={`text-slate-400 group-hover:text-brand-primary transition-transform duration-200 shrink-0 ${openGroup === 'appearance' ? 'rotate-90 text-brand-primary' : ''}`} />
+          </button>
+          <AnimatePresence initial={false}>
+            {openGroup === 'appearance' && (
+              <motion.div
+                id="settings-panel-appearance"
+                role="region"
+                aria-labelledby="settings-trigger-appearance"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-6 pt-3 pb-7">
         <div className="flex items-center justify-between">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
             {darkMode ? <Moon size={14} /> : <Sun size={14} />} Global Appearance & Spiritual Atmosphere
@@ -864,24 +913,60 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
             <div className="flex items-center gap-3.5">
               <Moon size={20} className="text-amber-400" />
               <div>
-                <p className="font-bold text-slate-200">Simulate Ramadan Mode</p>
-                <p className="text-xs text-slate-400">Enable fasting dashboard, countdowns, and tracking instantly</p>
+                <p className="font-bold text-slate-200">Activate Ramadan Mode</p>
+                <p className="text-xs text-slate-400">Turn on the full Ramadan Sanctuary, offline notification center, and daily alarms anytime (also auto-activates every 1 Ramadan).</p>
               </div>
             </div>
             <button
               onClick={toggleForceRamadan}
-              className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer min-h-[38px] ${
+              className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer min-h-[38px] shrink-0 ${
                 forceRamadan ? 'bg-amber-500 text-brand-depth' : 'border border-white/15 text-slate-300 hover:text-white'
               }`}
             >
-              {forceRamadan ? 'Active' : 'Disabled'}
+              {forceRamadan ? 'Active' : 'Activate'}
             </button>
           </div>
         </div>
-      </section>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
 
-      {/* Typography & Font Aesthetics Section */}
-      <section className="space-y-6 pb-8 border-b border-white/10">
+        {/* 2. Typography */}
+        <section className="py-1">
+          <button
+            type="button"
+            id="settings-trigger-typography"
+            aria-expanded={openGroup === 'typography'}
+            aria-controls="settings-panel-typography"
+            onClick={() => toggleGroup('typography')}
+            className="w-full min-h-[56px] py-3.5 flex items-center justify-between gap-4 text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-brand-primary/15 border border-brand-primary/25 flex items-center justify-center text-brand-primary shrink-0">
+                <Type size={16} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-white tracking-tight">Typography</p>
+                <p className="text-xs text-slate-400 truncate">App font style, Arabic calligraphy &amp; text size</p>
+              </div>
+            </div>
+            <ChevronRight size={18} aria-hidden="true" className={`text-slate-400 group-hover:text-brand-primary transition-transform duration-200 shrink-0 ${openGroup === 'typography' ? 'rotate-90 text-brand-primary' : ''}`} />
+          </button>
+          <AnimatePresence initial={false}>
+            {openGroup === 'typography' && (
+              <motion.div
+                id="settings-panel-typography"
+                role="region"
+                aria-labelledby="settings-trigger-typography"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-6 pt-3 pb-7">
         <div className="flex items-center justify-between">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
             <Type size={14} /> Typography & Script Aesthetics
@@ -1020,10 +1105,46 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
           </div>
 
         </div>
-      </section>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
 
-      {/* Sacred Supplications (Dua) Audio Studio Section */}
-      <section className="space-y-6 pb-8 border-b border-white/10">
+        {/* 3. Dua Audio */}
+        <section className="py-1">
+          <button
+            type="button"
+            id="settings-trigger-dua_audio"
+            aria-expanded={openGroup === 'dua_audio'}
+            aria-controls="settings-panel-dua_audio"
+            onClick={() => toggleGroup('dua_audio')}
+            className="w-full min-h-[56px] py-3.5 flex items-center justify-between gap-4 text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-400 shrink-0">
+                <Radio size={16} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-white tracking-tight">Dua Audio</p>
+                <p className="text-xs text-slate-400 truncate">Reciter voice, ambient soundscape &amp; volume</p>
+              </div>
+            </div>
+            <ChevronRight size={18} aria-hidden="true" className={`text-slate-400 group-hover:text-amber-400 transition-transform duration-200 shrink-0 ${openGroup === 'dua_audio' ? 'rotate-90 text-amber-400' : ''}`} />
+          </button>
+          <AnimatePresence initial={false}>
+            {openGroup === 'dua_audio' && (
+              <motion.div
+                id="settings-panel-dua_audio"
+                role="region"
+                aria-labelledby="settings-trigger-dua_audio"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-6 pt-3 pb-7">
         <div className="flex items-center justify-between">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400 flex items-center gap-2.5">
             <Radio size={14} /> Sacred Supplications (Dua) Audio Studio
@@ -1210,10 +1331,46 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
           </div>
 
         </div>
-      </section>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
 
-      {/* Notifications Section */}
-      <section className="space-y-4 pb-8 border-b border-white/10">
+        {/* 4. Notifications */}
+        <section className="py-1">
+          <button
+            type="button"
+            id="settings-trigger-notifications"
+            aria-expanded={openGroup === 'notifications'}
+            aria-controls="settings-panel-notifications"
+            onClick={() => toggleGroup('notifications')}
+            className="w-full min-h-[56px] py-3.5 flex items-center justify-between gap-4 text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-brand-primary/15 border border-brand-primary/25 flex items-center justify-center text-brand-primary shrink-0">
+                <Bell size={16} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-white tracking-tight">Notifications</p>
+                <p className="text-xs text-slate-400 truncate">Adhan alerts, Tahajjud, White Days &amp; daily reminders</p>
+              </div>
+            </div>
+            <ChevronRight size={18} aria-hidden="true" className={`text-slate-400 group-hover:text-brand-primary transition-transform duration-200 shrink-0 ${openGroup === 'notifications' ? 'rotate-90 text-brand-primary' : ''}`} />
+          </button>
+          <AnimatePresence initial={false}>
+            {openGroup === 'notifications' && (
+              <motion.div
+                id="settings-panel-notifications"
+                role="region"
+                aria-labelledby="settings-trigger-notifications"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-4 pt-3 pb-7">
         <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
           <Bell size={14} /> Notification Preferences
         </h3>
@@ -1233,10 +1390,14 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                   notificationService.notify('Access Granted', 'Your sanctuary is now connected for background and lock-screen alerts.', 'system');
                   void notificationService.syncAndroidBackgroundPush(undefined, true);
                   const readiness = await notificationService.getNativeBackgroundReadiness();
-                  if (readiness.isNative && !readiness.exactAlarmsGranted) {
-                    await notificationService.openExactAlarmSettings();
+                  const isAndroid = readiness.platform === 'android';
+                  if (isAndroid && !readiness.exactAlarmsGranted) {
+                    notificationService.openExactAlarmSettings();
                   }
-                  if (readiness.isNative && !readiness.batteryOptimizationIgnored) {
+                  if (isAndroid && !readiness.fullScreenIntentGranted) {
+                    notificationService.openFullScreenIntentSettings();
+                  }
+                  if (isAndroid && !readiness.batteryUnrestricted) {
                     notificationService.requestBatteryOptimizationExemption();
                   }
                 } else {
@@ -1515,10 +1676,46 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
             <span className="text-[11px] font-black text-brand-primary uppercase tracking-wider">Active</span>
           </div>
         </div>
-      </section>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
 
-      {/* Data & Reliability */}
-      <section className="space-y-4 pb-8 border-b border-white/10">
+        {/* 5. Offline & Data */}
+        <section className="py-1">
+          <button
+            type="button"
+            id="settings-trigger-offline_data"
+            aria-expanded={openGroup === 'offline_data'}
+            aria-controls="settings-panel-offline_data"
+            onClick={() => toggleGroup('offline_data')}
+            className="w-full min-h-[56px] py-3.5 flex items-center justify-between gap-4 text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center text-emerald-400 shrink-0">
+                <Database size={16} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-white tracking-tight">Offline &amp; Data</p>
+                <p className="text-xs text-slate-400 truncate">Offline downloads, cache storage &amp; app version</p>
+              </div>
+            </div>
+            <ChevronRight size={18} aria-hidden="true" className={`text-slate-400 group-hover:text-emerald-400 transition-transform duration-200 shrink-0 ${openGroup === 'offline_data' ? 'rotate-90 text-emerald-400' : ''}`} />
+          </button>
+          <AnimatePresence initial={false}>
+            {openGroup === 'offline_data' && (
+              <motion.div
+                id="settings-panel-offline_data"
+                role="region"
+                aria-labelledby="settings-trigger-offline_data"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-4 pt-3 pb-7">
         <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
           <Shield size={14} /> Data & Reliability
         </h3>
@@ -1659,248 +1856,356 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
             <span className="text-[10px] font-black text-brand-primary uppercase tracking-widest">Stable</span>
           </div>
         </div>
-      </section>
-
-      {/* Sanctuary Elite Subscription & Plan Section */}
-      <section className="space-y-3 pb-8 border-b border-white/10">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400/80 flex items-center gap-2.5">
-          <Sparkles size={14} /> Sanctuary Elite & Membership
-        </h3>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h4 className="text-base font-black text-white uppercase tracking-tight">Sanctuary Elite VIP</h4>
-            <p className="text-xs text-slate-300">
-              Manage your subscription, 4K Haramain Live streams, 30-day or 365-day passes, and cancel or downgrade anytime.
-            </p>
-          </div>
-          <button
-            onClick={() => navigate('/premium')}
-            className="btn-3d btn-3d-aurora sheen-3d px-6 py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-brand-depth rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
-          >
-            Manage Subscription <ArrowRight size={14} />
-          </button>
-        </div>
-      </section>
-
-      {/* About App Creators & Mobile Hub Section */}
-      <section className="space-y-4 pb-8 border-b border-white/10">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400/80 flex items-center gap-2.5">
-          <Heart size={14} className="text-amber-400 fill-amber-400" /> Creators & Mobile Build Hub
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:divide-x md:divide-white/10">
-          <div className="flex flex-col justify-between gap-3">
-            <div className="space-y-1">
-              <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">Ummah Service</span>
-              <h4 className="text-base font-black text-white">About App Creators</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Meet the builders, spiritual vision, and architectural pillars behind Muslim Deen Habibi.
-              </p>
-            </div>
-            <button
-              onClick={() => navigate('/about-creators')}
-              className="btn-3d btn-3d-aurora px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
-            >
-              <span>View Creators Page</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
-
-          <div className="md:pl-8 flex flex-col justify-between gap-3">
-            <div className="space-y-1">
-              <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest">Capacitor 8.x</span>
-              <h4 className="text-base font-black text-white">APK & AAB Mobile Studio</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Compile standalone Android APKs and Google Play AAB bundles with ready scripts.
-              </p>
-            </div>
-            <button
-              onClick={() => navigate('/resources', { state: { initialTab: 'mobile' } })}
-              className="btn-3d px-5 py-2.5 border border-white/15 hover:bg-white/5 text-white font-bold text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
-            >
-              <span>Mobile Build Guide</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Admin Command Console Section */}
-      <section className="space-y-3 pb-8 border-b border-white/10">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400/80 flex items-center gap-2.5">
-          <Shield size={14} /> Sanctuary Super Admin Console
-        </h3>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h4 className="text-base font-black text-white uppercase tracking-tight">Admin &amp; Governance Hub</h4>
-            <p className="text-xs text-slate-400">Manage pilgrim deeds, grant Hasanat, broadcast Ummah announcements, and inspect Firebase Cloud Firestore records.</p>
-          </div>
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('app_navigate', { detail: { tab: 'admin' } }))}
-            className="btn-3d btn-3d-aurora px-6 py-3 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
-          >
-            Launch Admin Hub <ArrowRight size={14} />
-          </button>
-        </div>
-      </section>
-
-      {/* Account & Cloud Sync Section */}
-      {(() => {
-        const providerKind = getAuthProviderKind(auth.currentUser);
-        const isGoogleAccount = providerKind === 'google';
-        const userEmail = auth.currentUser?.email || '';
-        const needsEmailVerification = !isGoogleAccount && Boolean(auth.currentUser) && !auth.currentUser?.emailVerified;
-
-        return (
-          <section className="space-y-4 pb-8 border-b border-white/10">
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
-              <Shield size={14} /> {isGoogleAccount ? 'Google Account & Cloud Sync' : 'Email Account & Security'}
-            </h3>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-3 border-t border-white/10">
-              <div className="space-y-1">
-                <h4 className="text-base font-black text-white">
-                  {auth.currentUser?.displayName || 'Sanctuary Account'}
-                </h4>
-                <p className="text-xs text-slate-400">
-                  {userEmail
-                    ? isGoogleAccount
-                      ? `Signed in via Google as ${userEmail}`
-                      : `Signed in with Email (${userEmail})${auth.currentUser?.emailVerified ? ' · Verified' : ' · Verification pending'}`
-                    : 'Sign in with your Google account or Email & Password to sync across devices.'}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {isGoogleAccount && (
-                  <button
-                    type="button"
-                    onClick={handleSettingsGoogleSwitch}
-                    disabled={googleAuthLoading}
-                    className="btn-3d px-5 py-3 bg-white hover:bg-slate-100 text-slate-900 rounded-xl font-bold text-xs flex items-center justify-center gap-2.5 shadow-md transition-all cursor-pointer disabled:opacity-50 shrink-0 min-h-[44px]"
-                  >
-                    {googleAuthLoading ? (
-                      <RefreshCw size={14} className="animate-spin" />
-                    ) : (
-                      <Smartphone size={15} className="text-emerald-700 shrink-0" />
-                    )}
-                    <span>Switch Google Account</span>
-                  </button>
-                )}
-                {needsEmailVerification && (
-                  <button
-                    type="button"
-                    onClick={handleSettingsResendVerification}
-                    disabled={googleAuthLoading}
-                    className="btn-3d btn-3d-aurora px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
-                  >
-                    <CheckCircle2 size={14} />
-                    <span>Verify Email</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <form
-              onSubmit={handleSettingsPasswordReset}
-              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2"
-            >
-              <input
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                value={resetEmailTarget}
-                onChange={(e) => setResetEmailTarget(e.target.value)}
-                placeholder="Enter any email address (e.g. name@domain.com)"
-                disabled={googleAuthLoading}
-                className="flex-1 min-h-[44px] bg-white/5 border border-white/15 rounded-xl px-4 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-brand-primary transition-colors"
-              />
-              <button
-                type="submit"
-                disabled={googleAuthLoading}
-                className="btn-3d px-5 py-3 bg-white/10 hover:bg-white/15 text-white border border-white/15 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50 shrink-0 min-h-[44px]"
-              >
-                {googleAuthLoading ? (
-                  <RefreshCw size={14} className="animate-spin" />
-                ) : (
-                  <Shield size={14} className="text-brand-primary shrink-0" />
-                )}
-                <span>Send Password Reset Link</span>
-              </button>
-            </form>
-            {googleAuthFeedback && (
-              <div className={`text-xs font-semibold flex items-center gap-2 px-3.5 py-2.5 rounded-xl border ${
-                googleAuthFeedback.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                  : 'bg-red-500/10 border-red-500/30 text-red-300'
-              }`}>
-                {googleAuthFeedback.type === 'success' ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
-                <span>{googleAuthFeedback.message}</span>
-              </div>
+                </div>
+              </motion.div>
             )}
-          </section>
-        );
-      })()}
+          </AnimatePresence>
+        </section>
 
-      {/* Hidden Hall of Fame Entry inside Diagnostics */}
-      <section className="space-y-3 pb-8 border-b border-white/10">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-amber-400/80 flex items-center gap-2.5">
-          <Trophy size={14} /> Community Records
-        </h3>
-        <button
-          type="button"
-          onClick={() => navigate('/leaderboard')}
-          className="w-full flex items-center justify-between py-4 border-t border-white/10 hover:border-amber-400/40 transition-all group cursor-pointer"
-        >
-          <div className="flex items-center gap-4 text-left">
-            <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
-              <Trophy size={19} />
-            </div>
-            <div>
-              <p className="font-black text-slate-100 group-hover:text-amber-300 transition-colors">Hall of Fame</p>
-              <p className="text-xs text-slate-400">Open global Hasanat rankings &amp; Habibi King standings</p>
-            </div>
-          </div>
-          <ChevronRight size={18} className="text-slate-400 group-hover:text-amber-300 group-hover:translate-x-1 transition-all shrink-0" />
-        </button>
-      </section>
-
-      {/* Logout & Delete Account Section */}
-      <section className="space-y-3">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-red-400/80 flex items-center gap-2.5">
-          <LogOut size={14} /> Critical Actions
-        </h3>
-        <button
-          onClick={onLogout}
-          className="w-full flex items-center justify-between py-4 border-b border-red-500/20 hover:border-red-500/50 transition-all group cursor-pointer"
-        >
-          <div className="flex items-center gap-4 text-left">
-            <LogOut size={22} className="text-red-400" />
-            <div>
-              <p className="font-black text-slate-100">Sign Out of Sanctuary</p>
-              <p className="text-xs text-red-400/70 font-medium">You stay signed in automatically unless you confirm sign out</p>
-            </div>
-          </div>
-          <ArrowRight size={18} className="text-red-400 group-hover:translate-x-1 transition-transform" />
-        </button>
-
-        {auth.currentUser && (
+        {/* 6. Subscription & Leaderboard */}
+        <section className="py-1">
           <button
-            onClick={handleSettingsDeleteAccount}
-            disabled={isDeletingAccount}
-            className="w-full flex items-center justify-between py-4 border-b border-rose-500/20 hover:border-rose-500/50 transition-all group cursor-pointer disabled:opacity-50"
+            type="button"
+            id="settings-trigger-subscription_leaderboard"
+            aria-expanded={openGroup === 'subscription_leaderboard'}
+            aria-controls="settings-panel-subscription_leaderboard"
+            onClick={() => toggleGroup('subscription_leaderboard')}
+            className="w-full min-h-[56px] py-3.5 flex items-center justify-between gap-4 text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl"
           >
-            <div className="flex items-center gap-4 text-left">
-              <Trash2 size={22} className="text-rose-500" />
-              <div>
-                <p className="font-black text-rose-400">
-                  {isDeletingAccount ? 'Deleting Account...' : 'Delete Account Permanently'}
-                </p>
-                <p className="text-xs text-rose-400/70 font-medium">Permanently erase your account and personal records</p>
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/25 flex items-center justify-center text-amber-400 shrink-0">
+                <Trophy size={16} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-white tracking-tight">Subscription &amp; Leaderboard</p>
+                <p className="text-xs text-slate-400 truncate">Sanctuary Elite VIP plan &amp; Hall of Fame standings</p>
               </div>
             </div>
-            <ArrowRight size={18} className="text-rose-500 group-hover:translate-x-1 transition-transform" />
+            <ChevronRight size={18} aria-hidden="true" className={`text-slate-400 group-hover:text-amber-400 transition-transform duration-200 shrink-0 ${openGroup === 'subscription_leaderboard' ? 'rotate-90 text-amber-400' : ''}`} />
           </button>
-        )}
-      </section>
+          <AnimatePresence initial={false}>
+            {openGroup === 'subscription_leaderboard' && (
+              <motion.div
+                id="settings-panel-subscription_leaderboard"
+                role="region"
+                aria-labelledby="settings-trigger-subscription_leaderboard"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-6 pt-3 pb-7">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <h4 className="text-base font-black text-white uppercase tracking-tight">Sanctuary Elite VIP</h4>
+                      <p className="text-xs text-slate-300">
+                        Manage your subscription, 4K Haramain Live streams, 30-day or 365-day passes, and cancel or downgrade anytime.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/premium')}
+                      className="btn-3d btn-3d-aurora sheen-3d px-6 py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-brand-depth rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
+                    >
+                      Manage Subscription <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate('/leaderboard')}
+                    className="w-full flex items-center justify-between pt-4 border-t border-white/10 hover:border-amber-400/40 transition-all group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl"
+                  >
+                    <div className="flex items-center gap-4 text-left">
+                      <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
+                        <Trophy size={19} aria-hidden="true" />
+                      </div>
+                      <div>
+                        <p className="font-black text-slate-100 group-hover:text-amber-300 transition-colors">Hall of Fame</p>
+                        <p className="text-xs text-slate-400">Open global Hasanat rankings &amp; Habibi King standings</p>
+                      </div>
+                    </div>
+                    <ChevronRight size={18} aria-hidden="true" className="text-slate-400 group-hover:text-amber-300 group-hover:translate-x-1 transition-all shrink-0" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
+
+        {/* 7. About App Creators (plus Mobile Build Guide) */}
+        <section className="py-1">
+          <button
+            type="button"
+            id="settings-trigger-creators_mobile"
+            aria-expanded={openGroup === 'creators_mobile'}
+            aria-controls="settings-panel-creators_mobile"
+            onClick={() => toggleGroup('creators_mobile')}
+            className="w-full min-h-[56px] py-3.5 flex items-center justify-between gap-4 text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-400 shrink-0">
+                <Heart size={16} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-white tracking-tight">About App Creators</p>
+                <p className="text-xs text-slate-400 truncate">Meet the builders &amp; open the Mobile Build Guide</p>
+              </div>
+            </div>
+            <ChevronRight size={18} aria-hidden="true" className={`text-slate-400 group-hover:text-amber-400 transition-transform duration-200 shrink-0 ${openGroup === 'creators_mobile' ? 'rotate-90 text-amber-400' : ''}`} />
+          </button>
+          <AnimatePresence initial={false}>
+            {openGroup === 'creators_mobile' && (
+              <motion.div
+                id="settings-panel-creators_mobile"
+                role="region"
+                aria-labelledby="settings-trigger-creators_mobile"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:divide-x md:divide-white/10 pt-3 pb-7">
+                  <div className="flex flex-col justify-between gap-3">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">Ummah Service</span>
+                      <h4 className="text-base font-black text-white">About App Creators</h4>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Meet the builders, spiritual vision, and architectural pillars behind Muslim Deen Habibi.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/about-creators')}
+                      className="btn-3d btn-3d-aurora px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
+                    >
+                      <span>View Creators Page</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="md:pl-8 flex flex-col justify-between gap-3">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest">Capacitor 8.x</span>
+                      <h4 className="text-base font-black text-white">APK &amp; AAB Mobile Studio</h4>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Compile standalone Android APKs and Google Play AAB bundles with ready scripts.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => navigate('/resources', { state: { initialTab: 'mobile' } })}
+                        className="btn-3d px-5 py-2.5 border border-white/15 hover:bg-white/5 text-white font-bold text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
+                      >
+                        <span>Mobile Build Guide</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new CustomEvent('open_aliyah_app_guide'))}
+                        className="btn-3d px-5 py-2.5 border border-brand-primary/35 bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary font-bold text-xs rounded-xl flex items-center justify-between transition-all cursor-pointer w-fit gap-3 min-h-[40px]"
+                      >
+                        <span>Aliyah App Guide</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
+
+        {/* 8. Account & Admin (including delete account) */}
+        <section className="py-1">
+          <button
+            type="button"
+            id="settings-trigger-account_admin"
+            aria-expanded={openGroup === 'account_admin'}
+            aria-controls="settings-panel-account_admin"
+            onClick={() => toggleGroup('account_admin')}
+            className="w-full min-h-[56px] py-3.5 flex items-center justify-between gap-4 text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-brand-primary shrink-0">
+                <Shield size={16} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-white tracking-tight">Account &amp; Admin</p>
+                <p className="text-xs text-slate-400 truncate">Cloud sync, password reset, admin hub &amp; delete account</p>
+              </div>
+            </div>
+            <ChevronRight size={18} aria-hidden="true" className={`text-slate-400 group-hover:text-brand-primary transition-transform duration-200 shrink-0 ${openGroup === 'account_admin' ? 'rotate-90 text-brand-primary' : ''}`} />
+          </button>
+          <AnimatePresence initial={false}>
+            {openGroup === 'account_admin' && (
+              <motion.div
+                id="settings-panel-account_admin"
+                role="region"
+                aria-labelledby="settings-trigger-account_admin"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-6 pt-3 pb-7">
+                  {/* Admin & Governance Hub */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-white/10">
+                    <div className="space-y-1">
+                      <h4 className="text-base font-black text-white uppercase tracking-tight">Admin &amp; Governance Hub</h4>
+                      <p className="text-xs text-slate-400">Manage pilgrim deeds, grant Hasanat, broadcast Ummah announcements, and inspect Firebase Cloud Firestore records.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent('app_navigate', { detail: { tab: 'admin' } }))}
+                      className="btn-3d btn-3d-aurora px-6 py-3 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap min-h-[44px]"
+                    >
+                      Launch Admin Hub <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {/* Account & Cloud Sync */}
+                  {(() => {
+                    const providerKind = getAuthProviderKind(auth.currentUser);
+                    const isGoogleAccount = providerKind === 'google';
+                    const userEmail = auth.currentUser?.email || '';
+                    const needsEmailVerification = !isGoogleAccount && Boolean(auth.currentUser) && !auth.currentUser?.emailVerified;
+
+                    return (
+                      <div className="space-y-4 pb-5 border-b border-white/10">
+                        <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
+                          <Shield size={14} aria-hidden="true" /> {isGoogleAccount ? 'Google Account & Cloud Sync' : 'Email Account & Security'}
+                        </h3>
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-2">
+                          <div className="space-y-1">
+                            <h4 className="text-base font-black text-white">
+                              {auth.currentUser?.displayName || 'Sanctuary Account'}
+                            </h4>
+                            <p className="text-xs text-slate-400">
+                              {userEmail
+                                ? isGoogleAccount
+                                  ? `Signed in via Google as ${userEmail}`
+                                  : `Signed in with Email (${userEmail})${auth.currentUser?.emailVerified ? ' · Verified' : ' · Verification pending'}`
+                                : 'Sign in with your Google account or Email & Password to sync across devices.'}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {isGoogleAccount && (
+                              <button
+                                type="button"
+                                onClick={handleSettingsGoogleSwitch}
+                                disabled={googleAuthLoading}
+                                className="btn-3d px-5 py-3 bg-white hover:bg-slate-100 text-slate-900 rounded-xl font-bold text-xs flex items-center justify-center gap-2.5 shadow-md transition-all cursor-pointer disabled:opacity-50 shrink-0 min-h-[44px]"
+                              >
+                                {googleAuthLoading ? (
+                                  <RefreshCw size={14} className="animate-spin" />
+                                ) : (
+                                  <Smartphone size={15} className="text-emerald-700 shrink-0" />
+                                )}
+                                <span>Switch Google Account</span>
+                              </button>
+                            )}
+                            {needsEmailVerification && (
+                              <button
+                                type="button"
+                                onClick={handleSettingsResendVerification}
+                                disabled={googleAuthLoading}
+                                className="btn-3d btn-3d-aurora px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
+                              >
+                                <CheckCircle2 size={14} />
+                                <span>Verify Email</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <form
+                          onSubmit={handleSettingsPasswordReset}
+                          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1"
+                        >
+                          <input
+                            type="email"
+                            inputMode="email"
+                            autoComplete="email"
+                            value={resetEmailTarget}
+                            onChange={(e) => setResetEmailTarget(e.target.value)}
+                            placeholder="Enter any email address (e.g. name@domain.com)"
+                            disabled={googleAuthLoading}
+                            className="flex-1 min-h-[44px] bg-white/5 border border-white/15 rounded-xl px-4 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-brand-primary transition-colors"
+                          />
+                          <button
+                            type="submit"
+                            disabled={googleAuthLoading}
+                            className="btn-3d px-5 py-3 bg-white/10 hover:bg-white/15 text-white border border-white/15 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50 shrink-0 min-h-[44px]"
+                          >
+                            {googleAuthLoading ? (
+                              <RefreshCw size={14} className="animate-spin" />
+                            ) : (
+                              <Shield size={14} className="text-brand-primary shrink-0" />
+                            )}
+                            <span>Send Password Reset Link</span>
+                          </button>
+                        </form>
+                        {googleAuthFeedback && (
+                          <div className={`text-xs font-semibold flex items-center gap-2 px-3.5 py-2.5 rounded-xl border ${
+                            googleAuthFeedback.type === 'success'
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                              : 'bg-red-500/10 border-red-500/30 text-red-300'
+                          }`}>
+                            {googleAuthFeedback.type === 'success' ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                            <span>{googleAuthFeedback.message}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Delete Account Permanently */}
+                  {auth.currentUser && (
+                    <button
+                      type="button"
+                      onClick={handleSettingsDeleteAccount}
+                      disabled={isDeletingAccount}
+                      className="w-full flex items-center justify-between py-3 hover:opacity-90 transition-all group cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded-xl"
+                    >
+                      <div className="flex items-center gap-4 text-left">
+                        <Trash2 size={20} aria-hidden="true" className="text-rose-500 shrink-0" />
+                        <div>
+                          <p className="font-black text-rose-400">
+                            {isDeletingAccount ? 'Deleting Account...' : 'Delete Account Permanently'}
+                          </p>
+                          <p className="text-xs text-rose-400/70 font-medium">Permanently erase your account and personal records</p>
+                        </div>
+                      </div>
+                      <ArrowRight size={18} aria-hidden="true" className="text-rose-500 group-hover:translate-x-1 transition-transform shrink-0" />
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
+      </div>
+
+      {/* Standalone Sign Out Row */}
+      <button
+        type="button"
+        onClick={onLogout}
+        className="w-full flex items-center justify-between py-4 border-b border-red-500/20 hover:border-red-500/50 transition-all group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-xl"
+      >
+        <div className="flex items-center gap-4 text-left">
+          <LogOut size={22} aria-hidden="true" className="text-red-400 shrink-0" />
+          <div>
+            <p className="font-black text-slate-100">Sign Out of Sanctuary</p>
+            <p className="text-xs text-red-400/70 font-medium">You stay signed in automatically unless you confirm sign out</p>
+          </div>
+        </div>
+        <ArrowRight size={18} aria-hidden="true" className="text-red-400 group-hover:translate-x-1 transition-transform shrink-0" />
+      </button>
 
       <div className="pt-12 text-center space-y-4">
         <p className="text-sm text-slate-500 italic max-w-xs mx-auto">&quot;Invite to the way of your Lord with wisdom and good instruction.&quot; (16:125)</p>

@@ -94,6 +94,15 @@ async function fetchTextWithTimeout(url: string, timeoutMs: number): Promise<str
   }
 }
 
+function needsLiveWebSearch(rawMessage: string): boolean {
+  const text = String(rawMessage || '').trim();
+  if (!text || text.length < 6) return false;
+  if (/https?:\/\/[^\s<>"{}|\\^`[\]]+/i.test(text)) return true;
+  return /\b(today|tonight|yesterday|tomorrow|this week|this month|this year|right now|currently|current|latest|recent|recently|news|headline|breaking|live|update|updated|score|standings|weather|forecast|temperature|price|cost|stock|crypto|bitcoin|exchange rate|currency|release date|schedule|upcoming|election|president|prime minister|ceo|winner|won|2025|2026|2027|search|look up|lookup|google|browse|online|internet|source|sources|website|official site|near me|open now)\b/i.test(
+    text
+  );
+}
+
 async function fetchLiveWebResults(rawMessage: string): Promise<{ query: string; items: LiveWebItem[] }> {
   const q = buildSearchQuery(rawMessage);
   if (!q) return { query: '', items: [] };
@@ -283,12 +292,28 @@ export const handler: Handler = async (event) => {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     ...(isAllowedOrigin ? { 'Access-Control-Allow-Origin': reqOrigin, Vary: 'Origin' } : {}),
   };
 
   if (event.httpMethod === 'OPTIONS') {
     return { statusCode: 204, headers };
+  }
+
+  if (event.httpMethod === 'GET') {
+    const aiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+    return {
+      statusCode: aiConfigured ? 200 : 503,
+      headers,
+      body: JSON.stringify({
+        status: aiConfigured ? 'ok' : 'unconfigured',
+        aiConfigured,
+        ttsVoice: 'Charon',
+        ttsModel: 'gemini-3.8-flash-lite-tts',
+        streaming: false,
+        timestamp: new Date().toISOString(),
+      }),
+    };
   }
 
   if (event.httpMethod !== 'POST') {
@@ -391,21 +416,15 @@ export const handler: Handler = async (event) => {
     });
 
     const candidates: Array<{ name: string; thinkingLevel?: ThinkingLevel }> =
-      lengthMode === 'short'
+      lengthMode === 'long'
         ? [
+            { name: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
+            { name: 'gemini-3.5-flash-lite' },
+          ]
+        : [
             { name: 'gemini-3.5-flash-lite' },
             { name: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
-          ]
-        : lengthMode === 'long'
-          ? [
-              { name: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.MEDIUM },
-              { name: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
-              { name: 'gemini-3.5-flash-lite' },
-            ]
-          : [
-              { name: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
-              { name: 'gemini-3.5-flash-lite' },
-            ];
+          ];
 
     let text = '';
     let usedModel = '';
@@ -427,11 +446,12 @@ export const handler: Handler = async (event) => {
       return 502;
     };
 
-    const prefetchedWebPromise = shouldUseWebSearch
+    const requiresLiveWeb = shouldUseWebSearch && (hasHttpUrl || lengthMode === 'long' || needsLiveWebSearch(lastUserMessage));
+    const prefetchedWebPromise = requiresLiveWeb
       ? fetchLiveWebResults(lastUserMessage).catch(() => ({ query: '', items: [] }))
       : Promise.resolve({ query: '', items: [] });
 
-    if (shouldUseWebSearch && groundingQuotaExhaustedUntil <= nowMs) {
+    if (requiresLiveWeb && groundingQuotaExhaustedUntil <= nowMs) {
       const toolVariants = hasHttpUrl
         ? [[{ googleSearch: {} }, { urlContext: {} }], [{ googleSearch: {} }]]
         : [[{ googleSearch: {} }]];

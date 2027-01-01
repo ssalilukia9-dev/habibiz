@@ -39,6 +39,13 @@ import { getAudioStreamUrl } from '../lib/api';
 import VerseShareModal from './VerseShareModal.tsx';
 import { QuranAudioService, QuranAudioState, QuranTrack } from '../services/quranAudioService.ts';
 import { setUserScopedItem } from '../lib/userStorage.ts';
+import {
+  AyahTimingEntry,
+  fetchFullSurahTimings,
+  getCachedFullSurahTimings,
+  getActiveAyahByTimeMs,
+  getAyahStartTimeSec
+} from '../services/mp3QuranTimingService.ts';
 
 interface JuzDetailProps {
   juzIndex: number;
@@ -98,15 +105,65 @@ export default function JuzDetail({
   const [audioState, setAudioState] = useState<QuranAudioState>(QuranAudioService.getState());
   const loadedJuzKeyRef = useRef<string>('');
   const ayahsRef = useRef<any[]>(ayahs);
+  const juzTimingsRef = useRef<Map<string, AyahTimingEntry[]>>(new Map());
+  const loadingTimingKeysRef = useRef<Set<string>>(new Set());
+  const pendingSeekRef = useRef<{ surahNumber: number; numberInSurah: number } | null>(null);
 
   useEffect(() => {
     ayahsRef.current = ayahs;
   }, [ayahs]);
 
+  const getOrLoadTiming = (reciterId: number, surahNumber: number): AyahTimingEntry[] | null => {
+    const key = `${reciterId}:${surahNumber}`;
+    const mem = juzTimingsRef.current.get(key);
+    if (mem) return mem;
+    const cached = getCachedFullSurahTimings(reciterId, surahNumber);
+    if (cached && cached.length > 0) {
+      juzTimingsRef.current.set(key, cached);
+      return cached;
+    }
+    if (!loadingTimingKeysRef.current.has(key)) {
+      loadingTimingKeysRef.current.add(key);
+      void fetchFullSurahTimings(reciterId, surahNumber).then((entries) => {
+        loadingTimingKeysRef.current.delete(key);
+        if (entries && entries.length > 0) {
+          juzTimingsRef.current.set(key, entries);
+        }
+      });
+    }
+    return null;
+  };
+
   useEffect(() => {
     const unsub = QuranAudioService.subscribe((s) => {
       setAudioState(s);
-      if (s.currentTrack && s.isPlaying) {
+      if (s.currentTrack && s.currentTrack.isFullSurahStream) {
+        const timings = getOrLoadTiming(s.reciterId, s.currentTrack.surahNumber);
+        if (
+          pendingSeekRef.current &&
+          pendingSeekRef.current.surahNumber === s.currentTrack.surahNumber &&
+          s.duration > 0 &&
+          timings
+        ) {
+          const seekSec = getAyahStartTimeSec(timings, pendingSeekRef.current.numberInSurah);
+          pendingSeekRef.current = null;
+          if (seekSec !== null) {
+            QuranAudioService.seek(seekSec);
+          }
+        }
+        if (s.isPlaying) {
+          const activeInSurah = timings
+            ? (getActiveAyahByTimeMs(timings, s.currentTime * 1000) ?? s.currentTrack.numberInSurah)
+            : s.currentTrack.numberInSurah;
+          const match = ayahsRef.current.find(
+            (a) => a?.surah?.number === s.currentTrack?.surahNumber && a?.numberInSurah === activeInSurah
+          );
+          const nextNum = match ? match.number : s.currentTrack.number;
+          setPlayingAyah((prev) => (prev === nextNum ? prev : nextNum));
+        } else {
+          setPlayingAyah(null);
+        }
+      } else if (s.currentTrack && s.isPlaying) {
         setPlayingAyah(s.currentTrack.number);
       } else if (!s.isPlaying) {
         setPlayingAyah(null);
@@ -114,6 +171,17 @@ export default function JuzDetail({
     });
     return unsub;
   }, []);
+
+  useEffect(() => {
+    if (!playingAyah || !autoPlay) return;
+    const timer = setTimeout(() => {
+      const el = document.getElementById(`ayah-${playingAyah}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [playingAyah, autoPlay]);
 
   const handleRead = (num: number) => {
     if (!readAyahs.has(num)) {
@@ -225,6 +293,31 @@ export default function JuzDetail({
   }, [juzIndex, selectedReciter, selectedTranslation]);
 
   const togglePlay = (ayah: any) => {
+    const sNum = ayah?.surah?.number || 1;
+    const isSameSurahFullStream = Boolean(
+      audioState.currentTrack?.isFullSurahStream &&
+      audioState.currentTrack?.surahNumber === sNum
+    );
+    if (isSameSurahFullStream) {
+      if (audioState.isPlaying && playingAyah === ayah.number) {
+        QuranAudioService.pause();
+        setPlayingAyah(null);
+      } else {
+        const timings = getOrLoadTiming(selectedReciter, sNum);
+        const exactSec = getAyahStartTimeSec(timings, ayah.numberInSurah);
+        if (exactSec !== null) {
+          QuranAudioService.seek(exactSec);
+        } else {
+          pendingSeekRef.current = ayah.numberInSurah > 1 ? { surahNumber: sNum, numberInSurah: ayah.numberInSurah } : null;
+        }
+        if (!audioState.isPlaying) {
+          QuranAudioService.resume();
+        }
+        setPlayingAyah(ayah.number);
+        handleRead(ayah.number);
+      }
+      return;
+    }
     if (audioState.isPlaying && audioState.currentTrack?.number === ayah.number) {
       QuranAudioService.pause();
       setPlayingAyah(null);
@@ -244,6 +337,29 @@ export default function JuzDetail({
     const activeReciterObj = resolveReciterInfo(selectedReciter);
 
     if (isFullSurahReciter(selectedReciter)) {
+      const alreadyLoadedSameSurah = Boolean(
+        audioState.currentTrack?.isFullSurahStream &&
+        audioState.currentTrack?.surahNumber === firstSurahNum &&
+        audioState.duration > 0
+      );
+      if (alreadyLoadedSameSurah) {
+        let timings = getOrLoadTiming(selectedReciter, firstSurahNum);
+        if (!timings) {
+          timings = await fetchFullSurahTimings(selectedReciter, firstSurahNum);
+          if (timings) juzTimingsRef.current.set(`${selectedReciter}:${firstSurahNum}`, timings);
+        }
+        const exactSec = getAyahStartTimeSec(timings, ayah.numberInSurah);
+        if (exactSec !== null) {
+          QuranAudioService.seek(exactSec);
+        }
+        if (!audioState.isPlaying) {
+          QuranAudioService.resume();
+        }
+        setPlayingAyah(ayah.number);
+        handleRead(ayah.number);
+        return;
+      }
+
       const uniqueSurahNums = Array.from(new Set(ayahs.map(a => a?.surah?.number || 1)));
       const fullTracks: QuranTrack[] = [];
       for (const sNum of uniqueSurahNums) {
@@ -253,7 +369,7 @@ export default function JuzDetail({
         const sInfo = SURAH_LIST.find(s => s.number === sNum);
         fullTracks.push({
           number: firstInSurah?.number || sNum,
-          numberInSurah: 1,
+          numberInSurah: sNum === firstSurahNum ? ayah.numberInSurah : 1,
           surahNumber: sNum,
           surahName: sInfo?.name || firstInSurah?.surah?.name || '',
           surahEnglishName: firstInSurah?.surahName || sInfo?.englishName || '',
@@ -275,9 +391,17 @@ export default function JuzDetail({
         return;
       }
 
+      // Preload exact timings so seeking to the tapped ayah happens accurately right after audio loads
+      if (!juzTimingsRef.current.has(`${selectedReciter}:${firstSurahNum}`)) {
+        const fetched = await fetchFullSurahTimings(selectedReciter, firstSurahNum);
+        if (fetched) juzTimingsRef.current.set(`${selectedReciter}:${firstSurahNum}`, fetched);
+      }
+      pendingSeekRef.current =
+        ayah.numberInSurah > 1 ? { surahNumber: firstSurahNum, numberInSurah: ayah.numberInSurah } : null;
+
       QuranAudioService.setAutoPlayNext(autoPlay);
       QuranAudioService.setPlaylist(fullTracks, surahObj, selectedReciter, startIdx, true);
-      setPlayingAyah(fullTracks[startIdx].number);
+      setPlayingAyah(ayah.number);
       handleRead(ayah.number);
       return;
     }
@@ -530,16 +654,25 @@ export default function JuzDetail({
                   <h3 className="text-brand-primary font-black uppercase tracking-[0.3em] text-[10px]">Surah {ayah.surahName}</h3>
                 </div>
               )}
-              <motion.div 
+              <motion.div
+                id={`ayah-${ayah.number}`}
                 onClick={() => handleRead(ayah.number)}
-                className="py-6 px-1 sm:px-2 transition-colors cursor-pointer"
+                className={`py-6 px-3 sm:px-4 rounded-2xl transition-colors cursor-pointer ${
+                  playingAyah === ayah.number
+                    ? 'bg-brand-primary/12 ring-1 ring-brand-primary/35'
+                    : ''
+                }`}
               >
                 <div className="flex items-center justify-between mb-6">
-                  <div className="w-8 h-8 rounded-full border border-brand-primary/30 flex items-center justify-center text-[10px] font-bold text-brand-primary">
+                  <div className={`w-8 h-8 rounded-full border flex items-center justify-center text-[10px] font-bold transition-colors ${
+                    playingAyah === ayah.number
+                      ? 'bg-brand-primary border-brand-primary text-brand-depth'
+                      : 'border-brand-primary/30 text-brand-primary'
+                  }`}>
                     {ayah.numberInSurah}
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={() => togglePlay(ayah)} className="p-2 text-slate-500 hover:text-brand-primary">
+                    <button onClick={(e) => { e.stopPropagation(); togglePlay(ayah); }} className={`p-2 ${playingAyah === ayah.number ? 'text-brand-primary' : 'text-slate-500 hover:text-brand-primary'}`}>
                       {isAudioLoading === ayah.number ? <Loader2 size={16} className="animate-spin" /> : playingAyah === ayah.number ? <Pause size={16} /> : <Play size={16} />}
                     </button>
                     <button 

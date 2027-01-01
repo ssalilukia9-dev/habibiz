@@ -37,9 +37,16 @@ interface AndroidAudioBridgeInterface {
   scheduleNativeAlarms?: (alarmsJson: string) => number | void;
   scheduleTestAlarm?: (title: string, body: string, channelId: string, delaySeconds: number) => boolean;
   ensureNotificationChannels?: () => void;
+  cleanupLegacyNotificationSystem?: () => string;
   getNotificationDiagnostics?: () => string;
   cancelNativeAlarmsByPrefix?: (prefix: string) => void;
   recordAppActivity?: () => void;
+  setUserSignedIn?: (signedIn: boolean) => void;
+  setActiveChatRoom?: (roomId: string, peerUid: string) => void;
+  clearChatNotificationsForRoom?: (roomId: string) => void;
+  setNotificationCategoryEnabled?: (category: string, enabled: boolean) => void;
+  ensureOfflineNotificationPack?: () => number;
+  saveNativePrayerTimings?: (timingsJson: string, adhanUrl: string, enabledPrayersJson: string) => number;
   showImmediateNotification?: (
     title: string,
     body: string,
@@ -47,6 +54,15 @@ interface AndroidAudioBridgeInterface {
     actionUrl: string,
     notifId: number
   ) => boolean;
+  requestNotificationPermission?: () => void;
+  canScheduleExactAlarms?: () => boolean;
+  openExactAlarmSettings?: () => void;
+  canUseFullScreenIntent?: () => boolean;
+  openFullScreenIntentSettings?: () => void;
+  isBatteryOptimizationIgnored?: () => boolean;
+  requestIgnoreBatteryOptimization?: () => void;
+  saveFcmToken?: (token: string) => void;
+  isFcmConfigured?: () => boolean;
   registerBackgroundPushSync?: (backendUrl: string, deviceToken: string, initialSeq: number) => boolean;
   clearBackgroundPushSync?: () => boolean;
   isLivePushServiceActive?: () => boolean;
@@ -76,6 +92,16 @@ interface AndroidAudioBridgeInterface {
   mediaSetVolume?: (volume: number) => void;
   mediaStop?: () => void;
   getMediaStateJson?: () => string;
+  saveRememberedSessionNative?: (sessionJson: string) => boolean;
+  getRememberedSessionNative?: () => string;
+  isExplicitlySignedOutNative?: () => boolean;
+  clearRememberedSessionNative?: () => void;
+  isGooglePlayBillingAvailable?: () => boolean;
+  queryGooglePlayProducts?: (productIdsJson: string) => boolean;
+  launchGooglePlayPurchase?: (productId: string, productType: string, obfuscatedAccountId: string) => boolean;
+  restoreGooglePlayPurchases?: () => boolean;
+  consumeGooglePlayPurchase?: (purchaseToken: string) => void;
+  acknowledgeGooglePlayPurchase?: (purchaseToken: string) => void;
 }
 
 export interface NativeMediaState {
@@ -187,6 +213,7 @@ const audioErrorCallbacks = new Map<string, () => void>();
 const audioPrepareWatchdogs = new Map<string, any>();
 const micPermissionWaiters = new Set<(granted: boolean) => void>();
 const locationPermissionWaiters = new Set<(granted: boolean) => void>();
+const notifPermissionWaiters = new Set<(granted: boolean) => void>();
 const nativeLocationCallbacks = new Map<string, (res: AndroidLocationResult) => void>();
 const compassListeners = new Set<(headingDeg: number) => void>();
 const deepLinkListeners = new Set<(url: string) => void>();
@@ -273,6 +300,14 @@ if (typeof window !== 'undefined') {
       try { resolve(granted); } catch {}
     });
     locationPermissionWaiters.clear();
+  };
+
+  (window as any).__onAndroidNotifPermission = (status: string) => {
+    const granted = status === 'granted';
+    notifPermissionWaiters.forEach((resolve) => {
+      try { resolve(granted); } catch {}
+    });
+    notifPermissionWaiters.clear();
   };
 
   (window as any).__onAndroidLocationResult = (payloadJson: string) => {
@@ -827,6 +862,26 @@ export class NativeAudioBridge {
     }
   }
 
+  static cleanupLegacyNotificationSystem(): {
+    success: boolean;
+    servicesStopped?: number;
+    receiversDisabled?: number;
+    alarmsCancelled?: number;
+    prefsCleared?: number;
+    channelsDeleted?: number;
+    trayCleared?: boolean;
+  } | null {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.cleanupLegacyNotificationSystem) return null;
+    try {
+      const raw = bridge.cleanupLegacyNotificationSystem();
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+
   static scheduleNativeAlarms(
     alarms: Array<{
       key: string;
@@ -879,14 +934,21 @@ export class NativeAudioBridge {
     postNotifGranted: boolean;
     areNotificationsEnabled: boolean;
     exactAlarmsGranted: boolean;
+    fullScreenIntentGranted?: boolean;
     batteryIgnored: boolean;
-    livePushRunning: boolean;
-    pushConfigured: boolean;
+    savedAlarmsCount: number;
+    fcmConfigured?: boolean;
+    fcmTokenPresent?: boolean;
+    bridgeVersion?: number;
+    lastAlarmStatus?: string;
+    lastAlarmError?: string;
+    // Legacy compatibility fields (optional)
+    livePushRunning?: boolean;
+    pushConfigured?: boolean;
     pushLastStatus?: string;
     pushLastError?: string;
     pushBackendUrl?: string;
-    savedAlarmsCount: number;
-    channels?: Record<string, { importance: number; hasSound: boolean; soundUri: string }>;
+    channels?: Record<string, { importance: number; hasSound: boolean; soundUri: string; blocked?: boolean }>;
   } | null {
     const bridge = this.getAndroidBridge();
     if (!bridge?.getNotificationDiagnostics) return null;
@@ -896,6 +958,96 @@ export class NativeAudioBridge {
       return JSON.parse(raw);
     } catch {
       return null;
+    }
+  }
+
+  static canUseFullScreenIntent(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.canUseFullScreenIntent) return true;
+    try {
+      return Boolean(bridge.canUseFullScreenIntent());
+    } catch {
+      return true;
+    }
+  }
+
+  static openFullScreenIntentSettings(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.openFullScreenIntentSettings) {
+      return this.openAppNotificationSettings();
+    }
+    try {
+      bridge.openFullScreenIntentSettings();
+      return true;
+    } catch {
+      return this.openAppNotificationSettings();
+    }
+  }
+
+  static saveFcmToken(token: string): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.saveFcmToken) return false;
+    try {
+      bridge.saveFcmToken(token || '');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  static isFcmConfigured(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.isFcmConfigured) return false;
+    try {
+      return Boolean(bridge.isFcmConfigured());
+    } catch {
+      return false;
+    }
+  }
+
+  static requestNotificationPermission(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.requestNotificationPermission) return false;
+    try {
+      bridge.requestNotificationPermission();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  static async requestNotificationPermissionAsync(timeoutMs = 20000): Promise<boolean> {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.requestNotificationPermission) return false;
+    const diagBefore = this.getNotificationDiagnostics();
+    if (diagBefore?.areNotificationsEnabled) return true;
+    return new Promise<boolean>((resolve) => {
+      const done = (granted: boolean) => {
+        clearTimeout(timer);
+        notifPermissionWaiters.delete(done);
+        resolve(granted);
+      };
+      const timer = setTimeout(() => {
+        const after = this.getNotificationDiagnostics();
+        done(Boolean(after?.areNotificationsEnabled));
+      }, timeoutMs);
+      notifPermissionWaiters.add(done);
+      try {
+        bridge.requestNotificationPermission?.();
+      } catch {
+        done(false);
+      }
+    });
+  }
+
+  static openExactAlarmSettings(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.openExactAlarmSettings) return false;
+    try {
+      bridge.openExactAlarmSettings();
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -918,6 +1070,60 @@ export class NativeAudioBridge {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  static setUserSignedIn(signedIn: boolean): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.setUserSignedIn) return false;
+    try {
+      bridge.setUserSignedIn(Boolean(signedIn));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  static setNotificationCategoryEnabled(category: string, enabled: boolean): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.setNotificationCategoryEnabled || !category) return false;
+    try {
+      bridge.setNotificationCategoryEnabled(category, enabled);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  static ensureOfflineNotificationPack(): number {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.ensureOfflineNotificationPack) return 0;
+    try {
+      return Number(bridge.ensureOfflineNotificationPack()) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  static saveNativePrayerTimings(
+    timings: Record<string, string>,
+    adhanUrl: string,
+    enabledFlags: Record<string, boolean>
+  ): number {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.saveNativePrayerTimings) return 0;
+    try {
+      return (
+        Number(
+          bridge.saveNativePrayerTimings(
+            JSON.stringify(timings || {}),
+            adhanUrl || '',
+            JSON.stringify(enabledFlags || {})
+          )
+        ) || 0
+      );
+    } catch {
+      return 0;
     }
   }
 
@@ -953,6 +1159,28 @@ export class NativeAudioBridge {
     if (!bridge?.clearBackgroundPushSync) return false;
     try {
       return Boolean(bridge.clearBackgroundPushSync());
+    } catch {
+      return false;
+    }
+  }
+
+  static setActiveChatRoom(roomId: string, peerUid: string): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.setActiveChatRoom) return false;
+    try {
+      bridge.setActiveChatRoom(roomId || '', peerUid || '');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  static clearChatNotificationsForRoom(roomId: string): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.clearChatNotificationsForRoom) return false;
+    try {
+      bridge.clearChatNotificationsForRoom(roomId || '');
+      return true;
     } catch {
       return false;
     }
@@ -1130,6 +1358,100 @@ export class NativeAudioBridge {
     try { this.getAndroidBridge()?.mediaStop?.(); } catch {}
   }
 
+  static isGooglePlayBillingAvailable(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.isGooglePlayBillingAvailable) return false;
+    try {
+      return Boolean(bridge.isGooglePlayBillingAvailable());
+    } catch {
+      return false;
+    }
+  }
+
+  static queryGooglePlayProducts(productIds: string[]): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.queryGooglePlayProducts || !Array.isArray(productIds) || productIds.length === 0) return false;
+    try {
+      return Boolean(bridge.queryGooglePlayProducts(JSON.stringify(productIds)));
+    } catch {
+      return false;
+    }
+  }
+
+  static launchGooglePlayPurchase(productId: string, productType: 'subs' | 'inapp', accountUid: string): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.launchGooglePlayPurchase || !productId) return false;
+    try {
+      return Boolean(bridge.launchGooglePlayPurchase(productId, productType, accountUid || ''));
+    } catch {
+      return false;
+    }
+  }
+
+  static restoreGooglePlayPurchases(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.restoreGooglePlayPurchases) return false;
+    try {
+      return Boolean(bridge.restoreGooglePlayPurchases());
+    } catch {
+      return false;
+    }
+  }
+
+  static consumeGooglePlayPurchase(purchaseToken: string): void {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.consumeGooglePlayPurchase || !purchaseToken) return;
+    try {
+      bridge.consumeGooglePlayPurchase(purchaseToken);
+    } catch {}
+  }
+
+  static acknowledgeGooglePlayPurchase(purchaseToken: string): void {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.acknowledgeGooglePlayPurchase || !purchaseToken) return;
+    try {
+      bridge.acknowledgeGooglePlayPurchase(purchaseToken);
+    } catch {}
+  }
+
+  static saveRememberedSessionNative(sessionJson: string): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.saveRememberedSessionNative || !sessionJson) return false;
+    try {
+      return Boolean(bridge.saveRememberedSessionNative(sessionJson));
+    } catch {
+      return false;
+    }
+  }
+
+  static getRememberedSessionNative(): string {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.getRememberedSessionNative) return '';
+    try {
+      return String(bridge.getRememberedSessionNative() || '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  static isExplicitlySignedOutNative(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.isExplicitlySignedOutNative) return false;
+    try {
+      return Boolean(bridge.isExplicitlySignedOutNative());
+    } catch {
+      return false;
+    }
+  }
+
+  static clearRememberedSessionNative(): void {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.clearRememberedSessionNative) return;
+    try {
+      bridge.clearRememberedSessionNative();
+    } catch {}
+  }
+
   static setBrowserMediaSession(options: BrowserMediaSessionOptions): void {
     if (typeof window === 'undefined' || !('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
@@ -1148,9 +1470,9 @@ export class NativeAudioBridge {
         artist: options.artist || 'Muslim Habibi',
         album: options.album || 'Habibi Sanctuary',
         artwork: [
-          { src: toAbsolute('/habibi-logo.png'), sizes: '512x512', type: 'image/png' },
-          { src: toAbsolute('/logo.png'), sizes: '192x192', type: 'image/png' },
-          { src: toAbsolute('/habibi-logo.svg'), sizes: '512x512', type: 'image/svg+xml' },
+          { src: toAbsolute('/pwa-512x512.png'), sizes: '512x512', type: 'image/png' },
+          { src: toAbsolute('/pwa-192x192.png'), sizes: '192x192', type: 'image/png' },
+          { src: toAbsolute('/pwa-maskable-512x512.png'), sizes: '512x512', type: 'image/png' },
         ],
       });
     } catch {}

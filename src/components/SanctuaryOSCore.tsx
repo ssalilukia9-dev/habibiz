@@ -1,3 +1,4 @@
+import { copyTextWithDownloadLink } from '../services/shareService.ts';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -84,7 +85,7 @@ export default function SanctuaryOSCore({ currentUser, onBack }: SanctuaryOSCore
   };
 
   const copyToClipboard = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
+    void copyTextWithDownloadLink(text, true);
     setCopiedKey(label);
     setTimeout(() => setCopiedKey(null), 2000);
   };

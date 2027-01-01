@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { PLAY_STORE_DOWNLOAD_URL, DOWNLOAD_NOW_LABEL, copyTextWithDownloadLink } from '../services/shareService.ts';
 import { 
   X, 
   ZoomIn, 
@@ -229,15 +230,6 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, handleNext, handlePrev, viewMode]);
 
-  // Double click / tap to toggle zoom
-  const handleDoubleClick = () => {
-    if (zoom === 1) {
-      setZoom(2.2);
-    } else {
-      resetTransform();
-    }
-  };
-
   // Dragging logic for zoomed state
   const handleMouseDown = (e: React.MouseEvent) => {
     if (zoom <= 1 || viewMode !== 'single') return;
@@ -274,17 +266,17 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
       if (navigator.share) {
         await navigator.share({
           title: it.title || "NoorTalk Spiritual Reflection",
-          text: it.caption || "View this spiritual reflection on Sanctuary App",
-          url: it.url
+          text: `${it.caption || "View this spiritual reflection on Habibi Sanctuary"}\n\n${DOWNLOAD_NOW_LABEL}`,
+          url: PLAY_STORE_DOWNLOAD_URL
         });
       } else {
-        await navigator.clipboard.writeText(it.url);
+        await copyTextWithDownloadLink(it.caption ? `${it.title ? it.title + "\n" : ""}${it.caption}\n${it.url}` : it.url, true);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }
     } catch {
       try {
-        await navigator.clipboard.writeText(it.url);
+        await copyTextWithDownloadLink(it.caption ? `${it.title ? it.title + "\n" : ""}${it.caption}\n${it.url}` : it.url, true);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       } catch {}
@@ -697,7 +689,6 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
               {/* Top Media Presentation Stage */}
               <div 
                 className="w-full relative flex flex-col items-center justify-center group"
-                onDoubleClick={handleDoubleClick}
               >
                 {/* Previous Media Navigation Arrow */}
                 {items.length > 1 && (
@@ -751,15 +742,15 @@ export const MediaLightboxModal: React.FC<MediaLightboxModalProps> = ({
                         transform: `scale(${zoom}) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1}) translate(${pan.x / zoom}px, ${pan.y / zoom}px)`,
                         transition: isDragging ? 'none' : 'transform 0.15s ease-out'
                       }}
-                      className="max-h-[70vh] w-auto max-w-full object-contain rounded-2xl cursor-zoom-in"
+                      className="max-h-[70vh] w-auto max-w-full object-contain rounded-2xl"
                       draggable={false}
                     />
                   )}
 
-                  {/* Subtle double-tap notice */}
+                  {/* Subtle scroll notice */}
                   <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-lg">
                     <Sparkles size={12} className="text-amber-300" />
-                    <span>Double-tap to zoom &bull; Scroll down for comments</span>
+                    <span>Scroll down for comments</span>
                   </div>
                 </div>
 

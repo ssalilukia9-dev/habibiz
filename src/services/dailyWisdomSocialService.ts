@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   addDoc,
   setDoc,
   updateDoc,
@@ -183,58 +184,56 @@ export class DailyWisdomSocialService {
     };
     window.addEventListener('daily_wisdom_engagement_updated', handleLocalUpdate);
 
-    let unsubFirestore: (() => void) | null = null;
-    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
-      if (unsubFirestore) {
-        unsubFirestore();
-        unsubFirestore = null;
-      }
-      if (!fbUser) return;
+    const tsKey = `sanctuary_dw_eng_ts_${wisdomId}`;
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser || cancelled) return;
+      try {
+        const ts = Number(localStorage.getItem(tsKey) || 0);
+        if (ts > 0 && Date.now() - ts < 5 * 60 * 1000) return;
+      } catch {}
       try {
         const ref = doc(db, 'daily_wisdom', wisdomId);
-        unsubFirestore = onSnapshot(
-          ref,
-          (snap) => {
-            if (!snap.exists()) {
-              callback(this.getCachedEngagement(wisdomId));
-              return;
-            }
-            const d = snap.data();
-            const likedBy = Array.isArray(d.likedBy) ? d.likedBy : [];
-            const recentLikers: WisdomLikerPreview[] = Array.isArray(d.recentLikers)
-              ? d.recentLikers.filter((l: any) => l && typeof l.uid === 'string')
-              : [];
-            const eng: DailyWisdomEngagement = {
-              id: wisdomId,
-              likesCount: Math.max(Number(d.likesCount || 0), likedBy.length),
-              hearts: Number(d.hearts || d.reactions?.heart || 0),
-              likedBy,
-              recentLikers,
-              reactions: {
-                heart: Number(d.reactions?.heart || 0),
-                like: Number(d.reactions?.like || 0),
-                sparkle: Number(d.reactions?.sparkle || 0),
-                dua: Number(d.reactions?.dua || 0)
-              },
-              userReactions: d.userReactions && typeof d.userReactions === 'object' ? d.userReactions : {},
-              sharesCount: Number(d.sharesCount || d.shares || 0),
-              commentsCount: Number(d.commentsCount || 0)
-            };
-            this.saveCachedEngagement(wisdomId, eng);
-            callback(eng);
+        const snap = await getDoc(ref);
+        if (cancelled) return;
+        if (!snap.exists()) {
+          callback(this.getCachedEngagement(wisdomId));
+          return;
+        }
+        const d = snap.data();
+        const likedBy = Array.isArray(d.likedBy) ? d.likedBy : [];
+        const recentLikers: WisdomLikerPreview[] = Array.isArray(d.recentLikers)
+          ? d.recentLikers.filter((l: any) => l && typeof l.uid === 'string')
+          : [];
+        const eng: DailyWisdomEngagement = {
+          id: wisdomId,
+          likesCount: Math.max(Number(d.likesCount || 0), likedBy.length),
+          hearts: Number(d.hearts || d.reactions?.heart || 0),
+          likedBy,
+          recentLikers,
+          reactions: {
+            heart: Number(d.reactions?.heart || 0),
+            like: Number(d.reactions?.like || 0),
+            sparkle: Number(d.reactions?.sparkle || 0),
+            dua: Number(d.reactions?.dua || 0)
           },
-          (err) => {
-            handleFirestoreError(err, OperationType.GET, `daily_wisdom/${wisdomId}`);
-          }
-        );
+          userReactions: d.userReactions && typeof d.userReactions === 'object' ? d.userReactions : {},
+          sharesCount: Number(d.sharesCount || d.shares || 0),
+          commentsCount: Number(d.commentsCount || 0)
+        };
+        this.saveCachedEngagement(wisdomId, eng);
+        try {
+          localStorage.setItem(tsKey, String(Date.now()));
+        } catch {}
+        callback(eng);
       } catch (err) {
         handleFirestoreError(err, OperationType.GET, `daily_wisdom/${wisdomId}`);
       }
     });
 
     return () => {
+      cancelled = true;
       window.removeEventListener('daily_wisdom_engagement_updated', handleLocalUpdate);
-      if (unsubFirestore) unsubFirestore();
       unsubAuth();
     };
   }

@@ -16,7 +16,8 @@ import {
   Play, 
   Pause, 
   ChevronRight, 
-  ChevronLeft, 
+  ChevronLeft,
+  ChevronDown,
   ShieldAlert, 
   ShieldCheck, 
   Heart, 
@@ -34,7 +35,7 @@ import {
   Calendar,
   Sparkle
 } from 'lucide-react';
-import { shareService } from '../services/shareService';
+import { shareService, copyTextWithDownloadLink } from '../services/shareService';
 import { VoiceService } from '../services/voiceService';
 import sanctuaryClockBg from '../assets/images/sanctuary_clock_bg_1795771954680.jpg';
 
@@ -362,6 +363,7 @@ export default function FiveDailyPrayersView({
 }) {
   const [activeSection, setActiveSection] = useState<'overview' | 'prayers' | 'how_to_pray' | 'virtues' | 'punishment' | 'qadha'>('overview');
   const [selectedPrayerId, setSelectedPrayerId] = useState<string>('fajr');
+  const [expandedOverviewId, setExpandedOverviewId] = useState<string | null>(null);
   const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -412,7 +414,7 @@ export default function FiveDailyPrayersView({
   const activeStep = PRAYER_POSTURE_STEPS[activeStepIndex];
 
   const handleCopyText = (text: string, key: string) => {
-    navigator.clipboard.writeText(text);
+    void copyTextWithDownloadLink(text, true);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2500);
   };
@@ -560,48 +562,70 @@ export default function FiveDailyPrayersView({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="space-y-3">
               {PRAYERS_DATA.map((prayer) => {
                 const Icon = prayer.icon;
+                const isOpen = expandedOverviewId === prayer.id;
                 return (
                   <div
                     key={prayer.id}
-                    onClick={() => {
-                      setSelectedPrayerId(prayer.id);
-                      setActiveSection('prayers');
-                    }}
-                    className={`p-6 rounded-2xl bg-gradient-to-br ${prayer.accentBg} border ${prayer.borderColor} hover:border-amber-400/50 shadow-xl transition-all duration-300 cursor-pointer group space-y-4`}
+                    className={`rounded-2xl bg-gradient-to-br ${prayer.accentBg} border ${prayer.borderColor} shadow-lg overflow-hidden transition-all`}
                   >
-                    <div className="flex items-start justify-between">
-                      <div className={`w-12 h-12 rounded-2xl bg-black/30 flex items-center justify-center ${prayer.color} group-hover:scale-110 transition-transform`}>
-                        <Icon size={24} />
+                    <button
+                      type="button"
+                      onClick={() => setExpandedOverviewId(isOpen ? null : prayer.id)}
+                      className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.02] transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-10 h-10 rounded-xl bg-black/30 flex items-center justify-center shrink-0 ${prayer.color}`}>
+                          <Icon size={20} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-base sm:text-lg font-black text-white">{prayer.name} Prayer</h3>
+                            <span className="text-lg font-arabic font-bold text-amber-200">{prayer.arabicName}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-300 truncate">
+                            {prayer.fardRakats} Fard · {prayer.sunnahBefore + prayer.sunnahAfter} Sunnah · {prayer.recitationStyle}
+                          </p>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <span className="text-2xl font-arabic font-bold text-white block">{prayer.arabicName}</span>
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{prayer.transliteration}</span>
-                      </div>
-                    </div>
+                      <ChevronDown
+                        size={18}
+                        className={`text-amber-300 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
 
-                    <div className="space-y-1">
-                      <h3 className="text-xl font-black text-white">{prayer.name} Prayer</h3>
-                      <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">{prayer.summary}</p>
-                    </div>
-
-                    <div className="pt-3 border-t border-white/10 space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-400 font-semibold">Obligatory (Fard):</span>
-                        <span className="font-mono font-black text-white tabular-nums">{prayer.fardRakats} Rak’at</span>
+                    {isOpen && (
+                      <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 border-t border-white/10 space-y-3">
+                        <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">{prayer.summary}</p>
+                        <p className="text-[11px] text-slate-300">
+                          <span className="font-bold text-amber-300">Time Window: </span>
+                          {prayer.timeWindow}
+                        </p>
+                        <div className="pt-2 border-t border-white/10 space-y-1">
+                          <p className="font-arabic text-base sm:text-lg text-amber-100 text-right leading-loose" dir="rtl">
+                            {prayer.authenticHadith.arabic}
+                          </p>
+                          <p className="text-xs text-slate-300 italic">
+                            &quot;{prayer.authenticHadith.text}&quot; — {prayer.authenticHadith.source}
+                          </p>
+                        </div>
+                        <div className="flex justify-end pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedPrayerId(prayer.id);
+                              setActiveSection('prayers');
+                            }}
+                            className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-300 hover:text-amber-200 cursor-pointer"
+                          >
+                            <span>Full Breakdown</span>
+                            <ChevronRight size={15} />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-400 font-semibold">Recitation Style:</span>
-                        <span className="font-semibold text-amber-300">{prayer.recitationStyle}</span>
-                      </div>
-                    </div>
-
-                    <div className="pt-1 flex items-center justify-between text-xs font-black uppercase tracking-wider text-amber-300 group-hover:translate-x-1 transition-transform">
-                      <span>Explore Detailed Guidance</span>
-                      <ChevronRight size={16} />
-                    </div>
+                    )}
                   </div>
                 );
               })}
@@ -649,21 +673,26 @@ export default function FiveDailyPrayersView({
             exit={{ opacity: 0, y: -15 }}
             className="space-y-8"
           >
-            {/* Prayer Picker Pills */}
-            <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-hide">
-              {PRAYERS_DATA.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => setSelectedPrayerId(p.id)}
-                  className={`px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
-                    selectedPrayerId === p.id 
-                      ? 'bg-amber-400 text-brand-depth shadow-lg shadow-amber-400/20 scale-105' 
-                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white border border-white/10'
-                  }`}
+            {/* Prayer Dropdown Selector */}
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <label htmlFor="prayer-detail-dropdown" className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Select Prayer
+              </label>
+              <div className="relative flex-1 sm:max-w-xs">
+                <select
+                  id="prayer-detail-dropdown"
+                  value={selectedPrayerId}
+                  onChange={(e) => setSelectedPrayerId(e.target.value)}
+                  className="w-full appearance-none rounded-xl bg-brand-sidebar/90 border border-white/15 px-4 py-2.5 pr-10 text-sm font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
                 >
-                  {p.name} ({p.arabicName})
-                </button>
-              ))}
+                  {PRAYERS_DATA.map((p) => (
+                    <option key={p.id} value={p.id} className="bg-slate-900 text-white">
+                      {p.name} ({p.fardRakats} Fard) · {p.meaning}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-amber-300" />
+              </div>
             </div>
 
             {/* Selected Prayer Deep Dive */}

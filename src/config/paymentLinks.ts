@@ -177,25 +177,55 @@ export interface PendingCheckoutMetadata {
   status: 'pending' | 'paid' | 'cancelled' | 'failed';
 }
 
+const DEFAULT_PAYMENTS_API_URL = 'https://habibi-hub.netlify.app';
+
 export function getPublicBackendOrigin(): string {
   if (typeof window === 'undefined') {
-    return DEFAULT_PRODUCTION_API_URL;
+    return DEFAULT_PAYMENTS_API_URL;
   }
+  const isPreviewOrigin = (value: string) => /^https?:\/\/ais-(dev|pre)-/i.test(value);
+  const customOverride = (localStorage.getItem('custom_api_base_url') || (window as any).__API_BASE_URL__ || '').trim().replace(/\/+$/, '');
+  if (customOverride && /^https?:\/\//i.test(customOverride) && !isPreviewOrigin(customOverride)) {
+    return customOverride;
+  }
+  const hostname = (window.location.hostname || '').toLowerCase();
+  const isNetlifyOrProdDomain =
+    hostname === 'habibi-hub.netlify.app' ||
+    hostname.endsWith('.netlify.app') ||
+    hostname.endsWith('.netlify.com') ||
+    hostname === 'muslimhabibi.com' ||
+    hostname.endsWith('.muslimhabibi.com');
+  if (isNetlifyOrProdDomain && window.location.origin.startsWith('https://')) {
+    return window.location.origin;
+  }
+  const configuredEnvUrl = String(
+    import.meta.env.VITE_PAYMENTS_API_URL || import.meta.env.VITE_PRODUCTION_API_URL || import.meta.env.VITE_API_URL || ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
   const isCapacitor = NativeAudioBridge.isCapacitorEnvironment();
-  if (isCapacitor || isStaticHostingOrigin(window.location.hostname)) {
+  if (isCapacitor || isStaticHostingOrigin(hostname)) {
+    if (configuredEnvUrl && configuredEnvUrl.startsWith('https://') && !isPreviewOrigin(configuredEnvUrl)) {
+      return configuredEnvUrl;
+    }
     const apiBase = getApiBaseUrl();
-    if (apiBase && apiBase.startsWith('https://')) return apiBase;
-    return DEFAULT_PRODUCTION_API_URL;
+    if (apiBase && apiBase.startsWith('https://') && !isPreviewOrigin(apiBase)) {
+      return apiBase;
+    }
+    return DEFAULT_PAYMENTS_API_URL;
   }
   const origin = window.location.origin;
   const isLocalCapacitorOrigin =
     origin === 'https://localhost' ||
     origin === 'http://localhost' ||
     origin.startsWith('capacitor://');
-  if (!isLocalCapacitorOrigin && (origin.startsWith('https://') || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'))) {
+  if (!isLocalCapacitorOrigin && !isPreviewOrigin(origin) && (origin.startsWith('https://') || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'))) {
     return origin;
   }
-  return getApiBaseUrl() || DEFAULT_PRODUCTION_API_URL;
+  if (configuredEnvUrl && configuredEnvUrl.startsWith('https://') && !isPreviewOrigin(configuredEnvUrl)) {
+    return configuredEnvUrl;
+  }
+  return DEFAULT_PAYMENTS_API_URL;
 }
 
 export async function checkServerCheckoutStatus(
@@ -271,8 +301,17 @@ export async function verifyCheckoutWithReference(
         transactionId: transactionRef,
       }),
     });
-    if (!resp.ok) return null;
-    return await resp.json();
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok) {
+      return {
+        success: false,
+        paid: false,
+        activated: false,
+        status: data?.status || 'pending',
+        message: data?.message || data?.error || 'Could not verify this receipt reference right now.',
+      };
+    }
+    return data;
   } catch {
     return null;
   }

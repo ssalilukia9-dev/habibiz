@@ -16,8 +16,12 @@ if (typeof window !== 'undefined') {
   });
 }
 
-// Initialize connectivity test
-testConnection();
+// Defer connectivity check until after initial render so cold boot stays instant
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    void testConnection();
+  }, 4000);
+}
 
 // Register Service Worker ONLY on Web (skip inside Capacitor APK/AAB WebView so native notifications & local bundle never collide)
 const isNativeCapacitor =

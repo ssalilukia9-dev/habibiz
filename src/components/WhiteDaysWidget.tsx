@@ -18,6 +18,7 @@ import {
   X,
   AlertCircle
 } from 'lucide-react';
+import { PLAY_STORE_DOWNLOAD_URL, DOWNLOAD_NOW_LABEL, copyTextWithDownloadLink } from '../services/shareService.ts';
 import { getUpcomingWhiteDays, WhiteDayInfo } from '../services/islamicScheduleService.ts';
 import { notificationService } from '../services/notificationService.ts';
 import { VoiceService } from '../services/voiceService.ts';
@@ -198,13 +199,13 @@ export default function WhiteDaysWidget({
   };
 
   const handleShare = async () => {
-    const text = `Reminder: Upcoming White Days Sunnah Fasting (13th, 14th, 15th ${whiteDaysInfo.currentHijriMonthName}). The Prophet (peace be upon him) said: "Fasting three days of every month is equivalent to fasting a whole lifetime."`;
+    const baseText = `Reminder: Upcoming White Days Sunnah Fasting (13th, 14th, 15th ${whiteDaysInfo.currentHijriMonthName}). The Prophet (peace be upon him) said: "Fasting three days of every month is equivalent to fasting a whole lifetime."`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'White Days Sunnah Fasting', text });
+        await navigator.share({ title: 'White Days Sunnah Fasting', text: `${baseText}\n\n${DOWNLOAD_NOW_LABEL}`, url: PLAY_STORE_DOWNLOAD_URL });
       } catch {}
     } else {
-      navigator.clipboard.writeText(text);
+      await copyTextWithDownloadLink(baseText, true);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2500);
     }

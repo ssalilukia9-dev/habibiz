@@ -25,6 +25,7 @@ import {
   onSnapshot, 
   addDoc, 
   serverTimestamp, 
+  getDoc,
   getDocs, 
   limit, 
   orderBy,
@@ -328,40 +329,54 @@ export default function UmmahHubView({
   const handleAcceptRequest = async (req: FriendRequest) => {
     if (!currentUser) return;
 
+    const myDisplayName = String(currentUser.displayName || 'Seeker').slice(0, 120);
+    const requesterName = String(req.fromName || 'Seeker').slice(0, 120);
+
     try {
       if (req.id && !req.id.startsWith('req_') && !currentUser.uid.startsWith('local_')) {
         await updateDoc(doc(db, 'friend_requests', req.id), {
           status: 'accepted',
+          acceptedAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
 
         // Compute deterministic canonical room ID for bidirectional real-time messaging
         const sorted = [currentUser.uid, req.fromId].sort();
         const roomId = `direct_${sorted.join('_')}`;
-
-        await setDoc(doc(db, 'rooms', roomId), {
+        const roomRef = doc(db, 'rooms', roomId);
+        const roomPayload = {
           id: roomId,
-          name: req.fromName || 'Direct Chat',
+          name: requesterName || 'Direct Chat',
           type: 'private',
           isBusiness: false,
           participants: [currentUser.uid, req.fromId],
           participantNames: {
-            [currentUser.uid]: currentUser.displayName || 'Seeker',
-            [req.fromId]: req.fromName || 'Seeker'
+            [currentUser.uid]: myDisplayName,
+            [req.fromId]: requesterName
           },
           participantPhotos: {
             [currentUser.uid]: currentUser.photoURL || '',
             [req.fromId]: req.fromPhoto || ''
           },
           lastMessage: '🤝 Friend request accepted! Connected in sanctuary.',
-          updatedAt: serverTimestamp(),
-          createdBy: currentUser.uid
-        }, { merge: true });
+          updatedAt: serverTimestamp()
+        };
+
+        try {
+          const existingSnap = await getDoc(roomRef).catch(() => null);
+          if (existingSnap && existingSnap.exists()) {
+            await updateDoc(roomRef, roomPayload);
+          } else {
+            await setDoc(roomRef, { ...roomPayload, createdBy: currentUser.uid }, { merge: true });
+          }
+        } catch (roomErr) {
+          console.warn('Could not sync chat room on accept:', roomErr);
+        }
 
         void notificationService.dispatchChatRequestAcceptedNotification({
           recipientId: req.fromId,
           accepterId: currentUser.uid,
-          accepterName: currentUser.displayName || 'Sanctuary Member',
+          accepterName: myDisplayName,
           roomId,
         });
       }
@@ -377,7 +392,7 @@ export default function UmmahHubView({
       setIncomingRequests(prev => prev.filter(r => r.id !== req.id));
 
       if (addHasanat) addHasanat(5);
-      notificationService.notify("Request Accepted", `You are now connected with ${req.fromName || 'a member'}!`, 'community');
+      notificationService.notify("Request Accepted", `You are now connected with ${requesterName}!`, 'community');
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'friend_requests');
     }
@@ -387,7 +402,14 @@ export default function UmmahHubView({
   const handleDeclineRequest = async (reqId: string, fromId: string) => {
     try {
       if (reqId && !reqId.startsWith('req_') && currentUser && !currentUser.uid.startsWith('local_')) {
-        await deleteDoc(doc(db, 'friend_requests', reqId));
+        try {
+          await deleteDoc(doc(db, 'friend_requests', reqId));
+        } catch {
+          await updateDoc(doc(db, 'friend_requests', reqId), {
+            status: 'rejected',
+            updatedAt: serverTimestamp()
+          });
+        }
       }
       setIncomingRequests(prev => prev.filter(r => r.id !== reqId));
       setSentRequests(prev => {

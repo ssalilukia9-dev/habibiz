@@ -123,10 +123,10 @@ export const JUZ_LIST: Juz[] = FULL_JUZ_LIST;
 
 export const NAVIGATION_TABS = [
   { id: 'home', label: 'Home', icon: 'Home' },
-  { id: 'resources', label: 'Resources', icon: 'BookOpen' },
+  { id: 'resources', label: 'Library', icon: 'BookOpen' },
   { id: 'chat', label: 'Habibi Chat', icon: 'MessageCircle' },
   { id: 'market', label: 'Market', icon: 'ShoppingBag' },
-  { id: 'settings', label: 'Diagnostics', icon: 'Settings' },
+  { id: 'settings', label: 'Settings', icon: 'Settings' },
   { id: 'premium', label: 'Premium', icon: 'Crown' }
 ];
 
@@ -159,6 +159,7 @@ export interface ReciterInfo {
   cdnBitrate?: number;
   cdnSlug?: string;
   fullSurahServer?: string;
+  mp3QuranTimingId?: number;
   availableSurahs?: number[];
 }
 
@@ -196,6 +197,7 @@ export const RECITERS: ReciterInfo[] = [
     name: 'Islam Sobhi',
     slug: 'ar.islamsobhi',
     fullSurahServer: 'https://cdn.mp3quran.net/audio/islam-sobhi/r1/',
+    mp3QuranTimingId: 253,
     availableSurahs: Array.from({ length: 114 }, (_, idx) => idx + 1).filter(n => ![37, 39, 40, 45, 65].includes(n)),
     sub: 'Calming, soothing recitation (Full Surah)'
   },
@@ -204,6 +206,7 @@ export const RECITERS: ReciterInfo[] = [
     name: 'Raad Al-Kurdi',
     slug: 'ar.raadalkurdi',
     fullSurahServer: 'https://cdn.mp3quran.net/audio/raad-kurdi/r1/',
+    mp3QuranTimingId: 221,
     sub: 'Kurdish soulful vocal warmth (Full Surah)'
   },
   {
@@ -211,6 +214,7 @@ export const RECITERS: ReciterInfo[] = [
     name: 'Hazza Al-Balushi',
     slug: 'ar.hazzaalbalushi',
     fullSurahServer: 'https://cdn.mp3quran.net/audio/hazza-balushi/r1/',
+    mp3QuranTimingId: 231,
     availableSurahs: [
       1, 6, 8, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 25, 29, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42,
       43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57, 61, 63, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76,
@@ -224,6 +228,7 @@ export const RECITERS: ReciterInfo[] = [
     name: 'Mansour Al-Salimi',
     slug: 'ar.mansoursalimi',
     fullSurahServer: 'https://cdn.mp3quran.net/audio/mansour-salimi/r1/',
+    mp3QuranTimingId: 245,
     sub: 'Moving devotional recitation (Full Surah)'
   },
   {
@@ -231,6 +236,7 @@ export const RECITERS: ReciterInfo[] = [
     name: 'Noreen Mohammad Siddiq',
     slug: 'ar.noreensiddiq',
     fullSurahServer: 'https://cdn.mp3quran.net/audio/noreen-siddiq/r1/',
+    mp3QuranTimingId: 138,
     sub: 'Soulful East African / Sudanese melody (Full Surah)'
   },
   {
@@ -238,6 +244,7 @@ export const RECITERS: ReciterInfo[] = [
     name: 'Okasha Kameny',
     slug: 'ar.okashakameny',
     fullSurahServer: 'https://cdn.mp3quran.net/audio/okasha-kameny/r2/',
+    mp3QuranTimingId: 296,
     sub: 'Expressive Ghanaian voice & serene pacing (Full Surah)'
   }
 ];

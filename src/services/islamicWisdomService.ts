@@ -10,6 +10,7 @@ import {
   onSnapshot, 
   query, 
   orderBy, 
+  limit,
   serverTimestamp,
   increment,
   arrayUnion,
@@ -579,96 +580,105 @@ export class IslamicWisdomService {
     const local = this.getLocalTeachings();
     callback(local);
 
-    let unsubscribe: (() => void) | null = null;
-    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
-      if (unsubscribe) {
-        unsubscribe();
-        unsubscribe = null;
-      }
-      if (!fbUser) return;
+    const CACHE_TS_KEY = 'sanctuary_teachings_cache_ts_v1';
+    const CACHE_TTL_MS = 5 * 60 * 1000;
+    const isCacheFresh = () => {
       try {
-        const colRef = collection(db, 'islamic_teachings');
-        unsubscribe = onSnapshot(colRef, (snapshot) => {
-          const deletedIds = this.getDeletedTeachingIds();
-          const firestoreList: IslamicTeachingItem[] = [];
-          const seenIds = new Set<string>();
+        const ts = Number(localStorage.getItem(CACHE_TS_KEY) || 0);
+        return ts > 0 && Date.now() - ts < CACHE_TTL_MS;
+      } catch {
+        return false;
+      }
+    };
 
-          snapshot.forEach((docSnap) => {
-            if (deletedIds.has(docSnap.id)) return;
-            const data = docSnap.data();
-            const teachingId = docSnap.id;
-            seenIds.add(teachingId);
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser || cancelled || isCacheFresh()) return;
+      try {
+        const colRef = query(collection(db, 'islamic_teachings'), limit(60));
+        const snapshot = await getDocs(colRef);
+        if (cancelled) return;
 
-            let parsedCreatedAt = new Date().toISOString();
-            if (data.createdAt) {
-              if (typeof data.createdAt === 'string') {
-                parsedCreatedAt = data.createdAt;
-              } else if (data.createdAt.toDate) {
-                parsedCreatedAt = data.createdAt.toDate().toISOString();
-              }
+        const deletedIds = this.getDeletedTeachingIds();
+        const firestoreList: IslamicTeachingItem[] = [];
+        const seenIds = new Set<string>();
+
+        snapshot.forEach((docSnap) => {
+          if (deletedIds.has(docSnap.id)) return;
+          const data = docSnap.data();
+          const teachingId = docSnap.id;
+          seenIds.add(teachingId);
+
+          let parsedCreatedAt = new Date().toISOString();
+          if (data.createdAt) {
+            if (typeof data.createdAt === 'string') {
+              parsedCreatedAt = data.createdAt;
+            } else if (data.createdAt.toDate) {
+              parsedCreatedAt = data.createdAt.toDate().toISOString();
             }
+          }
 
-            const likedBy = Array.isArray(data.likedBy) ? data.likedBy : [];
-            const recentLikers: TeachingLikerPreview[] = Array.isArray(data.recentLikers)
-              ? data.recentLikers.filter((l: any) => l && typeof l.uid === 'string')
-              : [];
-            firestoreList.push({
-              id: teachingId,
-              title: data.title || 'Sacred Islamic Teaching',
-              imageUrl: data.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1000',
-              category: data.category || 'spirituality',
-              categoryLabel: data.categoryLabel || this.getCategoryLabel(data.category || 'spirituality'),
-              arabicText: data.arabicText || data.arabic || '',
-              arabic: data.arabicText || data.arabic || '',
-              content: data.content || '',
-              scholarOrSource: data.scholarOrSource || data.scholar || 'Islamic Classical Tradition',
-              scholar: data.scholarOrSource || data.scholar || 'Islamic Classical Tradition',
-              featured: !!data.featured,
-              isVisible: data.isVisible !== false,
-              likes: Math.max(Number(data.likesCount || data.likes || 0), likedBy.length),
-              likedBy,
-              recentLikers,
-              sharesCount: Number(data.sharesCount || data.shares || 0),
-              commentsCount: Number(data.commentsCount || 0),
-              views: data.views || 0,
-              createdAt: parsedCreatedAt,
-              addedBy: data.addedBy || 'Admin'
-            });
+          const likedBy = Array.isArray(data.likedBy) ? data.likedBy : [];
+          const recentLikers: TeachingLikerPreview[] = Array.isArray(data.recentLikers)
+            ? data.recentLikers.filter((l: any) => l && typeof l.uid === 'string')
+            : [];
+          firestoreList.push({
+            id: teachingId,
+            title: data.title || 'Sacred Islamic Teaching',
+            imageUrl: data.imageUrl || 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&q=80&w=1000',
+            category: data.category || 'spirituality',
+            categoryLabel: data.categoryLabel || this.getCategoryLabel(data.category || 'spirituality'),
+            arabicText: data.arabicText || data.arabic || '',
+            arabic: data.arabicText || data.arabic || '',
+            content: data.content || '',
+            scholarOrSource: data.scholarOrSource || data.scholar || 'Islamic Classical Tradition',
+            scholar: data.scholarOrSource || data.scholar || 'Islamic Classical Tradition',
+            featured: !!data.featured,
+            isVisible: data.isVisible !== false,
+            likes: Math.max(Number(data.likesCount || data.likes || 0), likedBy.length),
+            likedBy,
+            recentLikers,
+            sharesCount: Number(data.sharesCount || data.shares || 0),
+            commentsCount: Number(data.commentsCount || 0),
+            views: data.views || 0,
+            createdAt: parsedCreatedAt,
+            addedBy: data.addedBy || 'Admin'
           });
-
-          const defaultsToAdd = DEFAULT_ISLAMIC_TEACHINGS.filter(
-            def => !deletedIds.has(def.id) && !seenIds.has(def.id)
-          );
-
-          const combined = [...firestoreList, ...defaultsToAdd];
-
-          combined.sort((a, b) => {
-            if (a.featured && !b.featured) return -1;
-            if (!a.featured && b.featured) return 1;
-            const timeA = new Date(a.createdAt || 0).getTime();
-            const timeB = new Date(b.createdAt || 0).getTime();
-            return timeB - timeA;
-          });
-
-          this.saveLocalTeachings(combined);
-          callback(combined);
-
-          try {
-            window.dispatchEvent(new CustomEvent('sanctuary_teachings_synced', {
-              detail: { count: combined.length }
-            }));
-          } catch (e) {}
-        }, (error) => {
-          console.warn("Firestore islamic_teachings subscription fallback:", error);
-          callback(this.getLocalTeachings());
         });
+
+        const defaultsToAdd = DEFAULT_ISLAMIC_TEACHINGS.filter(
+          def => !deletedIds.has(def.id) && !seenIds.has(def.id)
+        );
+
+        const combined = [...firestoreList, ...defaultsToAdd];
+
+        combined.sort((a, b) => {
+          if (a.featured && !b.featured) return -1;
+          if (!a.featured && b.featured) return 1;
+          const timeA = new Date(a.createdAt || 0).getTime();
+          const timeB = new Date(b.createdAt || 0).getTime();
+          return timeB - timeA;
+        });
+
+        this.saveLocalTeachings(combined);
+        try {
+          localStorage.setItem(CACHE_TS_KEY, String(Date.now()));
+        } catch {}
+        callback(combined);
+
+        try {
+          window.dispatchEvent(new CustomEvent('sanctuary_teachings_synced', {
+            detail: { count: combined.length }
+          }));
+        } catch (e) {}
       } catch (e) {
-        console.warn("Error setting up islamic_teachings listener:", e);
+        console.warn("Error fetching islamic_teachings cache:", e);
+        callback(this.getLocalTeachings());
       }
     });
 
     return () => {
-      if (unsubscribe) unsubscribe();
+      cancelled = true;
       unsubAuth();
     };
   }
@@ -1153,7 +1163,7 @@ export class IslamicWisdomService {
       }
       if (!fbUser) return;
       try {
-        const q = query(collection(db, 'islamic_teachings', teachingId, 'comments'), orderBy('createdAt', 'asc'));
+        const q = query(collection(db, 'islamic_teachings', teachingId, 'comments'), orderBy('createdAt', 'asc'), limit(80));
         unsub = onSnapshot(q, (snapshot) => {
           const remoteList: WisdomComment[] = [];
           snapshot.forEach((docSnap) => {

@@ -186,6 +186,12 @@ export const ThemeIcons = {
       <circle cx="20" cy="14" r="1.4" fill="var(--color-brand-depth)" />
     </svg>
   ),
+  HabibiChat: () => (
+    <svg viewBox="0 0 32 32" className="w-7 h-7 sm:w-8 sm:h-8" fill="none">
+      <path d="M6 10.5C6 8.6 7.6 7 9.5 7H22.5C24.4 7 26 8.6 26 10.5V18.5C26 20.4 24.4 22 22.5 22H14.5L9.5 26V22C7.6 21.9 6 20.4 6 18.5V10.5Z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M11 13H21M11 17H17.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+    </svg>
+  ),
   HabibiAI: () => (
     <svg viewBox="0 0 32 32" className="w-7 h-7 sm:w-8 sm:h-8" fill="none">
       <path d="M16 5L18.6 12.4L26 15L18.6 17.6L16 25L13.4 17.6L6 15L13.4 12.4L16 5Z" fill="currentColor" />
@@ -275,7 +281,7 @@ export function renderMedallionIconById(id: string): React.ReactNode {
     case 'wisdom': return <ThemeIcons.Wisdom />;
     case 'feed':
     case 'noortalk': return <ThemeIcons.NoorTalk />;
-    case 'chat': return <ThemeIcons.NoorTalk />;
+    case 'chat': return <ThemeIcons.HabibiChat />;
     case 'companion': return <ThemeIcons.HabibiAI />;
     case 'market': return <ThemeIcons.HalalMarket />;
     case 'leaderboard':
@@ -298,6 +304,7 @@ export const SanctuaryMedallionButton = memo(function SanctuaryMedallionButton({
   domId,
   label,
   onClick,
+  onPrefetch,
   locked = false,
   isPremiumStar = false,
 }: {
@@ -305,6 +312,7 @@ export const SanctuaryMedallionButton = memo(function SanctuaryMedallionButton({
   domId?: string;
   label: string;
   onClick: () => void;
+  onPrefetch?: () => void;
   locked?: boolean;
   isPremiumStar?: boolean;
 }) {
@@ -313,9 +321,15 @@ export const SanctuaryMedallionButton = memo(function SanctuaryMedallionButton({
       id={domId}
       type="button"
       onClick={onClick}
-      className="flex flex-col items-center gap-2 group cursor-pointer focus:outline-none min-w-0 transition-transform duration-150 hover:-translate-y-0.5 active:scale-95"
+      onPointerDown={onPrefetch}
+      onMouseEnter={onPrefetch}
+      aria-label={locked ? `${label}, Premium feature` : label}
+      className="flex flex-col items-center gap-2 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-transparent rounded-2xl p-1 min-w-0 transition-transform duration-150 hover:-translate-y-0.5 active:scale-95"
     >
-      <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-white via-brand-sidebar to-brand-primary/15 dark:from-brand-primary/20 dark:via-brand-depth/95 dark:to-brand-sidebar border border-brand-primary/25 dark:border-brand-primary/35 group-hover:border-brand-primary/70 text-brand-primary shadow-[0_8px_20px_-8px_rgba(15,23,42,0.16),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.12)] flex items-center justify-center transition-transform duration-150 group-hover:scale-105 shrink-0">
+      <div
+        aria-hidden="true"
+        className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-white via-brand-sidebar to-brand-primary/15 dark:from-brand-primary/20 dark:via-brand-depth/95 dark:to-brand-sidebar border border-brand-primary/25 dark:border-brand-primary/35 group-hover:border-brand-primary/70 text-brand-primary shadow-[0_8px_20px_-8px_rgba(15,23,42,0.16),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.12)] flex items-center justify-center transition-transform duration-150 group-hover:scale-105 shrink-0"
+      >
         {renderMedallionIconById(id)}
         {locked && (
           <span
@@ -332,7 +346,10 @@ export const SanctuaryMedallionButton = memo(function SanctuaryMedallionButton({
           />
         )}
       </div>
-      <span className="text-[11px] sm:text-xs font-semibold text-app-text group-hover:text-brand-primary text-center leading-tight tracking-tight max-w-[88px] sm:max-w-[104px] line-clamp-2 transition-colors">
+      <span
+        aria-hidden="true"
+        className="text-[11px] sm:text-xs font-semibold text-app-text group-hover:text-brand-primary text-center leading-tight tracking-tight max-w-[88px] sm:max-w-[104px] line-clamp-2 transition-colors"
+      >
         {label}
       </span>
     </button>

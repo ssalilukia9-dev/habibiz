@@ -13,6 +13,7 @@ import {
 import { ISLAMIC_BABY_NAMES, BabyNameItem } from '../data/islamicBabyNamesData';
 import { VoiceService } from '../services/voiceService';
 import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
+import { copyTextWithDownloadLink } from '../services/shareService.ts';
 
 interface BabyNamesViewProps {
   onBack?: () => void;
@@ -217,7 +218,7 @@ export default function BabyNamesView({ addHasanat }: BabyNamesViewProps) {
 
   const copyTimerRef = useRef<number | null>(null);
   const handleCopy = useCallback((item: BabyNameItem) => {
-    navigator.clipboard.writeText(`${item.name} (${item.arabic}) - ${item.meaning}. Origin: ${item.origin}`);
+    void copyTextWithDownloadLink(`${item.name} (${item.arabic}) - ${item.meaning}. Origin: ${item.origin}`, true);
     setCopiedId(item.id);
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1800);

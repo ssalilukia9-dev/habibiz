@@ -15,7 +15,13 @@ import {
   Globe,
   Quote
 } from 'lucide-react';
-import { shareService, ShareablePayload } from '../services/shareService';
+import {
+  shareService,
+  ShareablePayload,
+  PLAY_STORE_DOWNLOAD_URL,
+  DOWNLOAD_NOW_LABEL,
+  copyTextWithDownloadLink
+} from '../services/shareService';
 
 export default function UniversalShareModal() {
   const [payload, setPayload] = useState<ShareablePayload | null>(null);
@@ -65,24 +71,22 @@ export default function UniversalShareModal() {
     }
   };
 
-  const handleCopyFormatted = () => {
-    const textToCopy = [
+  const handleCopyFormatted = async () => {
+    const plainBody = [
       payload.title ? `✨ ${payload.title}` : '',
       payload.arabic ? `\n"${payload.arabic}"\n` : '',
       payload.text,
-      payload.source ? `\n— ${payload.source}` : (payload.author ? `\n— ${payload.author}` : ''),
-      payload.url ? `\n\nShared via Aloha Sanctuary:\n${payload.url}` : ''
+      payload.source ? `\n— ${payload.source}` : (payload.author ? `\n— ${payload.author}` : '')
     ].filter(Boolean).join('\n');
 
-    navigator.clipboard.writeText(textToCopy);
+    await copyTextWithDownloadLink(plainBody, true);
     trackShare();
     setCopiedText(true);
     setTimeout(() => setCopiedText(false), 2500);
   };
 
-  const handleCopyLink = () => {
-    const link = payload.url || window.location.href;
-    navigator.clipboard.writeText(link);
+  const handleCopyLink = async () => {
+    await copyTextWithDownloadLink('Habibi Sanctuary App', true);
     trackShare();
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);
@@ -213,6 +217,21 @@ export default function UniversalShareModal() {
                   </p>
                 )}
               </div>
+
+              <div className="pt-2.5 mt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-medium text-slate-400">
+                  Habibi Sanctuary App
+                </span>
+                <a
+                  href={PLAY_STORE_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border border-amber-400/30 text-[11px] font-black transition-colors"
+                >
+                  <Download size={12} />
+                  <span>{DOWNLOAD_NOW_LABEL}</span>
+                </a>
+              </div>
             </div>
 
             {payload.onShareToNoor && (
@@ -295,7 +314,7 @@ export default function UniversalShareModal() {
                   className="py-3 px-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 border border-white/15 cursor-pointer transition-all active:scale-95"
                 >
                   {copiedLink ? <Check size={14} className="text-emerald-400" /> : <ExternalLink size={14} />}
-                  <span>{copiedLink ? 'Copied Link!' : 'Copy Link'}</span>
+                  <span>{copiedLink ? 'Link Copied!' : DOWNLOAD_NOW_LABEL}</span>
                 </button>
               </div>
             </div>

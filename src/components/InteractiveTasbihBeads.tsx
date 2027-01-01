@@ -156,7 +156,8 @@ function evalCurvePoint(t: number): { xPct: number; yPct: number } {
 // Resting bead positions along the cord with an open center gap (t = 0.36..0.64)
 const LEFT_SLOTS = [0.06, 0.145, 0.23, 0.315];
 const RIGHT_SLOTS = [0.685, 0.77, 0.855, 0.94];
-const SLIDE_POINTS = [0.685, 0.59, 0.5, 0.41, 0.315].map(evalCurvePoint);
+const START_T = 0.685;
+const END_T = 0.315;
 
 export default function InteractiveTasbihBeads({
   count,
@@ -200,14 +201,48 @@ export default function InteractiveTasbihBeads({
   });
 
   const [showTargetMenu, setShowTargetMenu] = useState(false);
+  const [isDraggingBead, setIsDraggingBead] = useState(false);
+  const [dragSide, setDragSide] = useState<'right' | 'left'>('right');
+  const [dragProgressUi, setDragProgressUi] = useState(0);
 
+  const trackAreaRef = useRef<HTMLDivElement | null>(null);
   const slidingBeadRef = useRef<HTMLDivElement | null>(null);
+  const rippleRingRef = useRef<HTMLDivElement | null>(null);
+  const counterElRef = useRef<HTMLDivElement | null>(null);
   const rightTrackRef = useRef<HTMLDivElement | null>(null);
   const leftTrackRef = useRef<HTMLDivElement | null>(null);
+  const cordGlowRef = useRef<SVGPathElement | null>(null);
   const activeSlideAnimRef = useRef<Animation | null>(null);
   const activeRightAnimRef = useRef<Animation | null>(null);
   const activeLeftAnimRef = useRef<Animation | null>(null);
+  const activeRippleAnimRef = useRef<Animation | null>(null);
+  const activeCounterAnimRef = useRef<Animation | null>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startX: number;
+    startT: number;
+    targetT: number;
+    direction: -1 | 1; // -1 = right -> left, +1 = left -> right
+    lastX: number;
+    lastTime: number;
+    velocityX: number;
+    progress: number;
+  }>({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startT: START_T,
+    targetT: END_T,
+    direction: -1,
+    lastX: 0,
+    lastTime: 0,
+    velocityX: 0,
+    progress: 0,
+  });
+
   const prevCountRef = useRef<number>(count);
+  const lastDragCommitAtRef = useRef<number>(0);
   const soundEnabledRef = useRef<boolean>(soundEnabled);
   const hapticEnabledRef = useRef<boolean>(hapticEnabled);
   const themeConfig = BEAD_MAP[selectedTheme] || BEAD_MAP.pearl;
@@ -217,62 +252,159 @@ export default function InteractiveTasbihBeads({
   hapticEnabledRef.current = hapticEnabled;
   themeConfigRef.current = themeConfig;
 
-  const triggerBeadMotion = useCallback(() => {
+  const setBeadAtT = useCallback((t: number, scale = 1, glowAlpha = 0) => {
     const beadEl = slidingBeadRef.current;
+    const trackEl = trackAreaRef.current;
+    if (!beadEl || !trackEl) return;
+    const rect = trackEl.getBoundingClientRect();
+    const basePt = evalCurvePoint(START_T);
+    const curPt = evalCurvePoint(t);
+    const dx = ((curPt.xPct - basePt.xPct) / 100) * rect.width;
+    const dy = ((curPt.yPct - basePt.yPct) / 100) * rect.height;
+    beadEl.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`;
+    if (glowAlpha > 0) {
+      beadEl.style.boxShadow = `0 12px 24px -4px ${themeConfigRef.current.shadowColor}, 0 0 ${16 + glowAlpha * 16}px rgba(16, 185, 129, ${0.22 + glowAlpha * 0.4}), inset 0 -3px 6px rgba(0,0,0,0.22)`;
+    } else {
+      beadEl.style.boxShadow = `0 8px 16px -3px ${themeConfigRef.current.shadowColor}, inset 0 -3px 6px rgba(0,0,0,0.24)`;
+    }
+    const glowPath = cordGlowRef.current;
+    if (glowPath) {
+      glowPath.style.opacity = String(glowAlpha * 0.85);
+    }
+  }, []);
+
+  const triggerBeadMotion = useCallback((fromT = START_T, toT = END_T, skipArrivalStart = false) => {
+    const trackEl = trackAreaRef.current;
+    const beadEl = slidingBeadRef.current;
+    const rectW = trackEl?.getBoundingClientRect().width || 340;
+    const rectH = trackEl?.getBoundingClientRect().height || 148;
+    const basePt = evalCurvePoint(START_T);
+
     if (beadEl && typeof beadEl.animate === 'function') {
       try {
         activeSlideAnimRef.current?.cancel();
-        const start = SLIDE_POINTS[0];
-        const keyframes = SLIDE_POINTS.map((pt, i) => {
-          const dx = pt.xPct - start.xPct;
-          const dy = pt.yPct - start.yPct;
-          const scale = i === 2 ? 1.12 : 1;
+        const pts = skipArrivalStart
+          ? [toT, toT]
+          : [fromT, fromT + (toT - fromT) * 0.35, fromT + (toT - fromT) * 0.72, toT];
+        const glideFrames = pts.map((t, i) => {
+          const p = evalCurvePoint(t);
+          const dx = ((p.xPct - basePt.xPct) / 100) * rectW;
+          const dy = ((p.yPct - basePt.yPct) / 100) * rectH;
+          const scale = i === 1 ? 1.15 : i === 2 ? 1.09 : i === pts.length - 1 ? 0.96 : 1.02;
           return {
-            transform: `translate3d(${dx * 3.8}px, ${dy * 1.9}px, 0) scale(${scale})`,
-            opacity: i === 4 ? 0.85 : 1,
+            transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`,
+            opacity: i === pts.length - 1 ? 0.92 : 1,
           };
         });
-        activeSlideAnimRef.current = beadEl.animate(keyframes, {
-          duration: 105,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          fill: 'none',
-        });
+        const settlePt = evalCurvePoint(toT);
+        const sDx = ((settlePt.xPct - basePt.xPct) / 100) * rectW;
+        const sDy = ((settlePt.yPct - basePt.yPct) / 100) * rectH;
+        const anim = beadEl.animate(
+          skipArrivalStart
+            ? [
+                { transform: `translate3d(0px, 0px, 0) scale(0.72)`, opacity: 0.2 },
+                { transform: `translate3d(0px, 0px, 0) scale(1.06)`, opacity: 1, offset: 0.72 },
+                { transform: `translate3d(0px, 0px, 0) scale(1)`, opacity: 1 },
+              ]
+            : [
+                ...glideFrames,
+                { transform: `translate3d(${sDx}px, ${sDy}px, 0) scale(1)`, opacity: 0, offset: 0.88 },
+                { transform: `translate3d(0px, 0px, 0) scale(0.76)`, opacity: 0.15, offset: 0.9 },
+                { transform: `translate3d(0px, 0px, 0) scale(1)`, opacity: 1 },
+              ],
+          {
+            duration: skipArrivalStart ? 260 : 340,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'none',
+          }
+        );
+        activeSlideAnimRef.current = anim;
+        anim.onfinish = () => {
+          if (!dragStateRef.current.active) {
+            setBeadAtT(START_T, 1, 0);
+          }
+        };
       } catch {}
     }
 
-    const rightEl = rightTrackRef.current;
-    if (rightEl && typeof rightEl.animate === 'function') {
+    // Ripple burst on the receiving side
+    const rippleEl = rippleRingRef.current;
+    if (rippleEl && typeof rippleEl.animate === 'function') {
       try {
-        activeRightAnimRef.current?.cancel();
-        activeRightAnimRef.current = rightEl.animate(
+        activeRippleAnimRef.current?.cancel();
+        const impactPt = evalCurvePoint(toT);
+        rippleEl.style.left = `${impactPt.xPct}%`;
+        rippleEl.style.top = `${impactPt.yPct}%`;
+        activeRippleAnimRef.current = rippleEl.animate(
           [
-            { transform: 'translate3d(24px, -4px, 0)' },
-            { transform: 'translate3d(0px, 0px, 0)' },
+            { transform: 'translate3d(-50%, -50%, 0) scale(0.55)', opacity: 0.85 },
+            { transform: 'translate3d(-50%, -50%, 0) scale(2.25)', opacity: 0 },
           ],
-          { duration: 95, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
         );
       } catch {}
     }
 
-    const leftEl = leftTrackRef.current;
-    if (leftEl && typeof leftEl.animate === 'function') {
+    // Receiving stack spring recoil
+    const receiverEl = toT < fromT ? leftTrackRef.current : rightTrackRef.current;
+    const feederEl = toT < fromT ? rightTrackRef.current : leftTrackRef.current;
+    const dirSign = toT < fromT ? -1 : 1;
+
+    if (receiverEl && typeof receiverEl.animate === 'function') {
       try {
         activeLeftAnimRef.current?.cancel();
-        activeLeftAnimRef.current = leftEl.animate(
+        activeLeftAnimRef.current = receiverEl.animate(
           [
-            { transform: 'translate3d(10px, -2px, 0)' },
+            { transform: 'translate3d(0px, 0px, 0)' },
+            { transform: `translate3d(${dirSign * 14}px, ${dirSign * -3}px, 0)`, offset: 0.3 },
+            { transform: `translate3d(${dirSign * -4}px, ${dirSign * 1}px, 0)`, offset: 0.68 },
             { transform: 'translate3d(0px, 0px, 0)' },
           ],
-          { duration: 95, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
         );
       } catch {}
     }
-  }, []);
+
+    // Feeder stack smooth cascade advancing the next bead forward
+    if (feederEl && typeof feederEl.animate === 'function') {
+      try {
+        activeRightAnimRef.current?.cancel();
+        activeRightAnimRef.current = feederEl.animate(
+          [
+            { transform: `translate3d(${-dirSign * 26}px, ${-dirSign * -5}px, 0)` },
+            { transform: `translate3d(${dirSign * 3}px, ${dirSign * -1}px, 0)`, offset: 0.72 },
+            { transform: 'translate3d(0px, 0px, 0)' },
+          ],
+          { duration: 310, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+      } catch {}
+    }
+
+    // Crisp numeric counter pop
+    const counterEl = counterElRef.current;
+    if (counterEl && typeof counterEl.animate === 'function') {
+      try {
+        activeCounterAnimRef.current?.cancel();
+        activeCounterAnimRef.current = counterEl.animate(
+          [
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.16)', offset: 0.32 },
+            { transform: 'scale(0.97)', offset: 0.68 },
+            { transform: 'scale(1)' },
+          ],
+          { duration: 280, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
+        );
+      } catch {}
+    }
+  }, [setBeadAtT]);
 
   // Trigger bead slide even when Voice Counting increments `count` externally
   useEffect(() => {
     if (count > prevCountRef.current) {
-      triggerBeadMotion();
+      const recentlyDragged = Date.now() - lastDragCommitAtRef.current < 420;
+      if (!recentlyDragged) {
+        triggerBeadMotion(START_T, END_T, false);
+      }
     }
     prevCountRef.current = count;
   }, [count, triggerBeadMotion]);
@@ -315,30 +447,144 @@ export default function InteractiveTasbihBeads({
     });
   };
 
-  const handleStageTap = useCallback(() => {
+  const commitBeadCount = useCallback((fromT: number, toT: number, skipArrivalStart = false) => {
     setShowTargetMenu(false);
+    lastDragCommitAtRef.current = Date.now();
     onIncrement();
-    triggerBeadMotion();
+    triggerBeadMotion(fromT, toT, skipArrivalStart);
 
     if (soundEnabledRef.current) {
       VoiceTasbihService.playBeadSound(themeConfigRef.current.sound);
     }
     if (hapticEnabledRef.current && typeof navigator !== 'undefined' && navigator.vibrate) {
       try {
-        navigator.vibrate(10);
+        navigator.vibrate(14);
       } catch {}
     }
   }, [onIncrement, triggerBeadMotion]);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const springBeadBack = useCallback((fromT: number, originT: number) => {
+    const beadEl = slidingBeadRef.current;
+    const trackEl = trackAreaRef.current;
+    if (!beadEl || !trackEl || typeof beadEl.animate !== 'function') {
+      setBeadAtT(originT, 1, 0);
+      return;
+    }
+    const rect = trackEl.getBoundingClientRect();
+    const basePt = evalCurvePoint(START_T);
+    const curPt = evalCurvePoint(fromT);
+    const endPt = evalCurvePoint(originT);
+    const curDx = ((curPt.xPct - basePt.xPct) / 100) * rect.width;
+    const curDy = ((curPt.yPct - basePt.yPct) / 100) * rect.height;
+    const endDx = ((endPt.xPct - basePt.xPct) / 100) * rect.width;
+    const endDy = ((endPt.yPct - basePt.yPct) / 100) * rect.height;
+    activeSlideAnimRef.current?.cancel();
+    const anim = beadEl.animate(
+      [
+        { transform: `translate3d(${curDx}px, ${curDy}px, 0) scale(1.12)` },
+        { transform: `translate3d(${endDx}px, ${endDy}px, 0) scale(1)` },
+      ],
+      { duration: 240, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
+    );
+    activeSlideAnimRef.current = anim;
+    anim.onfinish = () => setBeadAtT(originT, 1, 0);
+    setBeadAtT(originT, 1, 0);
+  }, [setBeadAtT]);
+
+  const handleBeadPointerDown = (e: React.PointerEvent<HTMLDivElement>, side: 'right' | 'left') => {
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
-    handleStageTap();
+    e.stopPropagation();
+    setShowTargetMenu(false);
+    activeSlideAnimRef.current?.cancel();
+
+    const startT = side === 'right' ? START_T : END_T;
+    const targetT = side === 'right' ? END_T : START_T;
+    const direction: -1 | 1 = side === 'right' ? -1 : 1;
+
+    dragStateRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startT,
+      targetT,
+      direction,
+      lastX: e.clientX,
+      lastTime: performance.now(),
+      velocityX: 0,
+      progress: 0,
+    };
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+
+    setDragSide(side);
+    setIsDraggingBead(true);
+    setDragProgressUi(0);
+    setBeadAtT(startT, 1.12, 0.25);
+
+    if (hapticEnabledRef.current && typeof navigator !== 'undefined' && navigator.vibrate) {
+      try {
+        navigator.vibrate(6);
+      } catch {}
+    }
+  };
+
+  const handleBeadPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const trackEl = trackAreaRef.current;
+    if (!trackEl) return;
+
+    const width = Math.max(180, trackEl.getBoundingClientRect().width);
+    const travelPx = width * 0.37; // cord span between t=0.315 and t=0.685
+    const deltaAlongDir = (e.clientX - st.startX) * st.direction;
+    const rawProgress = Math.max(0, Math.min(1.04, deltaAlongDir / travelPx));
+    const clampedProgress = Math.min(1, rawProgress);
+
+    const now = performance.now();
+    const dt = Math.max(1, now - st.lastTime);
+    st.velocityX = ((e.clientX - st.lastX) * st.direction) / dt;
+    st.lastX = e.clientX;
+    st.lastTime = now;
+    st.progress = clampedProgress;
+
+    const curT = st.startT + (st.targetT - st.startT) * clampedProgress;
+    const dynamicScale = 1.1 + Math.sin(clampedProgress * Math.PI) * 0.1;
+    setBeadAtT(curT, dynamicScale, Math.max(0.2, clampedProgress));
+    setDragProgressUi(clampedProgress);
+  };
+
+  const handleBeadPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+
+    st.active = false;
+    st.pointerId = null;
+    setIsDraggingBead(false);
+    setDragProgressUi(0);
+
+    const committed = st.progress >= 0.62 || (st.progress >= 0.36 && st.velocityX > 0.55);
+    const curT = st.startT + (st.targetT - st.startT) * st.progress;
+
+    if (committed) {
+      commitBeadCount(curT, st.targetT, false);
+    } else {
+      springBeadBack(curT, START_T);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === ' ' || e.key === 'Enter') {
+    if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      handleStageTap();
+      commitBeadCount(START_T, END_T, false);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      commitBeadCount(END_T, START_T, false);
     }
   };
 
@@ -353,7 +599,7 @@ export default function InteractiveTasbihBeads({
   const progressPercent = Math.min(100, Math.round((displayCount / safeTarget) * 100));
 
   const beadSize = compact ? 30 : 36;
-  const startSlidePt = SLIDE_POINTS[0];
+  const startSlidePt = evalCurvePoint(START_T);
 
   return (
     <div className={`w-full select-none ${className}`}>
@@ -469,7 +715,7 @@ export default function InteractiveTasbihBeads({
                 </span>
               ) : (
                 <span className="text-slate-500 dark:text-slate-400 font-medium">
-                  Tap anywhere or enable Voice Counting
+                  Slide a bead across the cord or enable Voice Counting
                 </span>
               )}
             </div>
@@ -495,23 +741,28 @@ export default function InteractiveTasbihBeads({
           </div>
         )}
 
-        {/* Main Interactive Tap Stage (Zero-Freeze Instant Pointer Handling) */}
+        {/* Main Interactive Misbaha Stage — counts ONLY when sliding a bead across the cord */}
         <div
-          role="button"
+          role="slider"
+          aria-label={`Slide bead across cord to increment Tasbih count. Current count ${displayCount} of ${safeTarget}.`}
+          aria-valuemin={0}
+          aria-valuemax={safeTarget}
+          aria-valuenow={displayCount}
           tabIndex={0}
-          aria-label={`Increment Tasbih count. Current count ${displayCount} of ${safeTarget}.`}
-          onPointerDown={handlePointerDown}
           onKeyDown={handleKeyDown}
-          className="relative flex flex-col items-center justify-between pt-2 pb-4 cursor-pointer touch-manipulation focus:outline-none active:bg-emerald-500/[0.02]"
+          className="relative flex flex-col items-center justify-between pt-2 pb-4 focus:outline-none"
           style={{ minHeight: compact ? 290 : 340 }}
         >
-          {/* Loop & Numeric Counter Block (Matching Muslim Pro Layout) */}
+          {/* Loop & Numeric Counter Block */}
           <div className="flex flex-col items-center text-center z-10 px-4">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide mb-0.5">
               Loop {loopNumber}
             </span>
 
-            <div className="text-6xl sm:text-7xl font-black tracking-tight tabular-nums leading-none text-emerald-700 dark:text-emerald-400 my-1">
+            <div
+              ref={counterElRef}
+              className="text-6xl sm:text-7xl font-black tracking-tight tabular-nums leading-none text-emerald-700 dark:text-emerald-400 my-1 will-change-transform"
+            >
               {displayCount}
             </div>
 
@@ -552,25 +803,54 @@ export default function InteractiveTasbihBeads({
             </div>
           </div>
 
-          {/* Signature Curved Misbaha String & Glossy Sliding Beads */}
-          <div className="relative w-full h-36 sm:h-40 my-1 overflow-hidden pointer-events-none">
-            {/* Curved String SVG */}
+          {/* Signature Curved Misbaha String & Real-Time Draggable Beads */}
+          <div
+            ref={trackAreaRef}
+            className="relative w-full h-36 sm:h-40 my-1 overflow-hidden touch-none"
+          >
+            {/* Curved String SVG + Dynamic Drag Glow Arc */}
             <svg
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
-              className="absolute inset-0 w-full h-full"
+              className="absolute inset-0 w-full h-full pointer-events-none"
             >
               <path
                 d="M -4 84 Q 48 38 104 20"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="0.65"
+                strokeWidth="0.9"
                 className="text-slate-400/75 dark:text-slate-500/70"
+              />
+              <path
+                ref={cordGlowRef}
+                d="M -4 84 Q 48 38 104 20"
+                fill="none"
+                stroke="#10b981"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                style={{ opacity: 0, transition: isDraggingBead ? 'none' : 'opacity 220ms ease-out' }}
               />
             </svg>
 
+            {/* Subtle directional glide hint in the open cord gap */}
+            <div
+              className={`absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 pointer-events-none flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase transition-opacity duration-200 ${
+                isDraggingBead ? 'opacity-0' : count === 0 ? 'opacity-80 animate-pulse' : 'opacity-35'
+              } text-emerald-700 dark:text-emerald-400`}
+            >
+              <span>←</span>
+              <span>Slide</span>
+            </div>
+
+            {/* Impact Ripple Ring (radiates when a bead settles on the opposite stack) */}
+            <div
+              ref={rippleRingRef}
+              style={{ width: beadSize + 8, height: beadSize + 8, opacity: 0 }}
+              className="absolute rounded-full border-2 border-emerald-500/80 dark:border-emerald-400/80 pointer-events-none will-change-transform"
+            />
+
             {/* Left Resting Bead Stack */}
-            <div ref={leftTrackRef} className="absolute inset-0 will-change-transform">
+            <div ref={leftTrackRef} className="absolute inset-0 will-change-transform pointer-events-none">
               {LEFT_SLOTS.map((t, idx) => {
                 const pt = evalCurvePoint(t);
                 const isMarker = (count - (LEFT_SLOTS.length - idx)) % 11 === 0 && count > 0;
@@ -596,7 +876,7 @@ export default function InteractiveTasbihBeads({
             </div>
 
             {/* Right Waiting Bead Stack */}
-            <div ref={rightTrackRef} className="absolute inset-0 will-change-transform">
+            <div ref={rightTrackRef} className="absolute inset-0 will-change-transform pointer-events-none">
               {RIGHT_SLOTS.map((t, idx) => {
                 const pt = evalCurvePoint(t);
                 const isMarker = (count + idx + 1) % 11 === 0;
@@ -621,7 +901,7 @@ export default function InteractiveTasbihBeads({
               })}
             </div>
 
-            {/* Active Sliding Bead (GPU Web Animations API — zero freeze at 20+ taps/sec) */}
+            {/* Active Draggable Bead (moves smoothly along the Bezier cord) */}
             <div
               ref={slidingBeadRef}
               style={{
@@ -634,20 +914,76 @@ export default function InteractiveTasbihBeads({
                 background: count % 11 === 0 && count > 0 ? themeConfig.markerGradient : themeConfig.gradient,
                 boxShadow: `0 8px 16px -3px ${themeConfig.shadowColor}, inset 0 -3px 6px rgba(0,0,0,0.25)`,
               }}
-              className="absolute rounded-full will-change-transform"
+              className="absolute rounded-full will-change-transform pointer-events-none z-10"
             >
-              <span className="absolute top-[16%] left-[20%] w-[28%] h-[24%] rounded-full bg-white/80 blur-[0.5px]" />
+              <span className="absolute top-[16%] left-[20%] w-[28%] h-[24%] rounded-full bg-white/85 blur-[0.5px]" />
+              {!isDraggingBead && (
+                <span className="absolute -inset-1.5 rounded-full border border-emerald-500/45 dark:border-emerald-400/50 animate-ping opacity-35" />
+              )}
             </div>
+
+            {/* Generous Invisible Drag Hit Handle — Right Waiting Bead (Slide Right -> Left) */}
+            <div
+              role="presentation"
+              onPointerDown={(e) => handleBeadPointerDown(e, 'right')}
+              onPointerMove={handleBeadPointerMove}
+              onPointerUp={handleBeadPointerEnd}
+              onPointerCancel={handleBeadPointerEnd}
+              style={{
+                width: beadSize + 44,
+                height: beadSize + 44,
+                left: `${startSlidePt.xPct}%`,
+                top: `${startSlidePt.yPct}%`,
+                marginLeft: -(beadSize + 44) / 2,
+                marginTop: -(beadSize + 44) / 2,
+              }}
+              className={`absolute rounded-full z-20 touch-none ${
+                isDraggingBead && dragSide === 'right' ? 'cursor-grabbing' : 'cursor-grab'
+              }`}
+              title="Drag bead left to count"
+            />
+
+            {/* Generous Invisible Drag Hit Handle — Left Inner Bead (Slide Left -> Right) */}
+            {(() => {
+              const leftEndPt = evalCurvePoint(END_T);
+              return (
+                <div
+                  role="presentation"
+                  onPointerDown={(e) => handleBeadPointerDown(e, 'left')}
+                  onPointerMove={handleBeadPointerMove}
+                  onPointerUp={handleBeadPointerEnd}
+                  onPointerCancel={handleBeadPointerEnd}
+                  style={{
+                    width: beadSize + 36,
+                    height: beadSize + 36,
+                    left: `${leftEndPt.xPct}%`,
+                    top: `${leftEndPt.yPct}%`,
+                    marginLeft: -(beadSize + 36) / 2,
+                    marginTop: -(beadSize + 36) / 2,
+                  }}
+                  className={`absolute rounded-full z-20 touch-none ${
+                    isDraggingBead && dragSide === 'left' ? 'cursor-grabbing' : 'cursor-grab'
+                  }`}
+                  title="Drag bead right to count"
+                />
+              );
+            })()}
           </div>
 
-          {/* Center Helper Caption & Slim Cycle Progress Bar */}
+          {/* Center Helper Caption & Live Slide + Cycle Progress Bar */}
           <div className="flex flex-col items-center gap-2.5 w-full max-w-xs px-4">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {count === 0 ? 'Tap anywhere to begin' : 'Tap anywhere to continue'}
+              {isDraggingBead
+                ? dragProgressUi >= 0.62
+                  ? 'Release to count'
+                  : 'Keep sliding to the other side'
+                : count === 0
+                  ? 'Slide the bead across to begin'
+                  : 'Slide the bead from one side to the other'}
             </span>
             <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
               <div
-                className="h-full bg-emerald-600 dark:bg-emerald-400 transition-[width] duration-100 ease-out rounded-full"
+                className="h-full bg-emerald-600 dark:bg-emerald-400 transition-[width] duration-150 ease-out rounded-full"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>

@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import Cropper from 'react-easy-crop';
 import { useNavigate } from 'react-router-dom';
+const LazyCropper = lazy(() => import('react-easy-crop'));
 import { 
   User as UserIcon, 
   Mail, 
@@ -14,6 +14,7 @@ import {
   XCircle, 
   Camera, 
   ChevronRight,
+  ChevronDown,
   TrendingUp,
   MapPin,
   Globe,
@@ -36,11 +37,12 @@ import {
   Crown,
   Leaf,
   Ticket,
-  KeyRound
+  KeyRound,
+  X
 } from 'lucide-react';
 import { trialService } from '../services/trialService.ts';
 import { gatePassService } from '../services/gatePassService.ts';
-import { db, doc, onSnapshot, updateDoc, serverTimestamp, deleteDoc, collection, query, where, getDocs } from '../lib/sanctuaryStore.ts';
+import { db, doc, onSnapshot, updateDoc, serverTimestamp, deleteDoc, collection, query, where, getDocs, getCountFromServer, limit } from '../lib/sanctuaryStore.ts';
 import {
   auth,
   onAuthStateChanged,
@@ -53,7 +55,8 @@ import {
   mapFirebaseAuthError,
 } from '../lib/sanctuaryAuth.ts';
 import { handleFirestoreError, OperationType } from '../lib/utils.ts';
-import { getUserScopedItem } from '../lib/userStorage.ts';
+import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
+import { isMandatoryFollowTarget } from '../lib/mandatoryFollow.ts';
 import { LANGUAGES, GLOBAL_ADHAN_LIST } from '../constants.ts';
 import { notificationService } from '../services/notificationService';
 import { offlineService, SyncProgress } from '../services/offlineService';
@@ -148,18 +151,54 @@ export default function ProfileView({
   onShowPremium
 }: ProfileViewProps) {
   const navigate = useNavigate();
-  const [userData, setUserData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [userData, setUserData] = useState<any>(() =>
+    currentUser
+      ? {
+          uid: currentUser.uid,
+          displayName: currentUser.displayName || '',
+          email: currentUser.email || '',
+          photoURL: currentUser.photoURL || '',
+          bio: currentUser.bio || '',
+          hasanat: currentUser.hasanat ?? 0,
+          streak: currentUser.streak ?? 0,
+          versesRead: currentUser.versesRead ?? 0,
+          duaCount: currentUser.duaCount ?? 0,
+          isPremium: currentUser.isPremium,
+          subscriptionTier: currentUser.subscriptionTier,
+          createdAt: currentUser.createdAt,
+        }
+      : null
+  );
+  const [loading, setLoading] = useState(() => !currentUser);
   const [isEditing, setIsEditing] = useState(false);
   const [showProfileLightbox, setShowProfileLightbox] = useState(false);
-  const [editName, setEditName] = useState('');
-  const [editPhoto, setEditPhoto] = useState('');
-  const [editBio, setEditBio] = useState('');
+  const [editName, setEditName] = useState(() => currentUser?.displayName || '');
+  const [editPhoto, setEditPhoto] = useState(() => currentUser?.photoURL || '');
+  const [editBio, setEditBio] = useState(() => currentUser?.bio || '');
   const [isGeneratingBio, setIsGeneratingBio] = useState(false);
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [androidAuthLoading, setAndroidAuthLoading] = useState(false);
   const [profileAuthFeedback, setProfileAuthFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [followCounts, setFollowCounts] = useState<{ followers: number; following: number }>(() => {
+    try {
+      const uid = currentUser?.uid;
+      if (uid) {
+        const raw = getUserScopedItem('sanctuary_follow_summary', uid);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            followers: Number(parsed?.followersCount || 0),
+            following: Number(parsed?.followingCount || 0),
+          };
+        }
+      }
+    } catch {}
+    return { followers: 0, following: 0 };
+  });
+  const [followModalMode, setFollowModalMode] = useState<'followers' | 'following' | null>(null);
+  const [followModalList, setFollowModalList] = useState<Array<{ id: string; name: string }>>([]);
+  const [followModalLoading, setFollowModalLoading] = useState(false);
 
   const executeProfileGoogleSwitch = async () => {
     setPendingConfirm(null);
@@ -311,6 +350,7 @@ export default function ProfileView({
   const [cacheSize, setCacheSize] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(() => localStorage.getItem('last-sync-time'));
   const [isRemindersExpanded, setIsRemindersExpanded] = useState(false);
+  const [isDivineSignalsExpanded, setIsDivineSignalsExpanded] = useState(false);
   const [communityNotifs, setCommunityNotifs] = useState(() => localStorage.getItem('community-notifs') !== 'false');
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
@@ -422,16 +462,128 @@ export default function ProfileView({
     };
   }, [currentUser?.uid]);
 
+  // Authoritative Followers / Following counts via Firestore aggregate queries (quota-friendly)
+  const loadFollowCounts = useCallback(async (uid: string) => {
+    if (!uid || uid.startsWith('local_') || uid.startsWith('rest_')) return;
+    try {
+      const [followersSnap, followingSnap] = await Promise.all([
+        getCountFromServer(query(collection(db, 'user_follows'), where('followingId', '==', uid))),
+        getCountFromServer(query(collection(db, 'user_follows'), where('followerId', '==', uid))),
+      ]);
+      let followers = followersSnap.data().count || 0;
+      let following = followingSnap.data().count || 0;
+
+      if (followers === 0) {
+        const legacyFollowers = await getCountFromServer(query(collection(db, 'follows'), where('followingId', '==', uid)));
+        followers = legacyFollowers.data().count || 0;
+      }
+      if (following === 0) {
+        const legacyFollowing = await getCountFromServer(query(collection(db, 'follows'), where('followerId', '==', uid)));
+        following = legacyFollowing.data().count || 0;
+      }
+
+      setFollowCounts({ followers, following });
+      try {
+        const raw = getUserScopedItem('sanctuary_follow_summary', uid);
+        const existing = raw ? JSON.parse(raw) : {};
+        setUserScopedItem(
+          'sanctuary_follow_summary',
+          JSON.stringify({ ...existing, followersCount: followers, followingCount: following }),
+          uid
+        );
+      } catch {}
+    } catch (err) {
+      console.warn('[ProfileView] Follow count lookup notice:', err);
+    }
+  }, []);
+
   useEffect(() => {
+    const uid = currentUser?.uid;
+    if (!uid || uid.startsWith('local_') || uid.startsWith('rest_')) return;
+    const t = window.setTimeout(() => {
+      void loadFollowCounts(uid);
+    }, 250);
+    const onFollowUpdated = () => {
+      void loadFollowCounts(uid);
+    };
+    window.addEventListener('sanctuary_follow_updated', onFollowUpdated);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('sanctuary_follow_updated', onFollowUpdated);
+    };
+  }, [currentUser?.uid, loadFollowCounts]);
+
+  const openFollowListModal = useCallback(
+    async (mode: 'followers' | 'following') => {
+      const uid = currentUser?.uid;
+      if (!uid) return;
+      setFollowModalMode(mode);
+      setFollowModalLoading(true);
+      setFollowModalList([]);
+      try {
+        const field = mode === 'followers' ? 'followingId' : 'followerId';
+        const peerIdKey = mode === 'followers' ? 'followerId' : 'followingId';
+        const peerNameKey = mode === 'followers' ? 'followerName' : 'followingName';
+
+        const [ufSnap, fSnap] = await Promise.allSettled([
+          getDocs(query(collection(db, 'user_follows'), where(field, '==', uid), limit(100))),
+          getDocs(query(collection(db, 'follows'), where(field, '==', uid), limit(100))),
+        ]);
+
+        const map = new Map<string, { id: string; name: string }>();
+        const ingest = (docs: any[]) => {
+          docs.forEach((d) => {
+            const data = d.data();
+            const peerId = String(data?.[peerIdKey] || '').trim();
+            const peerName = String(data?.[peerNameKey] || 'Community Member').trim();
+            if (peerId && peerId !== uid && !map.has(peerId)) {
+              map.set(peerId, { id: peerId, name: peerName });
+            }
+          });
+        };
+        if (ufSnap.status === 'fulfilled') ingest(ufSnap.value.docs);
+        if (fSnap.status === 'fulfilled') ingest(fSnap.value.docs);
+
+        const sorted = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+        setFollowModalList(sorted);
+      } catch (err) {
+        console.warn('[ProfileView] Follow list error:', err);
+      } finally {
+        setFollowModalLoading(false);
+      }
+    },
+    [currentUser?.uid]
+  );
+
+  const remindersDidMountRef = useRef(false);
+  useEffect(() => {
+    if (!remindersDidMountRef.current) {
+      remindersDidMountRef.current = true;
+      return;
+    }
     localStorage.setItem('prayer-reminders', JSON.stringify(reminders));
+    notificationService.persistPrayerConfigNatively();
+    window.dispatchEvent(new CustomEvent('prayer_times_updated'));
   }, [reminders]);
 
+  const preferredAdhanDidMountRef = useRef(false);
   useEffect(() => {
+    if (!preferredAdhanDidMountRef.current) {
+      preferredAdhanDidMountRef.current = true;
+      return;
+    }
     localStorage.setItem('preferred-adhan-id', preferredAdhan);
+    notificationService.persistPrayerConfigNatively();
   }, [preferredAdhan]);
 
+  const customAdhanDidMountRef = useRef(false);
   useEffect(() => {
+    if (!customAdhanDidMountRef.current) {
+      customAdhanDidMountRef.current = true;
+      return;
+    }
     localStorage.setItem('preferred-adhan-custom-url', customAdhanUrl);
+    notificationService.persistPrayerConfigNatively();
   }, [customAdhanUrl]);
 
   useEffect(() => {
@@ -685,19 +837,25 @@ export default function ProfileView({
     const uid = auth.currentUser?.uid || currentUser?.uid;
     if (!uid || !auth.currentUser) return;
 
-    const q = query(
-      collection(db, 'friend_requests'),
-      where('toId', '==', uid),
-      where('status', '==', 'pending')
-    );
+    let unsubscribe: (() => void) | null = null;
+    const timer = window.setTimeout(() => {
+      const q = query(
+        collection(db, 'friend_requests'),
+        where('toId', '==', uid),
+        where('status', '==', 'pending')
+      );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      setIncomingRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    }, (error) => {
-      console.warn('Profile incoming friend requests error:', error);
-    });
+      unsubscribe = onSnapshot(q, (snapshot) => {
+        setIncomingRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      }, (error) => {
+        console.warn('Profile incoming friend requests error:', error);
+      });
+    }, 300);
 
-    return () => unsubscribe();
+    return () => {
+      window.clearTimeout(timer);
+      if (unsubscribe) unsubscribe();
+    };
   }, [currentUser?.uid]);
 
   const handleAcceptRequest = async (request: any) => {
@@ -872,6 +1030,35 @@ export default function ProfileView({
                   {currentUser.emailVerified ? <CheckCircle size={14} /> : <XCircle size={14} />}
                   {currentUser.emailVerified ? 'Verified' : 'Unverified'}
                 </div>
+              </div>
+
+              {/* Followers & Following Counters */}
+              <div className="flex items-center justify-center md:justify-start gap-6 pt-3">
+                <button
+                  type="button"
+                  onClick={() => openFollowListModal('followers')}
+                  className="flex items-baseline gap-1.5 cursor-pointer group"
+                >
+                  <span className="text-lg font-black text-white tabular-nums group-hover:text-brand-primary transition-colors">
+                    {followCounts.followers.toLocaleString()}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-400 group-hover:text-slate-200 transition-colors">
+                    {followCounts.followers === 1 ? 'Follower' : 'Followers'}
+                  </span>
+                </button>
+                <div className="w-[1px] h-4 bg-white/15" />
+                <button
+                  type="button"
+                  onClick={() => openFollowListModal('following')}
+                  className="flex items-baseline gap-1.5 cursor-pointer group"
+                >
+                  <span className="text-lg font-black text-white tabular-nums group-hover:text-brand-primary transition-colors">
+                    {followCounts.following.toLocaleString()}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-400 group-hover:text-slate-200 transition-colors">
+                    Following
+                  </span>
+                </button>
               </div>
             </div>
 
@@ -1226,123 +1413,153 @@ export default function ProfileView({
           </div>
         </section>
 
-        {/* SETTINGS SECTION 2: NOTIFICATIONS */}
-        <section className="p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-6">
-          <div className="flex items-center gap-2.5">
-            <Bell size={16} className="text-brand-primary" />
-            <h3 className="text-xs font-black text-white uppercase tracking-widest">Divine Signals</h3>
-          </div>
-
-          <div className="divide-y divide-white/10 border-t border-white/10">
-            <div className="flex items-center justify-between py-4" onClick={() => setIsRemindersExpanded(!isRemindersExpanded)}>
-              <div className="flex items-center gap-3 cursor-pointer">
-                <Bell size={18} className="text-brand-primary" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-bold text-slate-200">Prayer Alerts</p>
-                    <ChevronRight size={13} className={`text-slate-400 transition-transform ${isRemindersExpanded ? 'rotate-90' : ''}`} />
-                  </div>
-                  <p className="text-[11px] text-slate-400">Adhan & Iqamah</p>
-                </div>
+        {/* SETTINGS SECTION 2: NOTIFICATIONS (COLLAPSIBLE DROPDOWN) */}
+        <section className="rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setIsDivineSignalsExpanded((prev) => !prev)}
+            aria-expanded={isDivineSignalsExpanded}
+            className="w-full p-5 sm:p-6 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors cursor-pointer min-h-[60px]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Bell size={16} className="text-brand-primary shrink-0" />
+              <div className="min-w-0">
+                <h3 className="text-xs font-black text-white uppercase tracking-widest">Divine Signals</h3>
+                <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                  {reminders.Global ? 'Prayer alerts on' : 'Prayer alerts off'} · {adhanOptions.find((o) => o.id === preferredAdhan)?.name || 'Makkah'}
+                </p>
               </div>
-              <button
-                onClick={(e) => { e.stopPropagation(); toggleGlobalReminders(); }}
-                className={`w-12 h-7 rounded-full transition-all relative cursor-pointer ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-800'}`}
-              >
-                <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${reminders.Global ? 'left-6' : 'left-1'} shadow-md`} />
-              </button>
             </div>
+            <ChevronDown
+              size={18}
+              className={`text-slate-400 shrink-0 transition-transform duration-200 ${isDivineSignalsExpanded ? 'rotate-180 text-brand-primary' : ''}`}
+            />
+          </button>
 
-            <AnimatePresence>
-              {isRemindersExpanded && (
-                <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-                  <div className="py-4 grid grid-cols-2 gap-4">
-                    {['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((p) => (
-                      <div key={p} className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-300">{p}</span>
-                        <button
-                          onClick={() => toggleIndividualReminder(p)}
-                          className={`w-10 h-6 rounded-full relative transition-all cursor-pointer ${reminders[p] ? 'bg-brand-primary/50' : 'bg-white/10'}`}
-                        >
-                          <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${reminders[p] ? 'left-5' : 'left-1'}`} />
-                        </button>
+          <AnimatePresence initial={false}>
+            {isDivineSignalsExpanded && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="px-5 sm:px-6 pb-6 space-y-6">
+                  <div className="divide-y divide-white/10 border-t border-white/10">
+                    <div className="flex items-center justify-between py-4" onClick={() => setIsRemindersExpanded(!isRemindersExpanded)}>
+                      <div className="flex items-center gap-3 cursor-pointer">
+                        <Bell size={18} className="text-brand-primary" />
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-bold text-slate-200">Prayer Alerts</p>
+                            <ChevronRight size={13} className={`text-slate-400 transition-transform ${isRemindersExpanded ? 'rotate-90' : ''}`} />
+                          </div>
+                          <p className="text-[11px] text-slate-400">Adhan & Iqamah</p>
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); toggleGlobalReminders(); }}
+                        className={`w-12 h-7 rounded-full transition-all relative cursor-pointer ${reminders.Global ? 'bg-brand-primary' : 'bg-slate-800'}`}
+                      >
+                        <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${reminders.Global ? 'left-6' : 'left-1'} shadow-md`} />
+                      </button>
+                    </div>
 
-            <div className="py-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <MessageSquare size={18} className="text-brand-primary" />
-                <div>
-                  <p className="text-sm font-bold text-slate-200">Community Notifs</p>
-                  <p className="text-[11px] text-slate-400">Social activity signals</p>
-                </div>
-              </div>
-              <button
-                onClick={() => { setCommunityNotifs(!communityNotifs); localStorage.setItem('community-notifs', (!communityNotifs).toString()); }}
-                className={`w-12 h-7 rounded-full transition-all relative cursor-pointer ${communityNotifs ? 'bg-brand-primary' : 'bg-slate-800'}`}
-              >
-                <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${communityNotifs ? 'left-6' : 'left-1'} shadow-md`} />
-              </button>
-            </div>
-          </div>
+                    <AnimatePresence>
+                      {isRemindersExpanded && (
+                        <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
+                          <div className="py-4 grid grid-cols-2 gap-4">
+                            {['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((p) => (
+                              <div key={p} className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-slate-300">{p}</span>
+                                <button
+                                  onClick={() => toggleIndividualReminder(p)}
+                                  className={`w-10 h-6 rounded-full relative transition-all cursor-pointer ${reminders[p] ? 'bg-brand-primary/50' : 'bg-white/10'}`}
+                                >
+                                  <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${reminders[p] ? 'left-5' : 'left-1'}`} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
 
-          {/* ADHAN SELECTION SECTION */}
-          <div className="pt-4 space-y-4">
-            <div className="flex items-center gap-2.5">
-              <Volume2 size={16} className="text-brand-primary" />
-              <h3 className="text-xs font-black text-white uppercase tracking-widest">Adhan Symphony</h3>
-            </div>
-
-            <div className="divide-y divide-white/[0.06] border-t border-white/10">
-              {adhanOptions.map((opt) => (
-                <button
-                  key={opt.id}
-                  onClick={() => setPreferredAdhan(opt.id)}
-                  className={`w-full flex items-center justify-between py-3 px-1 transition-colors cursor-pointer ${
-                    preferredAdhan === opt.id ? 'text-white' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Sun size={16} className={preferredAdhan === opt.id ? 'text-brand-primary' : 'text-slate-500'} />
-                    <div className="text-left">
-                      <p className={`text-sm font-bold ${preferredAdhan === opt.id ? 'text-white' : 'text-slate-300'}`}>{opt.name}</p>
-                      <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">{opt.city}</p>
+                    <div className="py-4 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <MessageSquare size={18} className="text-brand-primary" />
+                        <div>
+                          <p className="text-sm font-bold text-slate-200">Community Notifs</p>
+                          <p className="text-[11px] text-slate-400">Social activity signals</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => { setCommunityNotifs(!communityNotifs); localStorage.setItem('community-notifs', (!communityNotifs).toString()); }}
+                        className={`w-12 h-7 rounded-full transition-all relative cursor-pointer ${communityNotifs ? 'bg-brand-primary' : 'bg-slate-800'}`}
+                      >
+                        <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${communityNotifs ? 'left-6' : 'left-1'} shadow-md`} />
+                      </button>
                     </div>
                   </div>
-                  {preferredAdhan === opt.id && <CheckCircle2 size={16} className="text-brand-primary shrink-0" />}
-                </button>
-              ))}
-            </div>
 
-            {preferredAdhan === 'custom' && (
-              <div className="pt-2 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Custom Audio File</span>
-                  <label className="cursor-pointer px-4 py-2 bg-brand-primary text-brand-depth rounded-xl text-[10px] font-black uppercase tracking-widest">
-                    Choose File
-                    <input type="file" className="hidden" accept="audio/*" onChange={handleCustomAudioUpload} />
-                  </label>
-                </div>
-                {customAdhanUrl && (
-                  <div className="flex items-center gap-2 text-xs text-slate-300">
-                    <Volume2 size={14} className="text-brand-primary" />
-                    <span>Custom Adhan Loaded</span>
+                  {/* ADHAN SELECTION SECTION */}
+                  <div className="pt-2 space-y-4">
+                    <div className="flex items-center gap-2.5">
+                      <Volume2 size={16} className="text-brand-primary" />
+                      <h3 className="text-xs font-black text-white uppercase tracking-widest">Adhan Symphony</h3>
+                    </div>
+
+                    <div className="divide-y divide-white/[0.06] border-t border-white/10">
+                      {adhanOptions.map((opt) => (
+                        <button
+                          key={opt.id}
+                          onClick={() => setPreferredAdhan(opt.id)}
+                          className={`w-full flex items-center justify-between py-3 px-1 transition-colors cursor-pointer ${
+                            preferredAdhan === opt.id ? 'text-white' : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <Sun size={16} className={preferredAdhan === opt.id ? 'text-brand-primary' : 'text-slate-500'} />
+                            <div className="text-left">
+                              <p className={`text-sm font-bold ${preferredAdhan === opt.id ? 'text-white' : 'text-slate-300'}`}>{opt.name}</p>
+                              <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">{opt.city}</p>
+                            </div>
+                          </div>
+                          {preferredAdhan === opt.id && <CheckCircle2 size={16} className="text-brand-primary shrink-0" />}
+                        </button>
+                      ))}
+                    </div>
+
+                    {preferredAdhan === 'custom' && (
+                      <div className="pt-2 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Custom Audio File</span>
+                          <label className="cursor-pointer px-4 py-2 bg-brand-primary text-brand-depth rounded-xl text-[10px] font-black uppercase tracking-widest">
+                            Choose File
+                            <input type="file" className="hidden" accept="audio/*" onChange={handleCustomAudioUpload} />
+                          </label>
+                        </div>
+                        {customAdhanUrl && (
+                          <div className="flex items-center gap-2 text-xs text-slate-300">
+                            <Volume2 size={14} className="text-brand-primary" />
+                            <span>Custom Adhan Loaded</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <button
+                      onClick={testAdhan}
+                      className="w-full py-3 border border-white/15 hover:border-brand-primary/40 rounded-xl flex items-center justify-center gap-2.5 text-xs font-black text-brand-primary uppercase tracking-widest transition-all cursor-pointer min-h-[44px]"
+                    >
+                      <Play size={15} /> Test Sacred Call
+                    </button>
                   </div>
-                )}
-              </div>
+                </div>
+              </motion.div>
             )}
-
-            <button
-              onClick={testAdhan}
-              className="w-full py-3 border border-white/15 hover:border-brand-primary/40 rounded-xl flex items-center justify-center gap-2.5 text-xs font-black text-brand-primary uppercase tracking-widest transition-all cursor-pointer min-h-[44px]"
-            >
-              <Play size={15} /> Test Sacred Call
-            </button>
-          </div>
+          </AnimatePresence>
         </section>
       </div>
 
@@ -1546,17 +1763,19 @@ export default function ProfileView({
               </div>
 
               <div className="relative flex-1 bg-black">
-                <Cropper
-                  image={tempImage}
-                  crop={crop}
-                  zoom={zoom}
-                  aspect={1}
-                  onCropChange={setCrop}
-                  onCropComplete={onCropComplete}
-                  onZoomChange={setZoom}
-                  cropShape="rect"
-                  showGrid={true}
-                />
+                <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-xs text-slate-400">Loading editor...</div>}>
+                  <LazyCropper
+                    image={tempImage}
+                    crop={crop}
+                    zoom={zoom}
+                    aspect={1}
+                    onCropChange={setCrop}
+                    onCropComplete={onCropComplete}
+                    onZoomChange={setZoom}
+                    cropShape="rect"
+                    showGrid={true}
+                  />
+                </Suspense>
               </div>
 
               <div className="p-8 space-y-6 bg-brand-sidebar/80">
@@ -1732,6 +1951,79 @@ export default function ProfileView({
         onConfirm={() => pendingConfirm?.onConfirm()}
         onCancel={() => setPendingConfirm(null)}
       />
+
+      {/* Followers / Following List Modal */}
+      <AnimatePresence>
+        {followModalMode && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setFollowModalMode(null)}
+            className="fixed inset-0 z-[180] bg-black/70 flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.18 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md max-h-[75dvh] rounded-2xl bg-[#0e1b29] border border-white/10 shadow-2xl flex flex-col overflow-hidden"
+            >
+              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                  <Users size={16} className="text-brand-primary" />
+                  <h3 className="text-sm font-black uppercase tracking-wider text-white">
+                    {followModalMode === 'followers'
+                      ? `Followers · ${followCounts.followers.toLocaleString()}`
+                      : `Following · ${followCounts.following.toLocaleString()}`}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFollowModalMode(null)}
+                  className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 text-white flex items-center justify-center cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3 divide-y divide-white/[0.06]">
+                {followModalLoading ? (
+                  <p className="py-10 text-center text-xs text-slate-400">Loading...</p>
+                ) : followModalList.length === 0 ? (
+                  <p className="py-10 text-center text-xs text-slate-400">
+                    {followModalMode === 'followers'
+                      ? 'No followers yet.'
+                      : 'You are not following anyone yet.'}
+                  </p>
+                ) : (
+                  followModalList.map((person) => {
+                    const isFounder = isMandatoryFollowTarget(person.id, person.name);
+                    return (
+                      <div key={person.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-brand-primary/15 border border-white/10 text-brand-primary flex items-center justify-center font-black text-xs shrink-0">
+                            {(person.name?.[0] || 'U').toUpperCase()}
+                          </div>
+                          <span className="text-sm font-semibold text-white truncate">
+                            {person.name}
+                          </span>
+                        </div>
+                        {isFounder && (
+                          <span className="text-[11px] font-bold text-amber-400 shrink-0">
+                            Founder
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

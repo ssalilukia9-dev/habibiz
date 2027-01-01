@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   SURAH_LIST,
+  JUZ_LIST,
   RECITERS,
   TRANSLATIONS,
   getAyahAudioUrl,
@@ -48,6 +49,13 @@ import { getAudioStreamUrl } from '../lib/api';
 import { setUserScopedItem } from '../lib/userStorage.ts';
 import VerseShareModal from './VerseShareModal.tsx';
 import { QuranAudioService, QuranTrack, QuranAudioState } from '../services/quranAudioService.ts';
+import {
+  AyahTimingEntry,
+  fetchFullSurahTimings,
+  getCachedFullSurahTimings,
+  getActiveAyahByTimeMs,
+  getAyahStartTimeSec
+} from '../services/mp3QuranTimingService.ts';
 
 interface SurahDetailProps {
   surah: Surah;
@@ -86,6 +94,23 @@ export default function SurahDetail({
   const [showTranslations, setShowTranslations] = useState(false);
   const [shareAyah, setShareAyah] = useState<any | null>(null);
   const [isPlayerMinimized, setIsPlayerMinimized] = useState(false);
+  const [readerViewMode, setReaderViewMode] = useState<'mushaf' | 'pages' | 'scroll'>(() => {
+    try {
+      const saved = localStorage.getItem('quran_reader_view_mode');
+      if (saved === 'mushaf' || saved === 'pages' || saved === 'scroll') return saved;
+    } catch {}
+    return 'mushaf';
+  });
+  const [mushafTheme, setMushafTheme] = useState<'night' | 'parchment' | 'emerald'>(() => {
+    try {
+      const saved = localStorage.getItem('quran_mushaf_theme');
+      if (saved === 'night' || saved === 'parchment' || saved === 'emerald') return saved;
+    } catch {}
+    return 'night';
+  });
+  const [selectedMushafAyahNum, setSelectedMushafAyahNum] = useState<number | null>(null);
+  const [showMushafTranslation, setShowMushafTranslation] = useState<boolean>(false);
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const loadedSurahKeyRef = useRef<string>('');
   
   const getTranslationForLang = (lang: string) => {
@@ -144,12 +169,110 @@ export default function SurahDetail({
   useEffect(() => {
     setHasanatRewarded(false);
     setScrollPercentage(0);
+    setCurrentPageIndex(0);
+    setSelectedMushafAyahNum(null);
+    setShowTafsir(null);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, [surah.number]);
+
+  const toArabicDigits = (num: number) => String(num).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+
+  const isPagedMode = readerViewMode === 'mushaf' || readerViewMode === 'pages';
+
+  // Group this surah's ayahs into real Madani Mushaf pages (every surah starts cleanly on Page 1 of its own)
+  const surahPages = useMemo(() => {
+    if (!ayahs || ayahs.length === 0) return [] as Array<{ pageNumber: number; juz: number; ayahs: any[] }>;
+    const hasRealPageNumbers = ayahs.some(a => typeof a?.page === 'number' && a.page > 0);
+    if (hasRealPageNumbers) {
+      const grouped: Array<{ pageNumber: number; juz: number; ayahs: any[] }> = [];
+      let lastPage = -1;
+      for (const a of ayahs) {
+        const pNum = typeof a?.page === 'number' && a.page > 0 ? a.page : (lastPage > 0 ? lastPage : 1);
+        if (grouped.length === 0 || pNum !== lastPage) {
+          grouped.push({ pageNumber: pNum, juz: a?.juz || 1, ayahs: [a] });
+          lastPage = pNum;
+        } else {
+          grouped[grouped.length - 1].ayahs.push(a);
+        }
+      }
+      return grouped;
+    }
+    // Clean fallback if an older offline cache lacks page metadata
+    const chunks: Array<{ pageNumber: number; juz: number; ayahs: any[] }> = [];
+    for (let i = 0; i < ayahs.length; i += 8) {
+      const slice = ayahs.slice(i, i + 8);
+      chunks.push({ pageNumber: i / 8 + 1, juz: slice[0]?.juz || 1, ayahs: slice });
+    }
+    return chunks;
+  }, [ayahs]);
+
+  const safePageIndex = surahPages.length > 0 ? Math.min(currentPageIndex, surahPages.length - 1) : 0;
+  const activeSurahPage = surahPages[safePageIndex] || null;
+  const visibleAyahs = isPagedMode && activeSurahPage ? activeSurahPage.ayahs : ayahs;
+  const activeMushafAyah =
+    (playingAyah ? visibleAyahs.find(a => a.number === playingAyah) : null) ||
+    (selectedMushafAyahNum ? visibleAyahs.find(a => a.number === selectedMushafAyahNum) : null) ||
+    visibleAyahs[0] ||
+    null;
+
+  const mushafThemeTokens =
+    mushafTheme === 'parchment'
+      ? {
+          surface: 'bg-[#F6EFE2] text-[#1D160B] border-[#D6C7AF]',
+          border: 'border-[#D6C7AF]',
+          muted: 'text-[#6A5A42]',
+          accent: 'text-emerald-800',
+          activeBg: 'bg-amber-500/18',
+          leadWord: 'bg-amber-500/25 text-[#5C3A00] border-b-2 border-amber-600',
+          badgeActive: 'bg-amber-500 text-slate-950',
+          badgeIdle: 'border border-amber-700/45 text-amber-900',
+          subtleBg: 'bg-[#ECE1CE]/80',
+        }
+      : mushafTheme === 'emerald'
+      ? {
+          surface: 'bg-[#07211B] text-[#F1F7F4] border-emerald-500/25',
+          border: 'border-emerald-500/20',
+          muted: 'text-emerald-200/70',
+          accent: 'text-amber-400',
+          activeBg: 'bg-amber-500/14',
+          leadWord: 'bg-amber-500/22 text-amber-200 border-b-2 border-amber-400',
+          badgeActive: 'bg-amber-500 text-slate-950',
+          badgeIdle: 'border border-amber-400/40 text-amber-300/90',
+          subtleBg: 'bg-emerald-950/60',
+        }
+      : {
+          surface: 'bg-[#060C18] text-[#F4F6FA] border-white/10',
+          border: 'border-white/10',
+          muted: 'text-slate-400',
+          accent: 'text-amber-400',
+          activeBg: 'bg-amber-500/[0.11]',
+          leadWord: 'bg-amber-500/22 text-amber-200 border-b-2 border-amber-400',
+          badgeActive: 'bg-amber-500 text-slate-950',
+          badgeIdle: 'border border-amber-500/40 text-amber-400/90',
+          subtleBg: 'bg-white/[0.04]',
+        };
+
+  const goToReaderPage = (idx: number) => {
+    if (surahPages.length === 0) return;
+    const clamped = Math.max(0, Math.min(surahPages.length - 1, idx));
+    setCurrentPageIndex(clamped);
+    setSelectedMushafAyahNum(null);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   useEffect(() => {
     let rafId = 0;
     const computeScroll = () => {
       rafId = 0;
+      if (isPagedMode && surahPages.length > 0) {
+        const nextPct = Math.round(((safePageIndex + 1) / surahPages.length) * 100);
+        setScrollPercentage((prev) => (prev === nextPct ? prev : nextPct));
+        return;
+      }
       const scrolled = window.scrollY;
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       const nextPct = maxScroll > 0
@@ -170,10 +293,13 @@ export default function SurahDetail({
       window.removeEventListener('scroll', handleScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [ayahs, isLoading]);
+  }, [ayahs, isLoading, isPagedMode, safePageIndex, surahPages.length]);
 
   useEffect(() => {
-    if (scrollPercentage >= 95 && !hasanatRewarded && ayahs.length > 0 && !isLoading) {
+    const reachedEnd = isPagedMode
+      ? surahPages.length > 0 && safePageIndex === surahPages.length - 1
+      : scrollPercentage >= 95;
+    if (reachedEnd && !hasanatRewarded && ayahs.length > 0 && !isLoading) {
       setHasanatRewarded(true);
       const rewardAmount = 15;
       addHasanat(rewardAmount);
@@ -183,7 +309,7 @@ export default function SurahDetail({
         'hadith'
       );
     }
-  }, [scrollPercentage, hasanatRewarded, ayahs, isLoading, surah.englishName, addHasanat]);
+  }, [scrollPercentage, hasanatRewarded, ayahs, isLoading, surah.englishName, addHasanat, isPagedMode, safePageIndex, surahPages.length]);
   const [isAudioLoading, setIsAudioLoading] = useState<number | null>(null);
   const [bufferingProgress, setBufferingProgress] = useState(0);
   const [downloadingAyah, setDownloadingAyah] = useState<number | null>(null);
@@ -262,8 +388,97 @@ export default function SurahDetail({
 
   const isBookmarked = (ayahNumber: number) => bookmarks.some(b => b.number === ayahNumber);
 
+  // Proportional Arabic character-weighted timeline for full-Surah MP3 reciters (auto-highlight, auto-scroll & tap-to-seek)
+  const estimatedAyahTimings = useMemo(() => {
+    if (!ayahs || ayahs.length === 0) return [] as Array<{ number: number; numberInSurah: number; start: number; end: number }>;
+    const hasLeadingBismillah = surah.number !== 1 && surah.number !== 9;
+    const bismillahWeight = hasLeadingBismillah ? 20 : 0;
+    const weights = ayahs.map((a) => {
+      const stripped = String(a?.text || '')
+        .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\s]/g, '');
+      // Base pause/waqf padding keeps short ayahs from flashing past too quickly
+      return Math.max(12, stripped.length + 7);
+    });
+    const totalWeight = bismillahWeight + weights.reduce((acc, w) => acc + w, 0);
+    if (totalWeight <= 0) return [];
+    let cursor = bismillahWeight;
+    return ayahs.map((a, idx) => {
+      const start = idx === 0 ? 0 : cursor / totalWeight;
+      cursor += weights[idx];
+      const end = idx === ayahs.length - 1 ? 1 : cursor / totalWeight;
+      return { number: a.number, numberInSurah: a.numberInSurah, start, end };
+    });
+  }, [ayahs, surah.number]);
+
+  const estimatedAyahTimingsRef = useRef(estimatedAyahTimings);
   useEffect(() => {
-    if (playingAyah && autoPlay) {
+    estimatedAyahTimingsRef.current = estimatedAyahTimings;
+  }, [estimatedAyahTimings]);
+
+  const getEstimatedAyahForProgress = useCallback((progress: number) => {
+    const timings = estimatedAyahTimingsRef.current;
+    if (!timings || timings.length === 0) return null;
+    const clamped = Math.max(0, Math.min(1, progress || 0));
+    const found = timings.find((t) => clamped >= t.start && clamped < t.end);
+    return found || timings[timings.length - 1];
+  }, []);
+
+  // Exact official millisecond-level ayah timings for full-Surah MP3 reciters
+  const [exactTimings, setExactTimings] = useState<AyahTimingEntry[] | null>(() =>
+    isFullSurahReciter(selectedReciter) ? getCachedFullSurahTimings(selectedReciter, surah.number) : null
+  );
+  const exactTimingsRef = useRef<AyahTimingEntry[] | null>(exactTimings);
+  const pendingFullSurahSeekAyahRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    exactTimingsRef.current = exactTimings;
+  }, [exactTimings]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isFullSurahReciter(selectedReciter)) {
+      setExactTimings(null);
+      return;
+    }
+    const cached = getCachedFullSurahTimings(selectedReciter, surah.number);
+    setExactTimings(cached);
+    void fetchFullSurahTimings(selectedReciter, surah.number).then((entries) => {
+      if (!cancelled) {
+        setExactTimings(entries);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedReciter, surah.number]);
+
+  const getSyncedAyahForState = useCallback((s: QuranAudioState) => {
+    const exact = exactTimingsRef.current;
+    if (exact && exact.length > 0 && s.currentTime >= 0) {
+      const activeInSurah = getActiveAyahByTimeMs(exact, s.currentTime * 1000);
+      if (activeInSurah) {
+        const match = ayahsRef.current.find((a) => a.numberInSurah === activeInSurah);
+        if (match) {
+          return { number: match.number, numberInSurah: match.numberInSurah };
+        }
+        return {
+          number: s.currentTrack?.number ?? activeInSurah,
+          numberInSurah: activeInSurah,
+        };
+      }
+    }
+    return getEstimatedAyahForProgress(s.duration > 0 ? s.currentTime / s.duration : s.progress);
+  }, [getEstimatedAyahForProgress]);
+
+  useEffect(() => {
+    if (!playingAyah) return;
+    if (isPagedMode && surahPages.length > 0) {
+      const targetPageIdx = surahPages.findIndex(p => p.ayahs.some(a => a.number === playingAyah));
+      if (targetPageIdx !== -1 && targetPageIdx !== currentPageIndex) {
+        setCurrentPageIndex(targetPageIdx);
+      }
+    }
+    if (autoPlay) {
       const timer = setTimeout(() => {
         const activeElement = document.getElementById(`ayah-${playingAyah}`);
         if (activeElement) {
@@ -272,10 +487,10 @@ export default function SurahDetail({
             block: 'center' 
           });
         }
-      }, 300);
+      }, 220);
       return () => clearTimeout(timer);
     }
-  }, [playingAyah, autoPlay]);
+  }, [playingAyah, autoPlay, isPagedMode, surahPages, currentPageIndex]);
 
   useEffect(() => {
     if (surah.number) {
@@ -391,15 +606,69 @@ export default function SurahDetail({
     const unsub = QuranAudioService.subscribe((s) => {
       setAudioState(s);
       if (s.currentTrack && s.currentTrack.surahNumber === surah.number) {
-        setPlayingAyah(s.isPlaying ? s.currentTrack.number : null);
+        if (
+          pendingFullSurahSeekAyahRef.current !== null &&
+          s.currentTrack.isFullSurahStream &&
+          s.duration > 0
+        ) {
+          const targetInSurah = pendingFullSurahSeekAyahRef.current;
+          const exactSec = getAyahStartTimeSec(exactTimingsRef.current, targetInSurah);
+          if (exactSec !== null) {
+            pendingFullSurahSeekAyahRef.current = null;
+            QuranAudioService.seek(exactSec);
+          } else {
+            const est = estimatedAyahTimingsRef.current.find((t) => t.numberInSurah === targetInSurah);
+            if (est) {
+              pendingFullSurahSeekAyahRef.current = null;
+              QuranAudioService.seek(est.start * s.duration);
+            }
+          }
+        }
+        if (!s.isPlaying) {
+          setPlayingAyah(null);
+          return;
+        }
+        if (s.currentTrack.isFullSurahStream) {
+          const synced = getSyncedAyahForState(s);
+          const nextNum = synced ? synced.number : s.currentTrack.number;
+          setPlayingAyah((prev) => (prev === nextNum ? prev : nextNum));
+        } else {
+          setPlayingAyah(s.currentTrack.number);
+        }
       } else if (!s.isPlaying) {
         setPlayingAyah(null);
       }
     });
     return unsub;
-  }, [surah.number]);
+  }, [surah.number, getSyncedAyahForState]);
 
   const togglePlay = (ayah: any) => {
+    const isSameSurahFullStream = Boolean(
+      audioState.currentTrack?.isFullSurahStream &&
+      audioState.currentTrack?.surahNumber === surah.number
+    );
+    if (isSameSurahFullStream) {
+      if (audioState.isPlaying && playingAyah === ayah.number) {
+        QuranAudioService.pause();
+        setPlayingAyah(null);
+      } else {
+        const exactSec = getAyahStartTimeSec(exactTimingsRef.current, ayah.numberInSurah);
+        if (exactSec !== null) {
+          QuranAudioService.seek(exactSec);
+        } else {
+          const timing = estimatedAyahTimingsRef.current.find((t) => t.number === ayah.number);
+          if (timing && audioState.duration > 0) {
+            QuranAudioService.seek(timing.start * audioState.duration);
+          }
+        }
+        if (!audioState.isPlaying) {
+          QuranAudioService.resume();
+        }
+        setPlayingAyah(ayah.number);
+        handleRead(ayah.number);
+      }
+      return;
+    }
     if (audioState.isPlaying && audioState.currentTrack?.number === ayah.number) {
       QuranAudioService.pause();
       setPlayingAyah(null);
@@ -427,9 +696,42 @@ export default function SurahDetail({
         return;
       }
 
+      const alreadyLoadedSameSurah = Boolean(
+        audioState.currentTrack?.isFullSurahStream &&
+        audioState.currentTrack?.surahNumber === surah.number &&
+        audioState.duration > 0
+      );
+      if (alreadyLoadedSameSurah) {
+        const exactSec = getAyahStartTimeSec(exactTimingsRef.current, ayah.numberInSurah);
+        if (exactSec !== null) {
+          QuranAudioService.seek(exactSec);
+        } else {
+          const timing = estimatedAyahTimingsRef.current.find((t) => t.number === ayah.number);
+          if (timing) {
+            QuranAudioService.seek(timing.start * audioState.duration);
+          }
+        }
+        if (!audioState.isPlaying) {
+          QuranAudioService.resume();
+        }
+        setPlayingAyah(ayah.number);
+        handleRead(ayah.number);
+        return;
+      }
+
+      if (!exactTimingsRef.current) {
+        const fetched = await fetchFullSurahTimings(selectedReciter, surah.number);
+        if (fetched) {
+          exactTimingsRef.current = fetched;
+          setExactTimings(fetched);
+        }
+      }
+
+      pendingFullSurahSeekAyahRef.current = ayah.numberInSurah > 1 ? ayah.numberInSurah : null;
+
       const fullTrack: QuranTrack = {
-        number: firstAyah.number,
-        numberInSurah: 1,
+        number: ayah.number,
+        numberInSurah: ayah.numberInSurah,
         surahNumber: surah.number,
         surahName: surah.name,
         surahEnglishName: surah.englishName,
@@ -441,7 +743,7 @@ export default function SurahDetail({
       };
 
       QuranAudioService.setPlaylist([fullTrack], surah, selectedReciter, 0, true);
-      setPlayingAyah(firstAyah.number);
+      setPlayingAyah(ayah.number);
       handleRead(ayah.number);
       return;
     }
@@ -531,12 +833,18 @@ export default function SurahDetail({
     const progressPct = audioState.currentTrack
       ? Math.max(0, Math.min(100, (audioState.progress || 0) * 100))
       : 0;
+    const syncedNow =
+      isPlayingThisSurah && audioState.currentTrack?.isFullSurahStream
+        ? getSyncedAyahForState(audioState)
+        : null;
     const trackLabel = isPlayingThisSurah && audioState.currentTrack
       ? (audioState.currentTrack.isFullSurahStream
-          ? `Surah ${surah.number} · Full Surah`
+          ? syncedNow
+            ? `Surah ${surah.number} · Ayah ${syncedNow.numberInSurah}/${surah.numberOfAyahs}`
+            : `Surah ${surah.number} · Full Surah`
           : `Surah ${surah.number} · Ayah ${audioState.currentTrack.numberInSurah}/${surah.numberOfAyahs}`)
       : isPlayingOtherSurah && audioState.currentTrack
-        ? `Playing S${audioState.currentTrack.surahNumber}${audioState.currentTrack.isFullSurahStream ? ' · Full' : `:${audioState.currentTrack.numberInSurah}`}`
+        ? `Playing S${audioState.currentTrack.surahNumber}:${audioState.currentTrack.numberInSurah}`
         : `Surah ${surah.number} · ${isFullSurahReciter(selectedReciter) ? 'Full Surah' : `Ayah 1/${surah.numberOfAyahs}`}`;
 
     const filteredBottomReciters = RECITERS.filter(
@@ -799,9 +1107,17 @@ export default function SurahDetail({
               <button
                 type="button"
                 onClick={() => {
-                  const targetId = (isPlayingThisSurah && audioState.currentTrack?.number) || playingAyah || ayahs[0]?.number;
+                  const targetId = (isPlayingThisSurah && audioState.currentTrack?.number) || playingAyah || visibleAyahs[0]?.number || ayahs[0]?.number;
                   if (targetId) {
-                    document.getElementById(`ayah-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    if (isPagedMode && surahPages.length > 0) {
+                      const pIdx = surahPages.findIndex(p => p.ayahs.some(a => a.number === targetId));
+                      if (pIdx !== -1 && pIdx !== safePageIndex) {
+                        setCurrentPageIndex(pIdx);
+                      }
+                    }
+                    setTimeout(() => {
+                      document.getElementById(`ayah-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 80);
                   }
                 }}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-brand-primary hover:bg-white/5 transition-colors cursor-pointer hidden sm:flex"
@@ -1084,51 +1400,88 @@ export default function SurahDetail({
       {/* Surah Header (Unboxed, directly over sanctuary canvas) */}
       <div className="py-2 pb-4 flex items-center justify-between relative z-40">
         <div className="flex items-center gap-3 md:gap-5">
-          <button onClick={onBack} className="w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center text-brand-primary hover:bg-white/5 transition-all cursor-pointer">
-            <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" />
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to Surah list"
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center text-brand-primary hover:bg-white/5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+          >
+            <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" aria-hidden="true" />
           </button>
           <div>
             <h2 className="text-lg md:text-2xl font-bold text-white tracking-tight drop-shadow-sm">{surah.englishName}</h2>
             <div className="flex items-center flex-wrap gap-2">
                <span className="text-[11px] sm:text-xs text-brand-primary font-bold uppercase tracking-wider">{surah.revelationType} • {surah.numberOfAyahs} Ayahs</span>
-               <span className="text-white/25">·</span>
+               <span aria-hidden="true" className="text-white/25">·</span>
                <span className="text-[11px] sm:text-xs text-emerald-400 font-bold uppercase tracking-wider tabular-nums">
                  {scrollPercentage}% Read
                </span>
-               <span className="text-white/25">·</span>
+               <span aria-hidden="true" className="text-white/25">·</span>
                <button 
+                 type="button"
                  onClick={downloadFullSurah}
                  disabled={isDownloadingAll}
-                 className={`min-h-[32px] py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer ${isDownloadingAll || isCurrentSurahDownloaded ? 'text-emerald-400' : 'text-slate-200 hover:text-brand-primary'}`}
+                 aria-label={isCurrentSurahDownloaded ? `Surah ${surah.englishName} saved offline` : `Download Surah ${surah.englishName} for offline listening`}
+                 className={`min-h-[32px] py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${isDownloadingAll || isCurrentSurahDownloaded ? 'text-emerald-400' : 'text-slate-200 hover:text-brand-primary'}`}
                >
                  {isDownloadingAll ? (
                    <>
-                     <Loader2 size={12} className="animate-spin" /> {downloadProgress}%
+                     <Loader2 size={12} className="animate-spin" aria-hidden="true" /> {downloadProgress}%
                    </>
                  ) : isCurrentSurahDownloaded ? (
                    <>
-                     <Check size={12} /> Saved Offline
+                     <Check size={12} aria-hidden="true" /> Saved Offline
                    </>
                  ) : (
                    <>
-                     <ArrowRight size={12} className="rotate-90" /> Download
+                     <ArrowRight size={12} className="rotate-90" aria-hidden="true" /> Download
                    </>
                  )}
                </button>
-               <div className="w-1 h-1 bg-slate-600 rounded-full" />
+               <div aria-hidden="true" className="w-1 h-1 bg-slate-600 rounded-full" />
                <button 
+                 type="button"
                  onClick={() => setShowReciters(!showReciters)}
-                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-200 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"
+                 aria-expanded={showReciters}
+                 aria-label={`Choose reciter, currently ${RECITERS.find(r => r.id === selectedReciter)?.name || 'reciter'}`}
+                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-200 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                >
-                 <Volume2 className="w-3.5 h-3.5" /> {RECITERS.find(r => r.id === selectedReciter)?.name.split(' ').pop()}
+                 <Volume2 className="w-3.5 h-3.5" aria-hidden="true" /> {RECITERS.find(r => r.id === selectedReciter)?.name.split(' ').pop()}
                </button>
-               <div className="w-1 h-1 bg-slate-600 rounded-full" />
+               <div aria-hidden="true" className="w-1 h-1 bg-slate-600 rounded-full" />
                <button 
+                 type="button"
                  onClick={() => setShowTranslations(!showTranslations)}
-                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-200 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"
+                 aria-expanded={showTranslations}
+                 aria-label={`Choose translation, currently ${TRANSLATIONS.find(t => t.id === selectedTranslation)?.name || 'translation'}`}
+                 className="min-h-[32px] py-1 text-[11px] sm:text-xs text-slate-200 hover:text-brand-primary font-bold uppercase tracking-wider flex items-center gap-1 transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                >
-                 <Languages className="w-3.5 h-3.5" /> {TRANSLATIONS.find(t => t.id === selectedTranslation)?.name}
+                 <Languages className="w-3.5 h-3.5" aria-hidden="true" /> {TRANSLATIONS.find(t => t.id === selectedTranslation)?.name}
                </button>
+               <div role="group" aria-label="Reading layout" className="inline-flex items-center rounded-lg border border-white/10 bg-white/[0.03] p-0.5">
+                 {([
+                   { id: 'mushaf', label: 'Mushaf' },
+                   { id: 'pages', label: 'Verses' },
+                   { id: 'scroll', label: 'All' },
+                 ] as const).map((mode) => (
+                   <button
+                     key={mode.id}
+                     type="button"
+                     aria-pressed={readerViewMode === mode.id}
+                     onClick={() => {
+                       setReaderViewMode(mode.id);
+                       try { localStorage.setItem('quran_reader_view_mode', mode.id); } catch {}
+                     }}
+                     className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                       readerViewMode === mode.id
+                         ? 'bg-brand-primary text-brand-depth'
+                         : 'text-slate-300 hover:text-white'
+                     }`}
+                   >
+                     {mode.label}
+                   </button>
+                 ))}
+               </div>
                {isCurrentSurahDownloaded && (
                  <>
                    <div className="w-1 h-1 bg-slate-600 rounded-full" />
@@ -1146,7 +1499,12 @@ export default function SurahDetail({
           <button
             type="button"
             onClick={handleToggleThisSurahPlayback}
-            className="min-h-[40px] px-3.5 sm:px-4 py-2 rounded-full bg-brand-primary text-brand-depth font-bold text-xs flex items-center gap-2 shadow-md shadow-brand-primary/25 hover:opacity-95 active:scale-95 transition-all cursor-pointer shrink-0"
+            aria-label={
+              audioState.isPlaying && audioState.currentTrack?.surahNumber === surah.number
+                ? `Pause Surah ${surah.englishName}`
+                : `Listen to Surah ${surah.englishName}`
+            }
+            className="min-h-[40px] px-3.5 sm:px-4 py-2 rounded-full bg-brand-primary text-brand-depth font-bold text-xs flex items-center gap-2 shadow-md shadow-brand-primary/25 hover:opacity-95 active:scale-95 transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             title={
               audioState.isPlaying && audioState.currentTrack?.surahNumber === surah.number
                 ? `Pause Surah ${surah.englishName}`
@@ -1154,11 +1512,11 @@ export default function SurahDetail({
             }
           >
             {audioState.isLoading && audioState.currentTrack?.surahNumber === surah.number ? (
-              <Loader2 size={14} className="animate-spin" />
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
             ) : audioState.isPlaying && audioState.currentTrack?.surahNumber === surah.number ? (
-              <Pause size={14} fill="currentColor" />
+              <Pause size={14} fill="currentColor" aria-hidden="true" />
             ) : (
-              <Play size={14} fill="currentColor" className="ml-0.5" />
+              <Play size={14} fill="currentColor" className="ml-0.5" aria-hidden="true" />
             )}
             <span className="hidden xs:inline sm:inline">
               {audioState.isPlaying && audioState.currentTrack?.surahNumber === surah.number ? 'Pause' : 'Listen'}
@@ -1289,7 +1647,7 @@ export default function SurahDetail({
             >
               <div className="p-4 border-b border-white/5 flex items-center justify-between">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Select Translation</p>
-                <button onClick={() => setShowTranslations(false)}><X size={14} className="text-slate-500" /></button>
+                <button type="button" aria-label="Close translations menu" onClick={() => setShowTranslations(false)}><X size={14} className="text-slate-500" aria-hidden="true" /></button>
               </div>
               <div className="py-2 max-h-80 overflow-y-auto no-scrollbar">
                 {TRANSLATIONS.map(t => (
@@ -1314,149 +1672,503 @@ export default function SurahDetail({
         </AnimatePresence>
       </div>
 
-      {/* Bismillah */}
-      {surah.number !== 1 && surah.number !== 9 && (
-        <div className="flex flex-col items-center py-10 md:py-16 gap-3 md:gap-4">
-          <div className="text-brand-primary/40 text-base md:text-xl font-serif italic mb-2 tracking-widest text-center">Bismillahir Rahmanir Raheem</div>
-          <p className="arabic-text text-4xl md:text-5xl text-brand-primary/90 tracking-wide drop-shadow-[0_0_20px_rgba(212,175,55,0.2)] text-center px-4">
-            بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-          </p>
-        </div>
+      {/* Mushaf Page Navigator (Top) — Every Surah Starts Cleanly on a New Page */}
+      {isPagedMode && activeSurahPage && (
+        <nav aria-label="Quran page navigation" className="flex flex-wrap items-center justify-between gap-3 py-3 border-y border-white/10">
+          <button
+            type="button"
+            onClick={() => {
+              if (safePageIndex > 0) goToReaderPage(safePageIndex - 1);
+              else if (prevSurahObj && onSelectSurah) onSelectSurah(prevSurahObj);
+            }}
+            disabled={safePageIndex === 0 && !prevSurahObj}
+            aria-label={safePageIndex > 0 ? 'Previous page' : prevSurahObj ? `Previous surah, ${prevSurahObj.englishName}` : 'Start of Quran'}
+            className="min-h-[38px] px-3 py-1.5 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-xs font-bold text-slate-200 flex items-center gap-1.5 disabled:opacity-30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+          >
+            <ChevronLeft size={14} aria-hidden="true" />
+            <span>{safePageIndex > 0 ? 'Prev Page' : prevSurahObj ? prevSurahObj.englishName : 'Start'}</span>
+          </button>
+
+          <div role="status" aria-live="polite" aria-atomic="true" className="text-center">
+            <p className="text-xs font-extrabold text-brand-primary tabular-nums">
+              Page {activeSurahPage.pageNumber} ({toArabicDigits(activeSurahPage.pageNumber)}) · Juz {activeSurahPage.juz}
+            </p>
+            <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider tabular-nums">
+              {surah.englishName} · Page {safePageIndex + 1} of {surahPages.length}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {readerViewMode === 'mushaf' && (
+              <div role="group" aria-label="Mushaf color theme" className="hidden sm:inline-flex items-center rounded-lg border border-white/10 bg-white/[0.03] p-0.5">
+                {(['night', 'parchment', 'emerald'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={mushafTheme === t}
+                    onClick={() => {
+                      setMushafTheme(t);
+                      try { localStorage.setItem('quran_mushaf_theme', t); } catch {}
+                    }}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                      mushafTheme === t
+                        ? t === 'parchment'
+                          ? 'bg-[#D6C7AF] text-[#1D160B]'
+                          : t === 'emerald'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-700 text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {t === 'night' ? 'Night' : t === 'parchment' ? 'Paper' : 'Emerald'}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (safePageIndex < surahPages.length - 1) goToReaderPage(safePageIndex + 1);
+                else if (nextSurahObj && onSelectSurah) onSelectSurah(nextSurahObj);
+              }}
+              disabled={safePageIndex >= surahPages.length - 1 && !nextSurahObj}
+              aria-label={safePageIndex < surahPages.length - 1 ? 'Next page' : nextSurahObj ? `Next surah, ${nextSurahObj.englishName}` : 'End of Quran'}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-brand-primary/35 bg-brand-primary/15 hover:bg-brand-primary/25 text-xs font-bold text-brand-primary flex items-center gap-1.5 disabled:opacity-30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            >
+              <span>{safePageIndex < surahPages.length - 1 ? 'Next Page' : nextSurahObj ? nextSurahObj.englishName : 'End'}</span>
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </nav>
       )}
 
-      {/* Verses */}
-      <div className="divide-y divide-white/[0.07]">
-        {ayahs.map((ayah) => (
-          <div
-            key={ayah.number}
-            id={`ayah-${ayah.number}`}
-            className="group relative py-8 sm:py-10 px-1 sm:px-2 transition-colors duration-200"
-          >
-            {/* Verse Number & Actions */}
-            <div className="flex items-center gap-3 md:gap-4 mb-6 md:mb-8 relative z-10">
-               <div className={`w-8 h-8 md:w-10 md:h-10 border rounded-full flex items-center justify-center text-[10px] md:text-xs font-bold font-mono tabular-nums transition-colors ${playingAyah === ayah.number ? 'bg-brand-primary border-brand-primary text-brand-depth' : 'border-brand-primary/30 text-brand-primary'}`}>
-                  {ayah.numberInSurah}
-               </div>
-               <div className="h-[1px] flex-1 bg-gradient-to-r from-brand-primary/20 to-transparent" />
-               <div className="flex items-center gap-1 md:gap-3">
-                  <button 
-                    onClick={() => togglePlay(ayah)}
-                    className={`p-2 transition-all relative ${playingAyah === ayah.number ? 'text-brand-primary scale-110' : 'text-slate-500 hover:text-brand-primary'}`}
-                  >
-                    {isAudioLoading === ayah.number ? (
-                      <div className="relative">
-                        <Loader2 size={16} className="animate-spin text-brand-primary" />
-                        <span className="absolute -top-4 -right-4 text-[7px] font-black">{bufferingProgress}%</span>
-                      </div>
-                    ) : playingAyah === ayah.number ? (
-                      <Pause size={16} fill="currentColor" />
-                    ) : (
-                      <Play size={16} fill="currentColor" />
-                    )}
-                  </button>
-                  <button 
-                    onClick={() => downloadSingleAyah(ayah)}
-                    disabled={!!ayah.audioBlob || downloadingAyah === ayah.number}
-                    className={`p-2 transition-all relative ${ayah.audioBlob ? 'text-emerald-500' : downloadingAyah === ayah.number ? 'text-brand-primary' : 'text-slate-500 hover:text-brand-primary'}`}
-                    title={ayah.audioBlob ? "Saved Offline" : "Download Verse"}
-                  >
-                    {downloadingAyah === ayah.number ? (
-                       <div className="relative flex items-center justify-center w-5 h-5">
-                          <svg className="absolute inset-0 w-full h-full -rotate-90">
-                            <circle
-                              cx="10"
-                              cy="10"
-                              r="8"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              className="opacity-20"
-                            />
-                            <motion.circle
-                              cx="10"
-                              cy="10"
-                              r="8"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeDasharray="50.24"
-                              initial={{ strokeDashoffset: 50.24 }}
-                              animate={{ strokeDashoffset: 50.24 - (50.24 * downloadingAyahProgress) / 100 }}
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                          <span className="text-[6px] font-black">{downloadingAyahProgress}%</span>
-                       </div>
-                    ) : ayah.audioBlob ? (
-                       <Check size={16} />
-                    ) : (
-                       <Download size={16} />
-                    )}
-                  </button>
-                  <button 
-                    onClick={() => onToggleBookmark(ayah)}
-                    className={`p-2 transition-colors ${isBookmarked(ayah.number) ? 'text-brand-primary' : 'text-slate-500 hover:text-brand-primary'}`}
-                    title={isBookmarked(ayah.number) ? "Bookmarked (Permanent)" : "Bookmark Verse"}
-                  >
-                    <Bookmark size={16} fill={isBookmarked(ayah.number) ? "currentColor" : "none"} />
-                  </button>
-                  <button 
-                    onClick={() => handleToggleReadLater(ayah)}
-                    className={`p-2 transition-colors ${isAyahInReadLater(ayah) ? 'text-amber-400' : 'text-slate-500 hover:text-amber-400'}`}
-                    title={isAyahInReadLater(ayah) ? "Saved in Read Later Queue (Offline)" : "Add to Read Later Queue"}
-                  >
-                    <Clock size={16} className={isAyahInReadLater(ayah) ? "fill-amber-400/20" : ""} />
-                  </button>
-                  <button 
-                    onClick={() => setShareAyah({ ...ayah, surahName: surah.englishName })}
-                    className="text-slate-500 hover:text-brand-primary p-2 transition-colors hidden xs:block"
-                    title="Share Verse"
-                  >
-                    <Share2 size={16} />
-                  </button>
-                  <button 
-                    onClick={() => setShowTafsir(showTafsir === ayah.number ? null : ayah.number)}
-                    className={`p-2 transition-colors ${showTafsir === ayah.number ? 'text-brand-primary bg-brand-primary/10 rounded-full' : 'text-slate-500 hover:text-brand-primary'}`}
-                  >
-                    <Info size={16} />
-                  </button>
-               </div>
-            </div>
-
-            {/* Arabic Text Display */}
-            <div 
-              className="mb-8 md:mb-10 text-center cursor-pointer select-none"
-              onClick={() => handleRead(ayah.number)}
+      {readerViewMode === 'mushaf' && activeSurahPage ? (
+        /* FLOWING RTL MUSHAF PAGE — Pure Quran Ayahs for Personal Reading & Listening to Reciters */
+        <section className={`rounded-3xl border px-4 sm:px-8 md:px-10 py-6 sm:py-8 transition-colors duration-300 ${mushafThemeTokens.surface}`}>
+          {/* Open Surah & Juz Header Row */}
+          <div className={`flex items-center justify-between pb-3 mb-5 border-b text-xs sm:text-sm ${mushafThemeTokens.border}`}>
+            <span
+              className={`font-serif font-bold text-base sm:text-lg ${mushafThemeTokens.accent}`}
+              dir="rtl"
+              style={{ fontFamily: `'Amiri', 'Scheherazade New', 'Traditional Arabic', serif` }}
             >
-              <p className={`arabic-text text-3xl sm:text-4xl md:text-6xl leading-[2] md:leading-[1.8] drop-shadow-[0_0_15px_rgba(212,175,55,0.15)] group-hover:drop-shadow-[0_0_20px_rgba(212,175,55,0.25)] transition-all px-2 ${readAyahs.has(ayah.number) ? 'text-brand-primary' : 'text-sky-200 hover:text-brand-primary/80'}`}>
-                {ayah.text}
-              </p>
-            </div>
-
-            {/* Translation Display */}
-            <div className="max-w-3xl mx-auto text-center px-4">
-              <p className="text-lg md:text-2xl font-light text-slate-300 italic tracking-tight leading-relaxed">
-                "{ayah.translation || "Loading translation..."}"
-              </p>
-            </div>
-
-            {/* Tafsir Editorial Extract */}
-            {showTafsir === ayah.number && (
-              <motion.div 
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-8 border-t border-brand-primary/20 pt-6 relative"
-              >
-                <h4 className="text-[10px] uppercase font-bold text-brand-primary tracking-[0.2em] mb-3">Deep Insight • Tafsir Extract</h4>
-                <p className="text-slate-300 leading-relaxed text-sm md:text-base font-medium">
-                  This realization highlights the depth of the sacred message. In this context, it serves as a divine reassurance for the heart, emphasizing clarity and guidance.
-                </p>
-                <button className="mt-4 text-brand-primary text-xs font-bold uppercase tracking-widest hover:underline">Read Complete Tafsir →</button>
-              </motion.div>
-            )}
+              {surah.name}
+            </span>
+            <span className={`text-xs font-semibold tabular-nums ${mushafThemeTokens.muted}`}>
+              Page {activeSurahPage.pageNumber} ({toArabicDigits(activeSurahPage.pageNumber)})
+            </span>
+            <span
+              className={`font-serif font-bold text-base sm:text-lg ${mushafThemeTokens.accent}`}
+              dir="rtl"
+              style={{ fontFamily: `'Amiri', 'Scheherazade New', 'Traditional Arabic', serif` }}
+            >
+              {JUZ_LIST.find(j => j.index === activeSurahPage.juz)?.nameArabic || `الجزء ${toArabicDigits(activeSurahPage.juz)}`}
+            </span>
           </div>
-        ))}
-      </div>
+
+          {/* Clean Surah Opening Banner & Bismillah on Page 1 */}
+          {safePageIndex === 0 && (
+            <div className={`py-4 mb-5 text-center border-b space-y-2 ${mushafThemeTokens.border}`}>
+              <div className={`inline-flex items-center justify-center px-6 py-1.5 rounded-full border ${mushafThemeTokens.border} ${mushafThemeTokens.subtleBg}`}>
+                <span
+                  className={`font-serif text-xl sm:text-2xl font-bold ${mushafThemeTokens.accent}`}
+                  dir="rtl"
+                  style={{ fontFamily: `'Amiri', 'Scheherazade New', 'Traditional Arabic', serif` }}
+                >
+                  {surah.name}
+                </span>
+              </div>
+              {surah.number !== 1 && surah.number !== 9 && (
+                <p
+                  className="font-serif text-2xl sm:text-3xl font-bold tracking-wide"
+                  style={{ fontFamily: `'Amiri', 'Scheherazade New', 'Traditional Arabic', serif` }}
+                >
+                  بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Continuous Flowing RTL Quran Text */}
+          <div
+            dir="rtl"
+            className="text-justify leading-[2.7] sm:leading-[3.1] font-serif text-2xl sm:text-[30px] tracking-wide"
+            style={{
+              fontFamily: `'Amiri', 'Scheherazade New', 'Traditional Arabic', serif`,
+              textJustify: 'inter-word'
+            }}
+          >
+            {visibleAyahs.map((ayah) => {
+              const isPlayingThis = playingAyah === ayah.number;
+              const isSelected = activeMushafAyah?.number === ayah.number;
+              const isHighlighted = isPlayingThis || isSelected;
+              const rawWords = String(ayah.text || '').trim().split(/\s+/).filter(Boolean);
+              const firstWord = rawWords[0] || '';
+              const restWords = rawWords.slice(1).join(' ');
+
+              return (
+                <span
+                  key={ayah.number}
+                  id={`ayah-${ayah.number}`}
+                  onClick={() => {
+                    setSelectedMushafAyahNum(ayah.number);
+                    handleRead(ayah.number);
+                  }}
+                  onDoubleClick={() => togglePlay(ayah)}
+                  className={`inline rounded-lg px-1 py-0.5 transition-colors duration-200 cursor-pointer ${
+                    isHighlighted ? mushafThemeTokens.activeBg : ''
+                  }`}
+                >
+                  {isHighlighted && firstWord ? (
+                    <>
+                      <span className={`rounded px-1 ${mushafThemeTokens.leadWord}`}>{firstWord}</span>
+                      {restWords ? ` ${restWords}` : ''}
+                    </>
+                  ) : (
+                    ayah.text
+                  )}
+                  <span
+                    className={`inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 mx-1.5 rounded-full text-[11px] sm:text-xs font-sans font-extrabold tabular-nums align-middle transition-colors ${
+                      isHighlighted ? mushafThemeTokens.badgeActive : mushafThemeTokens.badgeIdle
+                    }`}
+                  >
+                    {toArabicDigits(ayah.numberInSurah)}
+                  </span>{' '}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* Mobile Mushaf Paper Switcher */}
+          <div className="flex sm:hidden items-center justify-center gap-1.5 mt-6 pt-3 border-t border-white/10">
+            {(['night', 'parchment', 'emerald'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  setMushafTheme(t);
+                  try { localStorage.setItem('quran_mushaf_theme', t); } catch {}
+                }}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                  mushafTheme === t
+                    ? t === 'parchment'
+                      ? 'bg-[#D6C7AF] text-[#1D160B]'
+                      : t === 'emerald'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-700 text-white'
+                    : `${mushafThemeTokens.muted} border ${mushafThemeTokens.border}`
+                }`}
+              >
+                {t === 'night' ? 'Night' : t === 'parchment' ? 'Paper' : 'Emerald'}
+              </button>
+            ))}
+          </div>
+
+          {/* Clean Active / Selected Ayah Action Strip (Listen, Translate, Bookmark, Save, Share, Tafsir) */}
+          {activeMushafAyah && (
+            <div className={`mt-6 pt-4 border-t space-y-3 ${mushafThemeTokens.border}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold">
+                  <span className={mushafThemeTokens.accent}>
+                    {surah.englishName} · Ayah {activeMushafAyah.numberInSurah}
+                  </span>
+                  <span className={mushafThemeTokens.muted}>· Tap any ayah to select, double-tap to play</span>
+                </div>
+
+                <div className="flex items-center gap-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => togglePlay(activeMushafAyah)}
+                    className="min-h-[34px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    {playingAyah === activeMushafAyah.number ? (
+                      <>
+                        <Pause size={13} fill="currentColor" /> Pause
+                      </>
+                    ) : (
+                      <>
+                        <Play size={13} fill="currentColor" /> Listen
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowMushafTranslation(prev => !prev)}
+                    className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                      showMushafTranslation
+                        ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-500'
+                        : `${mushafThemeTokens.border} ${mushafThemeTokens.muted} hover:opacity-100`
+                    }`}
+                    title="Show or hide translation below page"
+                  >
+                    <Languages size={13} />
+                    <span className="hidden sm:inline">Translation</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onToggleBookmark(activeMushafAyah)}
+                    className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                      isBookmarked(activeMushafAyah.number) ? mushafThemeTokens.accent : mushafThemeTokens.muted
+                    }`}
+                    title={isBookmarked(activeMushafAyah.number) ? 'Bookmarked' : 'Bookmark Ayah'}
+                  >
+                    <Bookmark size={15} fill={isBookmarked(activeMushafAyah.number) ? 'currentColor' : 'none'} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleReadLater(activeMushafAyah)}
+                    className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                      isAyahInReadLater(activeMushafAyah) ? 'text-amber-500' : mushafThemeTokens.muted
+                    }`}
+                    title="Save to Read Later"
+                  >
+                    <Clock size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => downloadSingleAyah(activeMushafAyah)}
+                    disabled={!!activeMushafAyah.audioBlob || downloadingAyah === activeMushafAyah.number}
+                    className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                      activeMushafAyah.audioBlob ? 'text-emerald-500' : mushafThemeTokens.muted
+                    }`}
+                    title={activeMushafAyah.audioBlob ? 'Saved Offline' : 'Download Ayah'}
+                  >
+                    {downloadingAyah === activeMushafAyah.number ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : activeMushafAyah.audioBlob ? (
+                      <Check size={15} />
+                    ) : (
+                      <Download size={15} />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShareAyah({ ...activeMushafAyah, surahName: surah.englishName })}
+                    className={`p-2 rounded-lg transition-colors cursor-pointer ${mushafThemeTokens.muted}`}
+                    title="Share Ayah"
+                  >
+                    <Share2 size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowTafsir(showTafsir === activeMushafAyah.number ? null : activeMushafAyah.number)}
+                    className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                      showTafsir === activeMushafAyah.number ? mushafThemeTokens.accent : mushafThemeTokens.muted
+                    }`}
+                    title="Tafsir Extract"
+                  >
+                    <Info size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {showMushafTranslation && (
+                <p className="text-sm sm:text-base leading-relaxed italic opacity-90 pt-1">
+                  "{activeMushafAyah.translation || 'Loading translation...'}"
+                </p>
+              )}
+
+              {showTafsir === activeMushafAyah.number && (
+                <div className={`pt-3 border-t ${mushafThemeTokens.border}`}>
+                  <h4 className={`text-[10px] uppercase font-bold tracking-[0.2em] mb-1.5 ${mushafThemeTokens.accent}`}>
+                    Deep Insight • Tafsir Extract
+                  </h4>
+                  <p className="text-sm leading-relaxed opacity-90">
+                    This realization highlights the depth of the sacred message. In this context, it serves as a divine reassurance for the heart, emphasizing clarity and guidance.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+          {/* Bismillah (Page 1 of every Surah except Al-Fatihah & At-Tawbah) */}
+          {(readerViewMode === 'scroll' || safePageIndex === 0) && surah.number !== 1 && surah.number !== 9 && (
+            <div className="flex flex-col items-center py-8 md:py-12 gap-3 md:gap-4">
+              <div className="text-brand-primary/40 text-base md:text-xl font-serif italic mb-1 tracking-widest text-center">Bismillahir Rahmanir Raheem</div>
+              <p className="arabic-text text-4xl md:text-5xl text-brand-primary/90 tracking-wide drop-shadow-[0_0_20px_rgba(212,175,55,0.2)] text-center px-4">
+                بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+              </p>
+            </div>
+          )}
+
+          {/* Verses */}
+          <div className="divide-y divide-white/[0.07]">
+            {visibleAyahs.map((ayah) => (
+              <div
+                key={ayah.number}
+                id={`ayah-${ayah.number}`}
+                className="group relative py-8 sm:py-10 px-1 sm:px-2 transition-colors duration-200"
+              >
+                {/* Verse Number & Actions */}
+                <div className="flex items-center gap-3 md:gap-4 mb-6 md:mb-8 relative z-10">
+                   <div className={`w-8 h-8 md:w-10 md:h-10 border rounded-full flex items-center justify-center text-[10px] md:text-xs font-bold font-mono tabular-nums transition-colors ${playingAyah === ayah.number ? 'bg-brand-primary border-brand-primary text-brand-depth' : 'border-brand-primary/30 text-brand-primary'}`}>
+                      {ayah.numberInSurah}
+                   </div>
+                   <div className="h-[1px] flex-1 bg-gradient-to-r from-brand-primary/20 to-transparent" />
+                   <div className="flex items-center gap-1 md:gap-3">
+                      <button 
+                        onClick={() => togglePlay(ayah)}
+                        className={`p-2 transition-all relative ${playingAyah === ayah.number ? 'text-brand-primary scale-110' : 'text-slate-500 hover:text-brand-primary'}`}
+                      >
+                        {isAudioLoading === ayah.number ? (
+                          <div className="relative">
+                            <Loader2 size={16} className="animate-spin text-brand-primary" />
+                            <span className="absolute -top-4 -right-4 text-[7px] font-black">{bufferingProgress}%</span>
+                          </div>
+                        ) : playingAyah === ayah.number ? (
+                          <Pause size={16} fill="currentColor" />
+                        ) : (
+                          <Play size={16} fill="currentColor" />
+                        )}
+                      </button>
+                      <button 
+                        onClick={() => downloadSingleAyah(ayah)}
+                        disabled={!!ayah.audioBlob || downloadingAyah === ayah.number}
+                        className={`p-2 transition-all relative ${ayah.audioBlob ? 'text-emerald-500' : downloadingAyah === ayah.number ? 'text-brand-primary' : 'text-slate-500 hover:text-brand-primary'}`}
+                        title={ayah.audioBlob ? "Saved Offline" : "Download Verse"}
+                      >
+                        {downloadingAyah === ayah.number ? (
+                           <div className="relative flex items-center justify-center w-5 h-5">
+                              <svg className="absolute inset-0 w-full h-full -rotate-90">
+                                <circle
+                                  cx="10"
+                                  cy="10"
+                                  r="8"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  className="opacity-20"
+                                />
+                                <motion.circle
+                                  cx="10"
+                                  cy="10"
+                                  r="8"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeDasharray="50.24"
+                                  initial={{ strokeDashoffset: 50.24 }}
+                                  animate={{ strokeDashoffset: 50.24 - (50.24 * downloadingAyahProgress) / 100 }}
+                                  strokeLinecap="round"
+                                />
+                              </svg>
+                              <span className="text-[6px] font-black">{downloadingAyahProgress}%</span>
+                           </div>
+                        ) : ayah.audioBlob ? (
+                           <Check size={16} />
+                        ) : (
+                           <Download size={16} />
+                        )}
+                      </button>
+                      <button 
+                        onClick={() => onToggleBookmark(ayah)}
+                        className={`p-2 transition-colors ${isBookmarked(ayah.number) ? 'text-brand-primary' : 'text-slate-500 hover:text-brand-primary'}`}
+                        title={isBookmarked(ayah.number) ? "Bookmarked (Permanent)" : "Bookmark Verse"}
+                      >
+                        <Bookmark size={16} fill={isBookmarked(ayah.number) ? "currentColor" : "none"} />
+                      </button>
+                      <button 
+                        onClick={() => handleToggleReadLater(ayah)}
+                        className={`p-2 transition-colors ${isAyahInReadLater(ayah) ? 'text-amber-400' : 'text-slate-500 hover:text-amber-400'}`}
+                        title={isAyahInReadLater(ayah) ? "Saved in Read Later Queue (Offline)" : "Add to Read Later Queue"}
+                      >
+                        <Clock size={16} className={isAyahInReadLater(ayah) ? "fill-amber-400/20" : ""} />
+                      </button>
+                      <button 
+                        onClick={() => setShareAyah({ ...ayah, surahName: surah.englishName })}
+                        className="text-slate-500 hover:text-brand-primary p-2 transition-colors hidden xs:block"
+                        title="Share Verse"
+                      >
+                        <Share2 size={16} />
+                      </button>
+                      <button 
+                        onClick={() => setShowTafsir(showTafsir === ayah.number ? null : ayah.number)}
+                        className={`p-2 transition-colors ${showTafsir === ayah.number ? 'text-brand-primary bg-brand-primary/10 rounded-full' : 'text-slate-500 hover:text-brand-primary'}`}
+                      >
+                        <Info size={16} />
+                      </button>
+                   </div>
+                </div>
+
+                {/* Arabic Text Display */}
+                <div 
+                  className="mb-8 md:mb-10 text-center cursor-pointer select-none"
+                  onClick={() => handleRead(ayah.number)}
+                >
+                  <p className={`arabic-text text-3xl sm:text-4xl md:text-6xl leading-[2] md:leading-[1.8] drop-shadow-[0_0_15px_rgba(212,175,55,0.15)] group-hover:drop-shadow-[0_0_20px_rgba(212,175,55,0.25)] transition-all px-2 ${readAyahs.has(ayah.number) ? 'text-brand-primary' : 'text-sky-200 hover:text-brand-primary/80'}`}>
+                    {ayah.text}
+                  </p>
+                </div>
+
+                {/* Translation Display */}
+                <div className="max-w-3xl mx-auto text-center px-4">
+                  <p className="text-lg md:text-2xl font-light text-slate-300 italic tracking-tight leading-relaxed">
+                    "{ayah.translation || "Loading translation..."}"
+                  </p>
+                </div>
+
+                {/* Tafsir Editorial Extract */}
+                {showTafsir === ayah.number && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mt-8 border-t border-brand-primary/20 pt-6 relative"
+                  >
+                    <h4 className="text-[10px] uppercase font-bold text-brand-primary tracking-[0.2em] mb-3">Deep Insight • Tafsir Extract</h4>
+                    <p className="text-slate-300 leading-relaxed text-sm md:text-base font-medium">
+                      This realization highlights the depth of the sacred message. In this context, it serves as a divine reassurance for the heart, emphasizing clarity and guidance.
+                    </p>
+                    <button className="mt-4 text-brand-primary text-xs font-bold uppercase tracking-widest hover:underline">Read Complete Tafsir →</button>
+                  </motion.div>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Mushaf Page Navigator (Bottom) */}
+      {isPagedMode && activeSurahPage && (
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-6 pb-4 border-t border-white/10">
+          <button
+            type="button"
+            onClick={() => {
+              if (safePageIndex > 0) goToReaderPage(safePageIndex - 1);
+              else if (prevSurahObj && onSelectSurah) onSelectSurah(prevSurahObj);
+            }}
+            disabled={safePageIndex === 0 && !prevSurahObj}
+            className="min-h-[42px] px-4 py-2 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-xs font-bold text-slate-200 flex items-center gap-1.5 disabled:opacity-30 transition-colors cursor-pointer"
+          >
+            <ChevronLeft size={15} />
+            <span>{safePageIndex > 0 ? 'Previous Page' : prevSurahObj ? `Prev: ${prevSurahObj.englishName}` : 'First Page'}</span>
+          </button>
+
+          <span className="text-xs font-bold text-slate-400 tabular-nums">
+            {toArabicDigits(activeSurahPage.pageNumber)} · Page {activeSurahPage.pageNumber} ({safePageIndex + 1}/{surahPages.length})
+          </span>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (safePageIndex < surahPages.length - 1) goToReaderPage(safePageIndex + 1);
+              else if (nextSurahObj && onSelectSurah) onSelectSurah(nextSurahObj);
+            }}
+            disabled={safePageIndex >= surahPages.length - 1 && !nextSurahObj}
+            className="min-h-[42px] px-4 py-2 rounded-xl bg-brand-primary text-brand-depth text-xs font-black flex items-center gap-1.5 disabled:opacity-30 hover:opacity-95 transition-opacity cursor-pointer"
+          >
+            <span>{safePageIndex < surahPages.length - 1 ? 'Next Page' : nextSurahObj ? `Next Surah: ${nextSurahObj.englishName}` : 'Last Page'}</span>
+            <ChevronRight size={15} />
+          </button>
+        </div>
+      )}
 
       <AnimatePresence>
         {shareAyah && (

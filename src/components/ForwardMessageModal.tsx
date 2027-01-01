@@ -1,3 +1,4 @@
+import { copyTextWithDownloadLink } from '../services/shareService.ts';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -63,7 +64,7 @@ export default function ForwardMessageModal({
 
   const handleCopyFormatted = () => {
     const textToCopy = `"${message.text}"\n— Forwarded from ${message.senderName} on Aloha Sanctuary`;
-    navigator.clipboard.writeText(textToCopy);
+    void copyTextWithDownloadLink(textToCopy, true);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

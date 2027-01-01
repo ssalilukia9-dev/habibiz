@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { AppNotification } from '../services/notificationService.ts';
+import { navigateToNotificationTarget } from '../services/notificationNavigation.ts';
 import { Bell, X, MessageSquare, Sparkles, ArrowRight, Clock, ShoppingBag, Play, Compass, Crown } from 'lucide-react';
 
 export default function HeadsUpNotification() {
@@ -58,7 +59,8 @@ export default function HeadsUpNotification() {
       case 'feed': return 'NoorTalk Feed';
       case 'market': return 'Suq Al-Mubaraki';
       case 'khatam':
-      case 'video': return 'Khatam Journey';
+      case 'kids':
+      case 'video': return 'Kids AND Learn';
       case 'community': return 'Ummah Hub';
       case 'prayer':
       case 'prayers': return 'Prayer Reminder';
@@ -68,11 +70,8 @@ export default function HeadsUpNotification() {
   };
 
   const handleAction = () => {
-    if (activeNotification?.actionUrl) {
-      const url = activeNotification.actionUrl.startsWith('#')
-        ? `/${activeNotification.actionUrl.substring(1)}`
-        : activeNotification.actionUrl;
-      navigate(url);
+    if (activeNotification) {
+      navigateToNotificationTarget(navigate, activeNotification);
     }
     setActiveNotification(null);
   };

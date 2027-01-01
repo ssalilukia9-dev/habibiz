@@ -271,9 +271,124 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "storeName": { "type": "string", "maxLength": 160 }
+        "storeName": { "type": "string", "maxLength": 160 },
+        "rating": { "type": "number" },
+        "reviewsCount": { "type": "number" },
+        "halalPledgeAccepted": { "type": "boolean" },
+        "halalPledgeAcceptedAt": { "type": "string", "maxLength": 64 },
+        "termsOfSaleAccepted": { "type": "boolean" },
+        "termsOfSaleAcceptedAt": { "type": "string", "maxLength": 64 },
+        "termsOfSaleVersion": { "type": "string", "maxLength": 32 },
+        "verificationStatus": { "type": "string", "maxLength": 32 }
       },
       "required": ["userId"]
+    },
+    "SellerCompliance": {
+      "title": "SellerCompliance",
+      "description": "Private seller identity and compliance verification record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "legalFullName": { "type": "string", "maxLength": 160 },
+        "governmentIdType": { "type": "string", "maxLength": 80 },
+        "governmentIdLast4": { "type": "string", "maxLength": 8 },
+        "businessRegistration": { "type": "string", "maxLength": 120 },
+        "taxId": { "type": "string", "maxLength": 120 },
+        "emergencyPhone": { "type": "string", "maxLength": 40 },
+        "complianceStatus": { "type": "string", "enum": ["pending", "verified", "action_required"] },
+        "submittedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["userId"]
+    },
+    "SellerCampaign": {
+      "title": "SellerCampaign",
+      "description": "Seller promotional campaign managed inside Habibi Shop Seller Hub.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "channel": { "type": "string", "enum": ["In-App Spotlight", "WhatsApp Broadcast", "NoorTalk Post", "Email & Push"] },
+        "campaignType": { "type": "string", "enum": ["standard", "bundle", "whatsapp_card", "barakah_charity"] },
+        "bundleTemplate": { "type": "string", "maxLength": 40 },
+        "discountPercent": { "type": "number" },
+        "charityPledgePct": { "type": "number" },
+        "linkedListingIds": { "type": "array" },
+        "clicks": { "type": "number" },
+        "shares": { "type": "number" },
+        "message": { "type": "string", "maxLength": 500 },
+        "budgetUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "paused", "ended"] },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["sellerId", "title", "channel", "status"]
+    },
+    "MarketPlacement": {
+      "title": "MarketPlacement",
+      "description": "Sponsored Hero Featured Banner or Seller Spotlight campaign booking displayed in Suq Al-Mubaraki.",
+      "type": "object",
+      "properties": {
+        "slotId": { "type": "string", "enum": ["hero_featured", "seller_spotlight"] },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "storeName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 320 },
+        "imageUrl": { "type": "string", "maxLength": 350000 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "productPriceUsd": { "type": "number" },
+        "productCoinPrice": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "charityPledgePct": { "type": "number" },
+        "ctaLabel": { "type": "string", "maxLength": 32 },
+        "durationDays": { "type": "number" },
+        "totalPriceUsd": { "type": "number" },
+        "totalPriceCoins": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["premium_free", "coins", "paytrust", "mobile_money", "bank_transfer"] },
+        "paymentReference": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "queued", "active", "paused", "ended", "rejected"] },
+        "clicks": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "submittedAtMs": { "type": "number" },
+        "scheduledStartMs": { "type": "number" },
+        "scheduledEndMs": { "type": "number" },
+        "queuePosition": { "type": "number" },
+        "isFreePremiumCampaign": { "type": "boolean" },
+        "approvalModeAtSubmit": { "type": "string", "enum": ["auto", "manual"] }
+      },
+      "required": ["slotId", "sellerId", "storeName", "title", "status", "durationDays", "totalPriceUsd"]
+    },
+    "MarketPlacementPricing": {
+      "title": "MarketPlacementPricing",
+      "description": "Admin-configurable rate card and campaign_settings approvalMode for Suq Al-Mubaraki featured campaign banner slots.",
+      "type": "object",
+      "properties": {
+        "slotId": { "type": "string", "enum": ["hero_featured", "seller_spotlight", "campaign_settings"] },
+        "slotName": { "type": "string", "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 320 },
+        "tiers": { "type": "array" },
+        "approvalMode": { "type": "string", "enum": ["auto", "manual"] },
+        "maxDurationDays": { "type": "number" },
+        "freeForPaidPremiumOnly": { "type": "boolean" }
+      },
+      "required": ["slotId"]
+    },
+    "SellerDiscount": {
+      "title": "SellerDiscount",
+      "description": "Seller store discount code managed inside Habibi Shop Seller Hub.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "code": { "type": "string", "maxLength": 32 },
+        "type": { "type": "string", "enum": ["percent", "fixed"] },
+        "value": { "type": "number" },
+        "minOrderUsd": { "type": "number" },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "active": { "type": "boolean" },
+        "expiresAt": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["sellerId", "code", "type", "value", "active"]
     },
     "PostReport": {
       "title": "PostReport",
@@ -402,17 +517,214 @@
     },
     "MarketplaceOrder": {
       "title": "MarketplaceOrder",
-      "description": "Marketplace checkout order record scoped to buyer and participating sellers.",
+      "description": "Marketplace checkout order record scoped to buyer and participating sellers with 2-way delivery confirmation.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "buyerId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "status": { "type": "string", "enum": ["confirmed", "processing", "shipped", "completed", "cancelled"] },
+        "status": { "type": "string", "enum": ["confirmed", "processing", "shipped", "ready_to_pay", "payment_sent", "completed", "cancelled"] },
         "totalUsd": { "type": "number" },
         "totalCoins": { "type": "number" },
+        "trackingNumber": { "type": "string", "maxLength": 120 },
+        "carrier": { "type": "string", "maxLength": 100 },
+        "estimatedDelivery": { "type": "string", "maxLength": 100 },
+        "paymentReference": { "type": "string", "maxLength": 120 },
+        "paymentMessage": { "type": "string", "maxLength": 600 },
+        "buyerReviewed": { "type": "boolean" },
+        "buyerRating": { "type": "number" },
+        "buyerReviewComment": { "type": "string", "maxLength": 1000 },
+        "buyerReviewedAt": { "type": "string", "maxLength": 64 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["buyerId", "status"]
+    },
+    "SellerPayout": {
+      "title": "SellerPayout",
+      "description": "Private seller payment link, mobile money number, and payout instructions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "paymentLink": { "type": "string", "maxLength": 500 },
+        "mobileMoneyProvider": { "type": "string", "maxLength": 80 },
+        "mobileMoneyNumber": { "type": "string", "maxLength": 60 },
+        "otherPaymentDetails": { "type": "string", "maxLength": 600 }
+      },
+      "required": ["userId"]
+    },
+    "OrderSettlementPayment": {
+      "title": "OrderSettlementPayment",
+      "description": "Order-scoped seller payment instructions unlocked for the buyer only after 2-way delivery confirmation.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "paymentLink": { "type": "string", "maxLength": 500 },
+        "mobileMoneyProvider": { "type": "string", "maxLength": 80 },
+        "mobileMoneyNumber": { "type": "string", "maxLength": 60 },
+        "otherPaymentDetails": { "type": "string", "maxLength": 600 }
+      },
+      "required": ["sellerId"]
+    },
+    "SellerOrderReview": {
+      "title": "SellerOrderReview",
+      "description": "Verified buyer rating and review for a marketplace seller, unlocked after confirming order receipt.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 1000 },
+        "itemTitles": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "sellerId", "buyerId", "rating", "comment"]
+    },
+    "KidsGame": {
+      "title": "KidsGame",
+      "description": "Admin-managed Islamic quiz, puzzle, matching, or memory game for children aged 4-12.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 800 },
+        "type": { "type": "string", "enum": ["quiz", "puzzle", "matching", "memory"] },
+        "difficulty": { "type": "string", "enum": ["beginner", "easy", "intermediate", "advanced"] },
+        "ageRange": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "questions": { "type": "array" },
+        "starsReward": { "type": "number" },
+        "badgeLabel": { "type": "string", "maxLength": 80 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1500 },
+        "isPublished": { "type": "boolean" },
+        "order": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "type", "difficulty", "isPublished"]
+    },
+    "KidsArabicLesson": {
+      "title": "KidsArabicLesson",
+      "description": "Admin-managed Arabic alphabet, vowel, and pronunciation lesson for kids.",
+      "type": "object",
+      "properties": {
+        "letter": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "transliteration": { "type": "string", "maxLength": 80 },
+        "soundGuide": { "type": "string", "maxLength": 400 },
+        "vowelForms": { "type": "array" },
+        "exampleWord": { "type": "string", "maxLength": 80 },
+        "exampleTransliteration": { "type": "string", "maxLength": 120 },
+        "exampleMeaning": { "type": "string", "maxLength": 160 },
+        "audioUrl": { "type": "string", "maxLength": 1500 },
+        "illustrationUrl": { "type": "string", "maxLength": 1500 },
+        "category": { "type": "string", "maxLength": 60 },
+        "difficulty": { "type": "string", "enum": ["beginner", "easy", "intermediate", "advanced"] },
+        "starsReward": { "type": "number" },
+        "order": { "type": "number" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["letter", "name", "isPublished"]
+    },
+    "KidsQuranItem": {
+      "title": "KidsQuranItem",
+      "description": "Admin-managed Quran for Kids short surah, recitation, and memorisation activity.",
+      "type": "object",
+      "properties": {
+        "surahNumber": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "arabicTitle": { "type": "string", "maxLength": 160 },
+        "ayahRange": { "type": "string", "maxLength": 60 },
+        "verses": { "type": "array" },
+        "translation": { "type": "string", "maxLength": 4000 },
+        "audioUrl": { "type": "string", "maxLength": 1500 },
+        "reciter": { "type": "string", "maxLength": 120 },
+        "difficulty": { "type": "string", "enum": ["beginner", "easy", "intermediate", "advanced"] },
+        "memorisationTip": { "type": "string", "maxLength": 600 },
+        "starsReward": { "type": "number" },
+        "thumbnailUrl": { "type": "string", "maxLength": 1500 },
+        "order": { "type": "number" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "isPublished"]
+    },
+    "KidsSalahStep": {
+      "title": "KidsSalahStep",
+      "description": "Admin-managed illustrated Wudu and Salah tutorial step.",
+      "type": "object",
+      "properties": {
+        "group": { "type": "string", "enum": ["wudu", "salah", "postures"] },
+        "prayerType": { "type": "string", "maxLength": 60 },
+        "stepNumber": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "arabicText": { "type": "string", "maxLength": 1000 },
+        "transliteration": { "type": "string", "maxLength": 1000 },
+        "meaning": { "type": "string", "maxLength": 1000 },
+        "instruction": { "type": "string", "maxLength": 1200 },
+        "illustrationUrl": { "type": "string", "maxLength": 1500 },
+        "audioUrl": { "type": "string", "maxLength": 1500 },
+        "starsReward": { "type": "number" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["group", "stepNumber", "title", "isPublished"]
+    },
+    "KidsNasheed": {
+      "title": "KidsNasheed",
+      "description": "Audio-only Islamic nasheeds, Quran recitations, bedtime stories, and kids audio content.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "artist": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["nasheed", "quran_recitation", "bedtime_story", "islamic_audio"] },
+        "playlist": { "type": "string", "maxLength": 100 },
+        "duration": { "type": "string", "maxLength": 40 },
+        "ageRange": { "type": "string", "maxLength": 40 },
+        "audioUrl": { "type": "string", "maxLength": 1500 },
+        "coverUrl": { "type": "string", "maxLength": 1500 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "lyrics": { "type": "string", "maxLength": 6000 },
+        "likes": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array" },
+        "order": { "type": "number" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "audioUrl", "isPublished"]
+    },
+    "KidsVideo": {
+      "title": "KidsVideo",
+      "description": "Separate Habibi Kids educational and animated video item with likes and comments.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "speaker": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 80 },
+        "videoUrl": { "type": "string", "maxLength": 1500 },
+        "youtubeId": { "type": "string", "maxLength": 64 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1500 },
+        "duration": { "type": "string", "maxLength": 40 },
+        "ageRange": { "type": "string", "maxLength": 40 },
+        "likes": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array" },
+        "commentsCount": { "type": "number" },
+        "views": { "type": "number" },
+        "featured": { "type": "boolean" },
+        "order": { "type": "number" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "videoUrl", "isPublished"]
     }
   },
   "firestore": {
@@ -494,11 +806,39 @@
     },
     "/marketplace_orders/{orderId}": {
       "schema": { "$ref": "#/entities/MarketplaceOrder" },
-      "description": "Buyer & seller marketplace orders."
+      "description": "Buyer & seller marketplace orders with 2-way delivery tracking."
+    },
+    "/marketplace_orders/{orderId}/settlement/{docId}": {
+      "schema": { "$ref": "#/entities/OrderSettlementPayment" },
+      "description": "Protected payment details unlocked only after buyer & seller confirm delivery."
     },
     "/seller_profiles/{sellerId}": {
       "schema": { "$ref": "#/entities/SellerProfile" },
-      "description": "Marketplace seller profiles."
+      "description": "Public marketplace seller profiles."
+    },
+    "/seller_profiles/{sellerId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/SellerPayout" },
+      "description": "Private seller payout links, mobile money details, and isolated compliance verification records."
+    },
+    "/seller_profiles/{sellerId}/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/SellerCampaign" },
+      "description": "Seller Hub promotional campaigns."
+    },
+    "/market_placements/{placementId}": {
+      "schema": { "$ref": "#/entities/MarketPlacement" },
+      "description": "Booked Hero Featured Banner and Seller Spotlight campaign placements shown on the Store page."
+    },
+    "/market_placement_pricing/{slotId}": {
+      "schema": { "$ref": "#/entities/MarketPlacementPricing" },
+      "description": "Rate card pricing for featured Store campaign banner slots."
+    },
+    "/seller_profiles/{sellerId}/discounts/{discountId}": {
+      "schema": { "$ref": "#/entities/SellerDiscount" },
+      "description": "Seller Hub store discount codes."
+    },
+    "/seller_profiles/{sellerId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/SellerOrderReview" },
+      "description": "Verified buyer ratings and reviews unlocked after order receipt confirmation."
     },
     "/post_reports/{reportId}": {
       "schema": { "$ref": "#/entities/PostReport" },
@@ -579,6 +919,34 @@
     "/ai_conversations/{convId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/AiMessage" },
       "description": "Messages in a user's AI conversation."
+    },
+    "/kids_games/{gameId}": {
+      "schema": { "$ref": "#/entities/KidsGame" },
+      "description": "Habibi Kids Islamic quizzes, puzzles, and interactive games."
+    },
+    "/kids_arabic_lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/KidsArabicLesson" },
+      "description": "Habibi Kids Arabic alphabet and pronunciation lessons."
+    },
+    "/kids_quran_items/{itemId}": {
+      "schema": { "$ref": "#/entities/KidsQuranItem" },
+      "description": "Habibi Kids short surahs, recitations, and memorisation items."
+    },
+    "/kids_salah_steps/{stepId}": {
+      "schema": { "$ref": "#/entities/KidsSalahStep" },
+      "description": "Habibi Kids illustrated Wudu and Salah tutorial steps."
+    },
+    "/kids_nasheeds/{nasheedId}": {
+      "schema": { "$ref": "#/entities/KidsNasheed" },
+      "description": "Habibi Kids audio-only nasheeds, Quran recitations, and bedtime stories."
+    },
+    "/kids_videos/{videoId}": {
+      "schema": { "$ref": "#/entities/KidsVideo" },
+      "description": "Habibi Kids educational videos with likes and synchronized comments."
+    },
+    "/kids_videos/{videoId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/CommentDoc" },
+      "description": "Synchronized comments on Habibi Kids videos with admin moderation."
     }
   }
 }

@@ -20,7 +20,7 @@ import {
   HopeItem, 
   getHopeItemForDay 
 } from '../data/mindEasingHopeData.ts';
-import { shareService } from '../services/shareService.ts';
+import { shareService, copyTextWithDownloadLink } from '../services/shareService.ts';
 import { notificationService } from '../services/notificationService.ts';
 import { VoiceService } from '../services/voiceService.ts';
 import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
@@ -142,7 +142,7 @@ export default function MindEasingHopeBeacon({
   const handleCopyText = (e: React.MouseEvent) => {
     e.stopPropagation();
     const shareText = `🕊️ *Heart at Ease: ${dailyItem.title}*\n${dailyItem.arabic ? dailyItem.arabic + '\n' : ''}${dailyItem.translation}\n\n💡 *Context & Reflection:*\n${dailyItem.reflection}\n\n📖 *Reference:* ${dailyItem.reference}\n📲 *Shared via Habibi Sanctuary — Daily Serenity Spotlight*`;
-    navigator.clipboard.writeText(shareText);
+    void copyTextWithDownloadLink(shareText, true);
     setCopiedText(true);
     setTimeout(() => setCopiedText(false), 2200);
     if (addHasanat) addHasanat(1);

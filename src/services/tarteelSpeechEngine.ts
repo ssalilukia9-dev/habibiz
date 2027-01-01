@@ -87,6 +87,22 @@ const UTHMANI_EQUIVALENCES: Record<string, string[]> = {
   'ق': ['قاف'],
   'ن': ['نون'],
   'ص': ['صاد'],
+  'هكذا': ['هاكذا'],
+  'هاكذا': ['هكذا'],
+  'ثلاث': ['ثلث'],
+  'ثلث': ['ثلاث'],
+  'موسى': ['موسي'],
+  'موسي': ['موسى'],
+  'عيسى': ['عيسي'],
+  'عيسي': ['عيسى'],
+  'يحيى': ['يحيي'],
+  'يحيي': ['يحيى'],
+  'توريه': ['توراه', 'التوراه'],
+  'التوريه': ['التوراه'],
+  'مشكوه': ['مشكاه'],
+  'غدوه': ['غداه'],
+  'نجوه': ['نجاه'],
+  'منوه': ['مناه'],
 };
 
 const NORM_CACHE = new Map<string, string>();
@@ -194,6 +210,13 @@ export function expandUthmaniVariants(word: string): string[] {
     if (stemEquiv) {
       for (let i = 0; i < stemEquiv.length; i++) variants.add(pfx + stemEquiv[i]);
     }
+  }
+
+  // Handle plural verb silent Alif al-Fariqah (e.g. قالوا <-> قالو, آمنوا <-> امنو)
+  if (norm.length >= 4 && norm.endsWith('وا')) {
+    variants.add(norm.slice(0, -1));
+  } else if (norm.length >= 3 && norm.endsWith('و')) {
+    variants.add(norm + 'ا');
   }
 
   // Handle standalone hamza variants
@@ -348,9 +371,20 @@ export function isPreparedWordMatch(
   // 1. O(1) Exact & Variant Set lookup
   if (normExp === spokenNorm || exp.variantSet.has(spokenNorm)) return true;
 
-  const spkVariants = expandUthmaniVariants(spokenNorm);
-  for (let i = 0; i < spkVariants.length; i++) {
-    if (exp.variantSet.has(spkVariants[i])) return true;
+  // Fast O(1) check for silent trailing Alif al-Fariqah (قالوا <-> قالو, امنوا <-> امنو)
+  if (spokenNorm.length >= 3 && spokenNorm.endsWith('و') && exp.variantSet.has(spokenNorm + 'ا')) return true;
+  if (spokenNorm.length >= 4 && spokenNorm.endsWith('وا') && exp.variantSet.has(spokenNorm.slice(0, -1))) return true;
+
+  // Only allocate/expand variants for spokenNorm when it has equivalence entries or special chars
+  if (
+    UTHMANI_EQUIVALENCES[spokenNorm] ||
+    spokenNorm.includes('ء') ||
+    (spokenNorm.length >= 4 && /^([وفبلك])/.test(spokenNorm))
+  ) {
+    const spkVariants = expandUthmaniVariants(spokenNorm);
+    for (let i = 0; i < spkVariants.length; i++) {
+      if (exp.variantSet.has(spkVariants[i])) return true;
+    }
   }
 
   // 2. O(1) Phonetic skeleton match (hamza/doubled letters)
@@ -502,3 +536,292 @@ export function toArabicDigits(num: number | string): string {
   const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
   return String(num).replace(/[0-9]/g, (d) => digits[parseInt(d, 10)]);
 }
+
+// ---------------------------------------------------------------------------
+// Phonetic ASR Confusion Scoring & Transcript Reconciliation Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Collapses commonly confused Arabic consonant groups produced by generic
+ * SpeechRecognizer (ar-SA) models on classical Quranic recitation.
+ * IMPORTANT: Used strictly for *scored* fuzzy matching — NEVER alters displayed Quran text.
+ */
+export function buildPhoneticGroupKey(normalizedWord: string): string {
+  if (!normalizedWord) return '';
+  return normalizedWord
+    // Sibilants & interdental voiceless: ص، س، ث -> س
+    .replace(/[صث]/g, 'س')
+    // Emphatic/interdental voiced: ض، ظ، ذ، ز -> د/ز
+    .replace(/[ض]/g, 'د')
+    .replace(/[ظذ]/g, 'ز')
+    // Emphatic T: ط -> ت
+    .replace(/ط/g, 'ت')
+    // Uvular vs velar stop: ق -> ك
+    .replace(/ق/g, 'ك')
+    // Pharyngeal vs glottal fricative: ح -> ه
+    .replace(/ح/g, 'ه')
+    // Ghayn / Kha softening in noisy ASR: غ -> خ
+    .replace(/غ/g, 'خ')
+    // Pharyngeal stop vs Alif drop: ع -> ا
+    .replace(/ع/g, 'ا')
+    // Remove hamza & collapse doubles
+    .replace(/ء/g, '')
+    .replace(/(.)\1+/g, '$1');
+}
+
+export type WordMatchType =
+  | 'exact'
+  | 'variant'
+  | 'skeleton'
+  | 'alif_dropped'
+  | 'stem'
+  | 'phonetic'
+  | 'fuzzy'
+  | 'none';
+
+export interface ScoredWordMatch {
+  matched: boolean;
+  /** Confidence-adjusted match score in [0..1]. Exact matches always outrank phonetic/fuzzy matches. */
+  score: number;
+  matchType: WordMatchType;
+  /** True when the match relied on phonetic/fuzzy fallback or very low ASR confidence. */
+  isUncertain: boolean;
+}
+
+/**
+ * Scores a normalized spoken token against a pre-indexed Quran word, incorporating
+ * optional ASR confidence (0..1) from Android SpeechRecognizer.CONFIDENCE_SCORES.
+ */
+export function scorePreparedWordMatch(
+  exp: PreparedWord,
+  spokenNorm: string,
+  options?: { strict?: boolean; asrConfidence?: number | null }
+): ScoredWordMatch {
+  const normExp = exp.normalized;
+  if (!normExp || !spokenNorm) {
+    return { matched: false, score: 0, matchType: 'none', isUncertain: false };
+  }
+
+  const strict = Boolean(options?.strict);
+  const rawConf = options?.asrConfidence;
+  const hasConf = typeof rawConf === 'number' && Number.isFinite(rawConf) && rawConf >= 0 && rawConf <= 1;
+  // Blend ASR confidence gently so high-confidence words stay crisp, low-confidence stay cautious
+  const confFactor = hasConf ? 0.65 + 0.35 * rawConf : 0.92;
+  const veryLowConf = hasConf && rawConf < 0.42;
+
+  // 1. Exact normalized match
+  if (normExp === spokenNorm) {
+    return {
+      matched: true,
+      score: Math.min(1, 1.0 * confFactor + (hasConf ? 0 : 0.08)),
+      matchType: 'exact',
+      isUncertain: veryLowConf && !strict,
+    };
+  }
+
+  // 2. Known Uthmani / Imla'i / Alif al-Fariqah variant
+  if (
+    exp.variantSet.has(spokenNorm) ||
+    (spokenNorm.length >= 3 && spokenNorm.endsWith('و') && exp.variantSet.has(spokenNorm + 'ا')) ||
+    (spokenNorm.length >= 4 && spokenNorm.endsWith('وا') && exp.variantSet.has(spokenNorm.slice(0, -1)))
+  ) {
+    return {
+      matched: true,
+      score: 0.96 * confFactor,
+      matchType: 'variant',
+      isUncertain: veryLowConf && !strict,
+    };
+  }
+
+  if (
+    UTHMANI_EQUIVALENCES[spokenNorm] ||
+    spokenNorm.includes('ء') ||
+    (spokenNorm.length >= 4 && /^([وفبلك])/.test(spokenNorm))
+  ) {
+    const spkVariants = expandUthmaniVariants(spokenNorm);
+    for (let i = 0; i < spkVariants.length; i++) {
+      if (exp.variantSet.has(spkVariants[i])) {
+        return {
+          matched: true,
+          score: 0.94 * confFactor,
+          matchType: 'variant',
+          isUncertain: veryLowConf && !strict,
+        };
+      }
+    }
+  }
+
+  // 3. Hamza/gemination skeleton
+  const skSpk = toPhoneticSkeleton(spokenNorm);
+  if (exp.skeleton && exp.skeleton === skSpk) {
+    return {
+      matched: true,
+      score: 0.9 * confFactor,
+      matchType: 'skeleton',
+      isUncertain: veryLowConf,
+    };
+  }
+
+  // 4. Medial/Dagger Alif bridge (>= 4 chars)
+  if (normExp.length >= 4 && spokenNorm.length >= 4) {
+    const alifDroppedSpk = toMedialAlifDroppedSkeleton(spokenNorm);
+    if (exp.alifDroppedSkeleton && exp.alifDroppedSkeleton === alifDroppedSpk) {
+      return {
+        matched: true,
+        score: 0.88 * confFactor,
+        matchType: 'alif_dropped',
+        isUncertain: veryLowConf,
+      };
+    }
+  }
+
+  // Short words (1-2 chars): disallow fuzzy/phonetic matching to avoid false positives on من/في/ما/لا
+  if (normExp.length <= 2 || spokenNorm.length <= 2) {
+    return { matched: false, score: 0, matchType: 'none', isUncertain: false };
+  }
+
+  // 5. Prefix-stripped stem match (>= 3 chars)
+  const spkStem = stripSinglePrefix(spokenNorm);
+  if (exp.stem.length >= 3 && spkStem.length >= 3 && exp.stem === spkStem) {
+    return {
+      matched: true,
+      score: 0.84 * confFactor,
+      matchType: 'stem',
+      isUncertain: veryLowConf || (strict && normExp.length === 3),
+    };
+  }
+
+  // 6. Phonetic ASR confusion-group match (only >= 4 chars or exact 3-char skeleton)
+  if (!strict && normExp.length >= 4 && spokenNorm.length >= 4) {
+    const expPhon = buildPhoneticGroupKey(normExp);
+    const spkPhon = buildPhoneticGroupKey(spokenNorm);
+    if (expPhon && expPhon === spkPhon) {
+      return {
+        matched: true,
+        score: 0.78 * confFactor,
+        matchType: 'phonetic',
+        // Phonetic substitution is accepted gently as uncertain so Tajweed articulation can still be improved
+        isUncertain: hasConf ? rawConf < 0.72 : true,
+      };
+    }
+  }
+
+  // 7. Length-bounded Levenshtein similarity fallback
+  const lenDiff = Math.abs(normExp.length - spokenNorm.length);
+  const maxAllowedDiff = strict
+    ? Math.max(1, Math.floor(normExp.length * 0.25))
+    : Math.max(2, Math.floor(normExp.length * 0.38));
+  if (lenDiff > maxAllowedDiff) {
+    return { matched: false, score: 0, matchType: 'none', isUncertain: false };
+  }
+
+  const spkPrepared = prepareWordMatcher(spokenNorm);
+  let bestSim = 0;
+  for (let i = 0; i < exp.variants.length; i++) {
+    const v1 = exp.variants[i];
+    for (let j = 0; j < spkPrepared.variants.length; j++) {
+      const v2 = spkPrepared.variants[j];
+      const maxLen = v1.length > v2.length ? v1.length : v2.length;
+      if (maxLen === 0) continue;
+      const dist = levenshteinDistance(v1, v2);
+      const sim = 1 - dist / maxLen;
+      if (sim > bestSim) bestSim = sim;
+      if (bestSim >= 0.85) break;
+    }
+  }
+
+  if (strict) {
+    const ok = normExp.length >= 5 ? bestSim >= 0.78 : bestSim >= 0.85;
+    return ok
+      ? { matched: true, score: bestSim * confFactor * 0.9, matchType: 'fuzzy', isUncertain: veryLowConf }
+      : { matched: false, score: 0, matchType: 'none', isUncertain: false };
+  }
+
+  if (normExp.length === 3) {
+    if (bestSim >= 0.75 || (exp.skeleton.length === 3 && levenshteinDistance(exp.skeleton, skSpk) === 0)) {
+      return {
+        matched: true,
+        score: Math.max(0.68, bestSim) * confFactor * 0.88,
+        matchType: 'fuzzy',
+        isUncertain: true,
+      };
+    }
+    return { matched: false, score: 0, matchType: 'none', isUncertain: false };
+  }
+
+  if (bestSim >= 0.68) {
+    return {
+      matched: true,
+      score: bestSim * confFactor * 0.88,
+      matchType: 'fuzzy',
+      isUncertain: bestSim < 0.82 || veryLowConf,
+    };
+  }
+
+  const dist = levenshteinDistance(normExp, spokenNorm);
+  if ((normExp.length >= 6 && dist <= 2) || (normExp.length >= 4 && dist <= 1)) {
+    const sim = 1 - dist / normExp.length;
+    return {
+      matched: true,
+      score: Math.max(0.65, sim) * confFactor * 0.85,
+      matchType: 'fuzzy',
+      isUncertain: true,
+    };
+  }
+
+  return { matched: false, score: 0, matchType: 'none', isUncertain: false };
+}
+
+/**
+ * Detects whether a finalized transcript is a duplicate echo of the immediately preceding
+ * finalized transcript (common during Android SpeechRecognizer turn overlap).
+ */
+export function isLikelyDuplicateTranscript(
+  prevNorm: string,
+  nextNorm: string,
+  elapsedMs: number
+): boolean {
+  if (!prevNorm || !nextNorm) return false;
+  if (prevNorm === nextNorm && elapsedMs < 2400) return true;
+  if (elapsedMs < 1100 && prevNorm.length >= 8 && nextNorm.length >= 8) {
+    if (prevNorm.endsWith(nextNorm) || nextNorm === prevNorm.slice(0, nextNorm.length)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Strips an overlapping prefix of already-consumed words when a new recognition turn
+ * replays the tail of the previous finalized transcript.
+ */
+export function stripLeadingOverlapTokens(
+  prevFinalTokens: string[],
+  nextTokens: string[],
+  maxOverlap = 4
+): { tokens: string[]; droppedCount: number } {
+  if (prevFinalTokens.length === 0 || nextTokens.length === 0) {
+    return { tokens: nextTokens, droppedCount: 0 };
+  }
+  const limit = Math.min(maxOverlap, prevFinalTokens.length, nextTokens.length);
+  for (let len = limit; len >= 1; len--) {
+    let matches = true;
+    for (let i = 0; i < len; i++) {
+      const a = prevFinalTokens[prevFinalTokens.length - len + i];
+      const b = nextTokens[i];
+      if (a !== b) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) {
+      // Only strip if there are genuinely new tokens remaining; otherwise leave for repetition check
+      if (nextTokens.length > len) {
+        return { tokens: nextTokens.slice(len), droppedCount: len };
+      }
+      return { tokens: nextTokens, droppedCount: 0 };
+    }
+  }
+  return { tokens: nextTokens, droppedCount: 0 };
+}
+

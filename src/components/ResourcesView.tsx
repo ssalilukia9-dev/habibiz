@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -39,45 +39,122 @@ import {
   Check,
   Award,
   Heart,
+  HeartHandshake,
   Sunrise,
   Landmark
 } from 'lucide-react';
-import QuranView from './QuranView.tsx';
-import HadithLibraryView from './HadithLibraryView.tsx';
-import FeedView from './FeedView.tsx';
-import ToolsView from './ToolsView.tsx';
-import AdhkarView from './AdhkarView.tsx';
-import MarriageDuasCategoryView from './MarriageDuasCategoryView.tsx';
-import ZakatCalculator from './ZakatCalculator.tsx';
-import IslamicGuides from './IslamicGuides.tsx';
-import NamesOfAllahView from './NamesOfAllahView.tsx';
-import BabyNamesView from './BabyNamesView.tsx';
-import GamesView from './GamesView.tsx';
-import HajjUmrahHub from './HajjUmrahHub.tsx';
-import HajjGame3D from './HajjGame3D.tsx';
-import PrayerTimesView from './PrayerTimesView.tsx';
-import IslamicFinanceView from './IslamicFinanceView.tsx';
-import DownloadAppView from './DownloadAppView.tsx';
-import NearbyMosquesMap from './NearbyMosquesMap.tsx';
-import MadinaLandmarksView from './MadinaLandmarksView.tsx';
-import QiblaView from './QiblaView.tsx';
-import HijriCalendarView from './HijriCalendarView.tsx';
-import HifzMemorizeView from './HifzMemorizeView.tsx';
-import KhatamJourneyView from './KhatamJourneyView.tsx';
-import IslamicWisdomView from './IslamicWisdomView.tsx';
-import FiveDailyPrayersView from './FiveDailyPrayersView.tsx';
-import FivePillarsView from './FivePillarsView.tsx';
-import TrialExpiredPaywallModal from './TrialExpiredPaywallModal.tsx';
 import { Surah, Ayah } from '../types.ts';
-
-import OfflineManagerView from './OfflineManagerView.tsx';
-import NotificationsView from './NotificationsView.tsx';
-import SanctuaryOSCore from './SanctuaryOSCore.tsx';
-import ReadLaterQueueView from './ReadLaterQueueView.tsx';
-import CoinShopView from './CoinShopView.tsx';
-import FirdausCharityView from './FirdausCharityView.tsx';
-import ImmersionFocusView from './ImmersionFocusView.tsx';
+import { lazyWithRetry } from '../lib/lazyWithRetry.ts';
 import { SanctuaryMedallionButton } from './SanctuaryMedallionIcons.tsx';
+import { AdminConfigService } from '../services/adminConfigService.ts';
+
+const QuranView = lazyWithRetry(() => import('./QuranView.tsx'));
+const HadithLibraryView = lazyWithRetry(() => import('./HadithLibraryView.tsx'));
+const FeedView = lazyWithRetry(() => import('./FeedView.tsx'));
+const ToolsView = lazyWithRetry(() => import('./ToolsView.tsx'));
+const AdhkarView = lazyWithRetry(() => import('./AdhkarView.tsx'));
+const MarriageDuasCategoryView = lazyWithRetry(() => import('./MarriageDuasCategoryView.tsx'));
+const ZakatCalculator = lazyWithRetry(() => import('./ZakatCalculator.tsx'));
+const IslamicGuides = lazyWithRetry(() => import('./IslamicGuides.tsx'));
+const NamesOfAllahView = lazyWithRetry(() => import('./NamesOfAllahView.tsx'));
+const BabyNamesView = lazyWithRetry(() => import('./BabyNamesView.tsx'));
+const GamesView = lazyWithRetry(() => import('./GamesView.tsx'));
+const HajjUmrahHub = lazyWithRetry(() => import('./HajjUmrahHub.tsx'));
+const HajjGame3D = lazyWithRetry(() => import('./HajjGame3D.tsx'));
+const PrayerTimesView = lazyWithRetry(() => import('./PrayerTimesView.tsx'));
+const IslamicFinanceView = lazyWithRetry(() => import('./IslamicFinanceView.tsx'));
+const NearbyMosquesMap = lazyWithRetry(() => import('./NearbyMosquesMap.tsx'));
+const MadinaLandmarksView = lazyWithRetry(() => import('./MadinaLandmarksView.tsx'));
+const QiblaView = lazyWithRetry(() => import('./QiblaView.tsx'));
+const HijriCalendarView = lazyWithRetry(() => import('./HijriCalendarView.tsx'));
+const AliyahMemoriseView = lazyWithRetry(() => import('./AliyahMemoriseView.tsx'));
+const IslamicWisdomView = lazyWithRetry(() => import('./IslamicWisdomView.tsx'));
+const FiveDailyPrayersView = lazyWithRetry(() => import('./FiveDailyPrayersView.tsx'));
+const FivePillarsView = lazyWithRetry(() => import('./FivePillarsView.tsx'));
+const TrialExpiredPaywallModal = lazyWithRetry(() => import('./TrialExpiredPaywallModal.tsx'), { optional: true });
+const OfflineManagerView = lazyWithRetry(() => import('./OfflineManagerView.tsx'));
+const NotificationsView = lazyWithRetry(() => import('./NotificationsView.tsx'));
+const SanctuaryOSCore = lazyWithRetry(() => import('./SanctuaryOSCore.tsx'));
+const ReadLaterQueueView = lazyWithRetry(() => import('./ReadLaterQueueView.tsx'));
+const CoinShopView = lazyWithRetry(() => import('./CoinShopView.tsx'));
+const FirdausCharityView = lazyWithRetry(() => import('./FirdausCharityView.tsx'));
+const ImmersionFocusView = lazyWithRetry(() => import('./ImmersionFocusView.tsx'));
+
+const prefetchedResourceIds = new Set<string>();
+const RESOURCE_PREFETCHERS: Record<string, () => Promise<unknown>> = {
+  quran: () => import('./QuranView.tsx'),
+  hadith: () => import('./HadithLibraryView.tsx'),
+  adhkar: () => import('./AdhkarView.tsx'),
+  dua: () => import('./AdhkarView.tsx'),
+  tasbih: () => import('./ToolsView.tsx'),
+  tools: () => import('./ToolsView.tsx'),
+  prayer_times: () => import('./PrayerTimesView.tsx'),
+  prayers: () => import('./PrayerTimesView.tsx'),
+  qibla: () => import('./QiblaView.tsx'),
+  names: () => import('./NamesOfAllahView.tsx'),
+  guides: () => import('./IslamicWisdomView.tsx'),
+  wisdom: () => import('./IslamicWisdomView.tsx'),
+  games: () => import('./GamesView.tsx'),
+  hajj_umrah: () => import('./HajjUmrahHub.tsx'),
+  hajj_game: () => import('./HajjGame3D.tsx'),
+  mosques: () => import('./NearbyMosquesMap.tsx'),
+  madina_landmarks: () => import('./MadinaLandmarksView.tsx'),
+  zakat: () => import('./ZakatCalculator.tsx'),
+  finance: () => import('./IslamicFinanceView.tsx'),
+  babynames: () => import('./BabyNamesView.tsx'),
+  calendar: () => import('./HijriCalendarView.tsx'),
+  memorise: () => import('./AliyahMemoriseView.tsx'),
+  five_prayers: () => import('./FiveDailyPrayersView.tsx'),
+  five_pillars: () => import('./FivePillarsView.tsx'),
+  marriage_duas: () => import('./MarriageDuasCategoryView.tsx'),
+  offline: () => import('./OfflineManagerView.tsx'),
+  readlater: () => import('./ReadLaterQueueView.tsx'),
+  coin_shop: () => import('./CoinShopView.tsx'),
+  firdaus_charity: () => import('./FirdausCharityView.tsx'),
+  feed: () => import('./FeedView.tsx'),
+  activity: () => import('./NotificationsView.tsx'),
+  system: () => import('./SanctuaryOSCore.tsx'),
+  mirror: () => import('./ImmersionFocusView.tsx'),
+  immerse: () => import('./ImmersionFocusView.tsx'),
+};
+const IDLE_WARM_RESOURCES = [
+  'quran',
+  'memorise',
+  'prayer_times',
+  'qibla',
+  'adhkar',
+  'hadith',
+  'tools',
+  'names',
+  'calendar',
+  'mosques',
+  'madina_landmarks',
+  'hajj_umrah',
+  'zakat',
+  'finance',
+  'babynames',
+  'games',
+  'guides',
+  'five_prayers',
+  'five_pillars',
+  'marriage_duas',
+  'firdaus_charity',
+  'coin_shop',
+  'offline',
+  'readlater',
+  'feed',
+];
+
+function prefetchResource(id: string) {
+  if (prefetchedResourceIds.has(id)) return;
+  const loader = RESOURCE_PREFETCHERS[id];
+  if (!loader) return;
+  prefetchedResourceIds.add(id);
+  loader().catch(() => {
+    prefetchedResourceIds.delete(id);
+  });
+}
+
 import sanctuaryClockBg from '../assets/images/sanctuary_clock_bg_1795771954680.jpg';
 import quranMushafBg from '../assets/images/resource_quran_mushaf_1795771954829.jpg';
 import kaabaPilgrimageBg from '../assets/images/resource_kaaba_pilgrimage_1795771955872.jpg';
@@ -110,7 +187,7 @@ interface ResourcesViewProps {
   onQuranViewChange?: (inQuran: boolean) => void;
 }
 
-type TabType = 'quran' | 'hadith' | 'feed' | 'noortalk' | 'tools' | 'dua' | 'names' | 'halal' | 'calendar' | 'adhkar' | 'zakat' | 'guides' | 'wisdom' | 'islamic_wisdom' | 'babynames' | 'names_old' | 'games' | 'prayer_times' | 'tasbih' | 'qibla' | 'khatam' | 'khatam_journey' | 'mosques' | 'madina_landmarks' | 'madinah_landmarks' | 'learn' | 'immerse' | 'memorise' | 'coin_shop' | 'firdaus_charity' | 'mirror' | 'finance' | 'library' | 'calendar_view' | 'market' | 'chat' | 'companion' | 'mobile' | 'offline' | 'readlater' | 'read_later' | 'hajj_umrah' | 'hajj_game' | 'anatomy' | 'system' | 'marriage_duas' | 'dua_categories' | 'five_prayers' | 'prayers_guide' | 'prayers' | 'five_pillars' | 'pillars' | 'arkan';
+type TabType = 'quran' | 'hadith' | 'feed' | 'noortalk' | 'tools' | 'dua' | 'names' | 'halal' | 'calendar' | 'adhkar' | 'zakat' | 'guides' | 'wisdom' | 'islamic_wisdom' | 'babynames' | 'names_old' | 'games' | 'prayer_times' | 'tasbih' | 'qibla' | 'kids' | 'khatam' | 'khatam_journey' | 'mosques' | 'madina_landmarks' | 'madinah_landmarks' | 'learn' | 'immerse' | 'memorise' | 'coin_shop' | 'firdaus_charity' | 'mirror' | 'finance' | 'library' | 'calendar_view' | 'market' | 'chat' | 'companion' | 'mobile' | 'offline' | 'readlater' | 'read_later' | 'hajj_umrah' | 'hajj_game' | 'anatomy' | 'system' | 'marriage_duas' | 'dua_categories' | 'five_prayers' | 'prayers_guide' | 'prayers' | 'five_pillars' | 'pillars' | 'arkan';
 
 export default function ResourcesView({
   selectedSurah,
@@ -140,6 +217,10 @@ export default function ResourcesView({
   const [lockedFeatureModal, setLockedFeatureModal] = useState<string | null>(null);
   const [adhkarCategory, setAdhkarCategory] = useState<string>('all');
   const [adhkarAutoplay, setAdhkarAutoplay] = useState<boolean>(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const toggleGroup = (title: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
   const recognitionRef = useRef<any>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -266,90 +347,93 @@ export default function ResourcesView({
     };
   }, [activeRes, selectedSurah, onQuranViewChange]);
 
+  // Gently warm the most-used Resources sub-views while browsing the hub
+  useEffect(() => {
+    if (activeRes) return;
+    try {
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+      if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') return;
+    } catch {}
+    let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let idx = 0;
+
+    const warmNext = () => {
+      if (cancelled || idx >= IDLE_WARM_RESOURCES.length) return;
+      const batch = IDLE_WARM_RESOURCES.slice(idx, idx + 2);
+      idx += batch.length;
+      for (const resId of batch) {
+        prefetchResource(resId);
+      }
+      if (idx < IDLE_WARM_RESOURCES.length) {
+        timerId = setTimeout(warmNext, 80);
+      }
+    };
+    timerId = setTimeout(warmNext, 150);
+
+    return () => {
+      cancelled = true;
+      if (timerId) clearTimeout(timerId);
+    };
+  }, [activeRes]);
+
   const categories = [
     {
-      title: 'DUA CATEGORIES',
+      title: 'DAILY ESSENTIALS',
+      pinned: true,
       cards: [
-        { 
-          id: 'marriage_duas', 
-          title: 'Marriage & Spousal Duas',
-          arabic: 'أدعية الزواج والأسرة',
-          subtitle: 'Spousal Mercy',
-          icon: Heart, 
-          image: kaabaDuaBg 
-        },
-        { 
-          id: 'adhkar', 
-          title: 'Daily Athkar & Duas',
-          arabic: 'الأذكار والأدعية',
-          subtitle: 'Morning & Evening',
-          icon: Moon, 
-          image: duaTasbihBg 
-        },
-        { 
-          id: 'wisdom', 
-          title: 'Islamic Wisdom & Picture Ilm',
-          arabic: 'الحكمة الإسلامية',
-          subtitle: 'Visual Reflections',
-          icon: GraduationCap, 
-          image: splashLanternBg 
-        },
-      ]
-    },
-    {
-      title: 'DEEN',
-      cards: [
-        { id: 'five_pillars', title: '5 Pillars of Islam', arabic: 'أركان الإسلام', subtitle: 'Foundations', icon: Landmark, image: kaabaPilgrimageBg },
-        { id: 'prayer_times', title: 'Prayer Times', arabic: 'مواقيت الصلاة', subtitle: 'Live Athan', icon: Clock, image: sanctuaryClockBg },
         { id: 'quran', title: 'Quran', arabic: 'القرآن الكريم', subtitle: '114 Surahs', icon: BookOpen, image: quranMushafBg },
-        { id: 'tasbih', title: 'Tasbih', arabic: 'المسبحة الذكية', subtitle: 'Dhikr Counter', icon: History, image: duaTasbihBg },
-        { id: 'qibla', title: 'Qibla', arabic: 'اتجاه القبلة', subtitle: '3D Compass', icon: Compass, image: kaabaDuaBg },
-        { id: 'khatam', title: 'Khatam Journey', arabic: 'رحلة الختمة', subtitle: 'Completion Plan', icon: Star, image: salamSoulBg },
-        { id: 'mosques', title: 'Sanctuaries Near You', arabic: 'المساجد القريبة', subtitle: 'Masjid Finder', icon: MapPin, image: kaabaPilgrimageBg },
-        { id: 'immerse', title: 'Immersion', arabic: 'الخلوة الروحية', subtitle: 'Sanctuary Focus', icon: Eye, image: habibiFocusBg },
-        { id: 'memorise', title: 'Aliyah Memorise', arabic: 'التحفيظ بالذكاء', subtitle: 'Tarteel Hifz', icon: Brain, image: quranMushafBg },
-        { id: 'market', title: 'Halal Market', arabic: 'السوق المبارك', subtitle: 'Suq Bazaar', icon: ShoppingBag, image: islamicGeometryBg },
-        { id: 'coin_shop', title: 'Coin Shop', arabic: 'متجر النور', subtitle: 'Noor Treasury', icon: Gem, image: splashLanternBg },
-        { id: 'names', title: '99 Names', arabic: 'أسماء الله الحسنى', subtitle: 'Divine Attributes', icon: Sparkles, image: splashLanternBg },
-        { id: 'zakat', title: 'Zakat Calculator', arabic: 'حاسبة الزكاة', subtitle: 'Nisab & Charity', icon: Calculator, image: islamicGeometryBg },
-        { id: 'babynames', title: 'Baby Names', arabic: 'أسماء المواليد', subtitle: 'Islamic Origins', icon: Baby, image: salamSoulBg },
-        { id: 'games', title: 'Ilm Games', arabic: 'ألعاب العلم', subtitle: 'Faith Quests', icon: Gamepad2, image: habibiFocusBg },
+        { id: 'memorise', title: 'Aliyah Memorise', arabic: 'التحفيظ', subtitle: 'Voice Hifz', icon: Brain, image: quranMushafBg },
+        { id: 'prayer_times', title: 'Prayer Times', arabic: 'مواقيت الصلاة', subtitle: 'Adhan & Alerts', icon: Clock, image: sanctuaryClockBg },
+        { id: 'qibla', title: 'Qibla Finder', arabic: 'اتجاه القبلة', subtitle: 'Direction Map', icon: Compass, image: kaabaDuaBg },
+        { id: 'adhkar', title: 'Daily Duas', arabic: 'الأذكار والأدعية', subtitle: 'Morning & Evening', icon: Moon, image: duaTasbihBg },
+        { id: 'mosques', title: 'Nearby Mosques', arabic: 'المساجد القريبة', subtitle: 'Local Masjids', icon: MapPin, image: kaabaPilgrimageBg },
       ]
     },
     {
-      title: 'PILGRIMAGE',
+      title: 'WORSHIP & LEARNING',
+      pinned: false,
       cards: [
-        { id: 'hajj_umrah', title: 'Hajj & Umrah', arabic: 'دليل الحج والعمرة', subtitle: 'Sacred Steps', icon: MapPin, image: kaabaPilgrimageBg },
+        { id: 'kids', title: 'Kids AND Learn', arabic: 'ركن الأطفال والتعلم', subtitle: '7-Day Free Trial', icon: Star, image: salamSoulBg, premium: false },
+        { id: 'hadith', title: 'Hadith Library', arabic: 'مكتبة الحديث', subtitle: 'Authentic Sunnah', icon: Library, image: quranMushafBg, premium: true },
+        { id: 'wisdom', title: 'Islamic Wisdom', arabic: 'الحكمة والتعليم', subtitle: 'Scholars & Notes', icon: GraduationCap, image: splashLanternBg },
+        { id: 'five_pillars', title: '5 Pillars of Islam', arabic: 'أركان الإسلام', subtitle: 'Foundations', icon: Landmark, image: kaabaPilgrimageBg },
+        { id: 'marriage_duas', title: 'Marriage & Family Duas', arabic: 'أدعية الزواج والأسرة', subtitle: 'Spousal Mercy', icon: Heart, image: kaabaDuaBg },
+        { id: 'names', title: '99 Names', arabic: 'أسماء الله الحسنى', subtitle: 'Divine Attributes', icon: Sparkles, image: splashLanternBg },
+        { id: 'tasbih', title: 'Tasbih Counter', arabic: 'المسبحة الذكية', subtitle: 'Dhikr Counter', icon: History, image: duaTasbihBg },
+        { id: 'calendar', title: 'Hijri Calendar', arabic: 'التقويم الهجري', subtitle: 'Sacred Months', icon: CalendarDays, image: sanctuaryClockBg, premium: false },
+        { id: 'immerse', title: 'Focus Mode', arabic: 'الخلوة الروحية', subtitle: 'Quiet Sanctuary', icon: Eye, image: habibiFocusBg },
+      ]
+    },
+    {
+      title: 'HAJJ, UMRAH & TRAVEL',
+      pinned: false,
+      cards: [
+        { id: 'hajj_umrah', title: 'Hajj & Umrah Guide', arabic: 'دليل الحج والعمرة', subtitle: 'Sacred Steps', icon: MapPin, image: kaabaPilgrimageBg },
         { id: 'madina_landmarks', title: 'Madina Landmarks', arabic: 'معالم المدينة المنورة', subtitle: 'Ziyarah & Duas', icon: Landmark, image: kaabaDuaBg },
         { id: 'hajj_game', title: 'Pilgrimage Quest', arabic: 'رحلة الحج', subtitle: 'Interactive Map', icon: Gamepad2, image: kaabaDuaBg },
-        { id: 'wisdom', title: 'Islamic Wisdom & Teachings', arabic: 'الحكمة والتعليم', subtitle: 'Scholars & Ilm', icon: GraduationCap, image: quranMushafBg },
       ]
     },
     {
-      title: 'PREMIUM',
+      title: 'GUIDES & LIFESTYLE',
+      pinned: false,
       cards: [
-        { id: 'companion', title: 'Aliyah AI', arabic: 'علياء الذكية', subtitle: 'Talk & Journal', icon: Sparkles, image: habibiFocusBg, premium: false },
+        { id: 'market', title: 'Halal Market', arabic: 'السوق الحلال', subtitle: 'Shop & Suq', icon: ShoppingBag, image: islamicGeometryBg, premium: true },
+        { id: 'zakat', title: 'Zakat Calculator', arabic: 'حاسبة الزكاة', subtitle: 'Nisab & Charity', icon: Calculator, image: islamicGeometryBg },
+        { id: 'firdaus_charity', title: 'Firdaus Charity Hub', arabic: 'مؤسسة الفردوس الخيرية', subtitle: 'Live Drives & Giving', icon: HeartHandshake, image: kaabaDuaBg },
         { id: 'finance', title: 'Islamic Finance', arabic: 'التمويل الإسلامي', subtitle: 'Halal Wealth', icon: BarChart3, image: islamicGeometryBg, premium: true },
-        { id: 'hadith', title: 'Hadith Library', arabic: 'مكتبة الحديث', subtitle: 'Authentic Sunnah', icon: Library, image: quranMushafBg, premium: true },
-        { id: 'calendar', title: 'Hijri Calendar', arabic: 'التقويم الهجري', subtitle: 'Sacred Months', icon: CalendarDays, image: sanctuaryClockBg, premium: false },
+        { id: 'games', title: 'Ilm Games', arabic: 'ألعاب العلم', subtitle: 'Faith Quests', icon: Gamepad2, image: habibiFocusBg },
+        { id: 'coin_shop', title: 'Coin Shop', arabic: 'متجر النور', subtitle: 'Noor Treasury', icon: Gem, image: splashLanternBg },
+        { id: 'babynames', title: 'Baby Names', arabic: 'أسماء المواليد', subtitle: 'Islamic Origins', icon: Baby, image: salamSoulBg },
       ]
     },
     {
-      title: 'COMMUNITY',
+      title: 'SAVED & OFFLINE',
+      pinned: false,
       cards: [
-        { id: 'firdaus_charity', title: 'Firdaus Charity Hub', arabic: 'جمعية الفردوس الخيرية', subtitle: 'Humanitarian Relief', icon: Heart, image: kaabaPilgrimageBg, premium: false },
         { id: 'readlater', title: 'Read Later Queue', arabic: 'قائمة القراءة', subtitle: 'Saved Study', icon: Clock, image: salamSoulBg, premium: false },
+        { id: 'offline', title: 'Offline Sanctuary', arabic: 'الوضع دون إنترنت', subtitle: 'Saved Audio', icon: WifiOff, image: islamicGeometryBg, premium: false },
         { id: 'creators', title: 'About App Creators', arabic: 'عن المطورين', subtitle: 'Vision & Team', icon: Heart, image: splashLanternBg, premium: false },
-        { id: 'chat', title: 'Community Chat', arabic: 'مجتمع المحبين', subtitle: 'Live Circles', icon: Users, image: kaabaPilgrimageBg, premium: false },
-        { id: 'feed', title: 'NoorTalk Feed', arabic: 'مجتمع نور توك', subtitle: 'Reflections', icon: Compass, image: duaTasbihBg, premium: true },
-        { id: 'offline', title: 'Offline Sanctuary', arabic: 'الوضع دون إنترنت', subtitle: 'Saved Audio', icon: WifiOff, image: islamicGeometryBg, premium: false }
-      ]
-    },
-    {
-      title: 'SYSTEM ARCHITECTURE',
-      cards: [
-        { id: 'activity', title: 'Activity', arabic: 'النشاط والتنبيهات', subtitle: 'Notifications', icon: Activity, image: sanctuaryClockBg, premium: false },
-        { id: 'system', title: 'Sanctuary OS Core', arabic: 'نواة النظام', subtitle: 'Architecture', icon: Terminal, image: islamicGeometryBg, premium: false }
       ]
     }
   ];
@@ -376,8 +460,8 @@ export default function ResourcesView({
       setActiveRes('feed');
     } else if (id === 'wisdom' || id === 'islamic_wisdom' || id === 'islamic-wisdom' || id === 'guides') {
       setActiveRes('wisdom');
-    } else if (id === 'khatam' || id === 'khatam_journey' || id === 'khatam-journey') {
-      setActiveRes('khatam');
+    } else if (id === 'kids' || id === 'khatam' || id === 'khatam_journey' || id === 'khatam-journey') {
+      navigate('/kids');
     } else if (id === 'five_pillars' || id === 'pillars') {
       navigate('/pillars');
     } else if (id === 'five_prayers' || id === 'prayers_guide') {
@@ -393,45 +477,101 @@ export default function ResourcesView({
     }
   };
 
-  const MEDALLION_DEEN_IDS = new Set([
-    'khatam',
-    'mosques',
-    'immerse',
-    'memorise',
-    'market',
+  const MEDALLION_CARD_IDS = new Set([
     'names',
-    'zakat',
+    'tasbih',
+    'calendar',
+    'immerse',
+    'coin_shop',
     'babynames',
-    'games',
   ]);
+
+  const ACTIVE_RES_LABELS: Record<string, string> = {
+    feed: 'NoorTalk Community Feed',
+    madina_landmarks: 'Madina Landmarks',
+    madinah_landmarks: 'Madina Landmarks',
+    memorise: 'Aliyah Memorise',
+    adhkar: 'Daily Duas & Athkar',
+    mosques: 'Nearby Mosques',
+    tasbih: 'Tasbih Counter',
+    tools: 'Tasbih Counter',
+    immerse: 'Focus Mode',
+    readlater: 'Read Later Queue',
+    read_later: 'Read Later Queue',
+    prayer_times: 'Prayer Times',
+    qibla: 'Qibla Finder',
+    kids: 'Kids AND Learn',
+    system: 'App Diagnostics & Info',
+    activity: 'Notifications & Activity',
+    notifications: 'Notifications & Activity',
+    marriage_duas: 'Marriage & Family Duas',
+    hajj_umrah: 'Hajj & Umrah Guide',
+    hajj_game: 'Pilgrimage Quest',
+    babynames: 'Baby Names',
+    coin_shop: 'Coin Shop',
+    firdaus_charity: 'Firdaus Charity Hub',
+    five_pillars: '5 Pillars of Islam',
+    zakat: 'Zakat Calculator',
+    names: '99 Names of Allah',
+  };
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const matchesCardQuery = (card: { title: string; subtitle?: string; arabic?: string }) => {
+    if (!normalizedQuery) return true;
+    return (
+      card.title.toLowerCase().includes(normalizedQuery) ||
+      (card.subtitle || '').toLowerCase().includes(normalizedQuery) ||
+      (card.arabic || '').toLowerCase().includes(normalizedQuery)
+    );
+  };
+
+  const isAdmin = AdminConfigService.isAdminUser(currentUser);
+  const hasAnySearchMatch = categories.some((category) => category.cards.some(matchesCardQuery));
 
   return (
     <div className={activeRes === 'memorise' ? 'min-h-screen -mx-3 sm:-mx-6 -my-3 sm:-my-6 md:-m-10' : 'space-y-8 min-h-screen pb-32'}>
-      {/* Header Container (Unboxed when browsing Quran, hidden on Memorise free page) */}
+      {/* Header Container (Calm, minimal, airy) */}
       {!selectedSurah && activeRes !== 'memorise' && (
         <div
           className={
             activeRes === 'quran'
               ? 'py-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4'
-              : 'rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 p-5 sm:p-7 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4'
+              : 'rounded-2xl bg-white/95 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4'
           }
         >
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-3 sm:gap-4">
               {activeRes && (
                 <button 
-                  onClick={() => { setActiveRes(null); onSelectSurah(null); }}
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white rounded-full flex items-center justify-center transition-all group shrink-0 cursor-pointer"
+                  onClick={() => {
+                    setActiveRes(null);
+                    onSelectSurah(null);
+                    if (location.search) {
+                      navigate('/resources', { replace: true, state: { resetRes: true } });
+                    }
+                  }}
+                  aria-label="Back to Library"
+                  className="min-w-[40px] min-h-[40px] w-10 h-10 bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/15 border border-slate-200/80 dark:border-white/10 text-app-text rounded-full flex items-center justify-center transition-colors group shrink-0 cursor-pointer"
                 >
-                  <ChevronLeft size={22} className="group-hover:-translate-x-0.5 transition-transform" />
+                  <ChevronLeft size={20} className="group-hover:-translate-x-0.5 transition-transform" />
                 </button>
               )}
               <div className="space-y-0.5 min-w-0">
-                <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight break-words">
-                  {activeRes === 'feed' ? 'NoorTalk Community Feed' : activeRes === 'madina_landmarks' || (activeRes as string) === 'madinah_landmarks' ? 'Madina Landmarks' : (activeRes ? activeRes.charAt(0).toUpperCase() + activeRes.slice(1).replace(/_/g, ' ') : 'The Conservatory')}
+                <h1 className="text-2xl sm:text-3xl font-bold text-app-text tracking-tight break-words">
+                  {activeRes
+                    ? ACTIVE_RES_LABELS[activeRes as string] || activeRes.charAt(0).toUpperCase() + activeRes.slice(1).replace(/_/g, ' ')
+                    : 'Library'}
                 </h1>
-                <p className="text-slate-400 font-medium text-xs sm:text-sm tracking-wide">
-                  {activeRes === 'feed' ? 'Share how you feel, life stories, reflections & connect with the Ummah' : activeRes === 'madina_landmarks' || (activeRes as string) === 'madinah_landmarks' ? 'Interactive Ziyarah map with historical context & authentic Duas' : (activeRes ? 'Exploring sacred knowledge' : 'Curated spiritual instruments & knowledge')}
+                <p className="text-app-text-muted text-xs sm:text-sm">
+                  {activeRes === 'feed'
+                    ? 'Share reflections and connect with the Ummah'
+                    : activeRes === 'madina_landmarks' || (activeRes as string) === 'madinah_landmarks'
+                    ? 'Interactive Ziyarah map with authentic Duas'
+                    : activeRes === 'system'
+                    ? 'Technical info and app diagnostics'
+                    : activeRes
+                    ? 'Sacred knowledge'
+                    : 'Your 6 daily essentials, plus more below'}
                 </p>
               </div>
             </div>
@@ -439,30 +579,25 @@ export default function ResourcesView({
           {!activeRes && (
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2 relative w-full sm:w-64 md:w-72">
-                 <Search className="absolute left-3.5 text-brand-primary" size={16} />
+                 <Search className="absolute left-3.5 text-slate-400" size={16} aria-hidden="true" />
                  <input 
-                   type="text" 
+                   type="search" 
+                   aria-label="Search library features"
                    placeholder="Search library..."
-                   className="w-full min-h-[44px] bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl pl-10 pr-11 py-2.5 text-xs focus:outline-none focus:border-brand-primary transition-colors text-slate-900 dark:text-slate-200 placeholder:text-slate-500"
+                   className="w-full min-h-[42px] bg-slate-50 dark:bg-black/25 border border-slate-200/90 dark:border-white/10 rounded-xl pl-10 pr-11 py-2 text-xs focus:outline-none focus:border-slate-400 dark:focus:border-white/30 transition-colors text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
                    value={searchQuery}
                    onChange={(e) => setSearchQuery(e.target.value)}
                  />
                  <button 
+                   type="button"
                    onClick={toggleListening}
-                   className={`absolute right-2.5 p-1.5 rounded-lg transition-all cursor-pointer ${isListening ? 'text-brand-primary bg-brand-primary/15 animate-pulse' : 'text-slate-400 hover:text-white'}`}
+                   aria-label={isListening ? 'Stop voice search' : 'Search library by voice'}
+                   aria-pressed={isListening}
+                   className={`absolute right-2.5 p-1.5 rounded-lg transition-colors cursor-pointer ${isListening ? 'text-brand-primary bg-brand-primary/10' : 'text-slate-400 hover:text-app-text'}`}
                    title="Voice Search"
                  >
-                   <Mic size={16} />
+                   <Mic size={15} aria-hidden="true" />
                  </button>
-              </div>
-              <div className="hidden md:flex items-center gap-3 text-right shrink-0">
-                 <div>
-                    <p className="text-[10px] font-bold text-app-text-dim uppercase tracking-widest">Aura</p>
-                    <p className="text-sm font-black text-brand-primary">Radiant</p>
-                 </div>
-                 <div className="w-10 h-10 rounded-full overflow-hidden border border-brand-primary/30">
-                   <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Sanctuary" alt="Profile" className="w-full h-full object-cover" />
-                 </div>
               </div>
             </div>
           )}
@@ -479,158 +614,173 @@ export default function ResourcesView({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                className="space-y-12"
+                className="space-y-6"
               >
+                {normalizedQuery && (
+                  <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+                    {(() => {
+                      const count = categories.reduce((acc, cat) => acc + cat.cards.filter(matchesCardQuery).length, 0);
+                      return `${count} ${count === 1 ? 'library item' : 'library items'} found for ${searchQuery}`;
+                    })()}
+                  </div>
+                )}
+
                 {categories.map((category) => {
-                  const filteredCards = category.cards.filter(c => 
-                    c.title.toLowerCase().includes(searchQuery.toLowerCase())
-                  );
+                  const filteredCards = category.cards.filter(matchesCardQuery);
                   if (filteredCards.length === 0) return null;
 
-                  const photoCards = category.title === 'DEEN'
-                    ? filteredCards.filter(c => !MEDALLION_DEEN_IDS.has(c.id))
-                    : filteredCards;
-                  const medallionCards = category.title === 'DEEN'
-                    ? filteredCards.filter(c => MEDALLION_DEEN_IDS.has(c.id))
-                    : [];
+                  const isPinned = Boolean((category as any).pinned);
+                  const isOpen = isPinned || Boolean(normalizedQuery) || Boolean(expandedGroups[category.title]);
+                  const sectionHeadingId = `library-section-${category.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
-                  const heroCard = photoCards[0];
-                  const secondaryCards = photoCards.slice(1);
-                  const HeroIcon = heroCard?.icon;
-                  const isHeroLocked = heroCard ? (!isPremium && !FREE_RESOURCE_IDS.includes(heroCard.id)) : false;
+                  if (isPinned) {
+                    return (
+                      <section key={category.title} aria-labelledby={sectionHeadingId} className="space-y-4">
+                        <div className="flex items-center justify-between px-0.5">
+                          <h2 id={sectionHeadingId} className="text-[11px] font-semibold uppercase tracking-[0.16em] text-app-text-muted">
+                            {category.title}
+                          </h2>
+                          <span className="text-[11px] text-app-text-muted">{filteredCards.length} essentials</span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                          {filteredCards.map((card, cardIdx) => {
+                            const CardIcon = card.icon;
+                            const isCardLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
+                            return (
+                              <button
+                                id={`tour-resource-${card.id}`}
+                                key={`${category.title}-${card.id}-${cardIdx}`}
+                                type="button"
+                                aria-label={`${card.title}${card.subtitle ? `, ${card.subtitle}` : ''}${isCardLocked ? ', Premium feature' : ''}`}
+                                onClick={() => handleCardClick(card.id, card.title)}
+                                onPointerDown={() => prefetchResource(card.id)}
+                                onTouchStart={() => prefetchResource(card.id)}
+                                onMouseEnter={() => prefetchResource(card.id)}
+                                className="group rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:border-slate-300 dark:hover:border-white/25 hover:bg-slate-50/70 dark:hover:bg-white/[0.05] p-4 sm:p-5 text-left transition-colors active:scale-[0.985] cursor-pointer flex flex-col justify-between gap-4 min-h-[116px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                              >
+                                <div className="flex items-center justify-between gap-2 w-full">
+                                  <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/[0.07] text-app-text flex items-center justify-center shrink-0">
+                                    <CardIcon size={18} strokeWidth={1.8} />
+                                  </div>
+                                  {isCardLocked && <Star size={13} className="text-slate-400" />}
+                                </div>
+                                <div className="min-w-0 space-y-0.5">
+                                  <h3 className="text-sm font-semibold text-app-text leading-snug truncate">
+                                    {card.title}
+                                  </h3>
+                                  {card.subtitle && (
+                                    <p className="text-[11px] text-app-text-muted truncate">
+                                      {card.subtitle}
+                                    </p>
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    );
+                  }
 
                   return (
-                  <section key={category.title} className="space-y-6">
-                    {/* Centered Pill Category Header with Horizontal Dividers (Photos 2 & 3) */}
-                    <div className="flex items-center gap-4">
-                      <div className="h-[1px] flex-1 bg-slate-200 dark:bg-white/10" />
-                      <h3 className="px-5 py-1.5 rounded-full bg-[#f4f8fc] dark:bg-white/[0.04] border border-brand-border text-[10px] font-black text-[#0b4f8c] dark:text-brand-primary uppercase tracking-[0.35em] shrink-0 shadow-xs">
-                        {category.title}
-                      </h3>
-                      <div className="h-[1px] flex-1 bg-slate-200 dark:bg-white/10" />
-                    </div>
+                    <section
+                      key={category.title}
+                      aria-labelledby={sectionHeadingId}
+                      className="rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white/95 dark:bg-white/[0.02] overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(category.title)}
+                        aria-expanded={isOpen}
+                        className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <h2 id={sectionHeadingId} className="text-xs font-semibold uppercase tracking-[0.14em] text-app-text truncate">
+                            {category.title}
+                          </h2>
+                          <span className="text-[11px] font-mono text-app-text-muted">
+                            {filteredCards.length}
+                          </span>
+                        </div>
+                        <ChevronRight
+                          size={16}
+                          className={`text-app-text-muted shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
+                        />
+                      </button>
 
-                    {/* Featured Left Hero Card + Right Small Square Photo Cards (Photos 2 & 3) */}
-                    {heroCard && HeroIcon && (
-                      <div className="flex flex-col lg:flex-row gap-5 lg:gap-6 items-start">
-                        {/* Left Featured Hero Module Card */}
-                        <button
-                          id={`tour-resource-${heroCard.id}`}
-                          type="button"
-                          data-keep-dark="true"
-                          onClick={() => handleCardClick(heroCard.id, heroCard.title)}
-                          className={`group relative ${
-                            secondaryCards.length > 0 ? 'w-full lg:w-[58%]' : 'w-full'
-                          } min-h-[240px] sm:min-h-[290px] rounded-[28px] bg-black/75 border border-white/15 hover:border-brand-primary/60 p-7 sm:p-9 text-left transition-[transform,border-color] duration-100 active:scale-[0.985] shadow-2xl cursor-pointer flex flex-col justify-between overflow-hidden`}
-                        >
-                          <img
-                            src={heroCard.image}
-                            alt={heroCard.title}
-                            referrerPolicy="no-referrer"
-                            className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-70 group-hover:opacity-85"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/55 to-black/30" />
-
-                          <div className="relative z-10 flex items-center justify-between gap-3 w-full">
-                            <div className="w-14 h-14 rounded-full bg-[#00D676] text-slate-950 flex items-center justify-center shadow-lg shadow-emerald-500/25 group-hover:scale-105 transition-transform">
-                              <HeroIcon size={24} strokeWidth={2.2} />
-                            </div>
-                            {isHeroLocked && (
-                              <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-300 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-amber-400/35">
-                                <Star size={14} className="fill-amber-300 text-amber-300" /> Elite
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-5 pt-6">
-                            <div className="min-w-0">
-                              <h4 className="text-2xl sm:text-4xl font-black italic tracking-tight text-white leading-[1.08] group-hover:text-emerald-300 transition-colors drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-                                {heroCard.title}
-                              </h4>
-                              <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.2em] text-emerald-300 mt-2 drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
-                                EXPLORE THE {heroCard.title.toUpperCase()}
-                              </p>
-                            </div>
-
-                            <span className="inline-flex items-center gap-2.5 bg-white text-slate-950 group-hover:bg-emerald-50 rounded-full px-6 py-3 text-[11px] font-black uppercase tracking-[0.18em] shadow-lg shrink-0 w-fit transition-transform group-hover:translate-x-0.5">
-                              <span>Open Module</span>
-                              <ArrowRight size={14} />
-                            </span>
-                          </div>
-                        </button>
-
-                        {/* Right Compact Square Photo-Backed Cards */}
-                        {secondaryCards.length > 0 && (
-                          <div className="w-full lg:w-[42%] grid grid-cols-2 gap-3.5 sm:gap-4">
-                            {secondaryCards.map((card, cardIdx) => {
+                      {isOpen && (
+                        <div className="px-4 sm:px-5 pb-4 pt-1 border-t border-slate-100 dark:border-white/[0.06]">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2.5">
+                            {filteredCards.map((card, cardIdx) => {
                               const CardIcon = card.icon;
                               const isCardLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
-                              const showStar = Boolean((card as any).premium) || isCardLocked;
-
                               return (
                                 <button
                                   id={`tour-resource-${card.id}`}
                                   key={`${category.title}-${card.id}-${cardIdx}`}
                                   type="button"
-                                  data-keep-dark="true"
+                                  aria-label={`${card.title}${card.subtitle ? `, ${card.subtitle}` : ''}${isCardLocked ? ', Premium feature' : ''}`}
                                   onClick={() => handleCardClick(card.id, card.title)}
-                                  className="group relative aspect-square rounded-[22px] overflow-hidden border border-white/15 hover:border-emerald-300/60 bg-black/60 text-center transition-[transform,border-color] duration-100 active:scale-[0.975] shadow-lg hover:shadow-2xl cursor-pointer flex flex-col items-center justify-center p-3.5 sm:p-4"
+                                  onPointerDown={() => prefetchResource(card.id)}
+                                  onTouchStart={() => prefetchResource(card.id)}
+                                  onMouseEnter={() => prefetchResource(card.id)}
+                                  className="group w-full rounded-xl border border-slate-200/70 dark:border-white/[0.08] bg-slate-50/60 dark:bg-white/[0.02] hover:bg-slate-100/80 dark:hover:bg-white/[0.05] hover:border-slate-300 dark:hover:border-white/20 px-3.5 py-3 text-left transition-colors cursor-pointer flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                                 >
-                                  <img
-                                    src={card.image}
-                                    alt={card.title}
-                                    referrerPolicy="no-referrer"
-                                    className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-75 group-hover:opacity-90"
-                                  />
-                                  <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/48 to-black/32" />
-
-                                  {showStar && (
-                                    <div className="absolute top-3 right-3 z-10 text-amber-300 drop-shadow">
-                                      <Star size={14} className="fill-amber-300" />
-                                    </div>
-                                  )}
-
-                                  <div className="relative z-10 w-10 h-10 rounded-xl bg-black/55 backdrop-blur-md border border-white/25 text-emerald-300 flex items-center justify-center mb-2.5 group-hover:bg-brand-primary group-hover:text-on-primary group-hover:border-brand-primary transition-colors shadow-md">
-                                    <CardIcon size={18} />
+                                  <div className="w-8 h-8 rounded-lg bg-white dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/10 text-app-text-muted group-hover:text-app-text flex items-center justify-center shrink-0">
+                                    <CardIcon size={16} strokeWidth={1.8} />
                                   </div>
-
-                                  <h4 className="relative z-10 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.12em] text-white leading-snug line-clamp-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-                                    {card.title}
-                                  </h4>
-                                  {card.subtitle && (
-                                    <span className="relative z-10 mt-1 text-[9px] font-bold tracking-wide text-amber-200 line-clamp-1 drop-shadow">
-                                      {card.subtitle}
-                                    </span>
-                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                      <h3 className="text-xs font-semibold text-app-text truncate">
+                                        {card.title}
+                                      </h3>
+                                      {isCardLocked && <Star size={11} className="text-slate-400 shrink-0" />}
+                                    </div>
+                                    {card.subtitle && (
+                                      <p className="text-[11px] text-app-text-muted truncate">
+                                        {card.subtitle}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <ChevronRight size={14} className="text-slate-400 shrink-0" />
                                 </button>
                               );
                             })}
                           </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Home-Matched Circular Medallion Icons (Khatam Journey through Ilm Games) */}
-                    {medallionCards.length > 0 && (
-                      <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-9 gap-x-2 gap-y-5 sm:gap-x-4 sm:gap-y-6 pt-2">
-                        {medallionCards.map((card) => {
-                          const isCardLocked = !isPremium && !FREE_RESOURCE_IDS.includes(card.id);
-                          return (
-                            <SanctuaryMedallionButton
-                              key={`medallion-${card.id}`}
-                              domId={`tour-resource-${card.id}`}
-                              id={card.id}
-                              label={card.title}
-                              locked={isCardLocked}
-                              onClick={() => handleCardClick(card.id, card.title)}
-                            />
-                          );
-                        })}
-                      </div>
-                    )}
-                  </section>
+                        </div>
+                      )}
+                    </section>
                   );
                 })}
+
+                {/* Quiet pointer to Ummah Hub instead of duplicating community cards */}
+                {!normalizedQuery && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/ummah')}
+                    className="w-full rounded-2xl border border-dashed border-slate-200 dark:border-white/12 px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+                  >
+                    <span className="text-xs text-app-text-muted">
+                      Looking for Chat, NoorTalk, or Halal Market? <span className="font-semibold text-app-text">Open Ummah Hub</span>
+                    </span>
+                    <ArrowRight size={15} className="text-app-text-muted shrink-0" />
+                  </button>
+                )}
+
+                {!hasAnySearchMatch && (
+                  <div className="py-14 text-center space-y-3">
+                    <p className="text-sm font-medium text-app-text-muted">
+                      No feature found matching &ldquo;{searchQuery}&rdquo;
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="min-h-[40px] px-5 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.05] text-app-text text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-white/10 transition-colors"
+                    >
+                      Clear Search
+                    </button>
+                  </div>
+                )}
               </motion.div>
             ) : (
               <motion.div
@@ -640,7 +790,15 @@ export default function ResourcesView({
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.3 }}
               >
-                 {(activeRes as any) === 'system' && (
+                <Suspense
+                  fallback={
+                    <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-400">
+                      <div className="w-8 h-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+                      <span className="text-xs font-semibold tracking-wide">Loading...</span>
+                    </div>
+                  }
+                >
+                 {(activeRes as any) === 'system' && isAdmin && (
                     <SanctuaryOSCore 
                       currentUser={currentUser} 
                       onBack={() => setActiveRes(null)} 
@@ -799,7 +957,7 @@ export default function ResourcesView({
                                         <span className="text-[10px] font-black text-brand-primary uppercase tracking-widest font-sans">Deen Category</span>
                                         <p className="text-slate-200 font-bold uppercase text-[11px] mt-2 mb-3 font-sans">Foundational Instruments</p>
                                         <p className="text-[11px] text-slate-400 leading-relaxed font-sans">
-                                          Quran audio player with translations, Khatam goal tracking, daily tracker with subtle feedback, compass calculations, digital daily tasbih, halal baby names, and islamic games.
+                                          Quran audio player with translations, family Kids Section videos, daily tracker with subtle feedback, compass calculations, digital daily tasbih, halal baby names, and islamic games.
                                         </p>
                                      </div>
                                      <div className="py-2 md:pl-5">
@@ -979,19 +1137,12 @@ export default function ResourcesView({
                  {activeRes === 'babynames' && <BabyNamesView onBack={() => setActiveRes(null)} addHasanat={addHasanat} />}
                  {activeRes === 'games' && <GamesView addHasanat={addHasanat} />}
                  {activeRes === 'memorise' && (
-                   <HifzMemorizeView
+                   <AliyahMemoriseView
                      onBack={() => setActiveRes(null)}
                      addHasanat={addHasanat}
                      isPremium={isPremium}
                      onShowPremium={onShowPremium}
-                   />
-                 )}
-                 {(activeRes === 'khatam' || (activeRes as string) === 'khatam_journey') && (
-                   <KhatamJourneyView
-                     onBack={() => setActiveRes(null)}
-                     addHasanat={addHasanat}
                      currentUser={currentUser}
-                     onOpenAdmin={() => navigate('/admin')}
                    />
                  )}
                  {activeRes === 'offline' && <OfflineManagerView selectedReciter={selectedReciter} currentUser={currentUser} />}
@@ -1041,29 +1192,32 @@ export default function ResourcesView({
                      title={activeRes === 'mirror' ? 'Spiritual Reflection Mirror' : 'Sanctuary Immersion & Breathwork'}
                    />
                  )}
+                </Suspense>
               </motion.div>
             )}
          </AnimatePresence>
       </div>
 
       {lockedFeatureModal && (
-        <TrialExpiredPaywallModal
-          currentUser={currentUser}
-          featureName={lockedFeatureModal}
-          onUnlocked={() => {
-            setLockedFeatureModal(null);
-            if (onShowPremium) onShowPremium();
-          }}
-          onOpenFullGateway={onShowPremium}
-          onContinueFree={() => {
-            setLockedFeatureModal(null);
-            setActiveRes(null);
-          }}
-          onClose={() => {
-            setLockedFeatureModal(null);
-            setActiveRes(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <TrialExpiredPaywallModal
+            currentUser={currentUser}
+            featureName={lockedFeatureModal}
+            onUnlocked={() => {
+              setLockedFeatureModal(null);
+              if (onShowPremium) onShowPremium();
+            }}
+            onOpenFullGateway={onShowPremium}
+            onContinueFree={() => {
+              setLockedFeatureModal(null);
+              setActiveRes(null);
+            }}
+            onClose={() => {
+              setLockedFeatureModal(null);
+              setActiveRes(null);
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

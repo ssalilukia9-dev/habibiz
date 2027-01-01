@@ -1,3 +1,4 @@
+import { copyTextWithDownloadLink } from '../services/shareService.ts';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -36,7 +37,7 @@ import {
   query, 
   orderBy, 
   limit,
-  onSnapshot, 
+  getDocs, 
   serverTimestamp,
   db
 } from '../lib/sanctuaryStore.ts';
@@ -210,22 +211,19 @@ export default function GratitudeJournal({
       return;
     }
 
-    let unsubFirestore: (() => void) | null = null;
-    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
-      if (unsubFirestore) {
-        unsubFirestore();
-        unsubFirestore = null;
-      }
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
         return;
       }
 
       setIsLoading(true);
-      const entriesRef = collection(db, `users/${fbUser.uid}/gratitude_entries`);
-      const q = query(entriesRef, orderBy('createdAt', 'desc'), limit(100));
-
-      unsubFirestore = onSnapshot(q, (snapshot) => {
+      try {
+        const entriesRef = collection(db, `users/${fbUser.uid}/gratitude_entries`);
+        const q = query(entriesRef, orderBy('createdAt', 'desc'), limit(100));
+        const snapshot = await getDocs(q);
+        if (cancelled) return;
         const items = snapshot.docs.map(d => {
           const data = d.data();
           return {
@@ -242,16 +240,16 @@ export default function GratitudeJournal({
         });
 
         setEntries(items);
-        setIsLoading(false);
-      }, (err) => {
+      } catch (err) {
         console.warn("Firestore gratitude sync error:", err);
-        setIsLoading(false);
-      });
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
     });
 
     return () => {
+      cancelled = true;
       unsubAuth();
-      if (unsubFirestore) unsubFirestore();
     };
   }, [currentUser?.uid, todayStr]);
 
@@ -319,7 +317,18 @@ Provide a concise 1-2 sentence heartfelt, spiritually comforting reflection or b
 
     try {
       if (auth.currentUser && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('rest_')) {
-        await addDoc(collection(db, `users/${auth.currentUser.uid}/gratitude_entries`), newEntry);
+        const createdRef = await addDoc(collection(db, `users/${auth.currentUser.uid}/gratitude_entries`), newEntry);
+        setEntries(prev => [{
+          id: createdRef.id,
+          userId: currentUser.uid,
+          content: newEntry.text,
+          category: newEntry.category,
+          mood: newEntry.mood,
+          hasanatAwarded: hasanatReward,
+          dateStr: todayStr,
+          createdAt: new Date().toISOString(),
+          alhamdulillahCount: 1
+        }, ...prev]);
       } else {
         setEntries(prev => [{
           id: `local_grat_${Date.now()}`,
@@ -371,9 +380,8 @@ Provide a concise 1-2 sentence heartfelt, spiritually comforting reflection or b
     try {
       if (auth.currentUser && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('rest_')) {
         await deleteDoc(doc(db, `users/${auth.currentUser.uid}/gratitude_entries`, id));
-      } else {
-        setEntries(prev => prev.filter(item => item.id !== id));
       }
+      setEntries(prev => prev.filter(item => item.id !== id));
     } catch (error) {
       console.warn("Failed to delete gratitude entry:", error);
     }
@@ -390,7 +398,7 @@ Provide a concise 1-2 sentence heartfelt, spiritually comforting reflection or b
 
   // Copy entry to clipboard
   const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
+    void copyTextWithDownloadLink(text, true);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };

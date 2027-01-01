@@ -302,6 +302,451 @@ const ISLAMIC_TOPIC_GUIDES: IslamicTopicGuide[] = [
       transliteration: 'Yā Muqallibal-qulūb, thabbit qalbī ‘alā dīnik.',
       meaning: 'O Turner of hearts, keep my heart steadfast upon Your religion. (Jami` at-Tirmidhi 2140)'
     }
+  },
+  {
+    id: 'marriage_relationships',
+    title: 'Marriage, Relationships & Healthy Communication',
+    keywords: [
+      'relationship', 'relationships', 'spouse', 'wife', 'husband', 'partner', 'nikah',
+      'marriage conflict', 'arguing', 'argument', 'fight', 'fighting', 'trust', 'jealous',
+      'betrayal', 'cheated', 'unheard', 'ignored', 'misunderstood', 'in-laws', 'inlaws',
+      'choosing a spouse', 'finding a spouse', 'love', 'romance', 'respect', 'communication'
+    ],
+    shortAnswer:
+      'Strong relationships are built on mercy (Rahmah), tranquility (Sakinah), active listening, and gentle speech—never winning an argument. Pause when emotions run hot, use "I feel" statements instead of blame, assume the best (Husn al-Zann), and pray two quiet moments of Dua for each other.',
+    verse: {
+      arabic: 'وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً',
+      translation: 'And of His signs is that He created for you from yourselves mates that you may find tranquility in them; and He placed between you affection and mercy.',
+      reference: 'Surah Ar-Rum 30:21'
+    },
+    hadith: {
+      arabic: 'خَيْرُكُمْ خَيْرُكُمْ لِأَهْلِهِ وَأَنَا خَيْرُكُمْ لِأَهْلِي',
+      text: 'The best of you are those who are best to their families, and I am the best of you to my family.',
+      reference: 'Jami` at-Tirmidhi (3895)'
+    },
+    steps: [
+      'Take a 20-minute cooling-off pause when tempers rise, agreeing to return and talk calmly rather than walking away silently.',
+      'Listen to understand before replying—repeat back what you heard ("So what hurt you most was…") so the other person feels genuinely seen.',
+      'Replace criticism ("You never…") with clear, kind requests ("I feel overwhelmed when…, could we try…?").',
+      'If choosing a spouse, prioritize steady Deen, kindness under stress, honesty, and emotional maturity—then pray Salat al-Istikhara.',
+      'If trust has been broken or safety feels compromised, seek wise family mediation, a licensed Muslim counselor, and protect your dignity.'
+    ],
+    dua: {
+      arabic: 'رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا',
+      transliteration: 'Rabbanā hab lanā min azwājinā wa dhurriyyātinā qurrata a‘yunin waj-‘alnā lil-muttaqīna imāmā.',
+      meaning: 'Our Lord, grant us from among our spouses and offspring comfort to our eyes and make us an example for the righteous. (Surah Al-Furqan 25:74)'
+    },
+    scholarlyNote:
+      'Kindness and patience never require tolerating ongoing abuse or harm—in Islam, protecting your safety and seeking trusted help is wise and encouraged.'
+  },
+  {
+    id: 'heartbreak_divorce',
+    title: 'Heartbreak, Divorce & Healing to Move On',
+    keywords: [
+      'heartbreak', 'heartbroken', 'breakup', 'broke up', 'divorce', 'divorced', 'separation',
+      'moving on', 'move on', 'ex', 'rejected', 'rejection', 'unrequited', 'lost love',
+      'let go', 'letting go', 'miss him', 'miss her', 'cheating', 'betrayed'
+    ],
+    shortAnswer:
+      'Heartbreak aches because your heart sincerely cared, and healing takes gentle time—not rushing. Grieve honestly before Allah, stop checking old messages or profiles, lean on caring people, and trust that what Allah removes makes room for something healthier and calmer.',
+    verse: {
+      arabic: 'وَعَسَىٰ أَن تَكْرَهُوا شَيْئًا وَهُوَ خَيْرٌ لَّكُمْ ۖ وَعَسَىٰ أَن تُحِبُّوا شَيْئًا وَهُوَ شَرٌّ لَّكُمْ',
+      translation: 'Perhaps you dislike a thing and it is good for you; and perhaps you love a thing and it is bad for you. And Allah knows, while you know not.',
+      reference: 'Surah Al-Baqarah 2:216'
+    },
+    hadith: {
+      arabic: 'اللَّهُمَّ أْجُرْنِي فِي مُصِيبَتِي وَأَخْلِفْ لِي خَيْرًا مِنْهَا',
+      text: 'Whoever says when struck by calamity: "O Allah, reward me in my affliction and replace it for me with something better," Allah will replace it with something better.',
+      reference: 'Sahih Muslim (918)'
+    },
+    steps: [
+      'Give yourself permission to feel sad without blaming yourself for every outcome—say "Qaddarallahu wa ma sha’a fa’al" (Allah decreed and did as He willed).',
+      'Create clean emotional space: mute/archive old chats and photos for 30 days so wounds can actually close instead of reopening daily.',
+      'Rebuild one small daily anchor for *you*: a morning walk, Quran audio, journaling, a meal with family, or learning a new skill.',
+      'Remember that Allah never wastes sincere love or integrity—He heals what people break and can send better than what left.'
+    ],
+    dua: {
+      arabic: 'اللَّهُمَّ أْجُرْنِي فِي مُصِيبَتِي وَأَخْلِفْ لِي خَيْرًا مِنْهَا',
+      transliteration: 'Allāhumma-’jurnī fī muṣībatī wa akhlif lī khayran minhā.',
+      meaning: 'O Allah, reward me in my hardship and replace it with something better for me. (Sahih Muslim 918)'
+    }
+  },
+  {
+    id: 'loneliness_friendship',
+    title: 'Loneliness, Friendship & Feeling Left Out',
+    keywords: [
+      'lonely', 'loneliness', 'alone', 'isolated', 'no friends', 'friends', 'friendship',
+      'left out', 'excluded', 'fake friends', 'betrayed by friend', 'homesick', 'nobody cares',
+      'empty', 'company', 'social anxiety', 'belonging'
+    ],
+    shortAnswer:
+      'Loneliness hurts deeply, especially when it feels like nobody notices—yet you are never truly unseen: Allah is closer to you than your jugular vein (50:16). Start by offering one small, low-pressure hello to a masjid circle, family member, or kind friend, and invest in spaces where hearts remember Allah.',
+    verse: {
+      arabic: 'وَنَحْنُ أَقْرَبُ إِلَيْهِ مِنْ حَبْلِ الْوَرِيدِ',
+      translation: 'And We are closer to him than his jugular vein.',
+      reference: 'Surah Qaf 50:16'
+    },
+    hadith: {
+      arabic: 'الْمَرْءُ عَلَى دِينِ خَلِيلِهِ فَلْيَنْظُرْ أَحَدُكُمْ مَنْ يُخَالِلُ',
+      text: 'A person follows the way of their close friend, so let each of you look carefully at whom they befriend.',
+      reference: 'Sunan Abi Dawud (4833)'
+    },
+    steps: [
+      'Talk honestly to Allah in quiet Sujood or late evening—unfiltered, in your own words, like speaking to the One who knows your heart completely.',
+      'Send one warm message today to someone you miss or join a weekly community activity (Quran circle, volunteering, fitness group, or study group).',
+      'Quality beats quantity: even one sincere, kind friend who reminds you of goodness is worth ten shallow friendships.',
+      'Be gently active in Habibi Sanctuary’s community spaces—NoorTalk or Habibi Chat—whenever you want wholesome Muslim company.'
+    ],
+    dua: {
+      arabic: 'رَبِّ لَا تَذَرْنِي فَرْدًا وَأَنتَ خَيْرُ الْوَارِثِينَ',
+      transliteration: 'Rabbi lā tadharnī fardan wa Anta khayrul-wārithīn.',
+      meaning: 'My Lord, do not leave me alone, and You are the best of inheritors. (Surah Al-Anbiya 21:89)'
+    }
+  },
+  {
+    id: 'boundaries_toxic',
+    title: 'Toxic People, Healthy Boundaries & Conflict Resolution',
+    keywords: [
+      'toxic', 'boundary', 'boundaries', 'manipulative', 'manipulation', 'narcissist',
+      'gaslight', 'disrespect', 'disrespected', 'bully', 'bullying', 'gossip', 'backbiting',
+      'drama', 'conflict', 'cut off', 'distance', 'people pleasing', 'saying no'
+    ],
+    shortAnswer:
+      'Setting calm, firm boundaries is not harshness—it protects your heart so you can stay kind without resentment. Keep your tone dignified, limit access to people who repeatedly drain or disrespect you, and avoid mirroring gossip or cruelty.',
+    verse: {
+      arabic: 'وَإِذَا خَاطَبَهُمُ الْجَاهِلُونَ قَالُوا سَلَامًا',
+      translation: 'And when the ignorant address them harshly, they say words of peace.',
+      reference: 'Surah Al-Furqan 25:63'
+    },
+    hadith: {
+      arabic: 'لَا ضَرَرَ وَلَا ضِرَارَ',
+      text: 'There should be neither harming nor reciprocating harm.',
+      reference: 'Sunan Ibn Majah (2340)'
+    },
+    steps: [
+      'Use brief, calm boundaries without over-explaining: "I love speaking with you, but I’m not comfortable discussing that," or "I need a quiet evening today."',
+      'Don’t take the bait during heated arguments—step back, lower your voice, and protect your peace.',
+      'Step down exposure thoughtfully: you can maintain polite Salam and basic courtesy while choosing not to share personal vulnerabilities with unsafe people.',
+      'Never feel guilty for protecting your mental health, faith, and time—they are trusts (Amanah) from Allah.'
+    ],
+    dua: {
+      arabic: 'رَبَّنَا افْتَحْ بَيْنَنَا وَبَيْنَ قَوْمِنَا بِالْحَقِّ وَأَنتَ خَيْرُ الْفَاتِحِينَ',
+      transliteration: 'Rabbanā-ftaḥ baynanā wa bayna qawminā bil-ḥaqqi wa Anta khayrul-fātiḥīn.',
+      meaning: 'Our Lord, decide between us and our people in truth, and You are the best of those who give decision. (Surah Al-A‘raf 7:89)'
+    }
+  },
+  {
+    id: 'burnout_work_study',
+    title: 'Burnout, Overwhelm, Work & Study Stress',
+    keywords: [
+      'burnout', 'burned out', 'burnt out', 'overwhelmed', 'exhausted', 'work stress',
+      'study', 'studying', 'exam', 'exams', 'school', 'college', 'university', 'homework',
+      'deadline', 'career', 'job stress', 'boss', 'tired', 'no energy', 'drained'
+    ],
+    shortAnswer:
+      'When everything feels urgent, rest and simplification are your reset button. Taking care of your body is an Amanah—sleep properly, shrink today’s list to just 3 realistic priorities, work in focused 25-minute blocks, and ask Allah to put Barakah into your time.',
+    verse: {
+      arabic: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
+      translation: 'Allah does not charge a soul except with that within its capacity.',
+      reference: 'Surah Al-Baqarah 2:286'
+    },
+    hadith: {
+      arabic: 'إِنَّ لِنَفْسِكَ عَلَيْكَ حَقًّا، وَلِرَبِّكَ عَلَيْكَ حَقًّا',
+      text: 'Indeed, your own self has a right over you, and your Lord has a right over you—so give each their due right.',
+      reference: 'Sahih Bukhari (1968)'
+    },
+    steps: [
+      'Brain-dump everything spinning in your head onto paper, then circle only the ONE most important task for the next hour.',
+      'Try the 25/5 rhythm: say *Bismillah*, focus 25 minutes with your phone in another room, then take a 5-minute stretch/water break.',
+      'Use early mornings (right after Fajr) for your hardest thinking or studying—your mind is clearest and the Prophet ﷺ prayed for Barakah in early hours.',
+      'Protect sleep, hydration, and light movement; pushing through severe exhaustion usually lowers focus and invites despair.'
+    ],
+    dua: {
+      arabic: 'رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي',
+      transliteration: 'Rabbi-shraḥ lī ṣadrī wa yassir lī amrī.',
+      meaning: 'My Lord, expand my chest for me and ease my task for me. (Surah Ta-Ha 20:25-26)'
+    }
+  },
+  {
+    id: 'financial_hardship',
+    title: 'Financial Hardship, Debt & Unemployment',
+    keywords: [
+      'broke', 'debt', 'loans', 'rent', 'bills', 'unemployed', 'no job', 'fired', 'laid off',
+      'job search', 'interview', 'poor', 'financial', 'struggling with money', 'can not afford',
+      'cannot afford', 'salary', 'business failing', 'loss of money'
+    ],
+    shortAnswer:
+      'Financial pressure can make your chest feel tight, yet your Rizq is already written and protected by Ar-Razzaq. Pair practical steps—tracking every expense, communicating honestly with creditors, and applying steadily—with consistent Istighfar and the Prophetic dua for freedom from debt.',
+    verse: {
+      arabic: 'وَمَا مِن دَابَّةٍ فِي الْأَرْضِ إِلَّا عَلَى اللَّهِ رِزْقُهَا',
+      translation: 'And there is no creature on earth but that upon Allah is its provision.',
+      reference: 'Surah Hud 11:6'
+    },
+    hadith: {
+      arabic: 'اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ',
+      text: 'The Prophet ﷺ taught a man burdened by debt to say: "O Allah, suffice me with what You have made lawful against what You have forbidden, and enrich me by Your bounty from needing anyone besides You."',
+      reference: 'Jami` at-Tirmidhi (3563)'
+    },
+    steps: [
+      'Stabilize the basics first: list essential needs (food, housing, utilities), pause non-essential spending, and talk proactively to landlords/creditors about payment plans.',
+      'Commit to small daily job/income outreach (even 2–3 tailored applications or skill-building hours per day) rather than waiting for motivation.',
+      'Keep every penny strictly Halal and avoid interest-based traps when looking for relief; ask trusted community members for referrals or short-term interest-free support (Qard Hasan).',
+      'Recite Istighfar daily and give even a tiny Sadaqah—Surah Nuh (71:10-12) connects forgiveness directly with opening doors of provision.'
+    ],
+    dua: {
+      arabic: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْمَأْثَمِ وَالْمَغْرَمِ',
+      transliteration: 'Allāhumma innī a‘ūdhu bika minal-ma’thami wal-maghram.',
+      meaning: 'O Allah, I seek refuge in You from sin and from heavy debt. (Sahih Bukhari 832)'
+    }
+  },
+  {
+    id: 'grief_loss',
+    title: 'Grief, Loss & Bereavement',
+    keywords: [
+      'died', 'death', 'passed away', 'funeral', 'lost my mom', 'lost my dad', 'lost my mother',
+      'lost my father', 'lost a loved one', 'bereavement', 'mourning', 'miss my', 'grieving',
+      'janazah', 'grave', 'losing someone'
+    ],
+    shortAnswer:
+      'I am deeply sorry for your loss. *Inna lillahi wa inna ilayhi raji’un.* Tears are mercy, not weakness—even Prophet Muhammad ﷺ wept when losing loved ones. Let grief come in waves, care for your basic needs, and honor their memory with Sadaqah Jariyah and Dua.',
+    verse: {
+      arabic: 'الَّذِينَ إِذَا أَصَابَتْهُم مُّصِيبَةٌ قَالُوا إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ',
+      translation: 'Who, when disaster strikes them, say: "Indeed we belong to Allah, and indeed to Him we will return."',
+      reference: 'Surah Al-Baqarah 2:156'
+    },
+    hadith: {
+      arabic: 'إِنَّ الْعَيْنَ تَدْمَعُ وَالْقَلْبَ يَحْزَنُ وَلَا نَقُولُ إِلَّا مَا يَرْضَى رَبُّنَا',
+      text: 'The eyes shed tears and the heart grieves, yet we say only what pleases our Lord.',
+      reference: 'Sahih Bukhari (1303)'
+    },
+    steps: [
+      'Do not rush grief or force positivity—it is healthy to cry, rest, and lean on trusted relatives or friends.',
+      'Send ongoing benefit (Sadaqah Jariyah) in your loved one’s name: feeding someone, planting a tree, sharing useful Islamic knowledge, or donating clean water.',
+      'Make gentle daily Dua asking Allah to widen their grave, illuminate it with light, and reunite you in Jannatul Firdaus.',
+      'Focus on one small thing at a time: eat, hydrate, pray when able, and step outside for fresh air.'
+    ],
+    dua: {
+      arabic: 'اللَّهُمَّ اغْفِرْ لَهُ وَارْحَمْهُ وَعَافِهِ وَاعْفُ عَنْهُ وَأَكْرِمْ نُزُلَهُ',
+      transliteration: 'Allāhumma-ghfir lahu warḥamhu wa ‘āfihi wa‘fu ‘anhu wa akrim nuzulah.',
+      meaning: 'O Allah, forgive them, have mercy on them, grant them peace, pardon them, and honor their dwelling. (Sahih Muslim 963)'
+    }
+  },
+  {
+    id: 'anger_control',
+    title: 'Managing Anger & Emotional Regulation',
+    keywords: [
+      'angry', 'anger', 'mad', 'rage', 'furious', 'temper', 'yelled', 'snapped', 'frustrated',
+      'irritated', 'annoyed', 'losing my cool', 'calm down', 'patience with people'
+    ],
+    shortAnswer:
+      'True strength is holding yourself steady when anger spikes (Bukhari 6114). Pause for 10 seconds before responding, say *A’udhu billahi minash-shaytanir-rajim*, change posture (sit if standing), and rinse your face or make Wudu with cool water.',
+    verse: {
+      arabic: 'وَالْكَاظِمِينَ الْغَيْظَ وَالْعَافِينَ عَنِ النَّاسِ ۗ وَاللَّهُ يُحِبُّ الْمُحْسِنِينَ',
+      translation: 'Those who restrain anger and who pardon the people—and Allah loves the doers of good.',
+      reference: 'Surah Ali ‘Imran 3:134'
+    },
+    hadith: {
+      arabic: 'لَيْسَ الشَّدِيدُ بِالصُّرَعَةِ، إِنَّمَا الشَّدِيدُ الَّذِي يَمْلِكُ نَفْسَهُ عِنْدَ الْغَضَبِ',
+      text: 'The strong person is not the one who wrestles others down, but the one who controls themselves in a moment of anger.',
+      reference: 'Sahih Bukhari (6114)'
+    },
+    steps: [
+      'Spot early body cues (tight jaw, warm face, fast heartbeat) and stay silent for 10 slow breaths before speaking.',
+      'Step into another room or sit down—moving out of the charged space cools adrenaline quickly.',
+      'Make Wudu with cool water; anger is like a spark that calm water softens.',
+      'When calm, address the real issue behind the anger (hurt, exhaustion, feeling disrespected) with steady words—and apologize promptly if you snapped.'
+    ],
+    dua: {
+      arabic: 'أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ',
+      transliteration: 'A‘ūdhu billāhi minash-shayṭānir-rajīm.',
+      meaning: 'I seek refuge in Allah from Shaytan, the accursed.'
+    }
+  },
+  {
+    id: 'envy_comparison',
+    title: 'Overcoming Envy (Hasad), Jealousy & Social Comparison',
+    keywords: [
+      'jealous', 'envy', 'hasad', 'comparison', 'comparing myself', 'social media',
+      'everyone is ahead', 'behind in life', 'resentment', 'insecure', 'bitter', 'evil eye'
+    ],
+    shortAnswer:
+      'Comparison steals gratitude because it pits your hidden struggles against someone else’s highlight reel. When you see a blessing someone else has, say *"Allahumma barik lahu"* (O Allah, bless them), step back from triggering feeds, and write three quiet blessings already in your own hands.',
+    verse: {
+      arabic: 'وَلَا تَتَمَنَّوْا مَا فَضَّلَ اللَّهُ بِهِ بَعْضَكُمْ عَلَىٰ بَعْضٍ',
+      translation: 'And do not wish for that by which Allah has made some of you exceed others.',
+      reference: 'Surah An-Nisa 4:32'
+    },
+    hadith: {
+      arabic: 'انْظُرُوا إِلَى مَنْ أَسْفَلَ مِنْكُمْ وَلَا تَنْظُرُوا إِلَى مَنْ هُوَ فَوْقَكُمْ',
+      text: 'Look to those who have less than you in worldly things, and do not look only to those above you—that helps you not belittle Allah’s favors upon you.',
+      reference: 'Sahih Muslim (2963)'
+    },
+    steps: [
+      'Whenever envy sparks, immediately pray *"Allahumma barik"* for that person—sincerely blessing others cleanses your own chest.',
+      'Mute or take a 7-day break from accounts that quietly leave you feeling inadequate or behind.',
+      'Measure progress only against who *you* were 6 months ago, trusting that Allah’s timeline for everyone is custom-made.',
+      'Name 3 specific blessings tonight (*Alhamdulillah* for health, roof, faith, small kindnesses) to retrain your eyes.'
+    ],
+    dua: {
+      arabic: 'رَبَّنَا لَا تَجْعَلْ فِي قُلُوبِنَا غِلًّا لِّلَّذِينَ آمَنُوا',
+      transliteration: 'Rabbanā lā taj‘al fī qulūbinā ghillan lilladhīna āmanū.',
+      meaning: 'Our Lord, do not place in our hearts any resentment toward those who have believed. (Surah Al-Hashr 59:10)'
+    }
+  },
+  {
+    id: 'habits_addiction_recovery',
+    title: 'Breaking Bad Habits, Temptation & Relapse Recovery',
+    keywords: [
+      'addiction', 'addicted', 'relapse', 'bad habit', 'cant stop', 'cannot stop', 'temptation',
+      'lust', 'porn', 'smoking', 'vaping', 'gambling', 'scrolling', 'phone addiction',
+      'dopamine', 'recovery', 'urge', 'craving', 'struggling with sin', 'keep slipping'
+    ],
+    shortAnswer:
+      'Relapse does not erase your sincerity—Shaytan wants shame to keep you away from Allah, while Allah invites you right back every single time. Focus on redesigning your triggers (environment, late-night phone use, idle isolation) and take recovery one clean day at a time.',
+    verse: {
+      arabic: 'إِنَّ الْحَسَنَاتِ يُذْهِبْنَ السَّيِّئَاتِ',
+      translation: 'Indeed, good deeds do away with misdeeds.',
+      reference: 'Surah Hud 11:114'
+    },
+    hadith: {
+      arabic: 'كُلُّ ابْنِ آدَمَ خَطَّاءٌ وَخَيْرُ الْخَطَّائِينَ التَّوَّابُونَ',
+      text: 'Every child of Adam makes mistakes, and the best of those who make mistakes are those who continually turn back in repentance.',
+      reference: 'Jami` at-Tirmidhi (2499)'
+    },
+    steps: [
+      'Break the shame spiral immediately: make Wudu, pray 2 Rakahs of Tawbah, and restart the clock—never say "I already messed up so I might as well keep going."',
+      'Remove easy access to triggers: charge your phone outside the bedroom, install content/time blockers, and change where you sit when bored.',
+      'Use the 10-minute urge wave: when a craving hits, drink cold water, walk outside, do 15 pushups, or say *SubhanAllah* 33 times until the peak passes.',
+      'Replace the habit instead of leaving a void—pair idle evening hours with real company, exercise, learning, or Quran audio. If an addiction feels overwhelming, reach out to a trusted counselor or recovery group.'
+    ],
+    dua: {
+      arabic: 'اللَّهُمَّ طَهِّرْ قَلْبِي وَحَصِّنْ فَرْجِي وَاغْفِرْ ذَنْبِي',
+      transliteration: 'Allāhumma ṭahhir qalbī wa ḥaṣṣin farjī waghfir dhanbī.',
+      meaning: 'O Allah, purify my heart, guard my chastity, and forgive my sin.'
+    }
+  },
+  {
+    id: 'procrastination_discipline',
+    title: 'Procrastination, Motivation & Building Discipline',
+    keywords: [
+      'procrastinate', 'procrastinating', 'procrastination', 'lazy', 'laziness', 'unmotivated',
+      'no motivation', 'discipline', 'focus', 'distracted', 'consistency', 'consistent',
+      'getting started', 'putting things off', 'stuck in life', 'direction', 'purpose'
+    ],
+    shortAnswer:
+      'Waiting to feel motivated keeps you stuck—start tiny and momentum follows action. Choose the smallest 2-minute step, say *Bismillah*, anchor new habits to your 5 daily prayers, and celebrate small steady wins.',
+    verse: {
+      arabic: 'فَإِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللَّهِ',
+      translation: 'And when you have decided, then rely upon Allah.',
+      reference: 'Surah Ali ‘Imran 3:159'
+    },
+    hadith: {
+      arabic: 'أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ',
+      text: 'The most beloved deeds to Allah are those that are most consistent, even if they are small.',
+      reference: 'Sahih Bukhari (6464)'
+    },
+    steps: [
+      'Use the 2-Minute Rule: commit to just 2 minutes (open the document, read 1 ayah, lace up your shoes). Starting removes most resistance.',
+      'Habit-stack around Salah: e.g., read 2 pages of Quran after Fajr, tidy 5 minutes after Asr, stretch or journal after Isha.',
+      'Cut friction: put your phone in another room for 30 minutes and keep only one task visible in front of you.',
+      'Progress beats perfection—even a 20% effort day keeps your chain alive.'
+    ],
+    dua: {
+      arabic: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ',
+      transliteration: 'Allāhumma innī a‘ūdhu bika minal-‘ajzi wal-kasal.',
+      meaning: 'O Allah, I seek refuge in You from helplessness and laziness. (Sahih Bukhari 6369)'
+    }
+  },
+  {
+    id: 'self_doubt_confidence',
+    title: 'Self-Doubt, Feeling Not Enough & Building Quiet Confidence',
+    keywords: [
+      'self doubt', 'imposter', 'not good enough', 'worthless', 'failure', 'failed', 'hate myself',
+      'low confidence', 'insecure', 'self esteem', 'ashamed', 'overthinking', 'overthink',
+      'regret', 'past mistakes', 'disappointed in myself'
+    ],
+    shortAnswer:
+      'Your worth is not determined by grades, likes, or your worst mistake—Allah honored every human soul with dignity (17:70) and never shuts the door of mercy. Speak to yourself like a dear friend, separate one mistake from your whole identity, and take one brave small step today.',
+    verse: {
+      arabic: 'وَلَقَدْ كَرَّمْنَا بَنِي آدَمَ',
+      translation: 'And We have certainly honored the children of Adam.',
+      reference: 'Surah Al-Isra 17:70'
+    },
+    hadith: {
+      arabic: 'إِنَّ اللَّهَ لَا يَنْظُرُ إِلَى صُوَرِكُمْ وَأَمْوَالِكُمْ، وَلَكِنْ يَنْظُرُ إِلَى قُلُوبِكُمْ وَأَعْمَالِكُمْ',
+      text: 'Allah does not look at your appearances or wealth, but He looks at your hearts and your deeds.',
+      reference: 'Sahih Muslim (2564)'
+    },
+    steps: [
+      'Catch harsh inner labels ("I’m a failure") and rephrase accurately ("That attempt didn’t work, so I’m learning and trying again").',
+      'Stop replaying what cannot be changed—take the lesson, ask Allah’s forgiveness if needed, and invest your energy in today.',
+      'Keep a quiet "Done List" of 3 small things you handled well today so your brain sees real evidence of growth.',
+      'Pair humility with trust in Allah: you don’t need to be perfect to move forward.'
+    ],
+    dua: {
+      arabic: 'اللَّهُمَّ آتِ نَفْسِي تَقْوَاهَا وَزَكِّهَا أَنتَ خَيْرُ مَن زَكَّاهَا',
+      transliteration: 'Allāhumma āti nafsī taqwāhā wa zakkihā Anta khayru man zakkāhā.',
+      meaning: 'O Allah, grant my soul its righteousness and purify it; You are the best to purify it. (Sahih Muslim 2722)'
+    }
+  },
+  {
+    id: 'spiritual_numbness',
+    title: 'Feeling Spiritually Numb, Weak Iman or Distant from Allah',
+    keywords: [
+      'numb', 'distant from allah', 'weak iman', 'low iman', 'hard heart', 'faith feels weak',
+      'dry heart', 'stopped praying', 'hard to pray', 'spiritually empty', 'losing faith',
+      'disconnected from god', 'missed prayers', 'coming back to islam', 'coming back to allah'
+    ],
+    shortAnswer:
+      'Feeling distant actually proves your heart still cares—a dead heart wouldn’t miss Allah at all. Iman naturally rises and dips; return gently with tiny, sincere anchors (one honest prayer, 3 minutes of Quran audio, quiet Istighfar) rather than trying to fix everything overnight.',
+    verse: {
+      arabic: 'وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ ۖ أُجِيبُ دَعْوَةَ الدَّاعِ إِذَا دَعَانِ',
+      translation: 'And when My servants ask you concerning Me—indeed I am near. I respond to the invocation of the supplicant when he calls upon Me.',
+      reference: 'Surah Al-Baqarah 2:186'
+    },
+    hadith: {
+      arabic: 'إِنَّ الْإِيمَانَ لَيَخْلَقُ فِي جَوْفِ أَحَدِكُمْ كَمَا يَخْلَقُ الثَّوْبُ، فَاسْأَلُوا اللَّهَ أَنْ يُجَدِّدَ الْإِيمَانَ فِي قُلُوبِكُمْ',
+      text: 'Faith wears out in the heart just as a garment wears out, so ask Allah to renew faith in your hearts.',
+      reference: 'Al-Mustadrak (al-Hakim, sahih)'
+    },
+    steps: [
+      'Start where you are—if five prayers feel heavy, begin by praying *one* prayer on time with slow focus and build steadily.',
+      'Listen to soft recitation of a short Surah you love (Ar-Rahman, Ad-Duha, Ash-Sharh, or Al-Mulk) while resting or walking.',
+      'Spend 2 minutes speaking to Allah honestly: "Ya Allah, my heart feels tired, please soften it and pull me close to You."',
+      'Help someone quietly—a kind message, feeding a bird, or small charity often unlocks a numb heart faster than guilt.'
+    ],
+    dua: {
+      arabic: 'يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ',
+      transliteration: 'Yā Muqallibal-qulūb, thabbit qalbī ‘alā dīnik.',
+      meaning: 'O Turner of hearts, keep my heart firm upon Your religion. (Jami` at-Tirmidhi 2140)'
+    }
+  },
+  {
+    id: 'casual_life_sleep',
+    title: 'Everyday Rest, Sleep & Gentle Life Reset',
+    keywords: [
+      'sleep', 'insomnia', 'cant sleep', 'cannot sleep', 'awake', 'nightmare', 'bad dream',
+      'morning', 'weekend', 'bored', 'nothing to do', 'food', 'coffee', 'tea', 'weather',
+      'walk', 'self care', 'relax', 'unwind', 'rough day', 'bad day', 'long day', 'vent'
+    ],
+    shortAnswer:
+      'Life doesn’t have to be heavy every minute—taking care of your body, sipping something warm, stepping outside, and slowing down before sleep are all beautiful acts of renewal. Give yourself grace today and pick one small peaceful thing to do right now.',
+    verse: {
+      arabic: 'وَجَعَلْنَا نَوْمَكُمْ سُبَاتًا',
+      translation: 'And We made your sleep a means for rest.',
+      reference: 'Surah An-Naba 78:9'
+    },
+    steps: [
+      'For sleepless nights: dim your screen, lie on your right side, recite Ayat al-Kursi and the 3 Quls, and count calm breaths with *SubhanAllah*.',
+      'For a rough day: wash your face with cool water, grab tea or water, step outside for 5 minutes, and drop non-essential errands until tomorrow.',
+      'For boredom: listen to a calming Surah, try 1 ayah in **Aliyah Memorise**, explore **Kids & Learn** stories, or message someone you appreciate.',
+      'Remember you can always vent to me here—no judgment, just calm listening and practical steps.'
+    ],
+    dua: {
+      arabic: 'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا',
+      transliteration: 'Bismika Allāhumma amūtu wa aḥyā.',
+      meaning: 'In Your name, O Allah, I die and I live.'
+    }
   }
 ];
 
@@ -311,13 +756,31 @@ function extractLastUserQuery(input: string): string {
   return trimmed;
 }
 
+function normalizeOfflineQuery(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/\bi'm\b/g, 'i am')
+    .replace(/\bcan't\b/g, 'cannot')
+    .replace(/\bdon't\b/g, 'do not')
+    .replace(/\bdidn't\b/g, 'did not')
+    .replace(/\bwon't\b/g, 'will not')
+    .replace(/\bisn't\b/g, 'is not')
+    .replace(/\baren't\b/g, 'are not')
+    .replace(/\bit's\b/g, 'it is')
+    .replace(/\bi've\b/g, 'i have')
+    .replace(/\bi'll\b/g, 'i will')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function scoreMatch(queryLower: string, words: string[], haystack: string): number {
   let score = 0;
   for (const w of words) {
     if (w.length < 3) continue;
-    if (haystack.includes(w)) score += w.length >= 5 ? 3 : 2;
+    if (haystack.includes(w)) score += w.length >= 6 ? 3 : 2;
   }
-  if (queryLower.length > 4 && haystack.includes(queryLower)) score += 5;
+  if (queryLower.length > 5 && haystack.includes(queryLower)) score += 6;
   return score;
 }
 
@@ -326,20 +789,20 @@ export function generateOfflineIslamicResponse(
   responseLength: ResponseLengthMode = 'short'
 ): string {
   const query = extractLastUserQuery(rawQuery);
-  const qLower = query.toLowerCase();
+  const qLower = normalizeOfflineQuery(query);
   const words = qLower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
 
-  // Greeting check
+  // Warm casual greetings & check-ins
   const isPureGreeting =
-    /^(assalamu\s*alaikum|salam|salaam|as-salamu|hello|hi|hey|marhaba|good\s*(morning|evening|night))[!.\s]*$/i.test(
-      query
+    /^(assalamu\s*alaikum|salam|salaam|as-salamu|hello|hi+|hey+|marhaba|good\s*(morning|afternoon|evening|night)|how are you|whats up|what is up)[!.\s]*$/i.test(
+      qLower
     );
 
   if (isPureGreeting) {
     if (responseLength === 'short') {
-      return `Wa alaikum assalam wa rahmatullahi wa barakatuh! Ask me anything about the Quran, Salah, daily Duas, Hadith, or life guidance—and switch between **Short** or **Long** answers anytime, even offline.`;
+      return `Wa alaikum assalam! Alhamdulillah, I'm right here with you. How is your heart and your day going? Ask me anything about life, relationships, stress, faith, Dua, or Quran — I'm listening.`;
     }
-    return `### Wa Alaikum Assalam wa Rahmatullahi wa Barakatuh\n\nI'm **Aliyah**, your Habibi Sanctuary Islamic Companion—ready to help right here on your device even when you are offline.\n\n**How I can help you today:**\n- **Quran & Hifz:** Memorization plans, Tajweed encouragement, and Surah reflections.\n- **Salah & Worship:** Khushu tips, Wudu renewal, Tahajjud, and fasting guidance.\n- **Authentic Duas & Adhkar:** Supplications for anxiety, gratitude, provision, and family.\n- **Short or Long Mode:** Toggle **Short** for fast everyday answers or **Long** for deeper Quran, Hadith, and step-by-step wisdom.\n\nWhat would you like to reflect on or ask about?`;
+    return `### Wa Alaikum Assalam wa Rahmatullahi wa Barakatuh\n\nI'm **Aliyah**, your Habibi Sanctuary companion — right here on your device even when you're offline or on a weak connection.\n\n**We can talk about anything:**\n- **Everyday life & casual chats:** rough days, sleepless nights, boredom, work or study stress.\n- **Relationships & heart matters:** marriage communication, boundaries, heartbreak, loneliness, family.\n- **Challenges & practical solutions:** anxiety, anger, envy, procrastination, debt, bad habits, self-doubt, or spiritual numbness.\n- **Authentic Islamic guidance:** Quran, Salah, Hifz, Hadith, and Duas for every season.\n\nWhat is on your mind today?`;
   }
 
   // 1. Check Names of Allah match
@@ -353,17 +816,25 @@ export function generateOfflineIslamicResponse(
     );
   });
 
-  // 2. Score Islamic Topic Guides
+  // 2. Score Topic Guides (including casual talk, relationships, struggles & solutions)
   let bestTopic: IslamicTopicGuide | null = null;
   let bestTopicScore = 0;
   for (const guide of ISLAMIC_TOPIC_GUIDES) {
     let score = 0;
     for (const kw of guide.keywords) {
-      if (qLower.includes(kw)) {
-        score += kw.includes(' ') ? 6 : 4;
+      const kwNorm = normalizeOfflineQuery(kw);
+      if (kwNorm.includes(' ')) {
+        if (qLower.includes(kwNorm)) score += 9;
+      } else {
+        const re = new RegExp(`\\b${kwNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+        if (re.test(qLower)) {
+          score += kwNorm.length >= 6 ? 6 : 5;
+        } else if (kwNorm.length >= 5 && qLower.includes(kwNorm)) {
+          score += 3;
+        }
       }
     }
-    score += scoreMatch(qLower, words, `${guide.title} ${guide.shortAnswer}`.toLowerCase());
+    score += Math.min(6, scoreMatch(qLower, words, `${guide.title} ${guide.shortAnswer}`.toLowerCase()));
     if (score > bestTopicScore) {
       bestTopicScore = score;
       bestTopic = guide;
@@ -403,16 +874,23 @@ export function generateOfflineIslamicResponse(
   // Prefer topic guide if strong match
   if (bestTopic && bestTopicScore >= 4) {
     if (responseLength === 'short') {
+      const topSteps = bestTopic.steps.slice(0, 2).map((s) => `- ${s}`).join('\n');
       const refLine = bestTopic.verse
         ? `\n\n> *"${bestTopic.verse.translation}"* — **${bestTopic.verse.reference}**`
         : bestTopic.hadith
           ? `\n\n> *"${bestTopic.hadith.text}"* — **${bestTopic.hadith.reference}**`
           : '';
-      return `${bestTopic.shortAnswer}${refLine}`;
+      return `${bestTopic.shortAnswer}\n\n**Practical steps:**\n${topSteps}${refLine}`;
     }
 
     const parts: string[] = [];
     parts.push(`### ${bestTopic.title}\n\n${bestTopic.shortAnswer}`);
+
+    if (bestTopic.steps.length > 0) {
+      parts.push(
+        `#### Practical Solutions & Steps\n${bestTopic.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`
+      );
+    }
 
     if (bestTopic.verse) {
       parts.push(
@@ -422,27 +900,21 @@ export function generateOfflineIslamicResponse(
 
     if (bestTopic.hadith) {
       parts.push(
-        `#### Prophetic Sunnah (${bestTopic.hadith.reference})\n${bestTopic.hadith.arabic ? `${bestTopic.hadith.arabic}\n\n` : ''}*"${bestTopic.hadith.text}"*`
-      );
-    }
-
-    if (bestTopic.steps.length > 0) {
-      parts.push(
-        `#### Practical Steps for Daily Life\n${bestTopic.steps.map(s => `- ${s}`).join('\n')}`
+        `#### Prophetic Wisdom (${bestTopic.hadith.reference})\n${bestTopic.hadith.arabic ? `${bestTopic.hadith.arabic}\n\n` : ''}*"${bestTopic.hadith.text}"*`
       );
     }
 
     if (bestTopic.dua) {
       parts.push(
-        `#### Recommended Dua\n${bestTopic.dua.arabic}\n\n*${bestTopic.dua.transliteration}*\n\n**Meaning:** ${bestTopic.dua.meaning}`
+        `#### A Dua for Your Heart\n${bestTopic.dua.arabic}\n\n*${bestTopic.dua.transliteration}*\n\n**Meaning:** ${bestTopic.dua.meaning}`
       );
     }
 
     if (bestTopic.scholarlyNote) {
-      parts.push(`> **Note:** ${bestTopic.scholarlyNote}`);
+      parts.push(`> **Gentle Note:** ${bestTopic.scholarlyNote}`);
     }
 
-    parts.push(`*Answered from Habibi Sanctuary's built-in offline Islamic library while disconnected.*`);
+    parts.push(`*Shared from Aliyah's built-in offline companion library.*`);
     return parts.join('\n\n');
   }
 
@@ -451,7 +923,7 @@ export function generateOfflineIslamicResponse(
     if (responseLength === 'short') {
       return `**${matchedName.transliteration} (${matchedName.arabic}) — ${matchedName.english}:** ${matchedName.meaning} Call upon Allah by this Name in your Dua today.`;
     }
-    return `### ${matchedName.transliteration} — ${matchedName.english}\n\n**Arabic:** ${matchedName.arabic}\n\n**Meaning:** ${matchedName.meaning}\n\n#### Reflecting on This Name\n- Remember **${matchedName.transliteration}** when making personal Dua—Allah tells us in Surah Al-A'raf (7:180): *"To Allah belong the Best Names, so invoke Him by them."*\n- Try reflecting on how seeing Allah as **${matchedName.english}** softens worry and strengthens hope.\n\n*Answered from Habibi Sanctuary's built-in offline Islamic library while disconnected.*`;
+    return `### ${matchedName.transliteration} — ${matchedName.english}\n\n**Arabic:** ${matchedName.arabic}\n\n**Meaning:** ${matchedName.meaning}\n\n#### Reflecting on This Name\n- Remember **${matchedName.transliteration}** when making personal Dua—Allah tells us in Surah Al-A'raf (7:180): *"To Allah belong the Best Names, so invoke Him by them."*\n- Try reflecting on how seeing Allah as **${matchedName.english}** softens worry and strengthens hope.\n\n*Shared from Aliyah's built-in offline companion library.*`;
   }
 
   // Adhkar or Hadith strong match
@@ -459,20 +931,21 @@ export function generateOfflineIslamicResponse(
     if (responseLength === 'short') {
       return `From **${bestDhikr.category}**: *"${bestDhikr.english}"* ${bestDhikr.benefit}`;
     }
-    return `### Authentic Dhikr — ${bestDhikr.category}\n\n${bestDhikr.arabic}\n\n${bestDhikr.transliteration ? `*${bestDhikr.transliteration}*\n\n` : ''}**Meaning:** "${bestDhikr.english}"\n\n**Spiritual Benefit:** ${bestDhikr.benefit}\n\n*Answered from Habibi Sanctuary's built-in offline Islamic library while disconnected.*`;
+    return `### Authentic Dhikr — ${bestDhikr.category}\n\n${bestDhikr.arabic}\n\n${bestDhikr.transliteration ? `*${bestDhikr.transliteration}*\n\n` : ''}**Meaning:** "${bestDhikr.english}"\n\n**Spiritual Benefit:** ${bestDhikr.benefit}\n\n*Shared from Aliyah's built-in offline companion library.*`;
   }
 
   if (bestHadithScore >= 3) {
     if (responseLength === 'short') {
       return `In **${bestHadith.topic}** (${bestHadith.collection}), the Prophet ﷺ said: *"${bestHadith.english}"*`;
     }
-    return `### Prophetic Guidance on ${bestHadith.topic}\n\n${bestHadith.arabic}\n\n*"${bestHadith.english}"*\n\n**Source:** ${bestHadith.collection} (Narrated by ${bestHadith.narrator})\n\n#### Applying This Today\n- Reflect on how this teaching shapes your intention (Niyyah), words, and kindness to those around you today.\n\n*Answered from Habibi Sanctuary's built-in offline Islamic library while disconnected.*`;
+    return `### Prophetic Guidance on ${bestHadith.topic}\n\n${bestHadith.arabic}\n\n*"${bestHadith.english}"*\n\n**Source:** ${bestHadith.collection} (Narrated by ${bestHadith.narrator})\n\n#### Applying This Today\n- Reflect on how this teaching shapes your intention (Niyyah), words, and kindness to those around you today.\n\n*Shared from Aliyah's built-in offline companion library.*`;
   }
 
-  // General Islamic companion guidance when offline and no exact keyword hit
+  // Warm empathetic fallback for any casual chat or personal challenge while offline
+  const shortSnippet = query.slice(0, 70);
   if (responseLength === 'short') {
-    return `You're currently offline, so I'm answering from Sanctuary's built-in library: start with sincere intention (Niyyah), remember Allah with **SubhanAllah, Alhamdulillah, Allahu Akbar**, and reconnect to the internet for live detailed Q&A on **"${query.slice(0, 60)}"**.`;
+    return `I'm listening to what you shared about **"${shortSnippet}"**. Right now I'm replying from my built-in library while live search is unavailable: take one calm breath, break what you're facing into one small doable step today, and trust Allah with the outcome (*"With hardship comes ease"* — Quran 94:6). Tell me a bit more—is it about stress, a relationship, work, or faith?`;
   }
 
-  return `### Islamic Reflection While Offline\n\nI couldn't reach the live server right now because your device appears offline, so here is grounded guidance from **Habibi Sanctuary's built-in library**:\n\n1. **Begin with Sincere Intention (Niyyah):** *"Actions are judged by intentions, and every person will have what they intended."* (Sahih Bukhari 1)\n2. **Anchor Your Heart in Dhikr:** *"Unquestionably, by the remembrance of Allah hearts find tranquility."* (Surah Ar-Ra'd 13:28)\n3. **Ask Allah for Guidance (Istikhara / Dua):**\n   اللَّهُمَّ خِرْ لِي وَاخْتَرْ لِي\n   *"Allāhumma khir lī wakhtar lī"* — O Allah, choose and decree what is best for me.\n\nOnce you are back online, ask **"${query.slice(0, 80)}"** again—or tap **Long Answer** anytime—for a live tailored answer from Aliyah.`;
+  return `### I Hear You — Let's Take This One Step at a Time\n\nI couldn't reach live search right now, so I'm answering from my built-in companion library regarding **"${shortSnippet}"**.\n\n#### A Calm 3-Step Reset for Any Challenge\n1. **Pause & Name What Matters Most:** Separate what is in your control *today* from what isn't. Shrink the problem down to one kind, practical next move.\n2. **Anchor Your Heart:** *"Verily, with hardship comes ease."* (Surah Ash-Sharh 94:6). Take two slow breaths and whisper *Hasbunallahu wa ni'mal Wakeel*.\n3. **Ask for Wise Guidance:**\n   اللَّهُمَّ خِرْ لِي وَاخْتَرْ لِي\n   *"Allāhumma khir lī wakhtar lī"* — O Allah, choose and decree what is best for me.\n\nFeel free to share a word like **marriage**, **heartbreak**, **anxiety**, **loneliness**, **boundaries**, **debt**, **burnout**, **habits**, or **motivation**, and I'll give you tailored step-by-step advice right away.`;
 }

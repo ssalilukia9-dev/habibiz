@@ -7,6 +7,7 @@ import {
   doc,
   getDocs,
   increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -354,55 +355,54 @@ export class HaramainVideoService {
       callback(list);
     };
 
-    let unsubMain: (() => void) | null = null;
-    let unsubDel: (() => void) | null = null;
+    const CACHE_TS_KEY = 'sanctuary_haramain_cache_ts_v1';
+    const CACHE_TTL_MS = 5 * 60 * 1000;
+    const isCacheFresh = () => {
+      try {
+        const ts = Number(localStorage.getItem(CACHE_TS_KEY) || 0);
+        return ts > 0 && Date.now() - ts < CACHE_TTL_MS;
+      } catch {
+        return false;
+      }
+    };
 
-    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
-      if (unsubMain) {
-        unsubMain();
-        unsubMain = null;
-      }
-      if (unsubDel) {
-        unsubDel();
-        unsubDel = null;
-      }
-      if (!fbUser) return;
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser || cancelled || isCacheFresh()) return;
 
       try {
-        const colRef = collection(db, 'haramain_videos');
-        unsubMain = onSnapshot(
-          colRef,
-          (snapshot) => {
-            const nextMap = new Map<string, HaramainVideoItem>();
-            snapshot.forEach((docSnap) => {
-              nextMap.set(docSnap.id, this.normalizeDoc(docSnap.id, docSnap.data()));
-            });
-            remoteVideosMap = nextMap;
-            computeMergedAndEmit();
-          },
-          (error) => {
-            console.warn('Firestore haramain_videos subscription warning:', error?.message || error);
-          }
-        );
+        const [mainSnap, delSnap] = await Promise.all([
+          getDocs(query(collection(db, 'haramain_videos'), limit(60))),
+          getDocs(query(collection(db, 'deleted_haramain_videos'), limit(100))).catch(() => null),
+        ]);
+        if (cancelled) return;
 
-        const delColRef = collection(db, 'deleted_haramain_videos');
-        unsubDel = onSnapshot(
-          delColRef,
-          (delSnap) => {
-            const nextDel = new Set<string>(this.getDeletedVideoIds());
-            delSnap.forEach((docSnap) => nextDel.add(docSnap.id));
-            remoteDeletedSet = nextDel;
-            localStorage.setItem(DELETED_VIDEOS_KEY, JSON.stringify(Array.from(nextDel)));
-            computeMergedAndEmit();
-          },
-          () => {}
-        );
+        const nextMap = new Map<string, HaramainVideoItem>();
+        mainSnap.forEach((docSnap) => {
+          nextMap.set(docSnap.id, this.normalizeDoc(docSnap.id, docSnap.data()));
+        });
+        remoteVideosMap = nextMap;
+
+        if (delSnap) {
+          const nextDel = new Set<string>(this.getDeletedVideoIds());
+          delSnap.forEach((docSnap) => nextDel.add(docSnap.id));
+          remoteDeletedSet = nextDel;
+          localStorage.setItem(DELETED_VIDEOS_KEY, JSON.stringify(Array.from(nextDel)));
+        }
+
+        computeMergedAndEmit();
+        try {
+          localStorage.setItem(CACHE_TS_KEY, String(Date.now()));
+        } catch {}
       } catch (e) {
-        console.warn('Haramain videos snapshot fallback:', e);
+        console.warn('Haramain videos cache fetch fallback:', e);
       }
     });
 
     const handleLocalUpdate = (ev: any) => {
+      try {
+        localStorage.removeItem(CACHE_TS_KEY);
+      } catch {}
       if (ev?.detail?.videos) {
         callback(ev.detail.videos);
       } else {
@@ -412,8 +412,7 @@ export class HaramainVideoService {
     window.addEventListener('haramain_videos_updated', handleLocalUpdate);
 
     return () => {
-      if (unsubMain) unsubMain();
-      if (unsubDel) unsubDel();
+      cancelled = true;
       unsubAuth();
       window.removeEventListener('haramain_videos_updated', handleLocalUpdate);
     };
@@ -854,7 +853,7 @@ export class HaramainVideoService {
       }
       if (!fbUser) return;
       try {
-        const q = query(collection(db, 'haramain_videos', videoId, 'comments'), orderBy('createdAt', 'asc'));
+        const q = query(collection(db, 'haramain_videos', videoId, 'comments'), orderBy('createdAt', 'asc'), limit(80));
         unsub = onSnapshot(
           q,
           (snapshot) => {

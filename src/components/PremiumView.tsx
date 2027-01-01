@@ -38,13 +38,17 @@ import {
   Lock,
   X,
   ExternalLink,
-  Globe
+  Globe,
+  RotateCcw,
+  AlertCircle
 } from 'lucide-react';
 import { notificationService } from '../services/notificationService';
 import { trialService } from '../services/trialService';
 import { DuaAudioService } from '../services/duaAudioService';
 import { NativeAudioBridge } from '../services/nativeAudioService';
 import { isVipPlanTier, redirectToPayTrust } from '../config/paymentLinks';
+import { GOOGLE_PLAY_PRODUCTS } from '../config/googlePlayBilling';
+import { googlePlayBillingService } from '../services/googlePlayBillingService';
 import { AdminConfigService } from '../services/adminConfigService';
 import HaramainLiveSection from './HaramainLiveSection';
 import kaabaPilgrimageBg from '../assets/images/resource_kaaba_pilgrimage_1795771955872.jpg';
@@ -104,8 +108,12 @@ export default function PremiumView({
   const [selectedPlan, setSelectedPlan] = useState<'standard' | 'vip'>('vip');
   const [loading, setLoading] = useState<boolean>(false);
   const [activeSoundId, setActiveSoundId] = useState<string | null>(null);
-  const standardPriceLabel = '$3.00';
-  const vipPriceLabel = '$21.00';
+  const isPlayBillingAvailable = googlePlayBillingService.isAvailable();
+  const [playPrices, setPlayPrices] = useState<Record<string, string>>({});
+  const [billingBusyId, setBillingBusyId] = useState<string | null>(null);
+  const [billingFeedback, setBillingFeedback] = useState<{ type: 'ok' | 'err' | 'info'; message: string } | null>(null);
+  const standardPriceLabel = playPrices[GOOGLE_PLAY_PRODUCTS.standard.productId] || '$3.00';
+  const vipPriceLabel = playPrices[GOOGLE_PLAY_PRODUCTS.vip.productId] || '$21.00';
   const [isPlayingSound, setIsPlayingSound] = useState<boolean>(false);
   const [soundVolume, setSoundVolume] = useState<number>(0.75);
   const location = useLocation();
@@ -185,6 +193,74 @@ export default function PremiumView({
       window.removeEventListener('sanctuary_premium_activated', handleRefresh);
     };
   }, []);
+
+  useEffect(() => {
+    if (!googlePlayBillingService.isAvailable()) return;
+    const unsub = googlePlayBillingService.onProductsChange((map) => {
+      const next: Record<string, string> = {};
+      map.forEach((info, id) => {
+        if (info.formattedPrice) next[id] = info.formattedPrice;
+      });
+      setPlayPrices(next);
+    });
+    void googlePlayBillingService.loadProducts();
+    return unsub;
+  }, []);
+
+  const handlePlayPassPurchase = async (plan: 'standard' | 'vip') => {
+    const prod = plan === 'vip' ? GOOGLE_PLAY_PRODUCTS.vip : GOOGLE_PLAY_PRODUCTS.standard;
+    setSelectedPlan(plan);
+    setBillingBusyId(prod.productId);
+    setBillingFeedback(null);
+    try {
+      const res = await googlePlayBillingService.purchase(prod.productId, user || auth.currentUser);
+      if (res.success && res.status === 'purchased') {
+        setBillingFeedback({
+          type: 'ok',
+          message: res.alreadyApplied
+            ? 'This Google Play purchase is already active on your account.'
+            : `${prod.title} activated via Google Play!`,
+        });
+        setIsSubscribed(true);
+        setCurrentTier(prod.tier || 'standard_monthly');
+        setSubscriptionExpiredNotice(false);
+        setShowCelebration(true);
+      } else if (res.status === 'pending') {
+        setBillingFeedback({
+          type: 'info',
+          message: res.message || 'Payment is pending confirmation from Google Play.',
+        });
+      } else if (res.status === 'cancelled') {
+        setBillingFeedback({ type: 'info', message: 'Purchase cancelled.' });
+      } else {
+        setBillingFeedback({
+          type: 'err',
+          message: res.message || 'Google Play purchase could not be completed.',
+        });
+      }
+    } catch (e: any) {
+      setBillingFeedback({
+        type: 'err',
+        message: e?.message || 'Google Play checkout failed.',
+      });
+    } finally {
+      setBillingBusyId(null);
+    }
+  };
+
+  const handleRestorePlayPurchases = async () => {
+    setBillingBusyId('restore');
+    setBillingFeedback(null);
+    try {
+      const res = await googlePlayBillingService.restorePurchases(user || auth.currentUser);
+      setBillingFeedback({
+        type: res.success ? (res.restoredCount > 0 ? 'ok' : 'info') : 'err',
+        message: res.message,
+      });
+    } finally {
+      setBillingBusyId(null);
+    }
+  };
 
   // Audio Ambient Player handler
   const handleToggleSoundscape = (track: SoundscapeTrack) => {
@@ -920,7 +996,7 @@ export default function PremiumView({
                     <span className="text-xs text-amber-400 font-bold">/ 30 days</span>
                   </div>
                   <p className="text-xs text-slate-400">
-                    Standard 30-day spiritual access across all devices. Activates immediately after PayTrust confirmation.
+                    Standard 30-day spiritual access across all devices. Activates immediately after Google Play / Google Pay or PayTrust confirmation.
                   </p>
                 </div>
 
@@ -941,6 +1017,25 @@ export default function PremiumView({
                     Current Plan • Standard {standardPriceLabel} (30 Days)
                   </div>
                 )}
+                {isPlayBillingAvailable && (
+                  <button
+                    type="button"
+                    disabled={billingBusyId !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handlePlayPassPurchase('standard');
+                    }}
+                    className="btn-3d btn-3d-aurora sheen-3d w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  >
+                    <CreditCard size={14} />
+                    <span>
+                      {billingBusyId === GOOGLE_PLAY_PRODUCTS.standard.productId
+                        ? 'Opening Google Play...'
+                        : `Pay with Google (${standardPriceLabel})`}
+                    </span>
+                    <ArrowRight size={14} />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={(e) => {
@@ -948,13 +1043,15 @@ export default function PremiumView({
                     setSelectedPlan('standard');
                     void redirectToPayTrust('standard', user);
                   }}
-                  className="btn-3d btn-3d-aurora sheen-3d w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className={isPlayBillingAvailable
+                    ? 'w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-[11px] uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer'
+                    : 'btn-3d btn-3d-aurora sheen-3d w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-brand-depth font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer'}
                 >
                   <ExternalLink size={14} />
                   <span>
                     {isSubscribed
-                      ? 'Renew $3.00 Standard via PayTrust'
-                      : 'Pay $3.00 via PayTrust'}
+                      ? `Renew ${standardPriceLabel} Standard via PayTrust`
+                      : `Pay ${standardPriceLabel} via PayTrust`}
                   </span>
                   <ArrowRight size={14} />
                 </button>
@@ -1001,8 +1098,27 @@ export default function PremiumView({
               <div className="space-y-2">
                 {isSubscribed && isVipPlanTier(currentTier, user?.paidAmount ?? getUserScopedItem('sanctuary_paid_amount', user)) && (
                   <div className="w-full py-2 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 font-black text-[10px] uppercase tracking-widest text-center">
-                    Current Plan • VIP $21.00 (365 Days)
+                    Current Plan • VIP {vipPriceLabel} (365 Days)
                   </div>
+                )}
+                {isPlayBillingAvailable && (
+                  <button
+                    type="button"
+                    disabled={billingBusyId !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handlePlayPassPurchase('vip');
+                    }}
+                    className="btn-3d btn-3d-aurora sheen-3d w-full py-4 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  >
+                    <CreditCard size={15} />
+                    <span>
+                      {billingBusyId === GOOGLE_PLAY_PRODUCTS.vip.productId
+                        ? 'Opening Google Play...'
+                        : `Pay with Google (${vipPriceLabel})`}
+                    </span>
+                    <ArrowRight size={15} />
+                  </button>
                 )}
                 <button
                   type="button"
@@ -1011,13 +1127,15 @@ export default function PremiumView({
                     setSelectedPlan('vip');
                     void redirectToPayTrust('vip', user);
                   }}
-                  className="btn-3d btn-3d-aurora sheen-3d w-full py-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className={isPlayBillingAvailable
+                    ? 'w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-[11px] uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer'
+                    : 'btn-3d btn-3d-aurora sheen-3d w-full py-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer'}
                 >
                   <ExternalLink size={15} />
                   <span>
                     {isSubscribed && isVipPlanTier(currentTier, user?.paidAmount ?? getUserScopedItem('sanctuary_paid_amount', user))
-                      ? 'Renew $21.00 VIP via PayTrust'
-                      : 'Pay $21.00 via PayTrust'}
+                      ? `Renew ${vipPriceLabel} VIP via PayTrust`
+                      : `Pay ${vipPriceLabel} via PayTrust`}
                   </span>
                   <ArrowRight size={15} />
                 </button>
@@ -1025,15 +1143,48 @@ export default function PremiumView({
             </div>
           </div>
 
+          {billingFeedback && (
+            <div
+              className={`max-w-xl mx-auto p-3.5 rounded-2xl border text-xs font-semibold flex items-center justify-center gap-2 ${
+                billingFeedback.type === 'ok'
+                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                  : billingFeedback.type === 'err'
+                    ? 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+                    : 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+              }`}
+            >
+              {billingFeedback.type === 'ok' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+              <span>{billingFeedback.message}</span>
+            </div>
+          )}
+
           {/* Secure Payment Guarantee & Official Auto-Confirm Links */}
           <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 max-w-xl mx-auto space-y-4 text-center shadow-xl">
             <div className="flex items-center justify-center gap-2 text-amber-400 text-xs font-black uppercase tracking-wider">
               <ShieldCheck size={16} className="text-emerald-400" />
-              <span>Official PayTrust Gateway (Auto-Confirmed Redirect)</span>
+              <span>
+                {isPlayBillingAvailable
+                  ? 'Google Play Billing 8.0 (Google Pay, Cards & Balance)'
+                  : 'Official PayTrust Gateway (Auto-Confirmed Redirect)'}
+              </span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Once PayTrust confirms your $3.00 (30-day) or $21.00 (365-day) payment and returns you to Sanctuary, your matching pass connects and unlocks automatically.
+              {isPlayBillingAvailable
+                ? 'Pay securely with Google Pay, debit/credit cards, carrier billing, or Google Play balance. PayTrust remains available below as a web alternative.'
+                : 'Once PayTrust confirms your $3.00 (30-day) or $21.00 (365-day) payment and returns you to Sanctuary, your matching pass unlocks automatically.'}
             </p>
+
+            {isPlayBillingAvailable && (
+              <button
+                type="button"
+                disabled={billingBusyId !== null}
+                onClick={() => void handleRestorePlayPurchases()}
+                className="mx-auto px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-slate-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <RotateCcw size={13} />
+                <span>{billingBusyId === 'restore' ? 'Checking Google Play...' : 'Restore Google Play Purchases'}</span>
+              </button>
+            )}
 
             {/* Direct PayTrust Links Quick Access */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left pt-2">

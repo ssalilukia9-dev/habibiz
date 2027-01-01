@@ -1001,7 +1001,7 @@ public class SanctuaryMediaPlaybackService extends Service {
 
         Intent openIntent = new Intent(this, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        openIntent.putExtra(SanctuaryAlarmReceiver.EXTRA_ACTION_URL, route);
+        openIntent.putExtra(SanctuaryNotificationReceiver.EXTRA_ACTION_URL, route);
         PendingIntent contentPi = PendingIntent.getActivity(
             this,
             92089,

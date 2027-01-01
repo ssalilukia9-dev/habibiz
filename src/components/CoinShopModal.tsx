@@ -31,6 +31,8 @@ import {
   resolveStorageUid,
   setUserScopedItem,
 } from '../lib/userStorage.ts';
+import { GOOGLE_PLAY_PRODUCTS } from '../config/googlePlayBilling.ts';
+import { googlePlayBillingService } from '../services/googlePlayBillingService.ts';
 
 interface CoinShopModalProps {
   isOpen: boolean;
@@ -113,6 +115,21 @@ export default function CoinShopModal({
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const [customHasanatInput, setCustomHasanatInput] = useState<string>('');
   const [customCoinsInput, setCustomCoinsInput] = useState<string>('');
+  const isPlayBillingAvailable = googlePlayBillingService.isAvailable();
+  const [playPrices, setPlayPrices] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!googlePlayBillingService.isAvailable()) return;
+    const unsub = googlePlayBillingService.onProductsChange((map) => {
+      const next: Record<string, string> = {};
+      map.forEach((info, id) => {
+        if (info.formattedPrice) next[id] = info.formattedPrice;
+      });
+      setPlayPrices(next);
+    });
+    void googlePlayBillingService.loadProducts();
+    return unsub;
+  }, []);
 
   useEffect(() => {
     setCoinsBalance(getStoredCoins(currentUser || auth.currentUser));
@@ -173,12 +190,12 @@ export default function CoinShopModal({
     { id: 'c4', coinCost: 500, hasanatGain: 6500, bonus: 1500, title: 'Grand Ummah Barakah' },
   ];
 
-  // Real Money Coin Packages
+  // Real Money Coin Packages (Google Play Billing / Google Pay)
   const moneyPackages = [
-    { id: 'm1', usdPrice: 1.99, coins: 250, bonus: 0, title: 'Starter Coin Sack' },
-    { id: 'm2', usdPrice: 4.99, coins: 750, bonus: 125, title: 'Spiritual Trader Cache', popular: true },
-    { id: 'm3', usdPrice: 9.99, coins: 1800, bonus: 450, title: 'Sultan Gold Treasury' },
-    { id: 'm4', usdPrice: 19.99, coins: 4500, bonus: 1500, title: 'Grand Ummah Vault' },
+    { id: 'm1', productId: GOOGLE_PLAY_PRODUCTS.coins_250.productId, usdPrice: 1.99, coins: 250, bonus: 0, title: 'Starter Coin Sack' },
+    { id: 'm2', productId: GOOGLE_PLAY_PRODUCTS.coins_875.productId, usdPrice: 4.99, coins: 750, bonus: 125, title: 'Spiritual Trader Cache', popular: true },
+    { id: 'm3', productId: GOOGLE_PLAY_PRODUCTS.coins_2250.productId, usdPrice: 9.99, coins: 1800, bonus: 450, title: 'Sultan Gold Treasury' },
+    { id: 'm4', productId: GOOGLE_PLAY_PRODUCTS.coins_6000.productId, usdPrice: 19.99, coins: 4500, bonus: 1500, title: 'Grand Ummah Vault' },
   ];
 
   // Quick Daily Barakah Grant (For easy testing and rewarding seekers)
@@ -357,31 +374,53 @@ export default function CoinShopModal({
   };
 
 
-  // Handle Real Money Purchase
+  // Handle Real Money Coin Purchase via Google Play Billing / Google Pay
   const handleBuyMoneyPackage = async (pkg: typeof moneyPackages[0]) => {
     setProcessingId(pkg.id);
+    setSuccessToast(null);
+    setErrorToast(null);
     try {
-      await new Promise(res => setTimeout(res, 600));
-      const totalCoins = pkg.coins + pkg.bonus;
-      const nextCoins = addStoredCoins(totalCoins, currentUser || auth.currentUser);
-      setCoinsBalance(nextCoins);
-
-      const fbUid = auth.currentUser?.uid;
-      if (fbUid && (!currentUser?.uid || (!currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('rest_')))) {
-        const userRef = doc(db, 'users', fbUid);
-        await updateDoc(userRef, {
-          coins: increment(totalCoins)
-        }).catch(err => console.warn("Firestore coin purchase:", err));
+      const res = await googlePlayBillingService.purchase(pkg.productId, currentUser || auth.currentUser);
+      if (res.success && res.status === 'purchased') {
+        const totalCoins = res.coinsGranted || pkg.coins + pkg.bonus;
+        setCoinsBalance(getStoredCoins(currentUser || auth.currentUser));
+        if (!res.alreadyApplied && onCoinsPurchased) onCoinsPurchased(totalCoins);
+        setSuccessToast(
+          res.alreadyApplied
+            ? 'This Google Play coin purchase was already credited.'
+            : `+${totalCoins.toLocaleString()} Noor Coins added via Google Play!`
+        );
+        setTimeout(() => setSuccessToast(null), 4200);
+      } else if (res.status === 'cancelled') {
+        setErrorToast('Purchase cancelled.');
+        setTimeout(() => setErrorToast(null), 2800);
+      } else {
+        setErrorToast(res.message || 'Google Play purchase could not be completed.');
+        setTimeout(() => setErrorToast(null), 5000);
       }
-
-      if (onCoinsPurchased) onCoinsPurchased(totalCoins);
-
-      setSuccessToast(`🎉 Success! +${totalCoins.toLocaleString()} Noor Coins credited to your Treasury!`);
-      setTimeout(() => setSuccessToast(null), 4000);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      setErrorToast('Payment could not be completed.');
-      setTimeout(() => setErrorToast(null), 3000);
+      setErrorToast(e?.message || 'Google Play checkout failed.');
+      setTimeout(() => setErrorToast(null), 4000);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleRestoreCoinPurchases = async () => {
+    setProcessingId('restore_coins');
+    setSuccessToast(null);
+    setErrorToast(null);
+    try {
+      const res = await googlePlayBillingService.restorePurchases(currentUser || auth.currentUser);
+      setCoinsBalance(getStoredCoins(currentUser || auth.currentUser));
+      if (res.success && res.restoredCount > 0) {
+        setSuccessToast(res.message);
+        setTimeout(() => setSuccessToast(null), 4200);
+      } else {
+        setErrorToast(res.message);
+        setTimeout(() => setErrorToast(null), 4200);
+      }
     } finally {
       setProcessingId(null);
     }
@@ -787,19 +826,46 @@ export default function CoinShopModal({
             </div>
           )}
 
-          {/* TAB 3: REAL MONEY COIN PACKAGES */}
+          {/* TAB 3: REAL MONEY COIN PACKAGES (GOOGLE PLAY / GOOGLE PAY) */}
           {activeTab === 'money' && (
             <div className="space-y-4">
-              <div className="text-xs text-slate-300 font-medium flex items-center justify-between">
-                <span>Instant Card & Mobile Transfer Treasury Replenishment:</span>
-                <span className="text-[10px] text-amber-400 font-mono bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20">
-                  Instant Credit
+              <div className="text-xs text-slate-300 font-medium flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {isPlayBillingAvailable
+                    ? 'Google Play Billing (Google Pay, Cards & Play Balance):'
+                    : 'Coin Packs — Available via Google Play / Google Pay on Android:'}
                 </span>
+                <div className="flex items-center gap-2">
+                  {isPlayBillingAvailable && (
+                    <button
+                      type="button"
+                      disabled={processingId !== null}
+                      onClick={() => void handleRestoreCoinPurchases()}
+                      className="text-[10px] text-emerald-300 font-bold bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 rounded-lg border border-emerald-500/30 flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                    >
+                      <RefreshCw size={10} />
+                      <span>{processingId === 'restore_coins' ? 'Checking...' : 'Restore'}</span>
+                    </button>
+                  )}
+                  <span className="text-[10px] text-amber-400 font-mono bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20">
+                    Google Play Billing 8.0
+                  </span>
+                </div>
               </div>
+
+              {!isPlayBillingAvailable && (
+                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/25 text-[11px] text-amber-200 flex items-start gap-2">
+                  <Smartphone size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                  <span>
+                    To purchase Noor Coins with Google Pay, open Habibi Sanctuary on Android installed from Google Play. You can still earn or swap Hasanat for coins in the tabs above.
+                  </span>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {moneyPackages.map((pkg) => {
                   const isProcessing = processingId === pkg.id;
+                  const priceLabel = playPrices[pkg.productId] || `$${pkg.usdPrice.toFixed(2)} USD`;
                   return (
                     <motion.div
                       key={pkg.id}
@@ -832,20 +898,20 @@ export default function CoinShopModal({
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-white/5 flex items-center justify-between">
+                      <div className="pt-2 border-t border-white/5 flex items-center justify-between gap-2">
                         <span className="text-sm font-black text-white font-mono">
-                          {`$${pkg.usdPrice.toFixed(2)} USD`}
+                          {priceLabel}
                         </span>
 
                         <motion.button
                           whileHover={{ scale: 1.04 }}
                           whileTap={{ scale: 0.94 }}
                           onClick={() => handleBuyMoneyPackage(pkg)}
-                          disabled={isProcessing}
-                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black text-xs font-black uppercase tracking-wider hover:brightness-110 transition-all cursor-pointer shadow-md flex items-center gap-1.5"
+                          disabled={processingId !== null}
+                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-black text-xs font-black uppercase tracking-wider hover:brightness-110 transition-all cursor-pointer shadow-md flex items-center gap-1.5 disabled:opacity-60"
                         >
                           <CreditCard size={13} />
-                          <span>{isProcessing ? 'Purchasing...' : 'Get Coins'}</span>
+                          <span>{isProcessing ? 'Opening...' : isPlayBillingAvailable ? 'Google Pay' : 'Play Store'}</span>
                         </motion.button>
                       </div>
                     </motion.div>

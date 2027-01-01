@@ -1,3 +1,4 @@
+import { copyTextWithDownloadLink } from '../services/shareService.ts';
 import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -122,7 +123,7 @@ export default function ReadLaterQueueView({ onNavigate }: ReadLaterQueueViewPro
 
   const handleCopy = (item: ReadLaterItem) => {
     const textToCopy = `${item.title}\n\n${item.arabic}\n\n"${item.translation}"\n\n— Sanctuary OS Read Later Queue`;
-    navigator.clipboard.writeText(textToCopy);
+    void copyTextWithDownloadLink(textToCopy, true);
     setCopiedId(item.id);
     setTimeout(() => setCopiedId(null), 2000);
     notificationService.notify('Copied to Clipboard', 'Text copied successfully.', 'system');

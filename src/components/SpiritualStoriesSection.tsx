@@ -5,12 +5,15 @@ import {
   Flame, Clock, ChevronRight, Compass, Filter, RefreshCw, MessageCircle
 } from 'lucide-react';
 import { UserStory } from '../types.ts';
+import { SegmentedStoryRing } from './SegmentedStoryRing.tsx';
+import { StoryGroup, getStoryGroupKey, groupStoriesByUser } from '../lib/storyGroups.ts';
 
 interface SpiritualStoriesSectionProps {
   userStories: UserStory[];
   currentUser: any;
   seenStoryIds: Set<string>;
   onOpenStory: (storyIndex: number) => void;
+  onOpenStoryGroup?: (groupKey: string, initialStoryIndex: number) => void;
   onCreateStory: () => void;
   onLikeStory?: (storyId: string) => void;
   isLoading?: boolean;
@@ -72,13 +75,13 @@ LazyStoryImage.displayName = 'LazyStoryImage';
 // Memoized Single Story Card for the Grid Layout
 const StoryGridCard = memo(({
   story,
-  index,
+  group,
   isSeen,
   onOpen,
   isOwnStory
 }: {
   story: UserStory;
-  index: number;
+  group?: StoryGroup;
   isSeen: boolean;
   onOpen: () => void;
   isOwnStory: boolean;
@@ -145,15 +148,20 @@ const StoryGridCard = memo(({
         {/* Author Avatar & Like Count */}
         <div className="flex items-center justify-between pt-1 border-t border-white/10 text-slate-300">
           <div className="flex items-center gap-2 min-w-0">
-            <div className={`w-6 h-6 rounded-full p-[1px] bg-gradient-to-tr ${story.ringStyle || 'from-amber-400 via-rose-500 to-emerald-400'} shrink-0 shadow`}>
-              <div className="w-full h-full rounded-full overflow-hidden bg-slate-950 flex items-center justify-center text-[10px] font-black text-amber-300">
-                {story.userAvatar ? (
-                  <img src={story.userAvatar} alt={story.userName} className="w-full h-full object-cover" loading="lazy" />
-                ) : (
-                  story.userName ? story.userName[0].toUpperCase() : 'U'
-                )}
-              </div>
-            </div>
+            <SegmentedStoryRing
+              seenFlags={group ? group.seenFlags : [isSeen]}
+              size={28}
+              strokeWidth={2}
+              ringStyle={story.ringStyle}
+            >
+              {story.userAvatar ? (
+                <img src={story.userAvatar} alt={story.userName} className="w-full h-full object-cover" loading="lazy" />
+              ) : (
+                <span className="text-[10px] font-black text-amber-300">
+                  {story.userName ? story.userName[0].toUpperCase() : 'U'}
+                </span>
+              )}
+            </SegmentedStoryRing>
             <span className="text-[11px] font-bold text-slate-200 truncate group-hover:text-amber-300 transition-colors">
               {isOwnStory ? 'You' : story.userName}
             </span>
@@ -185,50 +193,59 @@ const StoryGridCard = memo(({
 
 StoryGridCard.displayName = 'StoryGridCard';
 
-// Memoized Single Story Circle for the Horizontal Reel
+// Memoized Grouped User Ring for the Horizontal Reel (1 ring per user, divided into N segments)
 const StoryReelAvatar = memo(({
-  story,
-  index,
-  isSeen,
+  group,
   onOpen,
   isOwnStory
 }: {
-  story: UserStory;
-  index: number;
-  isSeen: boolean;
+  group: StoryGroup;
   onOpen: () => void;
   isOwnStory: boolean;
 }) => {
+  const previewStory = group.stories[group.firstUnseenIndex] || group.stories[group.stories.length - 1];
+  const avatarSrc = group.userAvatar || previewStory?.mediaUrl;
+  const count = group.stories.length;
+
   return (
     <button
       onClick={onOpen}
-      className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer touch-manipulation"
-      title={`View ${isOwnStory ? 'your story' : story.userName + "'s reflection"}`}
+      className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer touch-manipulation min-w-[68px]"
+      title={`View ${isOwnStory ? 'your' : `${group.userName}'s`} ${count === 1 ? 'story' : `${count} stories`}`}
     >
-      <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full ${
-        isSeen
-          ? 'p-[2px] bg-slate-700/70 border border-white/10 opacity-75'
-          : `p-[2.5px] bg-gradient-to-tr ${story.ringStyle || 'from-amber-400 via-rose-500 to-emerald-400'} shadow-lg shadow-emerald-950/40`
-      } group-hover:scale-105 group-hover:opacity-100 transition-all duration-200 relative`}>
-        <div className="w-full h-full rounded-full overflow-hidden border-2 border-slate-950 bg-slate-900 flex items-center justify-center font-black text-amber-300 text-sm">
-          {story.userAvatar ? (
-            <LazyStoryImage src={story.userAvatar} alt={story.userName} className="w-full h-full object-cover" />
-          ) : story.mediaUrl ? (
-            <LazyStoryImage src={story.mediaUrl} alt={story.userName} className="w-full h-full object-cover" />
+      <div className={`relative transition-transform duration-200 group-hover:scale-105 ${!group.hasUnseen ? 'opacity-80 group-hover:opacity-100' : ''}`}>
+        <SegmentedStoryRing
+          seenFlags={group.seenFlags}
+          size={64}
+          strokeWidth={2.8}
+          ringStyle={group.ringStyle}
+        >
+          {avatarSrc ? (
+            <LazyStoryImage src={avatarSrc} alt={group.userName} className="w-full h-full object-cover" />
           ) : (
-            story.userName ? story.userName[0].toUpperCase() : 'U'
+            <span className="font-black text-amber-300 text-sm">
+              {group.userName ? group.userName[0].toUpperCase() : 'U'}
+            </span>
           )}
-        </div>
-        {!isSeen && (
-          <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-400 rounded-full border-2 border-slate-950 shadow-sm" />
+        </SegmentedStoryRing>
+        {group.hasUnseen && (
+          <span className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 bg-emerald-400 rounded-full border-2 border-slate-950 shadow-sm" />
         )}
       </div>
       <span className="text-[10px] sm:text-[11px] font-bold text-slate-300 truncate max-w-[68px] sm:max-w-[76px] group-hover:text-amber-300 transition-colors">
-        {isOwnStory ? 'Your Story' : story.userName}
+        {isOwnStory ? 'Your Story' : group.userName}
       </span>
       <span className="text-[9px] text-slate-400 font-semibold tabular-nums flex items-center gap-1">
+        {count > 1 && (
+          <>
+            <span className={group.hasUnseen ? 'text-emerald-300 font-bold' : 'text-slate-400'}>
+              {count}
+            </span>
+            <span aria-hidden="true">·</span>
+          </>
+        )}
         <Eye size={9} className="text-emerald-400" />
-        <span>{(story.viewsCount || 0).toLocaleString()}</span>
+        <span>{group.totalViews.toLocaleString()}</span>
       </span>
     </button>
   );
@@ -241,6 +258,7 @@ export const SpiritualStoriesSection: React.FC<SpiritualStoriesSectionProps> = (
   currentUser,
   seenStoryIds,
   onOpenStory,
+  onOpenStoryGroup,
   onCreateStory,
   onLikeStory,
   isLoading = false
@@ -263,13 +281,38 @@ export const SpiritualStoriesSection: React.FC<SpiritualStoriesSectionProps> = (
     } catch {}
   };
 
-  // Find user's own active story if any
-  const myStoryIndex = useMemo(() => {
-    return userStories.findIndex(s => s.userId === currentUser?.uid);
-  }, [userStories, currentUser?.uid]);
+  // Group all stories strictly by user so each individual gets ONE ring divided into N segments
+  const storyGroups = useMemo(() => {
+    return groupStoriesByUser(userStories, seenStoryIds, currentUser?.uid);
+  }, [userStories, seenStoryIds, currentUser?.uid]);
 
-  const hasMyStory = myStoryIndex !== -1;
-  const myStory = hasMyStory ? userStories[myStoryIndex] : null;
+  const groupMap = useMemo(() => {
+    const map = new Map<string, StoryGroup>();
+    storyGroups.forEach((g) => map.set(g.key, g));
+    return map;
+  }, [storyGroups]);
+
+  const myGroup = useMemo(() => {
+    if (!currentUser?.uid) return null;
+    return storyGroups.find((g) => g.userId === currentUser.uid) || null;
+  }, [storyGroups, currentUser?.uid]);
+
+  const otherGroups = useMemo(() => {
+    if (!currentUser?.uid) return storyGroups;
+    return storyGroups.filter((g) => g.userId !== currentUser.uid);
+  }, [storyGroups, currentUser?.uid]);
+
+  const handleOpenGroup = (group: StoryGroup, storyIndexOverride?: number) => {
+    const targetIdx =
+      storyIndexOverride !== undefined ? storyIndexOverride : group.firstUnseenIndex;
+    if (onOpenStoryGroup) {
+      onOpenStoryGroup(group.key, targetIdx);
+      return;
+    }
+    const targetStory = group.stories[targetIdx] || group.stories[0];
+    const fallbackIdx = targetStory ? userStories.findIndex((s) => s.id === targetStory.id) : 0;
+    onOpenStory(fallbackIdx >= 0 ? fallbackIdx : 0);
+  };
 
   // Filtered stories for grid view
   const categories = useMemo(() => {
@@ -296,7 +339,10 @@ export const SpiritualStoriesSection: React.FC<SpiritualStoriesSectionProps> = (
               Spiritual Stories & Moments
             </span>
             <span className="text-[10px] text-slate-400 font-mono font-bold tabular-nums">
-              &bull; {userStories.length} active
+              &bull; {userStories.length} {userStories.length === 1 ? 'story' : 'stories'}
+              {storyGroups.length > 0 && storyGroups.length !== userStories.length
+                ? ` · ${storyGroups.length} ${storyGroups.length === 1 ? 'user' : 'users'}`
+                : ''}
             </span>
           </div>
         </div>
@@ -344,69 +390,76 @@ export const SpiritualStoriesSection: React.FC<SpiritualStoriesSectionProps> = (
       {/* REEL MODE: Optimized Horizontal Scroll Carousel */}
       {layoutMode === 'reel' && (
         <div className="flex items-center gap-3.5 sm:gap-4 overflow-x-auto pb-1.5 no-scrollbar pt-1 scroll-smooth">
-          {/* "Your Story" Slot */}
-          {hasMyStory && myStory ? (
-            <div key="your-story-active" className="flex flex-col items-center gap-1.5 shrink-0 group relative">
+          {/* "Your Story" Slot (ONE ring divided into N segments for all of your active stories) */}
+          {myGroup ? (
+            <div key="your-story-active" className="flex flex-col items-center gap-1.5 shrink-0 group relative min-w-[68px]">
               <div className="relative">
                 <button
-                  onClick={() => onOpenStory(myStoryIndex)}
-                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full p-[2.5px] bg-gradient-to-tr ${myStory.ringStyle || 'from-amber-400 via-rose-500 to-emerald-400'} shadow-lg shadow-emerald-950/40 group-hover:scale-105 transition-all cursor-pointer`}
-                  title="View your active story"
+                  onClick={() => handleOpenGroup(myGroup)}
+                  className="group-hover:scale-105 transition-transform cursor-pointer block touch-manipulation"
+                  title={`View your ${myGroup.stories.length === 1 ? 'active story' : `${myGroup.stories.length} active stories`}`}
                 >
-                  <div className="w-full h-full rounded-full overflow-hidden bg-slate-950 flex items-center justify-center font-black text-amber-300 text-sm border-2 border-slate-950">
+                  <SegmentedStoryRing
+                    seenFlags={myGroup.seenFlags}
+                    size={64}
+                    strokeWidth={2.8}
+                    ringStyle={myGroup.ringStyle}
+                  >
                     {currentUser?.photoURL ? (
                       <LazyStoryImage src={currentUser.photoURL} alt={currentUser.displayName || 'You'} className="w-full h-full object-cover" />
                     ) : (
-                      currentUser?.displayName ? currentUser.displayName[0].toUpperCase() : 'U'
+                      <span className="font-black text-amber-300 text-sm">
+                        {currentUser?.displayName ? currentUser.displayName[0].toUpperCase() : 'U'}
+                      </span>
                     )}
-                  </div>
+                  </SegmentedStoryRing>
                 </button>
 
                 <button
-                  onClick={onCreateStory}
-                  className="absolute bottom-0 right-0 w-4 h-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-full border-2 border-slate-950 flex items-center justify-center transition-all shadow-md cursor-pointer hover:scale-110"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCreateStory();
+                  }}
+                  className="absolute bottom-0 right-0 w-5 h-5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-full border-2 border-slate-950 flex items-center justify-center transition-all shadow-md cursor-pointer hover:scale-110"
                   title="Add another moment"
                 >
-                  <Plus size={10} className="stroke-[3]" />
+                  <Plus size={11} className="stroke-[3]" />
                 </button>
               </div>
               <span className="text-[10px] sm:text-[11px] font-bold text-emerald-300 group-hover:text-white">Your Story</span>
               <span className="text-[9px] text-slate-400 font-semibold tabular-nums flex items-center gap-1">
+                {myGroup.stories.length > 1 && (
+                  <>
+                    <span className="text-emerald-300 font-bold">{myGroup.stories.length}</span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
                 <Eye size={9} className="text-emerald-400" />
-                <span>{(myStory.viewsCount || 0).toLocaleString()}</span>
+                <span>{myGroup.totalViews.toLocaleString()}</span>
               </span>
             </div>
           ) : (
             <button
               key="create-your-story"
               onClick={onCreateStory}
-              className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer"
+              className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer min-w-[68px]"
             >
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-emerald-500/10 border-2 border-dashed border-emerald-400/70 flex items-center justify-center text-emerald-300 group-hover:scale-105 group-hover:border-emerald-300 group-hover:bg-emerald-500/20 transition-all shadow-md">
+              <div className="w-16 h-16 rounded-full bg-emerald-500/10 border-2 border-dashed border-emerald-400/70 flex items-center justify-center text-emerald-300 group-hover:scale-105 group-hover:border-emerald-300 group-hover:bg-emerald-500/20 transition-all shadow-md">
                 <Plus size={22} className="stroke-[2.5]" />
               </div>
               <span className="text-[10px] sm:text-[11px] font-bold text-slate-300 group-hover:text-emerald-300">Your Story</span>
             </button>
           )}
 
-          {/* Dynamic Real-Time Stories from other active users */}
-          {userStories
-            .filter(s => s.userId !== currentUser?.uid)
-            .map((story) => {
-              const storyIndex = userStories.findIndex(s => s.id === story.id);
-              const isSeen = seenStoryIds.has(story.id);
-
-              return (
-                <StoryReelAvatar
-                  key={story.id}
-                  story={story}
-                  index={storyIndex >= 0 ? storyIndex : 0}
-                  isSeen={isSeen}
-                  isOwnStory={false}
-                  onOpen={() => onOpenStory(storyIndex >= 0 ? storyIndex : 0)}
-                />
-              );
-            })}
+          {/* One segmented story ring per unique active user */}
+          {otherGroups.map((group) => (
+            <StoryReelAvatar
+              key={group.key}
+              group={group}
+              isOwnStory={false}
+              onOpen={() => handleOpenGroup(group)}
+            />
+          ))}
 
           {/* Empty Prompt if no stories */}
           {userStories.length === 0 && (
@@ -463,7 +516,10 @@ export const SpiritualStoriesSection: React.FC<SpiritualStoriesSectionProps> = (
 
             {/* Render Story Cards */}
             {filteredStories.map((story) => {
-              const originalIndex = userStories.findIndex(s => s.id === story.id);
+              const group = groupMap.get(getStoryGroupKey(story));
+              const indexInGroup = group
+                ? Math.max(0, group.stories.findIndex((s) => s.id === story.id))
+                : 0;
               const isSeen = seenStoryIds.has(story.id);
               const isOwn = story.userId === currentUser?.uid;
 
@@ -471,10 +527,17 @@ export const SpiritualStoriesSection: React.FC<SpiritualStoriesSectionProps> = (
                 <StoryGridCard
                   key={story.id}
                   story={story}
-                  index={originalIndex >= 0 ? originalIndex : 0}
+                  group={group}
                   isSeen={isSeen}
                   isOwnStory={isOwn}
-                  onOpen={() => onOpenStory(originalIndex >= 0 ? originalIndex : 0)}
+                  onOpen={() => {
+                    if (group) {
+                      handleOpenGroup(group, indexInGroup);
+                    } else {
+                      const originalIndex = userStories.findIndex(s => s.id === story.id);
+                      onOpenStory(originalIndex >= 0 ? originalIndex : 0);
+                    }
+                  }}
                 />
               );
             })}

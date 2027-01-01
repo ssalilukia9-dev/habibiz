@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, ChevronLeft, ChevronRight, Heart, Sparkles, 
@@ -20,6 +21,7 @@ import {
   db
 } from '../lib/sanctuaryStore.ts';
 import { UserStory, StoryComment } from '../types.ts';
+import { StoryGroup } from '../lib/storyGroups.ts';
 import { AdminConfigService } from '../services/adminConfigService.ts';
 import { auth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
 import { formatStoryTimeRemaining, isStoryExpired } from '../lib/storyExpiry.ts';
@@ -79,6 +81,9 @@ interface StoryViewerModalProps {
   isOpen: boolean;
   stories: UserStory[];
   initialIndex: number;
+  allGroups?: StoryGroup[];
+  activeGroupIndex?: number;
+  onSelectGroup?: (groupIndex: number, initialStoryIndex?: number) => void;
   onClose: () => void;
   currentUser: any;
   onDeleteStory?: (storyId: string) => void;
@@ -102,6 +107,9 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   isOpen,
   stories,
   initialIndex,
+  allGroups,
+  activeGroupIndex = 0,
+  onSelectGroup,
   onClose,
   currentUser,
   onDeleteStory,
@@ -127,28 +135,49 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   const commentsScrollRef = useRef<HTMLDivElement>(null);
 
   const progressIntervalRef = useRef<any>(null);
+  const progressRef = useRef<number>(0);
   const startTimeRef = useRef<number>(Date.now());
   const elapsedBeforePauseRef = useRef<number>(0);
   const recordedStoryViewRef = useRef<Set<string>>(new Set());
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const didSwipeRef = useRef<boolean>(false);
 
   const [clockNow, setClockNow] = useState<number>(() => Date.now());
+  const activeGroupKey = allGroups?.[activeGroupIndex]?.key || stories[0]?.userId || stories[0]?.id || '';
 
-  // Initialize and track seen stories
+  // Initialize only when modal opens or user switches to a different story group/initialIndex
+  // (avoids resetting progress when viewsCount/likesCount updates arrive for the same group)
   useEffect(() => {
     if (isOpen && stories.length > 0) {
-      setCurrentIndex(Math.min(initialIndex, stories.length - 1));
+      setCurrentIndex(Math.max(0, Math.min(initialIndex, stories.length - 1)));
+      progressRef.current = 0;
       setProgress(0);
       elapsedBeforePauseRef.current = 0;
       startTimeRef.current = Date.now();
       setIsCommentsDrawerOpen(false);
     }
-  }, [isOpen, initialIndex, stories]);
+  }, [isOpen, activeGroupKey, initialIndex]);
 
   useEffect(() => {
     if (!isOpen) return;
     setClockNow(Date.now());
     const timer = window.setInterval(() => setClockNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
+  }, [isOpen]);
+
+  // Hide the mobile floating bottom dock while viewing stories
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (isOpen) {
+      document.body.dataset.storyViewerOpen = '1';
+    } else {
+      delete document.body.dataset.storyViewerOpen;
+    }
+    window.dispatchEvent(new Event('sanctuary_fullscreen_overlay_change'));
+    return () => {
+      delete document.body.dataset.storyViewerOpen;
+      window.dispatchEvent(new Event('sanctuary_fullscreen_overlay_change'));
+    };
   }, [isOpen]);
 
   const currentStory: UserStory | undefined = stories[currentIndex];
@@ -165,6 +194,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
       );
       if (nextValidIndex !== -1) {
         setCurrentIndex(nextValidIndex);
+        progressRef.current = 0;
         setProgress(0);
         elapsedBeforePauseRef.current = 0;
         startTimeRef.current = Date.now();
@@ -326,59 +356,113 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
     }
   }, [currentStory?.id, isOpen, currentUser?.uid]);
 
-  // Handle advancing to next story
+  const hasNextGroup = Boolean(allGroups && onSelectGroup && activeGroupIndex < allGroups.length - 1);
+  const hasPrevGroup = Boolean(allGroups && onSelectGroup && activeGroupIndex > 0);
+
+  // Handle advancing to next story (or next user's story group)
   const handleNext = useCallback(() => {
     if (currentIndex < stories.length - 1) {
       setCurrentIndex(prev => prev + 1);
+      progressRef.current = 0;
       setProgress(0);
       elapsedBeforePauseRef.current = 0;
       startTimeRef.current = Date.now();
       setHasSentReply(false);
       setReplyText('');
       setIsCommentsDrawerOpen(false);
+    } else if (hasNextGroup && allGroups && onSelectGroup) {
+      const nextGroupIdx = activeGroupIndex + 1;
+      const nextGroup = allGroups[nextGroupIdx];
+      playHapticAudio('swipe');
+      progressRef.current = 0;
+      setProgress(0);
+      onSelectGroup(nextGroupIdx, nextGroup?.firstUnseenIndex ?? 0);
     } else {
+      progressRef.current = 0;
+      setProgress(0);
       onClose();
     }
-  }, [currentIndex, stories.length, onClose]);
+  }, [currentIndex, stories.length, hasNextGroup, allGroups, activeGroupIndex, onSelectGroup, onClose]);
 
-  // Handle going back to previous story
+  // Handle going back to previous story (or previous user's last story)
   const handlePrev = useCallback(() => {
     if (currentIndex > 0) {
       setCurrentIndex(prev => prev - 1);
+      progressRef.current = 0;
       setProgress(0);
       elapsedBeforePauseRef.current = 0;
       startTimeRef.current = Date.now();
       setHasSentReply(false);
       setReplyText('');
       setIsCommentsDrawerOpen(false);
+    } else if (hasPrevGroup && allGroups && onSelectGroup) {
+      const prevGroupIdx = activeGroupIndex - 1;
+      const prevGroup = allGroups[prevGroupIdx];
+      playHapticAudio('swipe');
+      progressRef.current = 0;
+      setProgress(0);
+      onSelectGroup(prevGroupIdx, Math.max(0, (prevGroup?.stories.length || 1) - 1));
     } else {
+      progressRef.current = 0;
       setProgress(0);
       elapsedBeforePauseRef.current = 0;
       startTimeRef.current = Date.now();
     }
-  }, [currentIndex]);
+  }, [currentIndex, hasPrevGroup, allGroups, activeGroupIndex, onSelectGroup]);
+
+  const handleNextGroup = useCallback(() => {
+    if (hasNextGroup && allGroups && onSelectGroup) {
+      const nextGroupIdx = activeGroupIndex + 1;
+      playHapticAudio('swipe');
+      progressRef.current = 0;
+      setProgress(0);
+      onSelectGroup(nextGroupIdx, allGroups[nextGroupIdx]?.firstUnseenIndex ?? 0);
+    } else {
+      progressRef.current = 0;
+      setProgress(0);
+      onClose();
+    }
+  }, [hasNextGroup, allGroups, activeGroupIndex, onSelectGroup, onClose]);
+
+  const handlePrevGroup = useCallback(() => {
+    if (hasPrevGroup && allGroups && onSelectGroup) {
+      const prevGroupIdx = activeGroupIndex - 1;
+      playHapticAudio('swipe');
+      progressRef.current = 0;
+      setProgress(0);
+      onSelectGroup(prevGroupIdx, 0);
+    }
+  }, [hasPrevGroup, allGroups, activeGroupIndex, onSelectGroup]);
 
   // Progress Bar Animation Timer (Paused when isPaused OR when comments drawer is open)
+  // Keep handleNext() outside setProgress updater so parent state updates never run during state transitions.
   useEffect(() => {
     if (!isOpen || isPaused || isCommentsDrawerOpen || !currentStory) return;
 
     const intervalTime = 50; // update every 50ms
     const totalSteps = STORY_DURATION_MS / intervalTime;
+    const step = 100 / totalSteps;
 
     progressIntervalRef.current = setInterval(() => {
-      setProgress(prev => {
-        const next = prev + (100 / totalSteps);
-        if (next >= 100) {
-          handleNext();
-          return 0;
+      const next = progressRef.current + step;
+      if (next >= 100) {
+        progressRef.current = 0;
+        if (progressIntervalRef.current) {
+          clearInterval(progressIntervalRef.current);
+          progressIntervalRef.current = null;
         }
-        return next;
-      });
+        setProgress(0);
+        handleNext();
+        return;
+      }
+      progressRef.current = next;
+      setProgress(next);
     }, intervalTime);
 
     return () => {
       if (progressIntervalRef.current) {
         clearInterval(progressIntervalRef.current);
+        progressIntervalRef.current = null;
       }
     };
   }, [isOpen, isPaused, isCommentsDrawerOpen, currentIndex, handleNext, currentStory]);
@@ -625,7 +709,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   const totalCommentsCount = comments.length > 0 ? comments.length : (currentStory.commentsCount || 0);
   const currentViews = Math.max(localViewsCount[currentStory.id] || 0, currentStory.viewsCount || 0);
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/95 backdrop-blur-xl select-none">
         {/* Backdrop Close Click Area */}
@@ -634,11 +718,38 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
         {/* Story Card Container */}
         <div 
           data-keep-dark="true"
-          className="relative w-full h-full sm:h-[92vh] sm:max-w-md sm:rounded-[2.8rem] overflow-hidden bg-slate-950 shadow-2xl border border-white/10 flex flex-col justify-between z-10"
+          className="relative w-full h-full sm:h-[92vh] sm:max-w-md sm:rounded-[2.8rem] overflow-hidden bg-slate-950 shadow-2xl border border-white/10 flex flex-col justify-between z-10 touch-pan-y"
           onMouseDown={() => !isCommentsDrawerOpen && setIsPaused(true)}
           onMouseUp={() => !isCommentsDrawerOpen && setIsPaused(false)}
-          onTouchStart={() => !isCommentsDrawerOpen && setIsPaused(true)}
-          onTouchEnd={() => !isCommentsDrawerOpen && setIsPaused(false)}
+          onTouchStart={(e) => {
+            if (isCommentsDrawerOpen) return;
+            setIsPaused(true);
+            didSwipeRef.current = false;
+            const t = e.touches[0];
+            if (t) touchStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now() };
+          }}
+          onTouchEnd={(e) => {
+            if (isCommentsDrawerOpen) return;
+            setIsPaused(false);
+            const start = touchStartRef.current;
+            const t = e.changedTouches[0];
+            touchStartRef.current = null;
+            if (!start || !t) return;
+            const dx = t.clientX - start.x;
+            const dy = t.clientY - start.y;
+            const absX = Math.abs(dx);
+            const absY = Math.abs(dy);
+            // Horizontal swipe: jump directly between people's story rings
+            if (absX > 55 && absX > absY * 1.2) {
+              didSwipeRef.current = true;
+              if (dx < 0) handleNextGroup();
+              else handlePrevGroup();
+            } else if (dy > 90 && absY > absX * 1.25) {
+              // Vertical swipe down: dismiss story viewer
+              didSwipeRef.current = true;
+              onClose();
+            }
+          }}
         >
           {/* Background Story Image */}
           <div className="absolute inset-0 bg-slate-950">
@@ -658,6 +769,10 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
                 className="w-1/3 h-full cursor-pointer"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (didSwipeRef.current) {
+                    didSwipeRef.current = false;
+                    return;
+                  }
                   handlePrev();
                 }}
               />
@@ -665,6 +780,10 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
                 className="w-2/3 h-full cursor-pointer"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (didSwipeRef.current) {
+                    didSwipeRef.current = false;
+                    return;
+                  }
                   handleNext();
                 }}
               />
@@ -722,6 +841,14 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
                     <span className="text-slate-200/90" title="Stories automatically delete after 24 hours">
                       {formatStoryTimeRemaining(currentStory, clockNow)}
                     </span>
+                    {stories.length > 1 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-white/85 font-semibold" title="Story position for this person">
+                          {currentIndex + 1}/{stories.length}
+                        </span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span className="text-amber-300 font-bold">{currentStory.category || 'Reflection'}</span>
                     <span aria-hidden="true">·</span>
@@ -1025,19 +1152,21 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
         </div>
 
         {/* Desktop Left / Right Navigation Chevrons */}
-        {currentIndex > 0 && !isCommentsDrawerOpen && (
+        {(currentIndex > 0 || hasPrevGroup) && !isCommentsDrawerOpen && (
           <button
             onClick={handlePrev}
             className="hidden sm:flex absolute left-8 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white items-center justify-center backdrop-blur-md border border-white/10 transition-all cursor-pointer"
+            title={currentIndex > 0 ? 'Previous story' : 'Previous person'}
           >
             <ChevronLeft size={24} />
           </button>
         )}
 
-        {currentIndex < stories.length - 1 && !isCommentsDrawerOpen && (
+        {(currentIndex < stories.length - 1 || hasNextGroup) && !isCommentsDrawerOpen && (
           <button
             onClick={handleNext}
             className="hidden sm:flex absolute right-8 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white items-center justify-center backdrop-blur-md border border-white/10 transition-all cursor-pointer"
+            title={currentIndex < stories.length - 1 ? 'Next story' : 'Next person'}
           >
             <ChevronRight size={24} />
           </button>
@@ -1045,5 +1174,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
       </div>
     </AnimatePresence>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };
 

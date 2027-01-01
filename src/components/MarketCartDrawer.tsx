@@ -17,7 +17,8 @@ import {
 import { doc, setDoc, updateDoc, increment, serverTimestamp, db } from '../lib/sanctuaryStore.ts';
 import { auth } from '../lib/sanctuaryAuth.ts';
 import { deductStoredCoins } from './CoinShopModal';
-import { SHIPPING_COUNTRIES_CATALOG } from './SellerQuestionnaireModal';
+import { WORLD_COUNTRY_NAMES } from '../data/worldCountries.ts';
+import { CountryPhoneInput } from './CountryPhoneInput.tsx';
 import { notificationService } from '../services/notificationService';
 
 export interface CartItem {
@@ -56,6 +57,7 @@ interface MarketCartDrawerProps {
     itemsCount: number;
     stockUpdates: { listingId: string; qty: number }[];
   }) => void;
+  onViewOrders?: () => void;
 }
 
 export const MarketCartDrawer: React.FC<MarketCartDrawerProps> = ({
@@ -67,7 +69,8 @@ export const MarketCartDrawer: React.FC<MarketCartDrawerProps> = ({
   onUpdateQty,
   onRemoveItem,
   onClearCart,
-  onOrderCompleted
+  onOrderCompleted,
+  onViewOrders
 }) => {
   const [buyerName, setBuyerName] = useState(currentUser?.displayName || '');
   const [buyerPhone, setBuyerPhone] = useState('');
@@ -159,7 +162,11 @@ export const MarketCartDrawer: React.FC<MarketCartDrawerProps> = ({
         paymentMethod,
         totalUsd: Number(totalUsd.toFixed(2)),
         totalCoins,
-        status: 'confirmed',
+        status: hasPhysical ? 'confirmed' : 'completed',
+        hasPhysicalItems: hasPhysical,
+        buyerConfirmedReceived: !hasPhysical,
+        sellerConfirmedDelivered: !hasPhysical,
+        buyerMarkedPaid: paymentMethod === 'coins',
         sellerIds,
         items: items.map((i) => ({
           listingId: i.listingId,
@@ -168,7 +175,9 @@ export const MarketCartDrawer: React.FC<MarketCartDrawerProps> = ({
           price: i.price,
           coinPrice: i.coinPrice,
           sellerId: i.sellerId,
-          sellerName: i.sellerName
+          sellerName: i.sellerName,
+          isDigital: Boolean(i.isDigital),
+          imageUrl: i.imageUrl || ''
         })),
         createdAt: new Date().toISOString()
       };
@@ -237,6 +246,47 @@ export const MarketCartDrawer: React.FC<MarketCartDrawerProps> = ({
         'system',
         '/market'
       );
+
+      if (sellerIds.length > 0) {
+        void notificationService.dispatchMarketOrderNotification({
+          sellerIds,
+          buyerId: uid,
+          orderId,
+          eventType: 'seller_order_new',
+          title: `New Order #${orderId.slice(-6).toUpperCase()}`,
+          body: `${buyerName.trim()} ordered ${totalUnits} item${totalUnits === 1 ? '' : 's'} ($${orderPayload.totalUsd.toFixed(2)} USD). Tap to fulfill in Seller Hub.`,
+          actionUrl: '/#/seller-hub?section=orders',
+        });
+
+        // Notify sellers immediately when stock runs low or sells out
+        for (const item of items) {
+          if (item.isDigital || !item.sellerId || item.sellerId === uid) continue;
+          const remaining = Math.max(0, (item.stockCount ?? 25) - item.quantity);
+          if (remaining === 0) {
+            void notificationService.dispatchMarketOrderNotification({
+              sellerIds: [item.sellerId],
+              buyerId: uid,
+              orderId: `${orderId}_${item.listingId}`,
+              eventType: 'seller_out_of_stock',
+              title: `Sold Out: ${item.title}`,
+              body: `Your last unit just sold. Restock this product in Seller Hub to keep accepting orders.`,
+              actionUrl: '/#/seller-hub?section=products',
+              tag: `seller-stock-${item.listingId}`,
+            });
+          } else if (remaining <= 5 && (item.stockCount ?? 25) > 5) {
+            void notificationService.dispatchMarketOrderNotification({
+              sellerIds: [item.sellerId],
+              buyerId: uid,
+              orderId: `${orderId}_${item.listingId}`,
+              eventType: 'seller_low_stock',
+              title: `Low Stock (${remaining} left)`,
+              body: `${item.title} is running low after order #${orderId.slice(-6).toUpperCase()}.`,
+              actionUrl: '/#/seller-hub?section=products',
+              tag: `seller-stock-${item.listingId}`,
+            });
+          }
+        }
+      }
 
       onOrderCompleted({
         orderId,
@@ -320,6 +370,11 @@ export const MarketCartDrawer: React.FC<MarketCartDrawerProps> = ({
                       {confirmedReceipt.totalCoins.toLocaleString()} Coins
                     </span>
                   </p>
+                  {confirmedReceipt.paymentMethod !== 'coins' && (
+                    <p className="text-[11px] text-slate-300 pt-2 border-t border-white/10 leading-relaxed">
+                      Seller payment details stay locked until both you and the seller confirm delivery in the Orders tab.
+                    </p>
+                  )}
                 </div>
 
                 {confirmedReceipt.whatsappLinks.length > 0 && (
@@ -345,16 +400,31 @@ export const MarketCartDrawer: React.FC<MarketCartDrawerProps> = ({
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmedReceipt(null);
-                    onClose();
-                  }}
-                  className="w-full min-h-[44px] rounded-2xl bg-white/10 hover:bg-white/15 text-white font-black text-xs uppercase tracking-wider cursor-pointer"
-                >
-                  Continue Shopping
-                </button>
+                <div className="flex flex-col gap-2">
+                  {onViewOrders && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmedReceipt(null);
+                        onClose();
+                        onViewOrders();
+                      }}
+                      className="w-full min-h-[44px] rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-semibold text-xs cursor-pointer"
+                    >
+                      Track order &amp; delivery
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmedReceipt(null);
+                      onClose();
+                    }}
+                    className="w-full min-h-[44px] rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs cursor-pointer"
+                  >
+                    Continue shopping
+                  </button>
+                </div>
               </div>
             ) : items.length === 0 ? (
               <div className="py-16 text-center space-y-3">
@@ -470,23 +540,27 @@ export const MarketCartDrawer: React.FC<MarketCartDrawerProps> = ({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-2.5">
                     <input
                       required
                       type="text"
                       value={buyerName}
                       onChange={(e) => setBuyerName(e.target.value)}
                       placeholder="Full Recipient Name *"
-                      className="min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3 text-xs text-white focus:border-amber-400 outline-none"
+                      className="w-full min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3 text-xs text-white focus:border-amber-400 outline-none"
                     />
-                    <input
-                      required
-                      type="tel"
-                      value={buyerPhone}
-                      onChange={(e) => setBuyerPhone(e.target.value)}
-                      placeholder="Phone / WhatsApp *"
-                      className="min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3 text-xs text-white font-mono focus:border-amber-400 outline-none"
-                    />
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-300">Phone / WhatsApp *</label>
+                      <CountryPhoneInput
+                        required
+                        value={buyerPhone}
+                        onChange={setBuyerPhone}
+                        countryHintName={deliveryCountry}
+                        placeholder="Phone / WhatsApp *"
+                        ariaLabel="Buyer phone or WhatsApp number"
+                        variant="dark"
+                      />
+                    </div>
                   </div>
 
                   <div className="space-y-2.5">
@@ -495,10 +569,11 @@ export const MarketCartDrawer: React.FC<MarketCartDrawerProps> = ({
                       <select
                         value={deliveryCountry}
                         onChange={(e) => setDeliveryCountry(e.target.value)}
+                        aria-label="Delivery country"
                         className="flex-1 min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3 text-xs text-white focus:border-amber-400 outline-none"
                       >
-                        {SHIPPING_COUNTRIES_CATALOG.filter((c) => c !== 'Worldwide').map((country) => (
-                          <option key={country} value={country}>
+                        {WORLD_COUNTRY_NAMES.map((country) => (
+                          <option key={country} value={country} className="bg-slate-950 text-white">
                             {country}
                           </option>
                         ))}

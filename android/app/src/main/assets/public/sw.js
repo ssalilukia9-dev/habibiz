@@ -1,17 +1,24 @@
 // Cache Name for offline audio and prayer assets
-const CACHE_NAME = 'sanctuary-athan-v9';
-const APP_ICON = '/habibi-logo.png';
-const APP_BADGE = '/habibi-logo.png';
+const CACHE_NAME = 'sanctuary-athan-v10';
+const APP_ICON = '/pwa-192x192.png';
+const APP_BADGE = '/pwa-192x192.png';
 const ADHAN_ASSETS = [
   '/',
   '/index.html',
-  '/habibi-logo.png'
+  '/habibi-logo.png',
+  '/habibi-emblem.png',
+  '/pwa-192x192.png',
+  '/apple-touch-icon.png',
+  '/favicon.ico'
 ];
 
 let scheduledTimers = [];
 let swPaceTimer = null;
 const SW_NOTIFICATION_PACE_MS = 10 * 60 * 1000;
 const SW_PACE_META_ID = '__sanctuary_pace_meta__';
+const SW_CHAT_UNREAD_ID = '__sanctuary_chat_unread__';
+const SW_CHAT_GROUP_TAG = 'habibi-chat-group';
+let activeChatState = { roomId: '', peerUid: '', visible: false, updatedAt: 0 };
 
 // Open IndexedDB for offline alarm persistence in background
 function openAlarmDB() {
@@ -57,9 +64,8 @@ async function replaceAlarmsByType(alarmType, alarms) {
 function getActionsForType(type) {
   if (type === 'athan' || type === 'next_prayer') {
     return [
-      { action: 'listen_athan', title: '🔊 Listen Adhan & Du\'a' },
-      { action: 'open_qibla', title: '🧭 Qibla Compass' },
-      { action: 'mark_prayed', title: '🤲 Claim +5 Hasanat' }
+      { action: 'stop_adhan', title: 'Stop / Dismiss' },
+      { action: 'disable_adhan', title: 'Turn Off Adhan' }
     ];
   }
   if (type === 'adhkar') {
@@ -148,34 +154,7 @@ function buildNotificationOptions(item, overrideBody, overrideTitle) {
     badge: APP_BADGE,
     tag: item.tag || `${type}-${item.videoId || item.id || Date.now()}`,
     vibrate: [500, 150, 500, 150, 450, 150],
-    requireInteraction:
-      type === 'athan' ||
-      type === 'prayer' ||
-      type === 'prayers' ||
-      type === 'tahajjud' ||
-      type === 'next_prayer' ||
-      type === 'whitedays' ||
-      type === 'islamicdays' ||
-      type === 'adhkar' ||
-      type === 'ramadan' ||
-      type === 'khatam' ||
-      type === 'khatam_video' ||
-      type === 'video' ||
-      type === 'premium' ||
-      type === 'noortalk' ||
-      type === 'feed' ||
-      type === 'feed_new_post' ||
-      type === 'feed_follow' ||
-      type === 'feed_follow_back' ||
-      type === 'feed_comment' ||
-      type === 'feed_reply' ||
-      type === 'post_like' ||
-      type === 'community' ||
-      type === 'chat' ||
-      type === 'chat_message' ||
-      type === 'chat_request' ||
-      type === 'chat_request_accepted' ||
-      type === 'friend_request',
+    requireInteraction: false,
     renotify: true,
     silent: false,
     data: {
@@ -197,6 +176,9 @@ function buildNotificationOptions(item, overrideBody, overrideTitle) {
 }
 
 function showAdhanNotification(prayerName, prayerTime, adhanVoice, tagOverride) {
+  if (typeof self.Notification !== 'undefined' && self.Notification.permission !== 'granted') {
+    return Promise.resolve();
+  }
   const prayerIcons = {
     Fajr: '🌅',
     Sunrise: '🌄',
@@ -209,7 +191,7 @@ function showAdhanNotification(prayerName, prayerTime, adhanVoice, tagOverride) 
 
   const iconEmoji = prayerIcons[prayerName] || '🕌';
   const title = `${iconEmoji} Time for ${prayerName} Prayer (${prayerTime})`;
-  const body = `The sacred call to prayer has begun (${adhanVoice}). Answer the call: "Hayya 'ala as-Salah, Hayya 'ala al-Falah."`;
+  const body = `The sacred call to prayer has begun (${adhanVoice}). Swipe away or tap Stop to dismiss.`;
 
   const options = {
     body,
@@ -217,7 +199,7 @@ function showAdhanNotification(prayerName, prayerTime, adhanVoice, tagOverride) 
     badge: APP_BADGE,
     tag: tagOverride || `athan-${prayerName}-${prayerTime}`,
     vibrate: [500, 150, 500, 150, 450, 150, 200, 100, 170, 50, 450, 150, 200, 100, 170, 50],
-    requireInteraction: true,
+    requireInteraction: false,
     renotify: true,
     silent: false,
     data: {
@@ -230,6 +212,97 @@ function showAdhanNotification(prayerName, prayerTime, adhanVoice, tagOverride) 
   };
 
   return self.registration.showNotification(title, options);
+}
+
+async function notifyClientsAdhanStop() {
+  try {
+    const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (let i = 0; i < windowClients.length; i++) {
+      windowClients[i].postMessage({ type: 'ATHAN_STOP' });
+    }
+  } catch {}
+}
+
+async function notifyClientsAdhanDisable() {
+  try {
+    const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (let i = 0; i < windowClients.length; i++) {
+      windowClients[i].postMessage({ type: 'ADHAN_DISABLE' });
+    }
+  } catch {}
+}
+
+function extractRoomIdFromUrl(actionUrl) {
+  try {
+    const s = String(actionUrl || '');
+    const idx = s.indexOf('room=');
+    if (idx < 0) return '';
+    let sub = s.slice(idx + 5);
+    const amp = sub.indexOf('&');
+    if (amp >= 0) sub = sub.slice(0, amp);
+    const hash = sub.indexOf('#');
+    if (hash >= 0) sub = sub.slice(0, hash);
+    return decodeURIComponent(sub).trim();
+  } catch {
+    return '';
+  }
+}
+
+async function loadChatUnreadList() {
+  try {
+    const db = await openAlarmDB();
+    const tx = db.transaction('scheduled_alarms', 'readonly');
+    const store = tx.objectStore('scheduled_alarms');
+    return await new Promise((resolve) => {
+      const req = store.get(SW_CHAT_UNREAD_ID);
+      req.onsuccess = () => resolve(Array.isArray(req.result?.items) ? req.result.items : []);
+      req.onerror = () => resolve([]);
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function saveChatUnreadList(items) {
+  try {
+    const db = await openAlarmDB();
+    const tx = db.transaction('scheduled_alarms', 'readwrite');
+    tx.objectStore('scheduled_alarms').put({ id: SW_CHAT_UNREAD_ID, type: '__chat__', items: items.slice(-30) });
+    await new Promise((res) => {
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    });
+  } catch {}
+}
+
+async function buildGroupedChatPush(data) {
+  const roomId = extractRoomIdFromUrl(data.actionUrl);
+  const senderLabel = String(data.title || 'Habibi Chat').replace(/[💬🤝]/g, '').trim() || 'Habibi Chat';
+  const msgText = String(data.body || 'New message').trim().slice(0, 160);
+  const roomKey = roomId || senderLabel.toLowerCase();
+  const list = await loadChatUnreadList();
+  list.push({ roomKey, roomId, sender: senderLabel, text: msgText, actionUrl: data.actionUrl || '/#/chat', ts: Date.now() });
+  const trimmed = list.slice(-30);
+  await saveChatUnreadList(trimmed);
+
+  const distinctChats = new Set(trimmed.map((m) => m.roomKey));
+  const chatCount = distinctChats.size;
+  const totalCount = trimmed.length;
+  const last = trimmed[totalCount - 1];
+  const recentLines = trimmed.slice(-5).map((m) => (chatCount === 1 ? m.text : `${m.sender}: ${m.text}`));
+
+  if (chatCount === 1) {
+    return {
+      title: totalCount === 1 ? last.sender : `${last.sender} (${totalCount} messages)`,
+      body: recentLines.join('\n'),
+      actionUrl: last.actionUrl || '/#/chat',
+    };
+  }
+  return {
+    title: `${totalCount} new messages from ${chatCount} chats`,
+    body: recentLines.join('\n'),
+    actionUrl: '/#/chat',
+  };
 }
 
 async function notifyClientsAdhanAutoPlay(payload) {
@@ -334,9 +407,12 @@ async function checkAndTriggerDueAlarms() {
           return;
         }
 
-        // Collect due alarms within last 60 minutes that haven't been triggered
-        if (itemTime <= now && now - itemTime < 60 * 60 * 1000 && !item.triggered) {
+        // Only fire alarms that are genuinely due right now (within 2 min) — never dump stale alerts on app reopen
+        if (itemTime <= now && now - itemTime < 2 * 60 * 1000 && !item.triggered) {
           dueAlarms.push({ item, itemTime });
+        } else if (itemTime <= now - 2 * 60 * 1000 && !item.triggered) {
+          item.triggered = true;
+          store.put(item);
         }
       });
 
@@ -442,6 +518,49 @@ self.addEventListener('message', (event) => {
 
   if (data.type === 'CHECK_DUE_ALARMS') {
     event.waitUntil ? event.waitUntil(checkAndTriggerDueAlarms()) : checkAndTriggerDueAlarms();
+    return;
+  }
+
+  if (data.type === 'SET_ACTIVE_CHAT') {
+    activeChatState = {
+      roomId: String(data.roomId || ''),
+      peerUid: String(data.peerUid || ''),
+      visible: Boolean(data.visible),
+      updatedAt: Date.now(),
+    };
+    return;
+  }
+
+  if (data.type === 'CLEAR_CHAT_NOTIFS') {
+    const targetRoom = String(data.roomId || '').trim();
+    const work = loadChatUnreadList().then(async (list) => {
+      const remaining = targetRoom ? list.filter((m) => m.roomId !== targetRoom && m.roomKey !== targetRoom) : [];
+      await saveChatUnreadList(remaining);
+      const openList = await self.registration.getNotifications({ tag: SW_CHAT_GROUP_TAG }).catch(() => []);
+      if (remaining.length === 0) {
+        openList.forEach((n) => { try { n.close(); } catch {} });
+      }
+    });
+    if (event.waitUntil) event.waitUntil(work);
+    return;
+  }
+
+  if (data.type === 'CANCEL_PRAYER_NOTIFICATIONS') {
+    scheduledTimers.forEach((t) => clearTimeout(t));
+    scheduledTimers = [];
+    const work = Promise.all([
+      replaceAlarmsByType('athan', []),
+      replaceAlarmsByType('next_prayer', []),
+      self.registration.getNotifications({ tag: undefined }).then((list) => {
+        list.forEach((n) => {
+          const t = n?.data?.type;
+          if (t === 'athan' || t === 'prayer' || t === 'next_prayer') {
+            try { n.close(); } catch {}
+          }
+        });
+      }).catch(() => {})
+    ]);
+    if (event.waitUntil) event.waitUntil(work);
     return;
   }
 
@@ -668,6 +787,41 @@ self.addEventListener('message', (event) => {
         data: { actionUrl: data.actionUrl || '/#/notifications' }
       });
     }, delayMs);
+    return;
+  }
+
+  if (data.type === 'SCHEDULE_GENERIC_ALARMS') {
+    const alarms = Array.isArray(data.alarms) ? data.alarms : [];
+    const byType = new Map();
+    alarms.forEach((a) => {
+      if (!a || !Number.isFinite(a.triggerAtMs)) return;
+      const key = String(a.key || `alarm-${a.triggerAtMs}`);
+      const type = String(a.swType || (key.includes('-') ? key.split('-')[0] : 'generic'));
+      const item = {
+        id: key,
+        title: a.title || 'Habibi Sanctuary',
+        body: a.body || 'Assalamu Alaikum — tap to open.',
+        time: new Date(a.triggerAtMs).toISOString(),
+        prayer: a.prayerName || '',
+        prayerName: a.prayerName || '',
+        prayerTime: a.prayerTime || '',
+        displayTime: a.prayerTime || '',
+        type: a.isExactPrayerAdhan ? 'athan' : type,
+        actionUrl: a.actionUrl || '/#/notifications',
+        triggered: false
+      };
+      if (!byType.has(item.type)) byType.set(item.type, []);
+      byType.get(item.type).push(item);
+    });
+    const work = [];
+    byType.forEach((items, t) => {
+      work.push(
+        replaceAlarmsByType(t, items).then(() => {
+          scheduleInMemoryFallbackTimers(items);
+        })
+      );
+    });
+    if (event.waitUntil) event.waitUntil(Promise.all(work));
   }
 });
 
@@ -737,43 +891,85 @@ self.addEventListener('push', (event) => {
     : (prayerName ? `/?athan=${encodeURIComponent(prayerName)}#/adhan` : '/#/notifications');
   const actionUrl = data.actionUrl || fallbackActionUrl;
 
-  const options = {
-    body: data.body,
-    icon: APP_ICON,
-    badge: APP_BADGE,
-    vibrate: [500, 150, 500, 150, 450, 150, 200, 100, 170, 50, 450, 150, 200, 100, 170, 50],
-    tag: data.tag || `${notifType}-${videoId || postId || prayerName || Date.now()}`,
-    requireInteraction: true,
-    renotify: true,
-    silent: false,
-    data: {
-      actionUrl,
-      prayerName,
-      prayerTime,
-      videoId,
-      postId,
-      type: notifType
-    },
-    actions: getActionsForType(notifType === 'prayer' ? 'athan' : notifType)
-  };
-
-  if (imageUrl) {
-    options.image = imageUrl;
-  }
+  const incomingRoomId = extractRoomIdFromUrl(actionUrl);
+  const incomingSenderId = String(data.excludeUserId || data.senderId || '');
 
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(data.title, options),
-      recordSwNotificationShown(Date.now()),
-      (notifType === 'athan' || notifType === 'prayer')
-        ? notifyClientsAdhanAutoPlay({
-            prayerName: prayerName || 'Prayer',
-            prayerTime,
-            adhanUrl: data.adhanUrl,
-            adhanId: data.adhanId
-          })
-        : Promise.resolve()
-    ])
+    (async () => {
+      // Suppress chat push notifications if the user is actively viewing that exact chat right now
+      if (isChatType) {
+        try {
+          const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+          const hasFocusedVisible = clients.some((c) => c.visibilityState === 'visible' && c.focused);
+          if (hasFocusedVisible && activeChatState.visible && Date.now() - activeChatState.updatedAt < 5 * 60 * 1000) {
+            const matchesRoom = activeChatState.roomId && incomingRoomId && activeChatState.roomId === incomingRoomId;
+            const matchesPeer = activeChatState.peerUid && (
+              (incomingSenderId && activeChatState.peerUid === incomingSenderId) ||
+              (incomingRoomId && incomingRoomId.startsWith('direct_') && incomingRoomId.includes(activeChatState.peerUid))
+            );
+            if (matchesRoom || matchesPeer) {
+              return;
+            }
+          }
+        } catch {}
+
+        const grouped = await buildGroupedChatPush({ ...data, actionUrl });
+        await self.registration.showNotification(grouped.title, {
+          body: grouped.body,
+          icon: APP_ICON,
+          badge: APP_BADGE,
+          vibrate: [200, 100, 200],
+          tag: SW_CHAT_GROUP_TAG,
+          requireInteraction: false,
+          renotify: true,
+          silent: false,
+          data: {
+            actionUrl: grouped.actionUrl,
+            type: 'chat_group',
+          },
+          actions: getActionsForType('chat'),
+        });
+        await recordSwNotificationShown(Date.now());
+        return;
+      }
+
+      const options = {
+        body: data.body,
+        icon: APP_ICON,
+        badge: APP_BADGE,
+        vibrate: [500, 150, 500, 150, 450, 150, 200, 100, 170, 50, 450, 150, 200, 100, 170, 50],
+        tag: data.tag || `${notifType}-${videoId || postId || prayerName || Date.now()}`,
+        requireInteraction: false,
+        renotify: true,
+        silent: false,
+        data: {
+          actionUrl,
+          prayerName,
+          prayerTime,
+          videoId,
+          postId,
+          type: notifType
+        },
+        actions: getActionsForType(notifType === 'prayer' ? 'athan' : notifType)
+      };
+
+      if (imageUrl) {
+        options.image = imageUrl;
+      }
+
+      await Promise.all([
+        self.registration.showNotification(data.title, options),
+        recordSwNotificationShown(Date.now()),
+        (notifType === 'athan' || notifType === 'prayer')
+          ? notifyClientsAdhanAutoPlay({
+              prayerName: prayerName || 'Prayer',
+              prayerTime,
+              adhanUrl: data.adhanUrl,
+              adhanId: data.adhanId
+            })
+          : Promise.resolve()
+      ]);
+    })()
   );
 });
 
@@ -793,6 +989,27 @@ self.addEventListener('notificationclick', (event) => {
   const data = notification.data || {};
 
   notification.close();
+
+  if (action === 'stop_adhan' || action === 'disable_adhan') {
+    event.waitUntil(
+      Promise.all([
+        action === 'disable_adhan' ? notifyClientsAdhanDisable() : notifyClientsAdhanStop(),
+        self.registration.getNotifications({ tag: undefined }).then((list) => {
+          list.forEach((n) => {
+            const t = n?.data?.type;
+            if (t === 'athan' || t === 'prayer' || t === 'next_prayer') {
+              try { n.close(); } catch {}
+            }
+          });
+        }).catch(() => {})
+      ])
+    );
+    return;
+  }
+
+  if (data.type === 'chat_group') {
+    void saveChatUnreadList([]);
+  }
 
   const rawActionUrl = data.actionUrl || '/#/notifications';
   let targetPath = rawActionUrl;
@@ -871,4 +1088,14 @@ self.addEventListener('notificationclick', (event) => {
       }
     })
   );
+});
+
+// Swiping/dismissing an Adhan notification stops any active in-app audio without opening the app
+self.addEventListener('notificationclose', (event) => {
+  const data = event.notification?.data || {};
+  if (data.type === 'athan' || data.type === 'prayer' || data.type === 'next_prayer') {
+    event.waitUntil(notifyClientsAdhanStop());
+  } else if (data.type === 'chat_group' || event.notification?.tag === SW_CHAT_GROUP_TAG) {
+    event.waitUntil(saveChatUnreadList([]));
+  }
 });

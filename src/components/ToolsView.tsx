@@ -34,6 +34,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { getOsmPinUrl } from '../lib/openStreetMap.tsx';
 import { resolveCurrentLocation } from '../services/geolocationService.ts';
 import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
+import { notificationService } from '../services/notificationService.ts';
 
 interface Mosque {
   name: string;
@@ -252,16 +253,35 @@ export default function ToolsView({
     });
   });
 
+  const methodDidMountRef = useRef(false);
   useEffect(() => {
+    if (!methodDidMountRef.current) {
+      methodDidMountRef.current = true;
+      return;
+    }
     localStorage.setItem('prayer-method', calculationMethod);
+    window.dispatchEvent(new CustomEvent('prayer_times_updated'));
   }, [calculationMethod]);
 
+  const offsetsDidMountRef = useRef(false);
   useEffect(() => {
+    if (!offsetsDidMountRef.current) {
+      offsetsDidMountRef.current = true;
+      return;
+    }
     localStorage.setItem('prayer-offsets', JSON.stringify(prayerOffsets));
+    window.dispatchEvent(new CustomEvent('prayer_times_updated'));
   }, [prayerOffsets]);
 
+  const remindersDidMountRef = useRef(false);
   useEffect(() => {
+    if (!remindersDidMountRef.current) {
+      remindersDidMountRef.current = true;
+      return;
+    }
     localStorage.setItem('prayer-reminders', JSON.stringify(reminders));
+    notificationService.persistPrayerConfigNatively();
+    window.dispatchEvent(new CustomEvent('prayer_times_updated'));
   }, [reminders]);
 
   // Tasbih Logic (batched persistence + batched Hasanat so 20+ rapid taps/sec never freeze)

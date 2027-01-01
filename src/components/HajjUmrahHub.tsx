@@ -30,11 +30,12 @@ import {
   Users,
   Search,
   ExternalLink,
-  Award
+  Award,
+  ChevronDown,
+  X
 } from 'lucide-react';
 import HajjGame3D from './HajjGame3D.tsx';
 import HajjMap from './HajjMap.tsx';
-import NearbyMosquesMap from './NearbyMosquesMap.tsx';
 import kaabaPilgrimageBg from '../assets/images/resource_kaaba_pilgrimage_1795771955872.jpg';
 
 interface HajjUmrahHubProps {
@@ -359,13 +360,63 @@ const SACRED_PRAYERS = [
   }
 ];
 
+const PACKING_SECTIONS = [
+  {
+    id: 'gear',
+    category: 'Physical & Gear',
+    color: 'text-amber-400',
+    items: [
+      '2 Sets of white Ihram towels (for men)',
+      'Ihram waist belt or pouch for valuables',
+      'Comfortable walking shoes & flip-flops',
+      'Unscented soap, shampoo, and sunscreen',
+      'Small umbrella for sun protection',
+      'Drawstring shoe bag for entering mosques',
+      'Pocket prayer mat & power bank'
+    ]
+  },
+  {
+    id: 'spiritual',
+    category: 'Spiritual & Mental',
+    color: 'text-brand-primary',
+    items: [
+      'Memorize Talbiyah and core Tawaf Duas',
+      'Prepare personal Dua list for loved ones',
+      'Seek forgiveness and settle outstanding debts',
+      'Learn the rulings and prohibitions of Ihram',
+      'Study the life of Prophet Muhammad ﷺ in Madinah',
+      'Set intention purely for the pleasure of Allah'
+    ]
+  },
+  {
+    id: 'digital',
+    category: 'Digital & Travel',
+    color: 'text-purple-400',
+    items: [
+      'Passport valid for at least 6 months',
+      'Saudi eVisa / Umrah Visa printout',
+      'Nusuk App installed with confirmed bookings',
+      'Haramain Train e-tickets downloaded',
+      'International roaming or Saudi eSIM card',
+      'Emergency hotel contact card with Arabic address'
+    ]
+  }
+];
+
 export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: HajjUmrahHubProps) {
-  const [activeTab, setActiveTab] = useState<'map' | 'nearby_mosques' | 'umrah' | 'hajj' | 'logistics' | 'places' | 'prayers' | 'checklist'>('map');
+  const [activeTab, setActiveTab] = useState<'map' | 'umrah' | 'hajj' | 'logistics' | 'places' | 'prayers' | 'checklist'>('umrah');
   const [mapInitialMode, setMapInitialMode] = useState<'sacred' | 'convenient' | 'both'>('both');
   const [showGame, setShowGame] = useState(false);
-  const [searchSiteQuery, setSearchSiteQuery] = useState('');
+  const [globalSearch, setGlobalSearch] = useState('');
   const [cityFilter, setCityFilter] = useState<'all' | 'Makkah' | 'Madinah'>('all');
   const [completedDuas, setCompletedDuas] = useState<Record<string, boolean>>({});
+  const [checkedPacking, setCheckedPacking] = useState<Record<string, boolean>>({});
+  // All dropdowns stay closed until the user opens them
+  const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>({});
+
+  const toggleDropdown = (key: string) => {
+    setOpenDropdowns(prev => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const handleClaimDua = (id: string) => {
     if (!completedDuas[id]) {
@@ -378,82 +429,188 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
     }
   };
 
+  const q = globalSearch.trim().toLowerCase();
+
+  const filteredUmrah = UMRAH_STEPS.filter(step =>
+    !q ||
+    step.title.toLowerCase().includes(q) ||
+    step.desc.toLowerCase().includes(q) ||
+    step.location.toLowerCase().includes(q) ||
+    step.transliteration.toLowerCase().includes(q) ||
+    step.translation.toLowerCase().includes(q) ||
+    step.rules.some(r => r.toLowerCase().includes(q))
+  );
+
+  const filteredHajj = HAJJ_DAYS.filter(d =>
+    !q ||
+    d.day.toLowerCase().includes(q) ||
+    d.name.toLowerCase().includes(q) ||
+    d.summary.toLowerCase().includes(q) ||
+    d.actions.some(a => a.toLowerCase().includes(q))
+  );
+
+  const filteredLogistics = MODERN_LOGISTICS.filter(item =>
+    !q ||
+    item.title.toLowerCase().includes(q) ||
+    item.desc.toLowerCase().includes(q) ||
+    item.tips.some(t => t.toLowerCase().includes(q))
+  );
+
   const filteredPlaces = PLACES_DIRECTORY.filter(place => {
     const matchesCity = cityFilter === 'all' || place.city === cityFilter;
-    const matchesSearch = place.name.toLowerCase().includes(searchSiteQuery.toLowerCase()) ||
-                          place.significance.toLowerCase().includes(searchSiteQuery.toLowerCase()) ||
-                          place.category.toLowerCase().includes(searchSiteQuery.toLowerCase());
+    const matchesSearch = !q ||
+      place.name.toLowerCase().includes(q) ||
+      place.significance.toLowerCase().includes(q) ||
+      place.category.toLowerCase().includes(q) ||
+      place.howToVisit.toLowerCase().includes(q) ||
+      place.highlights.some(h => h.toLowerCase().includes(q));
     return matchesCity && matchesSearch;
   });
 
+  const filteredPrayers = SACRED_PRAYERS.filter(p =>
+    !q ||
+    p.title.toLowerCase().includes(q) ||
+    p.transliteration.toLowerCase().includes(q) ||
+    p.translation.toLowerCase().includes(q)
+  );
+
+  const filteredPacking = PACKING_SECTIONS.map(sec => ({
+    ...sec,
+    items: !q ? sec.items : sec.items.filter(item => item.toLowerCase().includes(q) || sec.category.toLowerCase().includes(q))
+  })).filter(sec => sec.items.length > 0);
+
+  const totalSearchMatches =
+    filteredUmrah.length +
+    filteredHajj.length +
+    filteredLogistics.length +
+    filteredPlaces.length +
+    filteredPrayers.length +
+    filteredPacking.reduce((acc, s) => acc + s.items.length, 0);
+
+  const togglePackingItem = (key: string) => {
+    setCheckedPacking(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
   return (
-    <div className="max-w-6xl mx-auto space-y-10 px-2 sm:px-4 pb-28">
-      {/* Atmospheric Kaaba Hero Container */}
-      <div className="relative overflow-hidden rounded-3xl border border-amber-400/20 bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 shadow-2xl p-6 sm:p-8 space-y-8">
+    <div className="max-w-6xl mx-auto space-y-5 sm:space-y-7 px-1.5 sm:px-4 pb-28">
+      {/* Atmospheric Kaaba Hero Container (Compact on mobile) */}
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-amber-400/20 bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 shadow-xl p-4 sm:p-7 space-y-4 sm:space-y-6">
         <img
           src={kaabaPilgrimageBg}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none select-none"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-brand-depth/95 via-brand-depth/75 to-brand-depth/60 pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 sm:gap-8">
-          <div className="space-y-3 sm:space-y-4 max-w-2xl">
-            <div className="flex items-center gap-2.5 text-brand-primary">
-              <Globe size={18} />
-              <span className="text-[10px] font-black uppercase tracking-[0.35em]">
-                Modern Pilgrimage Companion & Guide
+        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
+          <div className="space-y-2 sm:space-y-3 max-w-2xl">
+            <div className="flex items-center gap-2 text-brand-primary">
+              <Globe size={15} />
+              <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.25em]">
+                Pilgrimage Companion &amp; Guide
               </span>
             </div>
-            <h1 className="text-3xl sm:text-5xl font-black text-white italic uppercase tracking-tighter leading-tight">
-              Hajj & Umrah <br/><span className="text-brand-primary">Sanctuary Portal</span>
+            <h1 className="text-2xl sm:text-4xl font-black text-white italic uppercase tracking-tighter leading-tight">
+              Hajj &amp; Umrah <span className="text-brand-primary">Guide</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 font-medium leading-relaxed">
-              Complete modern-day guidebook: Step-by-step Umrah protocols, day-by-day Hajj breakdown, interactive map with nearby restaurants, hotels, parks, clinics & transit for solo travelers, plus Nusuk & train logistics.
+              Organized step-by-step Umrah protocols, Hajj day-by-day schedule, Nusuk logistics, sacred sites, duas, and packing list — tap any section below to expand.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row lg:flex-col gap-3 w-full sm:w-auto">
+          <div className="grid grid-cols-2 sm:flex lg:flex-col gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => {
                 setMapInitialMode('convenient');
                 setActiveTab('map');
               }}
-              className="min-h-[48px] px-6 py-3.5 bg-brand-primary text-brand-depth rounded-2xl font-black text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-lg"
+              className="min-h-[40px] sm:min-h-[44px] px-3.5 sm:px-5 py-2.5 bg-brand-primary text-brand-depth rounded-xl font-black text-[10px] sm:text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-lg"
             >
-              <MapPin size={17} /> Nearby Food, Hotels & Parks
+              <MapPin size={14} /> <span>Nearby Map</span>
             </button>
             <button
               type="button"
               onClick={() => setShowGame(true)}
-              className="min-h-[48px] px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white hover:text-brand-primary font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+              className="min-h-[40px] sm:min-h-[44px] px-3.5 sm:px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white hover:text-brand-primary font-black text-[10px] sm:text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Gamepad2 size={17} /> Launch 3D Simulation
+              <Gamepad2 size={14} /> <span>3D Guide</span>
             </button>
           </div>
         </div>
 
         {/* Hairline-Divided Metrics Strip */}
-        <div className="relative z-10 grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-white/10 md:divide-x md:divide-white/10 tabular-nums">
-          <div className="md:pr-4">
-            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Umrah Rituals</p>
-            <p className="text-xl font-black text-white font-mono mt-0.5">4 Core Pillars</p>
+        <div className="relative z-10 grid grid-cols-4 gap-2 sm:gap-4 pt-3.5 sm:pt-5 border-t border-white/10 tabular-nums">
+          <div>
+            <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Umrah</p>
+            <p className="text-xs sm:text-lg font-black text-white font-mono mt-0.5">{UMRAH_STEPS.length} Steps</p>
           </div>
-          <div className="md:px-4">
-            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Hajj Duration</p>
-            <p className="text-xl font-black text-amber-400 font-mono mt-0.5">5-6 Sacred Days</p>
+          <div>
+            <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Hajj</p>
+            <p className="text-xs sm:text-lg font-black text-amber-400 font-mono mt-0.5">5–6 Days</p>
           </div>
-          <div className="md:px-4">
-            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Haramain Train</p>
-            <p className="text-xl font-black text-emerald-400 font-mono mt-0.5">2h 20m Transit</p>
+          <div>
+            <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Train</p>
+            <p className="text-xs sm:text-lg font-black text-emerald-400 font-mono mt-0.5">2h 20m</p>
           </div>
-          <div className="md:pl-4">
-            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">GPS Sites</p>
-            <p className="text-xl font-black text-purple-400 font-mono mt-0.5">10+ Landmarks</p>
+          <div>
+            <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Sites</p>
+            <p className="text-xs sm:text-lg font-black text-purple-400 font-mono mt-0.5">{PLACES_DIRECTORY.length} GPS</p>
           </div>
         </div>
+      </div>
+
+      {/* Global Search Bar across ALL Hajj & Umrah sections */}
+      <div className="space-y-2">
+        <div className="relative">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={globalSearch}
+            onChange={(e) => setGlobalSearch(e.target.value)}
+            placeholder="Search Umrah steps, Hajj days, Tawaf, Arafat, Nusuk, Zamzam, duas, packing..."
+            className="w-full pl-10 pr-9 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-black/45 border border-white/15 focus:border-brand-primary text-xs sm:text-sm text-white placeholder-slate-400 outline-none transition-all shadow-inner"
+          />
+          {globalSearch && (
+            <button
+              type="button"
+              onClick={() => setGlobalSearch('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        {q && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300 px-1">
+            <span>
+              <strong className="text-brand-primary tabular-nums">{totalSearchMatches}</strong> matches across guide:
+            </span>
+            {[
+              { id: 'umrah', label: 'Umrah', count: filteredUmrah.length },
+              { id: 'hajj', label: 'Hajj', count: filteredHajj.length },
+              { id: 'logistics', label: 'Logistics', count: filteredLogistics.length },
+              { id: 'places', label: 'Places', count: filteredPlaces.length },
+              { id: 'prayers', label: 'Duas', count: filteredPrayers.length },
+              { id: 'checklist', label: 'Checklist', count: filteredPacking.reduce((a, s) => a + s.items.length, 0) },
+            ].filter(t => t.count > 0).map(chip => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setActiveTab(chip.id as any)}
+                className={`px-2 py-0.5 rounded-md font-bold cursor-pointer transition-colors ${
+                  activeTab === chip.id
+                    ? 'bg-brand-primary text-brand-depth'
+                    : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                }`}
+              >
+                {chip.label} ({chip.count})
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {showGame && (
@@ -461,16 +618,15 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
       )}
 
       {/* Open Underline Navigation Sub-Tabs */}
-      <div className="flex items-center gap-5 overflow-x-auto no-scrollbar border-b border-white/10">
+      <div className="flex items-center gap-3.5 sm:gap-5 overflow-x-auto no-scrollbar border-b border-white/10">
         {[
-          { id: 'map', label: 'Sacred Map & Routes', icon: MapIcon },
-          { id: 'nearby_mosques', label: 'Nearby Mosques (GPS)', icon: Compass },
-          { id: 'umrah', label: 'Umrah Step-by-Step', icon: BookOpen },
-          { id: 'hajj', label: 'Hajj Day-by-Day', icon: Tent },
-          { id: 'logistics', label: 'Modern Logistics & Nusuk', icon: Smartphone },
-          { id: 'places', label: 'Sacred Places Directory', icon: MapPin },
-          { id: 'prayers', label: 'Pilgrim Duas (+50 Hasanat)', icon: Sparkles },
-          { id: 'checklist', label: 'Smart Packing Checklist', icon: CheckSquare }
+          { id: 'umrah', label: 'Umrah Steps', count: q ? filteredUmrah.length : UMRAH_STEPS.length, icon: BookOpen },
+          { id: 'hajj', label: 'Hajj Days', count: q ? filteredHajj.length : HAJJ_DAYS.length, icon: Tent },
+          { id: 'logistics', label: 'Nusuk & Logistics', count: q ? filteredLogistics.length : MODERN_LOGISTICS.length, icon: Smartphone },
+          { id: 'places', label: 'Sacred Places', count: q ? filteredPlaces.length : PLACES_DIRECTORY.length, icon: MapPin },
+          { id: 'prayers', label: 'Pilgrim Duas', count: q ? filteredPrayers.length : SACRED_PRAYERS.length, icon: Sparkles },
+          { id: 'checklist', label: 'Packing List', count: q ? filteredPacking.reduce((a, s) => a + s.items.length, 0) : undefined, icon: CheckSquare },
+          { id: 'map', label: 'Sacred Map', icon: MapIcon },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -478,14 +634,17 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 py-3.5 text-xs font-black uppercase tracking-widest border-b-2 transition-all cursor-pointer whitespace-nowrap min-h-[44px] ${
+              className={`flex items-center gap-1.5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer whitespace-nowrap min-h-[40px] ${
                 isActive 
                   ? 'border-brand-primary text-brand-primary' 
                   : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
-              <Icon size={15} />
+              <Icon size={14} />
               <span>{tab.label}</span>
+              {typeof tab.count === 'number' && (
+                <span className="text-[10px] opacity-70 tabular-nums">({tab.count})</span>
+              )}
             </button>
           );
         })}
@@ -498,380 +657,516 @@ export default function HajjUmrahHub({ onNavigate, addHasanat, incrementDua }: H
         </div>
       )}
 
-      {/* TAB: NEARBY MOSQUES MAP (Interactive Map Kept Intact) */}
-      {activeTab === 'nearby_mosques' && (
-        <div className="space-y-6">
-          <NearbyMosquesMap />
-        </div>
-      )}
-
-      {/* TAB 1: UMRAH STEP-BY-STEP */}
+      {/* TAB 1: UMRAH STEP-BY-STEP (Collapsible dropdowns, closed by default) */}
       {activeTab === 'umrah' && (
-        <div className="space-y-8">
-          <div className="space-y-2 text-center max-w-2xl mx-auto">
-            <h2 className="text-3xl md:text-5xl font-black text-white italic uppercase tracking-tight">
-              The Complete Umrah Pathway
+        <div className="space-y-4">
+          <div className="space-y-1 text-center max-w-xl mx-auto">
+            <h2 className="text-xl sm:text-3xl font-black text-white italic uppercase tracking-tight">
+              Umrah Step-by-Step
             </h2>
-            <p className="text-xs text-slate-400 font-medium">
-              Perform your minor pilgrimage according to the authentic Sunnah of the Prophet Muhammad ﷺ.
+            <p className="text-[11px] sm:text-xs text-slate-400 font-medium">
+              Tap any step below to open the authentic Sunnah instructions, Arabic dua, and rules.
             </p>
           </div>
 
-          <div className="space-y-5">
-            {UMRAH_STEPS.map((step) => (
-              <div key={step.step} className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-5">
-                <div className="flex items-start gap-4">
-                  <span className="font-mono text-2xl md:text-3xl font-black text-brand-primary tabular-nums shrink-0 leading-none pt-1">
-                    0{step.step}
-                  </span>
-                  <div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-brand-primary">{step.location}</span>
-                    <h3 className="text-2xl font-black text-white tracking-tight mt-0.5">{step.title}</h3>
-                  </div>
-                </div>
-
-                {/* Arabic Prayer / Formula */}
-                <div className="py-4 border-y border-white/10 space-y-2">
-                  <p className="arabic-text text-2xl md:text-3xl text-brand-primary text-right leading-relaxed font-bold">
-                    {step.arabic}
-                  </p>
-                  <p className="text-xs font-mono font-bold text-amber-300">
-                    "{step.transliteration}"
-                  </p>
-                  <p className="text-xs text-slate-300 italic">
-                    "{step.translation}"
-                  </p>
-                </div>
-
-                <p className="text-sm text-slate-300 leading-relaxed font-medium">
-                  {step.desc}
-                </p>
-
-                {/* Essential Rules / Tips */}
-                <div className="pt-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Key Guidelines & Protocols:</p>
-                  <ul className="flex flex-wrap gap-x-6 gap-y-2">
-                    {step.rules.map((r, i) => (
-                      <li key={i} className="text-xs text-slate-300 font-medium flex items-center gap-2">
-                        <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
-                        <span>{r}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: HAJJ DAY-BY-DAY */}
-      {activeTab === 'hajj' && (
-        <div className="space-y-8">
-          <div className="space-y-2 text-center max-w-2xl mx-auto">
-            <h2 className="text-3xl md:text-5xl font-black text-white italic uppercase tracking-tight">
-              The Journey of a Lifetime: Hajj
-            </h2>
-            <p className="text-xs text-slate-400 font-medium">
-              A comprehensive day-by-day companion from 8th to 13th Dhul Hijjah.
-            </p>
-          </div>
-
-          <div className="space-y-5">
-            {HAJJ_DAYS.map((hajjDay, index) => (
-              <div key={index} className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-5">
-                <div className="flex flex-col md:flex-row items-start md:items-baseline justify-between gap-2 pb-4 border-b border-white/10">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">{hajjDay.day}</span>
-                    <h3 className="text-2xl font-black text-white tracking-tight">{hajjDay.name}</h3>
-                  </div>
-                  <span className="text-xs font-bold text-slate-400">
-                    {hajjDay.summary}
-                  </span>
-                </div>
-
-                <div className="space-y-3 pt-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Step-by-Step Schedule of Deeds:</p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
-                    {hajjDay.actions.map((act, i) => (
-                      <div key={i} className="py-2 border-b border-white/5 flex items-start gap-3">
-                        <span className="text-amber-400 text-xs font-black font-mono tabular-nums shrink-0 mt-0.5">
-                          {i + 1}.
-                        </span>
-                        <p className="text-xs text-slate-300 leading-relaxed font-medium">{act}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: MODERN LOGISTICS & NUSUK */}
-      {activeTab === 'logistics' && (
-        <div className="space-y-8">
-          <div className="space-y-2 text-center max-w-2xl mx-auto">
-            <h2 className="text-3xl md:text-5xl font-black text-white italic uppercase tracking-tight">
-              Modern-Day Pilgrimage Logistics
-            </h2>
-            <p className="text-xs text-slate-400 font-medium">
-              Everything you need to navigate Nusuk, High-Speed Trains, eVisas, transport, and smart services in Saudi Arabia.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {MODERN_LOGISTICS.map((item, idx) => {
-              const Icon = item.icon;
+          <div className="space-y-2.5 sm:space-y-3">
+            {filteredUmrah.map((step) => {
+              const key = `umrah_${step.step}`;
+              const isOpen = !!openDropdowns[key];
               return (
-                <div 
-                  key={idx}
-                  className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-4 flex flex-col justify-between"
+                <div
+                  key={step.step}
+                  className="rounded-xl sm:rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-lg overflow-hidden"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl ${item.bg} flex items-center justify-center shrink-0`}>
-                        <Icon size={20} className={item.color} />
+                  <button
+                    type="button"
+                    onClick={() => toggleDropdown(key)}
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="font-mono text-base sm:text-xl font-black text-brand-primary tabular-nums shrink-0 w-7 text-center">
+                        0{step.step}
+                      </span>
+                      <div className="min-w-0">
+                        <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-brand-primary block truncate">
+                          {step.location}
+                        </span>
+                        <h3 className="text-sm sm:text-base font-black text-white tracking-tight truncate">
+                          {step.title}
+                        </h3>
                       </div>
-                      <h3 className="text-xl font-black text-white tracking-tight">{item.title}</h3>
                     </div>
+                    <ChevronDown
+                      size={17}
+                      className={`text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-brand-primary' : ''}`}
+                    />
+                  </button>
 
-                    <p className="text-xs text-slate-300 leading-relaxed font-medium">{item.desc}</p>
-                  </div>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-3.5 sm:px-5 pb-4 pt-2 border-t border-white/10 space-y-3">
+                          <div className="py-2.5 px-3 rounded-xl bg-black/25 border border-white/5 space-y-1.5">
+                            <p className="arabic-text text-lg sm:text-2xl text-brand-primary text-right leading-relaxed font-bold">
+                              {step.arabic}
+                            </p>
+                            <p className="text-[11px] font-mono font-bold text-amber-300">
+                              "{step.transliteration}"
+                            </p>
+                            <p className="text-xs text-slate-300 italic">
+                              "{step.translation}"
+                            </p>
+                          </div>
 
-                  <div className="pt-3 border-t border-white/10 space-y-2">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-brand-primary">Essential Pilgrim Tips:</p>
-                    <ul className="space-y-1.5">
-                      {item.tips.map((t, i) => (
-                        <li key={i} className="text-xs text-slate-300 flex items-start gap-2">
-                          <span className="text-brand-primary">•</span>
-                          <span>{t}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                            {step.desc}
+                          </p>
+
+                          <div className="pt-1">
+                            <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">
+                              Key Rules &amp; Protocols:
+                            </p>
+                            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              {step.rules.map((r, i) => (
+                                <li key={i} className="text-xs text-slate-300 flex items-start gap-2">
+                                  <CheckCircle2 size={13} className="text-emerald-400 shrink-0 mt-0.5" />
+                                  <span>{r}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+            {filteredUmrah.length === 0 && (
+              <p className="text-center text-xs text-slate-400 py-8">No Umrah steps match "{globalSearch}".</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: HAJJ DAY-BY-DAY (Collapsible dropdowns, closed by default) */}
+      {activeTab === 'hajj' && (
+        <div className="space-y-4">
+          <div className="space-y-1 text-center max-w-xl mx-auto">
+            <h2 className="text-xl sm:text-3xl font-black text-white italic uppercase tracking-tight">
+              Hajj Day-by-Day
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-400 font-medium">
+              Tap any day from 8th to 13th Dhul Hijjah to expand its full schedule of deeds.
+            </p>
+          </div>
+
+          <div className="space-y-2.5 sm:space-y-3">
+            {filteredHajj.map((hajjDay, index) => {
+              const key = `hajj_${index}`;
+              const isOpen = !!openDropdowns[key];
+              return (
+                <div
+                  key={index}
+                  className="rounded-xl sm:rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-lg overflow-hidden"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDropdown(key)}
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-amber-400 block">
+                        {hajjDay.day}
+                      </span>
+                      <h3 className="text-sm sm:text-base font-black text-white tracking-tight truncate">
+                        {hajjDay.name}
+                      </h3>
+                      <p className="text-[11px] text-slate-400 truncate mt-0.5">{hajjDay.summary}</p>
+                    </div>
+                    <ChevronDown
+                      size={17}
+                      className={`text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-amber-400' : ''}`}
+                    />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-3.5 sm:px-5 pb-4 pt-2 border-t border-white/10 space-y-2">
+                          <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Schedule of Deeds:
+                          </p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
+                            {hajjDay.actions.map((act, i) => (
+                              <div key={i} className="py-1.5 border-b border-white/5 flex items-start gap-2.5">
+                                <span className="text-amber-400 text-xs font-black font-mono tabular-nums shrink-0 mt-0.5">
+                                  {i + 1}.
+                                </span>
+                                <p className="text-xs text-slate-300 leading-relaxed">{act}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+            {filteredHajj.length === 0 && (
+              <p className="text-center text-xs text-slate-400 py-8">No Hajj days match "{globalSearch}".</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: MODERN LOGISTICS & NUSUK (Collapsible dropdowns, closed by default) */}
+      {activeTab === 'logistics' && (
+        <div className="space-y-4">
+          <div className="space-y-1 text-center max-w-xl mx-auto">
+            <h2 className="text-xl sm:text-3xl font-black text-white italic uppercase tracking-tight">
+              Nusuk &amp; Logistics
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-400 font-medium">
+              Tap any topic for practical pilgrim tips on permits, trains, Zamzam, and mobility.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3.5">
+            {filteredLogistics.map((item, idx) => {
+              const Icon = item.icon;
+              const key = `logistics_${idx}`;
+              const isOpen = !!openDropdowns[key];
+              return (
+                <div
+                  key={idx}
+                  className="rounded-xl sm:rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-lg overflow-hidden h-fit"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDropdown(key)}
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-9 h-9 rounded-lg ${item.bg} flex items-center justify-center shrink-0`}>
+                        <Icon size={17} className={item.color} />
+                      </div>
+                      <h3 className="text-sm sm:text-base font-black text-white tracking-tight truncate">
+                        {item.title}
+                      </h3>
+                    </div>
+                    <ChevronDown
+                      size={16}
+                      className={`text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-brand-primary' : ''}`}
+                    />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-3.5 sm:px-4 pb-4 pt-2 border-t border-white/10 space-y-2.5">
+                          <p className="text-xs text-slate-300 leading-relaxed">{item.desc}</p>
+                          <div className="space-y-1.5 pt-1">
+                            <p className="text-[9px] font-black uppercase tracking-widest text-brand-primary">Essential Tips:</p>
+                            <ul className="space-y-1">
+                              {item.tips.map((t, i) => (
+                                <li key={i} className="text-xs text-slate-300 flex items-start gap-2">
+                                  <span className="text-brand-primary">•</span>
+                                  <span>{t}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               );
             })}
           </div>
+          {filteredLogistics.length === 0 && (
+            <p className="text-center text-xs text-slate-400 py-8">No logistics topics match "{globalSearch}".</p>
+          )}
         </div>
       )}
 
-      {/* TAB 4: SACRED SITES DIRECTORY WITH GPS */}
+      {/* TAB 4: SACRED SITES DIRECTORY (Compact collapsible dropdowns, closed by default) */}
       {activeTab === 'places' && (
-        <div className="space-y-8">
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 border-b border-white/10 pb-4">
-            <div className="relative w-full md:w-80">
-              <Search className="absolute left-1 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
-              <input
-                type="text"
-                placeholder="Search landmarks, history, GPS..."
-                value={searchSiteQuery}
-                onChange={(e) => setSearchSiteQuery(e.target.value)}
-                className="w-full bg-transparent border-b border-white/15 pl-8 pr-4 py-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-brand-primary font-medium"
-              />
-            </div>
-
-            <div className="flex items-center gap-5">
-              {(['all', 'Makkah', 'Madinah'] as const).map((city) => (
-                <button
-                  key={city}
-                  onClick={() => setCityFilter(city)}
-                  className={`py-2 text-xs font-black uppercase tracking-widest border-b-2 transition-all cursor-pointer ${
-                    cityFilter === city
-                      ? 'border-brand-primary text-brand-primary'
-                      : 'border-transparent text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {city === 'all' ? 'All Holy Sites' : city}
-                </button>
-              ))}
-            </div>
+        <div className="space-y-4">
+          <div className="flex items-center gap-4 border-b border-white/10 pb-2">
+            {(['all', 'Makkah', 'Madinah'] as const).map((city) => (
+              <button
+                key={city}
+                onClick={() => setCityFilter(city)}
+                className={`py-1.5 text-xs font-black uppercase tracking-widest border-b-2 transition-all cursor-pointer ${
+                  cityFilter === city
+                    ? 'border-brand-primary text-brand-primary'
+                    : 'border-transparent text-slate-400 hover:text-white'
+                }`}
+              >
+                {city === 'all' ? 'All Holy Sites' : city}
+              </button>
+            ))}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {filteredPlaces.map((place, idx) => (
-              <div 
-                key={idx}
-                className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 hover:border-brand-primary/35 shadow-lg space-y-4 flex flex-col justify-between transition-all"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3.5">
+            {filteredPlaces.map((place, idx) => {
+              const key = `place_${idx}`;
+              const isOpen = !!openDropdowns[key];
+              return (
+                <div
+                  key={idx}
+                  className="rounded-xl sm:rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 hover:border-brand-primary/30 shadow-lg overflow-hidden h-fit transition-colors"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDropdown(key)}
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[9px] sm:text-[10px] font-black uppercase tracking-widest">
                         <span className={place.city === 'Makkah' ? 'text-amber-400' : 'text-emerald-400'}>
                           {place.city}
                         </span>
                         <span className="text-white/20">·</span>
-                        <span className="text-slate-400">{place.category}</span>
+                        <span className="text-slate-400 truncate">{place.category}</span>
                       </div>
-                      <h3 className="text-xl font-black text-white mt-1">{place.name}</h3>
-                      <p className="arabic-text text-sm text-brand-primary mt-0.5">{place.arabic}</p>
+                      <h3 className="text-sm sm:text-base font-black text-white mt-0.5 truncate">{place.name}</h3>
+                      <p className="arabic-text text-xs text-brand-primary truncate">{place.arabic}</p>
                     </div>
-
-                    <div className="text-slate-400 font-mono text-[10px] flex items-center gap-1.5 tabular-nums shrink-0 pt-1">
-                      <MapPin size={12} className="text-brand-primary" />
-                      <span>{place.coords}</span>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-slate-300 leading-relaxed font-medium">
-                    {place.significance}
-                  </p>
-                </div>
-
-                <div className="space-y-3 pt-3 border-t border-white/10">
-                  <div className="space-y-1">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">How to Visit:</p>
-                    <p className="text-xs text-slate-300 leading-relaxed">{place.howToVisit}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Key Highlights:</p>
-                    <p className="text-xs font-semibold text-slate-300">
-                      {place.highlights.join(' · ')}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: PILGRIM SUPPLICATIONS WITH HASANAT REWARDS */}
-      {activeTab === 'prayers' && (
-        <div className="space-y-8">
-          <div className="space-y-2 text-center max-w-2xl mx-auto">
-            <h2 className="text-3xl md:text-5xl font-black text-white italic uppercase tracking-tight">
-              Essential Pilgrimage Supplications
-            </h2>
-            <p className="text-xs text-slate-400 font-medium">
-              Recite each prophetic Du'a with devotion. Claim +50 Hasanat for completing each supplication!
-            </p>
-          </div>
-
-          <div className="space-y-5">
-            {SACRED_PRAYERS.map((dua) => {
-              const isClaimed = completedDuas[dua.id];
-              return (
-                <div key={dua.id} className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-2xl space-y-5">
-                  <div className="flex items-center justify-between gap-4 pb-3 border-b border-white/10">
-                    <h3 className="text-xl font-black text-white uppercase tracking-tight">{dua.title}</h3>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-brand-primary shrink-0">
-                      Authentic Sunnah
-                    </span>
-                  </div>
-
-                  <p className="arabic-text text-3xl md:text-4xl text-right leading-relaxed text-brand-primary font-bold">
-                    {dua.arabic}
-                  </p>
-
-                  <p className="text-xs font-mono font-bold text-amber-300">
-                    "{dua.transliteration}"
-                  </p>
-
-                  <p className="text-xs text-slate-300 italic leading-relaxed">
-                    "{dua.translation}"
-                  </p>
-
-                  <button
-                    onClick={() => handleClaimDua(dua.id)}
-                    className={`w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                      isClaimed 
-                        ? 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/30'
-                        : 'bg-brand-primary text-brand-depth hover:brightness-110 active:scale-95'
-                    }`}
-                  >
-                    {isClaimed ? (
-                      <>
-                        <CheckCircle2 size={16} /> Completed (+50 Hasanat Claimed)
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles size={16} /> Complete & Claim +50 Hasanat
-                      </>
-                    )}
+                    <ChevronDown
+                      size={16}
+                      className={`text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-brand-primary' : ''}`}
+                    />
                   </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-3.5 sm:px-4 pb-4 pt-2 border-t border-white/10 space-y-2.5">
+                          <div className="text-slate-400 font-mono text-[10px] flex items-center gap-1.5 tabular-nums">
+                            <MapPin size={12} className="text-brand-primary" />
+                            <span>{place.coords}</span>
+                          </div>
+                          <p className="text-xs text-slate-300 leading-relaxed">{place.significance}</p>
+                          <div className="space-y-0.5">
+                            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">How to Visit:</p>
+                            <p className="text-xs text-slate-300 leading-relaxed">{place.howToVisit}</p>
+                          </div>
+                          <div>
+                            <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">Highlights:</p>
+                            <p className="text-xs font-medium text-slate-300">{place.highlights.join(' · ')}</p>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               );
             })}
           </div>
+          {filteredPlaces.length === 0 && (
+            <p className="text-center text-xs text-slate-400 py-8">No sacred sites match your search.</p>
+          )}
         </div>
       )}
 
-      {/* TAB 6: SMART PACKING CHECKLIST */}
-      {activeTab === 'checklist' && (
-        <div className="space-y-8">
-          <div className="space-y-2 text-center max-w-2xl mx-auto">
-            <h2 className="text-3xl md:text-5xl font-black text-white italic uppercase tracking-tight">
-              Pilgrim Smart Checklist
+      {/* TAB 5: PILGRIM SUPPLICATIONS (Compact collapsible dropdowns, closed by default) */}
+      {activeTab === 'prayers' && (
+        <div className="space-y-4">
+          <div className="space-y-1 text-center max-w-xl mx-auto">
+            <h2 className="text-xl sm:text-3xl font-black text-white italic uppercase tracking-tight">
+              Pilgrim Supplications
             </h2>
-            <p className="text-xs text-slate-400 font-medium">
-              Everything to prepare physically, spiritually, and digitally for your blessed journey.
+            <p className="text-[11px] sm:text-xs text-slate-400 font-medium">
+              Tap any dua to open its Arabic text, transliteration, and claim Hasanat upon reciting.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                category: "Physical & Gear",
-                color: "text-amber-400",
-                items: [
-                  "2 Sets of white Ihram towels (for men)",
-                  "Ihram waist belt or pouch for valuables",
-                  "Comfortable walking shoes & flip-flops",
-                  "Unscented soap, shampoo, and sunscreen",
-                  "Small umbrella for sun protection",
-                  "Drawstring shoe bag for entering mosques",
-                  "Pocket prayer mat & power bank"
-                ]
-              },
-              {
-                category: "Spiritual & Mental",
-                color: "text-brand-primary",
-                items: [
-                  "Memorize Talbiyah and core Tawaf Duas",
-                  "Prepare personal Dua list for loved ones",
-                  "Seek forgiveness and settle outstanding debts",
-                  "Learn the rulings and prohibitions of Ihram",
-                  "Study the life of Prophet Muhammad ﷺ in Madinah",
-                  "Set intention purely for the pleasure of Allah"
-                ]
-              },
-              {
-                category: "Digital & Travel",
-                color: "text-purple-400",
-                items: [
-                  "Passport valid for at least 6 months",
-                  "Saudi eVisa / Umrah Visa printout",
-                  "Nusuk App installed with confirmed bookings",
-                  "Haramain Train e-tickets downloaded",
-                  "International roaming or Saudi eSIM card",
-                  "Emergency hotel contact card with Arabic address"
-                ]
-              }
-            ].map((section, idx) => (
-              <div 
-                key={idx}
-                className="p-6 rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-xl space-y-5"
-              >
-                <h3 className={`text-base font-black uppercase tracking-widest border-b border-white/10 pb-3 ${section.color}`}>
-                  {section.category}
-                </h3>
+          <div className="space-y-2.5 sm:space-y-3">
+            {filteredPrayers.map((dua) => {
+              const isClaimed = completedDuas[dua.id];
+              const key = `prayer_${dua.id}`;
+              const isOpen = !!openDropdowns[key];
+              return (
+                <div
+                  key={dua.id}
+                  className={`rounded-xl sm:rounded-2xl border shadow-lg overflow-hidden ${
+                    isClaimed
+                      ? 'bg-gradient-to-br from-emerald-950/60 via-[#081b28]/85 to-brand-depth/95 border-emerald-500/35'
+                      : 'bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border-white/10'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDropdown(key)}
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-brand-primary">
+                        {isClaimed ? 'Completed ✓' : 'Authentic Sunnah'}
+                      </span>
+                      <h3 className="text-sm sm:text-base font-black text-white tracking-tight truncate">{dua.title}</h3>
+                    </div>
+                    <ChevronDown
+                      size={16}
+                      className={`text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-brand-primary' : ''}`}
+                    />
+                  </button>
 
-                <ul className="space-y-3">
-                  {section.items.map((item, i) => (
-                    <li key={i} className="flex items-start gap-3 text-xs text-slate-300 font-medium leading-relaxed">
-                      <CheckCircle2 size={16} className="text-brand-primary shrink-0 mt-0.5" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-3.5 sm:px-5 pb-4 pt-2 border-t border-white/10 space-y-3">
+                          <p className="arabic-text text-xl sm:text-3xl text-right leading-relaxed text-brand-primary font-bold">
+                            {dua.arabic}
+                          </p>
+                          <p className="text-[11px] font-mono font-bold text-amber-300">
+                            "{dua.transliteration}"
+                          </p>
+                          <p className="text-xs text-slate-300 italic leading-relaxed">
+                            "{dua.translation}"
+                          </p>
+                          <button
+                            onClick={() => handleClaimDua(dua.id)}
+                            className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                              isClaimed 
+                                ? 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/30'
+                                : 'bg-brand-primary text-brand-depth hover:brightness-110 active:scale-95'
+                            }`}
+                          >
+                            <CheckCircle2 size={14} />
+                            <span>{isClaimed ? 'Completed (+2 Hasanat)' : 'Mark Recited (+2 Hasanat)'}</span>
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+            {filteredPrayers.length === 0 && (
+              <p className="text-center text-xs text-slate-400 py-8">No duas match "{globalSearch}".</p>
+            )}
           </div>
+        </div>
+      )}
+
+      {/* TAB 6: SMART PACKING CHECKLIST (Collapsible dropdowns, closed by default) */}
+      {activeTab === 'checklist' && (
+        <div className="space-y-4">
+          <div className="space-y-1 text-center max-w-xl mx-auto">
+            <h2 className="text-xl sm:text-3xl font-black text-white italic uppercase tracking-tight">
+              Pilgrim Packing Checklist
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-400 font-medium">
+              Tap a category to open and check off your preparation items.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-4">
+            {filteredPacking.map((section) => {
+              const key = `pack_${section.id}`;
+              const isOpen = !!openDropdowns[key];
+              const doneCount = section.items.filter(it => checkedPacking[`${section.id}:${it}`]).length;
+              return (
+                <div
+                  key={section.id}
+                  className="rounded-xl sm:rounded-2xl bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border border-white/10 shadow-lg overflow-hidden h-fit"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDropdown(key)}
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div>
+                      <h3 className={`text-xs sm:text-sm font-black uppercase tracking-wider ${section.color}`}>
+                        {section.category}
+                      </h3>
+                      <span className="text-[10px] text-slate-400 font-mono tabular-nums">
+                        {doneCount} / {section.items.length} checked
+                      </span>
+                    </div>
+                    <ChevronDown
+                      size={16}
+                      className={`text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-brand-primary' : ''}`}
+                    />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <ul className="px-3.5 sm:px-4 pb-4 pt-2 border-t border-white/10 space-y-2">
+                          {section.items.map((item, i) => {
+                            const itemKey = `${section.id}:${item}`;
+                            const isChecked = !!checkedPacking[itemKey];
+                            return (
+                              <li key={i}>
+                                <button
+                                  type="button"
+                                  onClick={() => togglePackingItem(itemKey)}
+                                  className={`w-full flex items-start gap-2.5 text-left text-xs leading-relaxed cursor-pointer transition-colors ${
+                                    isChecked ? 'text-emerald-300/80 line-through' : 'text-slate-300 hover:text-white'
+                                  }`}
+                                >
+                                  <CheckCircle2
+                                    size={15}
+                                    className={`shrink-0 mt-0.5 ${isChecked ? 'text-emerald-400' : 'text-slate-600'}`}
+                                  />
+                                  <span>{item}</span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+          {filteredPacking.length === 0 && (
+            <p className="text-center text-xs text-slate-400 py-8">No checklist items match "{globalSearch}".</p>
+          )}
         </div>
       )}
     </div>

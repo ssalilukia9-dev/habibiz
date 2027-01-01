@@ -7,6 +7,26 @@ export default function GlobalNavigationControls({ isInQuran = false }: { isInQu
   const location = useLocation();
   const navigate = useNavigate();
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isFullscreenOverlay, setIsFullscreenOverlay] = useState(() => {
+    if (typeof document === 'undefined') return false;
+    return (
+      document.body.dataset.habibisFullscreen === '1' ||
+      document.body.dataset.storyViewerOpen === '1'
+    );
+  });
+
+  // Hide floating navigation dock whenever fullscreen overlays (Habibis Reels / Stories) are active
+  useEffect(() => {
+    const syncOverlay = () => {
+      setIsFullscreenOverlay(
+        document.body.dataset.habibisFullscreen === '1' ||
+        document.body.dataset.storyViewerOpen === '1'
+      );
+    };
+    syncOverlay();
+    window.addEventListener('sanctuary_fullscreen_overlay_change', syncOverlay);
+    return () => window.removeEventListener('sanctuary_fullscreen_overlay_change', syncOverlay);
+  }, []);
 
   // Monitor window scroll using rAF and only update state when crossing the 180px threshold
   useEffect(() => {
@@ -35,6 +55,14 @@ export default function GlobalNavigationControls({ isInQuran = false }: { isInQu
   // Keyboard shortcut listener: Press Escape or Alt+ArrowLeft to go back
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Let fullscreen overlays (Reels / Stories) handle Escape themselves
+      if (
+        isFullscreenOverlay ||
+        document.body.dataset.habibisFullscreen === '1' ||
+        document.body.dataset.storyViewerOpen === '1'
+      ) {
+        return;
+      }
       // Don't trigger if user is typing in an input/textarea
       const activeElement = document.activeElement;
       const isInput = activeElement && (activeElement.tagName === 'INPUT' || activeElement.tagName === 'TEXTAREA' || activeElement.getAttribute('contenteditable') === 'true');
@@ -47,12 +75,17 @@ export default function GlobalNavigationControls({ isInQuran = false }: { isInQu
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [location.pathname]);
+  }, [location.pathname, isFullscreenOverlay]);
 
   const isHome = location.pathname === '/home' || location.pathname === '/';
   const inQuran = Boolean(isInQuran) || location.pathname.startsWith('/quran');
   const hideFloatingDock =
+    isFullscreenOverlay ||
     location.pathname.startsWith('/chat') ||
+    location.pathname === '/memorise' ||
+    location.pathname === '/aliyah' ||
+    location.pathname === '/aliyah-memorise' ||
+    location.pathname === '/hifz' ||
     location.pathname === '/seller-onboarding' ||
     location.pathname === '/become-seller' ||
     location.pathname.startsWith('/firdaus-manage') ||
@@ -80,7 +113,7 @@ export default function GlobalNavigationControls({ isInQuran = false }: { isInQu
   const getPageTitle = (path: string) => {
     const clean = path.replace('/', '').split('/')[0];
     if (!clean || clean === 'home') return 'Home Sanctuary';
-    if (clean === 'khatam') return 'Khatam Journey';
+    if (clean === 'kids') return 'Kids AND Learn';
     if (clean === 'memorise') return 'Aliyah Memorise';
     if (clean === 'admin') return 'Admin Central Command';
     if (clean === 'market') return 'Halal Market';
@@ -119,10 +152,10 @@ export default function GlobalNavigationControls({ isInQuran = false }: { isInQu
             {!isHome && !inQuran && (
               <button
                 onClick={handleGoBack}
-                className="group flex items-center gap-2 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-2xl bg-white/95 hover:bg-white dark:bg-slate-950/92 dark:hover:bg-slate-950 text-[#0f172a] dark:text-sky-300 border border-[#0f172a]/20 dark:border-amber-500/30 shadow-xl transition-transform duration-150 cursor-pointer active:scale-95 text-xs sm:text-sm font-bold"
+                className="group flex items-center gap-2 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-2xl bg-white/95 hover:bg-white dark:bg-slate-950/92 dark:hover:bg-slate-950 text-[#141e2b] dark:text-sky-300 border border-[#141e2b]/15 dark:border-amber-500/30 shadow-xl transition-transform duration-150 cursor-pointer active:scale-95 text-xs sm:text-sm font-bold"
                 title="Go back to previous screen (Esc)"
               >
-                <div className="w-6 h-6 rounded-xl bg-[#047857]/12 dark:bg-amber-400/20 text-[#047857] dark:text-amber-300 flex items-center justify-center group-hover:-translate-x-0.5 transition-transform">
+                <div className="w-6 h-6 rounded-xl bg-brand-primary/12 dark:bg-amber-400/20 text-brand-primary dark:text-amber-300 flex items-center justify-center group-hover:-translate-x-0.5 transition-transform">
                   <ArrowLeft size={14} />
                 </div>
                 <span className="font-black tracking-wide">Back</span>
@@ -133,7 +166,7 @@ export default function GlobalNavigationControls({ isInQuran = false }: { isInQu
             {!isHome && !inQuran && location.pathname !== '/home' && (
               <button
                 onClick={() => navigate('/home')}
-                className="p-2.5 rounded-2xl bg-white/95 hover:bg-white dark:bg-slate-950/90 text-[#0f172a] dark:text-sky-300 border border-[#0f172a]/20 dark:border-white/15 shadow-xl transition-transform cursor-pointer active:scale-95 hidden md:flex items-center justify-center"
+                className="p-2.5 rounded-2xl bg-white/95 hover:bg-white dark:bg-slate-950/90 text-[#141e2b] dark:text-sky-300 border border-[#141e2b]/15 dark:border-white/15 shadow-xl transition-transform cursor-pointer active:scale-95 hidden md:flex items-center justify-center"
                 title="Return to Home Sanctuary"
               >
                 <Home size={16} />
@@ -144,7 +177,7 @@ export default function GlobalNavigationControls({ isInQuran = false }: { isInQu
             {isScrolled && (
               <button
                 onClick={scrollToTop}
-                className="min-h-[44px] min-w-[44px] p-2.5 rounded-2xl bg-[#047857] hover:bg-[#065f46] dark:bg-amber-500 dark:hover:bg-amber-400 text-[#f8fafc] dark:text-[#073763] shadow-xl transition-transform cursor-pointer active:scale-95 flex items-center justify-center font-black"
+                className="min-h-[44px] min-w-[44px] p-2.5 rounded-2xl bg-brand-primary hover:opacity-95 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-[#073763] shadow-xl transition-transform cursor-pointer active:scale-95 flex items-center justify-center font-black"
                 title="Scroll smoothly back to top"
               >
                 <ChevronUp size={18} />
@@ -163,27 +196,27 @@ export default function GlobalNavigationControls({ isInQuran = false }: { isInQu
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.18 }}
-            className="fixed top-3 left-1/2 -translate-x-1/2 z-40 hidden md:flex items-center gap-3 px-4 py-2 rounded-full bg-white/95 dark:bg-slate-950/92 border border-[#0f172a]/20 dark:border-white/15 shadow-xl text-xs font-bold text-[#0f172a] dark:text-sky-300 pointer-events-auto"
+            className="fixed top-3 left-1/2 -translate-x-1/2 z-40 hidden md:flex items-center gap-3 px-4 py-2 rounded-full bg-white/95 dark:bg-slate-950/92 border border-[#141e2b]/15 dark:border-white/15 shadow-xl text-xs font-bold text-[#141e2b] dark:text-sky-300 pointer-events-auto"
           >
             <button
               onClick={handleGoBack}
-              className="flex items-center gap-1.5 text-[#047857] dark:text-amber-400 hover:opacity-80 transition-opacity cursor-pointer"
+              className="flex items-center gap-1.5 text-brand-primary dark:text-amber-400 hover:opacity-80 transition-opacity cursor-pointer"
             >
               <ArrowLeft size={13} />
               <span>Back</span>
             </button>
 
-            <span className="text-[#0f172a]/35 dark:text-sky-400/40">•</span>
+            <span className="text-[#141e2b]/30 dark:text-sky-400/40">•</span>
 
-            <span className="text-[#0f172a] dark:text-sky-200 font-semibold truncate max-w-[200px]">
+            <span className="text-[#141e2b] dark:text-sky-200 font-semibold truncate max-w-[200px]">
               {getPageTitle(location.pathname)}
             </span>
 
-            <span className="text-[#0f172a]/35 dark:text-sky-400/40">•</span>
+            <span className="text-[#141e2b]/30 dark:text-sky-400/40">•</span>
 
             <button
               onClick={scrollToTop}
-              className="text-[#047857] dark:text-sky-300 hover:opacity-80 transition-opacity cursor-pointer flex items-center gap-1 text-[11px]"
+              className="text-brand-primary dark:text-sky-300 hover:opacity-80 transition-opacity cursor-pointer flex items-center gap-1 text-[11px]"
             >
               <ChevronUp size={13} />
               <span>Top</span>

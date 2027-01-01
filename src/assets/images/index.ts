@@ -1,4 +1,4 @@
-import alohaBg from './aloha.jpeg';
-import splashBg from './splash.jpg';
+import { ALOHA_LOGO_SVG } from './alohaAsset.ts';
+import { SPLASH_ART_SVG } from './splashAsset.ts';
 
-export { alohaBg, splashBg };
+export { ALOHA_LOGO_SVG as alohaBg, SPLASH_ART_SVG as splashBg };

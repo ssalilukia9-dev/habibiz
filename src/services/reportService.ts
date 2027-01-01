@@ -4,7 +4,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
-  onSnapshot,
+  getDocs,
   query,
   limit,
   serverTimestamp,
@@ -213,22 +213,18 @@ export class ReportService {
 
   static subscribeToReports(callback: (reports: PostReportItem[]) => void): () => void {
     callback(this.getLocalReports());
-    let unsubFirestore: (() => void) | null = null;
+    let cancelled = false;
 
     const attachListener = (fbUser: any) => {
-      if (unsubFirestore) {
-        unsubFirestore();
-        unsubFirestore = null;
-      }
       if (!fbUser || !AdminConfigService.isAdminUser(fbUser)) {
         return;
       }
 
       try {
         const q = query(collection(db, 'post_reports'), limit(150));
-        unsubFirestore = onSnapshot(
-          q,
-          (snapshot) => {
+        getDocs(q)
+          .then((snapshot) => {
+            if (cancelled) return;
             const list: PostReportItem[] = [];
             snapshot.forEach((docSnap) => {
               const data = docSnap.data();
@@ -281,14 +277,13 @@ export class ReportService {
 
             this.saveLocalReports(list);
             callback(list);
-          },
-          (err) => {
-            console.warn('Firestore post_reports listener warning:', err);
-            callback(this.getLocalReports());
-          }
-        );
+          })
+          .catch((err) => {
+            console.warn('Firestore post_reports fetch warning:', err);
+            if (!cancelled) callback(this.getLocalReports());
+          });
       } catch (e) {
-        console.warn('Error setting up post_reports listener:', e);
+        console.warn('Error fetching post_reports:', e);
       }
     };
 
@@ -297,8 +292,8 @@ export class ReportService {
     });
 
     return () => {
+      cancelled = true;
       unsubAuth();
-      if (unsubFirestore) unsubFirestore();
     };
   }
 

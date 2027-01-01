@@ -100,6 +100,7 @@ const KNOWN_ROUTES = new Set<string>([
   '/madinah',
   '/babynames',
   '/baby-names',
+  '/kids',
   '/khatam',
   '/khatam-journey',
   '/khatam_journey',
@@ -141,7 +142,7 @@ function normalizeResId(raw?: string | null): string | undefined {
   if (clean === 'hajj') return 'hajj_umrah';
   if (clean === 'madinah_landmarks') return 'madina_landmarks';
   if (clean === 'calendar_view') return 'calendar';
-  if (clean === 'khatam_journey') return 'khatam';
+  if (clean === 'khatam_journey' || clean === 'khatam') return 'kids';
   if (clean === 'prayers' || clean === 'prayer-times' || clean === 'prayertimes' || clean === 'athan' || clean === 'adhan') {
     return 'prayer_times';
   }
@@ -212,13 +213,13 @@ function inferTargetFromMetadata(input: NotificationTargetInput): ResolvedNotifi
     };
   }
 
-  if (input.videoId || type === 'khatam' || type === 'video' || /khatam/i.test(combined)) {
+  if (input.videoId || type === 'khatam' || type === 'video' || type === 'kids' || /khatam|kids section|kids video/i.test(combined)) {
     const search = input.videoId ? `?video=${encodeURIComponent(input.videoId)}` : '';
     return {
-      pathname: '/khatam',
+      pathname: '/kids',
       search,
       state: input.videoId ? { videoId: input.videoId } : undefined,
-      eventDetail: { target: 'khatam', videoId: input.videoId },
+      eventDetail: { target: 'kids', videoId: input.videoId },
     };
   }
 
@@ -582,27 +583,29 @@ export function resolveNotificationTarget(input: NotificationTargetInput | strin
     };
   }
 
-  // 3. Khatam Journey videos & hub
+  // 3. Kids Section videos & legacy khatam routes
   if (
+    resIdParam === 'kids' ||
     resIdParam === 'khatam' ||
+    pathname === '/kids' ||
     pathname === '/khatam' ||
     pathname === '/khatam-journey' ||
     pathname === '/khatam_journey' ||
-    ((payload.type === 'khatam' || payload.type === 'video') && (pathname === '/' || pathname === '/resources'))
+    ((payload.type === 'khatam' || payload.type === 'video' || payload.type === 'kids') && (pathname === '/' || pathname === '/resources'))
   ) {
     const nextParams = new URLSearchParams();
     if (videoParam) nextParams.set('video', videoParam);
     if (mediaUrlParam) nextParams.set('mediaUrl', mediaUrlParam);
     const search = nextParams.toString() ? `?${nextParams.toString()}` : '';
     return {
-      pathname: '/khatam',
+      pathname: '/kids',
       search,
       state: {
         ...(videoParam ? { videoId: videoParam } : {}),
         ...(mediaUrlParam ? { mediaUrl: mediaUrlParam } : {}),
       },
       eventDetail: {
-        target: 'khatam',
+        target: 'kids',
         videoId: videoParam || undefined,
         mediaUrl: mediaUrlParam || undefined,
       },
@@ -731,6 +734,16 @@ export function resolveNotificationTarget(input: NotificationTargetInput | strin
 
   // 9. Known direct routes
   if (KNOWN_ROUTES.has(pathname)) {
+    const typeLower = (payload.type || '').toLowerCase();
+    const isChatRequests =
+      pathname === '/chat' &&
+      !params.get('tab') &&
+      (typeLower === 'chat_request' ||
+        typeLower === 'friend_request' ||
+        /chat request|friend request|friendly request/i.test(combinedText));
+    if (isChatRequests) {
+      params.set('tab', 'requests');
+    }
     const queryStr = params.toString() ? `?${params.toString()}` : '';
     const chatTab = pathname === '/chat' ? (params.get('tab') || undefined) : undefined;
     return {

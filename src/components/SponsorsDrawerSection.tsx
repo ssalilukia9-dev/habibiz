@@ -35,9 +35,20 @@ export default function SponsorsDrawerSection({ onCloseDrawer }: SponsorsDrawerS
             className="w-full text-left group py-3.5 transition-all cursor-pointer flex items-center gap-3.5 hover:bg-white/[0.03] px-1 rounded-xl"
           >
             {/* Logo / Monogram Badge */}
-            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${sponsor.logoBg} flex items-center justify-center font-black text-white text-[10px] tracking-wider shrink-0 px-1 text-center leading-tight`}>
-              {sponsor.logoText}
-            </div>
+            {sponsor.logoUrl ? (
+              <div className="w-10 h-10 rounded-full bg-white border border-white/20 flex items-center justify-center shrink-0 overflow-hidden p-0.5 shadow-sm">
+                <img
+                  src={sponsor.logoUrl}
+                  alt={`${sponsor.name} logo`}
+                  className="w-full h-full object-contain rounded-full"
+                  loading="lazy"
+                />
+              </div>
+            ) : (
+              <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${sponsor.logoBg} flex items-center justify-center font-black text-white text-[10px] tracking-wider shrink-0 px-1 text-center leading-tight`}>
+                {sponsor.logoText}
+              </div>
+            )}
 
             {/* Info Block */}
             <div className="flex-1 min-w-0 pr-1">
@@ -62,7 +73,7 @@ export default function SponsorsDrawerSection({ onCloseDrawer }: SponsorsDrawerS
       {/* Footer Note */}
       <div className="text-center pt-2 pb-1">
         <p className="text-[10px] text-slate-500 font-medium tracking-wide">
-          Aloha &bull; ISIS Wrist &bull; Spiritual Ecosystem
+          Aloha &bull; ISIS WRISTS &bull; Spiritual Ecosystem
         </p>
       </div>
 
@@ -79,9 +90,19 @@ export default function SponsorsDrawerSection({ onCloseDrawer }: SponsorsDrawerS
               {/* Header */}
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3.5">
-                  <div className={`w-13 h-13 rounded-2xl bg-gradient-to-br ${selectedSponsor.logoBg} flex items-center justify-center font-black text-white text-sm tracking-wider shadow-lg border border-white/20 p-2 text-center`}>
-                    {selectedSponsor.logoText}
-                  </div>
+                  {selectedSponsor.logoUrl ? (
+                    <div className="w-14 h-14 rounded-full bg-white border border-white/25 flex items-center justify-center shrink-0 overflow-hidden p-0.5 shadow-lg">
+                      <img
+                        src={selectedSponsor.logoUrl}
+                        alt={`${selectedSponsor.name} logo`}
+                        className="w-full h-full object-contain rounded-full"
+                      />
+                    </div>
+                  ) : (
+                    <div className={`w-13 h-13 rounded-2xl bg-gradient-to-br ${selectedSponsor.logoBg} flex items-center justify-center font-black text-white text-sm tracking-wider shadow-lg border border-white/20 p-2 text-center`}>
+                      {selectedSponsor.logoText}
+                    </div>
+                  )}
                   <div>
                     <div className="flex items-center gap-2">
                       <h3 className="text-base font-black text-white uppercase tracking-tight">

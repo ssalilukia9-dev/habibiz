@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { Suspense, useState, useEffect, useRef, useMemo, useCallback, startTransition } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useLocation, Routes, Route, Navigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
@@ -41,8 +41,20 @@ import {
 import { NAVIGATION_TABS, SURAH_LIST, JUZ_LIST, GLOBAL_ADHAN_LIST } from './constants.ts';
 import { apiFetch, getAudioStreamUrl } from './lib/api.ts';
 import { Surah, Ayah } from './types.ts';
-import { auth, onAuthStateChanged, signOut, provisionUserInFirestore, testConnection, User as FirebaseUser } from './lib/sanctuaryAuth.ts';
+import {
+  auth,
+  onAuthStateChanged,
+  signOut,
+  provisionUserInFirestore,
+  testConnection,
+  getRememberedUser,
+  saveRememberedUser,
+  updateRememberedProfile,
+  wasExplicitlySignedOut,
+  User as FirebaseUser,
+} from './lib/sanctuaryAuth.ts';
 import { authStatePersistence } from './lib/authStatePersistence.ts';
+import { parentKidsLockService } from './services/parentKidsLockService.ts';
 import {
   db,
   doc,
@@ -64,12 +76,11 @@ import {
   limit
 } from './lib/sanctuaryStore.ts';
 import { handleFirestoreError, OperationType } from './lib/utils.ts';
-import UniversalShareModal from './components/UniversalShareModal.tsx';
+import { ensureMandatoryFollow } from './lib/mandatoryFollow.ts';
+const UniversalShareModal = lazyWithRetry(() => import('./components/UniversalShareModal.tsx'), { optional: true });
 
-// Eager Core Components (Boot, Auth, Chrome & Home)
-import HomeView from './components/HomeView.tsx';
-import AuthView from './components/AuthView.tsx';
-import OnboardingView from './components/OnboardingView.tsx';
+// Eager Core Components (Boot, Auth & Shell Chrome only)
+const HomeView = lazyWithRetry(() => import('./components/HomeView.tsx'));
 import SplashScreen from './components/SplashScreen.tsx';
 import HeadsUpNotification from './components/HeadsUpNotification.tsx';
 import OfflineStatusIndicator from './components/OfflineStatusIndicator.tsx';
@@ -79,14 +90,17 @@ import SponsorsDrawerSection from './components/SponsorsDrawerSection.tsx';
 import AdminRouteGuard from './components/AdminRouteGuard.tsx';
 import ConfirmDialog from './components/ConfirmDialog.tsx';
 import type { PremiumActivationDetails } from './components/PremiumGateway.tsx';
-import AdhanCallerModal from './components/AdhanCallerModal.tsx';
-import TahajjudAlarmModal from './components/TahajjudAlarmModal.tsx';
 import { lazyWithRetry } from './lib/lazyWithRetry.ts';
+
+const AuthView = lazyWithRetry(() => import('./components/AuthView.tsx'));
+const OnboardingView = lazyWithRetry(() => import('./components/OnboardingView.tsx'));
+const AdhanCallerModal = lazyWithRetry(() => import('./components/AdhanCallerModal.tsx'), { optional: true });
+const TahajjudAlarmModal = lazyWithRetry(() => import('./components/TahajjudAlarmModal.tsx'), { optional: true });
 
 // Lazy-loaded Routes & Conditional Modals with automatic retry & stale-chunk recovery
 const BookmarksView = lazyWithRetry(() => import('./components/BookmarksView.tsx'));
 const SettingsView = lazyWithRetry(() => import('./components/SettingsView.tsx'));
-const NoorAIView = lazyWithRetry(() => import('./components/NoorAIView.tsx'));
+const CompanionView = lazyWithRetry(() => import('./components/CompanionView.tsx'));
 const MarketView = lazyWithRetry(() => import('./components/MarketView.tsx'));
 const ResourcesView = lazyWithRetry(() => import('./components/ResourcesView.tsx'));
 const ChatView = lazyWithRetry(() => import('./components/ChatView.tsx'));
@@ -98,11 +112,12 @@ const LeaderboardView = lazyWithRetry(() => import('./components/LeaderboardView
 const ProfileView = lazyWithRetry(() => import('./components/ProfileView.tsx'));
 const UmmahHubView = lazyWithRetry(() => import('./components/UmmahHubView.tsx'));
 const WalkthroughTour = lazyWithRetry(() => import('./components/WalkthroughTour.tsx'), { optional: true });
+const AliyahAppGuideBot = lazyWithRetry(() => import('./components/AliyahAppGuideBot.tsx'), { optional: true });
 const AdminView = lazyWithRetry(() => import('./components/AdminView.tsx'));
 const UniversalSearchModal = lazyWithRetry(() => import('./components/UniversalSearchModal.tsx'), { optional: true });
 const BabyNamesView = lazyWithRetry(() => import('./components/BabyNamesView.tsx'));
 const ThemeCustomizerView = lazyWithRetry(() => import('./components/ThemeCustomizerView.tsx'));
-const KhatamJourneyView = lazyWithRetry(() => import('./components/KhatamJourneyView.tsx'));
+const KidsSectionView = lazyWithRetry(() => import('./components/KidsSectionView.tsx'));
 const IslamicWisdomView = lazyWithRetry(() => import('./components/IslamicWisdomView.tsx'));
 const FeedView = lazyWithRetry(() => import('./components/FeedView.tsx'));
 const AliyahMemoriseView = lazyWithRetry(() => import('./components/AliyahMemoriseView.tsx'));
@@ -113,9 +128,83 @@ const CoinShopView = lazyWithRetry(() => import('./components/CoinShopView.tsx')
 const FirdausCharityView = lazyWithRetry(() => import('./components/FirdausCharityView.tsx'));
 const FirdausManagerPage = lazyWithRetry(() => import('./components/FirdausManagerPage.tsx'));
 const SellerOnboardingPage = lazyWithRetry(() => import('./components/SellerOnboardingPage.tsx'));
+const SellerHubView = lazyWithRetry(() => import('./components/SellerHubView.tsx'));
 const TrialExpiredPaywallModal = lazyWithRetry(() => import('./components/TrialExpiredPaywallModal.tsx'), { optional: true });
 const RamadanHub = lazyWithRetry(() => import('./components/RamadanHub.tsx'));
 const HabibiVoiceAssistantModal = lazyWithRetry(() => import('./components/HabibiVoiceAssistantModal.tsx'), { optional: true });
+
+// On-demand single-module prefetch triggered only by user hover/touch-start on a nav button
+const prefetchedRouteIds = new Set<string>();
+const ROUTE_PREFETCHERS: Record<string, () => Promise<unknown>> = {
+  home: () => import('./components/HomeView.tsx'),
+  profile: () => import('./components/ProfileView.tsx'),
+  resources: () => import('./components/ResourcesView.tsx'),
+  market: () => import('./components/MarketView.tsx'),
+  companion: () => import('./components/CompanionView.tsx'),
+  ummah: () => import('./components/UmmahHubView.tsx'),
+  feed: () => import('./components/FeedView.tsx'),
+  settings: () => import('./components/SettingsView.tsx'),
+  chat: () => import('./components/ChatView.tsx'),
+  notifications: () => import('./components/NotificationsView.tsx'),
+  bookmarks: () => import('./components/BookmarksView.tsx'),
+  qibla: () => import('./components/QiblaView.tsx'),
+  premium: () => import('./components/PremiumView.tsx'),
+  memorise: () => import('./components/AliyahMemoriseView.tsx'),
+  kids: () => import('./components/KidsSectionView.tsx'),
+  babynames: () => import('./components/BabyNamesView.tsx'),
+  'firdaus-charity': () => import('./components/FirdausCharityView.tsx'),
+  'five-prayers': () => import('./components/FiveDailyPrayersView.tsx'),
+  'five-pillars': () => import('./components/FivePillarsView.tsx'),
+  ramadan: () => import('./components/RamadanHub.tsx'),
+  'coin-shop': () => import('./components/CoinShopView.tsx'),
+  leaderboard: () => import('./components/LeaderboardView.tsx'),
+  wisdom: () => import('./components/IslamicWisdomView.tsx'),
+  themes: () => import('./components/ThemeCustomizerView.tsx'),
+  creators: () => import('./components/AboutCreatorsView.tsx'),
+};
+const IDLE_WARM_ROUTES = [
+  'resources',
+  'chat',
+  'companion',
+  'market',
+  'feed',
+  'profile',
+  'qibla',
+  'memorise',
+  'kids',
+  'ummah',
+  'settings',
+  'notifications',
+  'bookmarks',
+  'babynames',
+  'five-prayers',
+  'five-pillars',
+  'ramadan',
+  'coin-shop',
+  'leaderboard',
+  'wisdom',
+  'firdaus-charity',
+  'themes',
+  'premium',
+  'creators',
+];
+function shouldAllowIdlePrefetch(): boolean {
+  try {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData) return false;
+    if (conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') return false;
+  } catch {}
+  return true;
+}
+function prefetchRoute(id: string) {
+  if (prefetchedRouteIds.has(id)) return;
+  const loader = ROUTE_PREFETCHERS[id];
+  if (!loader) return;
+  prefetchedRouteIds.add(id);
+  loader().catch(() => {
+    prefetchedRouteIds.delete(id);
+  });
+}
 
 import {
   resolvePlanConfig,
@@ -129,6 +218,7 @@ import { NativeAudioBridge } from './services/nativeAudioService.ts';
 import { notificationService } from './services/notificationService.ts';
 import { navigateToNotificationTarget } from './services/notificationNavigation.ts';
 import { AdminConfigService } from './services/adminConfigService.ts';
+import { SplashConfigService } from './services/splashConfigService.ts';
 import { TahajjudAlarmService } from './services/tahajjudAlarmService.ts';
 import { QuranAudioService } from './services/quranAudioService.ts';
 import { ThemeService, ThemeColorMode, FONT_SIZE_OPTIONS } from './services/themeService.ts';
@@ -136,6 +226,7 @@ import { trialService, TrialStatus } from './services/trialService.ts';
 import { getRamadanStatus, RamadanStatus, calculateFastingProgress, FastingProgress } from './services/islamicScheduleService.ts';
 import { VoiceCommandService, ParsedVoiceCommand } from './services/voiceCommandService.ts';
 import { getPrayerTimes as computeLocalPrayerTimes, PrayerTimeData } from './services/prayerService.ts';
+import { getDuePrayerCheckIn } from './services/prayerCheckInService.ts';
 import { resolveCurrentLocation } from './services/geolocationService.ts';
 import {
   getUserScopedItem,
@@ -145,6 +236,7 @@ import {
   clearCrossAccountSessionKeys,
 } from './lib/userStorage.ts';
 import kaabaDuaThemeBg from './assets/images/kaaba_dua_theme_bg_1786900551467.jpg';
+import rawdahDaylightBg from './assets/images/rawdah_daylight_bg_1798713397502.jpg';
 
 function RamadanFloatingStatusPill({
   prayerTimes,
@@ -277,13 +369,13 @@ function RamadanRouteView({
 
 function RouteSkeletonFallback() {
   return (
-    <div className="space-y-6 animate-pulse py-4" aria-label="Loading view">
-      <div className="h-28 rounded-3xl bg-white/5 border border-white/10" />
+    <div className="space-y-5 animate-pulse py-3" aria-label="Loading view">
+      <div className="h-24 rounded-2xl bg-slate-200/70 dark:bg-white/[0.06]" />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="h-36 rounded-2xl bg-white/5 border border-white/10" />
-        <div className="h-36 rounded-2xl bg-white/5 border border-white/10" />
+        <div className="h-32 rounded-2xl bg-slate-200/70 dark:bg-white/[0.06]" />
+        <div className="h-32 rounded-2xl bg-slate-200/70 dark:bg-white/[0.06]" />
       </div>
-      <div className="h-48 rounded-2xl bg-white/5 border border-white/10" />
+      <div className="h-44 rounded-2xl bg-slate-200/70 dark:bg-white/[0.06]" />
     </div>
   );
 }
@@ -292,9 +384,88 @@ export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const activeTab = location.pathname.substring(1) || 'home';
+  const isInAliyah = ['/companion', '/talk', '/memorise', '/aliyah', '/aliyah-memorise', '/hifz'].includes(location.pathname);
+  const isInAliyahMemorise = ['/memorise', '/aliyah', '/aliyah-memorise', '/hifz'].includes(location.pathname);
   
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isDrawerMoreOpen, setIsDrawerMoreOpen] = useState(false);
   const [showUniversalSearch, setShowUniversalSearch] = useState(false);
+  const [isFullscreenOverlayOpen, setIsFullscreenOverlayOpen] = useState(false);
+  const [isKidsLocked, setIsKidsLocked] = useState<boolean>(() =>
+    parentKidsLockService.isLocked()
+  );
+
+  useEffect(() => {
+    setIsKidsLocked(parentKidsLockService.isLocked());
+    return parentKidsLockService.subscribe((next) => {
+      setIsKidsLocked(next.enabled);
+      if (next.enabled) {
+        setIsSidebarOpen(false);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (isKidsLocked && location.pathname !== '/kids') {
+      navigate('/kids', { replace: true });
+    }
+  }, [isKidsLocked, location.pathname, navigate]);
+
+  useEffect(() => {
+    const syncOverlayState = () => {
+      setIsFullscreenOverlayOpen(
+        document.body.dataset.storyViewerOpen === '1' ||
+        document.body.dataset.habibisFullscreen === '1'
+      );
+    };
+    syncOverlayState();
+    window.addEventListener('sanctuary_fullscreen_overlay_change', syncOverlayState);
+    return () => window.removeEventListener('sanctuary_fullscreen_overlay_change', syncOverlayState);
+  }, []);
+
+  // Gently warm primary route bundles while idle so tab navigation feels instantaneous
+  useEffect(() => {
+    if (!shouldAllowIdlePrefetch()) return;
+    let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let idleId: number | null = null;
+    let idx = 0;
+
+    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number; cancelIdleCallback?: (id: number) => void }).requestIdleCallback;
+    const cic = (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+
+    const warmNext = () => {
+      if (cancelled || idx >= IDLE_WARM_ROUTES.length) return;
+      const batch = IDLE_WARM_ROUTES.slice(idx, idx + 2);
+      idx += batch.length;
+      for (const routeId of batch) {
+        prefetchRoute(routeId);
+      }
+      if (idx < IDLE_WARM_ROUTES.length) {
+        timerId = setTimeout(() => {
+          if (ric) {
+            idleId = ric(warmNext, { timeout: 600 });
+          } else {
+            warmNext();
+          }
+        }, 85);
+      }
+    };
+
+    timerId = setTimeout(() => {
+      if (ric) {
+        idleId = ric(warmNext, { timeout: 700 });
+      } else {
+        warmNext();
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      if (timerId) clearTimeout(timerId);
+      if (idleId !== null && cic) cic(idleId);
+    };
+  }, []);
   const [showSplash, setShowSplash] = useState(() => {
     try {
       const qs = new URLSearchParams(window.location.search);
@@ -309,7 +480,7 @@ export default function App() {
     return true;
   });
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeAdhanAlert, setActiveAdhanAlert] = useState<{ prayerName: string; prayerTime?: string; preferredAdhanId?: string } | null>(null);
+  const [activeAdhanAlert, setActiveAdhanAlert] = useState<{ prayerName: string; prayerTime?: string; preferredAdhanId?: string; previewOnly?: boolean } | null>(null);
   const [activeTahajjudAlert, setActiveTahajjudAlert] = useState<{ timeStr?: string; label?: string; message?: string } | null>(null);
 
   // Subscribe to Tahajjud Alarm Service and native/deep-link Tahajjud alarm triggers
@@ -330,6 +501,11 @@ export default function App() {
       });
     };
     const handleTourReady = () => setTourPendingTick((t) => t + 1);
+    const prevAdhanStopped = (window as any).__onAndroidAdhanStopped;
+    (window as any).__onAndroidAdhanStopped = () => {
+      setActiveAdhanAlert(null);
+      if (typeof prevAdhanStopped === 'function') prevAdhanStopped();
+    };
     window.addEventListener('trigger_tahajjud_alarm', handleTriggerTahajjud);
     window.addEventListener('sanctuary_tour_ready', handleTourReady);
 
@@ -347,6 +523,7 @@ export default function App() {
 
     return () => {
       unsubscribe();
+      (window as any).__onAndroidAdhanStopped = prevAdhanStopped;
       window.removeEventListener('trigger_tahajjud_alarm', handleTriggerTahajjud);
       window.removeEventListener('sanctuary_tour_ready', handleTourReady);
     };
@@ -354,11 +531,11 @@ export default function App() {
   const [showTrial, setShowTrial] = useState(true);
   const [showRamadanPill, setShowRamadanPill] = useState(true);
   const [topUserId, setTopUserId] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<any | null>(() => getRememberedUser());
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [tourPendingTick, setTourPendingTick] = useState(0);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState<boolean>(() => !getRememberedUser());
   const [accountRestriction, setAccountRestriction] = useState<{
     status: 'banned' | 'suspended';
     reason: string;
@@ -367,10 +544,11 @@ export default function App() {
   const [appealMessage, setAppealMessage] = useState('');
   const [appealSending, setAppealSending] = useState(false);
   const [appealSubmitted, setAppealSubmitted] = useState(false);
-  const [isPremium, setIsPremium] = useState(false);
+  const [isPremium, setIsPremium] = useState<boolean>(() => Boolean(getRememberedUser()?.isPremium));
   const [isChatKeyboardOpen, setIsChatKeyboardOpen] = useState(false);
+  const [isMarketCartOpen, setIsMarketCartOpen] = useState(false);
   const [premiumActivatedAt, setPremiumActivatedAt] = useState<Date | null>(null);
-  const [subscriptionTier, setSubscriptionTier] = useState<string>('free');
+  const [subscriptionTier, setSubscriptionTier] = useState<string>(() => getRememberedUser()?.subscriptionTier || 'free');
   const [premiumExpiresAt, setPremiumExpiresAt] = useState<Date | null>(null);
   const [showPremiumGateway, setShowPremiumGateway] = useState(false);
   const [premiumGatewayFeature, setPremiumGatewayFeature] = useState<string | undefined>(undefined);
@@ -379,9 +557,25 @@ export default function App() {
   const [ramadanStatus, setRamadanStatus] = useState<RamadanStatus>(() => getRamadanStatus());
   const currentUserRef = useRef<any | null>(currentUser);
   currentUserRef.current = currentUser;
+  const showSplashRef = useRef<boolean>(showSplash);
+  showSplashRef.current = showSplash;
+  const authLoadingRef = useRef<boolean>(authLoading);
+  authLoadingRef.current = authLoading;
+  const pendingDeepLinkRouteRef = useRef<string | null>(null);
   const isPremiumRef = useRef<boolean>(isPremium);
   isPremiumRef.current = isPremium;
   const handleCloseSplash = useCallback(() => setShowSplash(false), []);
+
+  useEffect(() => {
+    if (showSplash || authLoading || !currentUser?.uid) return;
+    const queuedRoute = pendingDeepLinkRouteRef.current;
+    if (!queuedRoute) return;
+    pendingDeepLinkRouteRef.current = null;
+    const timer = window.setTimeout(() => {
+      navigateToNotificationTarget(navigate, { actionUrl: queuedRoute });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [showSplash, authLoading, currentUser?.uid, navigate]);
 
   // Reactive listener for trial & premium updates + strict end-of-period expiration lock
   useEffect(() => {
@@ -779,56 +973,7 @@ export default function App() {
     [applyConfirmedPayment]
   );
 
-  // Live auto-poll PayTrust confirmation while the pending checkout modal is open
-  useEffect(() => {
-    if (!pendingCheckoutPrompt || isPremium) return;
-    const token = pendingCheckoutPrompt.checkoutToken;
-    if (!token) return;
-    let active = true;
-    const poll = async () => {
-      if (!active) return;
-      const res = await checkServerCheckoutStatus(token, {
-        uid: auth.currentUser?.uid || currentUserRef.current?.uid,
-        email: auth.currentUser?.email || currentUserRef.current?.email,
-      });
-      if (!active || !res) return;
-      if (res.status === 'paid' && res.paid !== false && res.activated !== false) {
-        applyConfirmedPayment({
-          txRef: res.transactionId || `PT-${token.slice(-10).toUpperCase()}`,
-          amount: res.amount ?? pendingCheckoutPrompt.amount,
-          planId: res.planId ?? pendingCheckoutPrompt.planId,
-          tier: res.tier ?? pendingCheckoutPrompt.tier,
-          expiresAt: res.expiresAt,
-          activatedAt: res.activatedAt,
-          expectedUid: res.uid || pendingCheckoutPrompt.uid,
-        });
-      } else if (res.status === 'failed' || res.status === 'cancelled') {
-        localStorage.removeItem(PENDING_CHECKOUT_KEY);
-        removeUserScopedItem(PENDING_CHECKOUT_KEY, auth.currentUser?.uid || currentUserRef.current?.uid);
-        setPendingCheckoutPrompt(null);
-        setCheckoutFeedback(null);
-        const denyReason =
-          res.rejectionReason ||
-          res.message ||
-          'PayTrust did not confirm your payment. Your Premium package was not activated.';
-        setPlayBillingNotice({
-          tone: 'error',
-          message: denyReason,
-        });
-        notificationService.notify(
-          res.status === 'cancelled' ? 'PayTrust Checkout Cancelled' : 'Payment Not Confirmed',
-          denyReason,
-          'system',
-          '/premium'
-        );
-      }
-    };
-    const interval = window.setInterval(poll, 8000);
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-    };
-  }, [pendingCheckoutPrompt, isPremium, applyConfirmedPayment]);
+  // Single consolidated background poll lives below so pending PayTrust checkouts check every 5s without duplicate requests.
 
   // Automatic Web PayTrust redirect confirmation & backend session verification
   useEffect(() => {
@@ -1179,7 +1324,11 @@ export default function App() {
           });
         }
 
-        navigateToNotificationTarget(navigate, { actionUrl: routeTarget });
+        if (showSplashRef.current || authLoadingRef.current || !currentUserRef.current?.uid) {
+          pendingDeepLinkRouteRef.current = routeTarget;
+        } else {
+          navigateToNotificationTarget(navigate, { actionUrl: routeTarget });
+        }
       } catch (e) {
         console.warn('Deep link parse error:', e);
       }
@@ -1233,36 +1382,15 @@ export default function App() {
     };
   }, [applyConfirmedPayment, navigate, verifyPendingCheckoutSession]);
 
-  // Background idle prefetch for core tab chunks so route transitions open instantly
-  useEffect(() => {
-    const prefetch = () => {
-      void import('./components/ResourcesView.tsx');
-      void import('./components/SettingsView.tsx');
-      void import('./components/PremiumView.tsx');
-      void import('./components/ProfileView.tsx');
-      void import('./components/FeedView.tsx');
-      void import('./components/MarketView.tsx');
-      void import('./components/ChatView.tsx');
-      void import('./components/NoorAIView.tsx');
-      void import('./components/KhatamJourneyView.tsx');
-      void import('./components/AdminView.tsx');
-    };
-    const w = window as any;
-    if (typeof w.requestIdleCallback === 'function') {
-      const idleId = w.requestIdleCallback(prefetch, { timeout: 1800 });
-      return () => w.cancelIdleCallback?.(idleId);
-    }
-    const timer = window.setTimeout(prefetch, 900);
-    return () => window.clearTimeout(timer);
-  }, []);
+  // (Removed duplicate idle prefetch loop — handled once by the throttled idle warmer above.)
 
-  // Background poll while a PayTrust checkout is pending so webhook confirmations activate Premium immediately
+  // Background poll while a PayTrust checkout is pending so webhook/API/admin confirmations activate Premium immediately
   useEffect(() => {
     const token = pendingCheckoutPrompt?.checkoutToken;
-    if (!token) return;
+    if (!token || isPremium) return;
     let cancelled = false;
     let attempts = 0;
-    const maxAttempts = 45; // 3 minutes at 4s intervals
+    const maxAttempts = 60; // 5 minutes at 5s intervals
     const timer = window.setInterval(async () => {
       if (cancelled || attempts >= maxAttempts) {
         window.clearInterval(timer);
@@ -1270,17 +1398,17 @@ export default function App() {
       }
       attempts += 1;
       const statusRes = await checkServerCheckoutStatus(token, {
-        uid: auth.currentUser?.uid || currentUser?.uid,
-        email: auth.currentUser?.email || currentUser?.email,
+        uid: auth.currentUser?.uid || currentUserRef.current?.uid,
+        email: auth.currentUser?.email || currentUserRef.current?.email,
       });
       if (cancelled || !statusRes) return;
       if (statusRes.status === 'paid' && statusRes.paid !== false && statusRes.activated !== false) {
         window.clearInterval(timer);
         applyConfirmedPayment({
           txRef: statusRes.transactionId || `PT-${token.slice(-10).toUpperCase()}`,
-          amount: statusRes.amount,
-          planId: statusRes.planId,
-          tier: statusRes.tier,
+          amount: statusRes.amount ?? pendingCheckoutPrompt?.amount,
+          planId: statusRes.planId ?? pendingCheckoutPrompt?.planId,
+          tier: statusRes.tier ?? pendingCheckoutPrompt?.tier,
           expiresAt: statusRes.expiresAt,
           activatedAt: statusRes.activatedAt,
           expectedUid: statusRes.uid || pendingCheckoutPrompt?.uid,
@@ -1290,17 +1418,28 @@ export default function App() {
         localStorage.removeItem(PENDING_CHECKOUT_KEY);
         removeUserScopedItem(PENDING_CHECKOUT_KEY, auth.currentUser?.uid || currentUserRef.current?.uid);
         setPendingCheckoutPrompt(null);
+        setCheckoutFeedback(null);
+        const denyReason =
+          statusRes.rejectionReason ||
+          statusRes.message ||
+          'PayTrust did not confirm your payment. Your Premium package was not activated.';
         setPlayBillingNotice({
           tone: 'error',
-          message: 'PayTrust payment failed or was cancelled. Your Premium package was not activated.',
+          message: denyReason,
         });
+        notificationService.notify(
+          statusRes.status === 'cancelled' ? 'PayTrust Checkout Cancelled' : 'Payment Not Confirmed',
+          denyReason,
+          'system',
+          '/premium'
+        );
       }
-    }, 4000);
+    }, 5000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [pendingCheckoutPrompt?.checkoutToken, applyConfirmedPayment]);
+  }, [pendingCheckoutPrompt?.checkoutToken, pendingCheckoutPrompt?.amount, pendingCheckoutPrompt?.planId, pendingCheckoutPrompt?.tier, pendingCheckoutPrompt?.uid, isPremium, applyConfirmedPayment]);
 
   // Flush confirmed redirect payment to Firestore/local profile as soon as currentUser is ready
   useEffect(() => {
@@ -1320,13 +1459,26 @@ export default function App() {
         return;
       }
 
-      updateDoc(doc(db, 'users', currentUser.uid), {
+      const userRef = doc(db, 'users', currentUser.uid);
+      const premiumPatch = {
         isPremium: true,
         subscriptionExpired: false,
         subscriptionTier: syncObj.tier,
-        premiumActivatedAt: serverTimestamp(),
+        premiumActivatedAt: syncObj.activatedAt || serverTimestamp(),
         premiumExpiresAt: syncObj.expiresAt,
-      })
+      };
+      updateDoc(userRef, premiumPatch)
+        .catch(() =>
+          setDoc(
+            userRef,
+            {
+              uid: currentUser.uid,
+              displayName: currentUser.displayName || 'Sanctuary Member',
+              ...premiumPatch,
+            },
+            { merge: true }
+          )
+        )
         .then(() => {
           removeUserScopedItem('sanctuary_confirmed_payment_sync', currentUser.uid);
         })
@@ -1418,6 +1570,34 @@ export default function App() {
     }
   }, [prayerTimes, ramadanStatus.isRamadanActive]);
 
+  // 20-minute post-prayer "Have you prayed?" standard notification (just like other prayer notifications)
+  useEffect(() => {
+    const checkDue = () => {
+      if (Object.keys(prayerTimesRef.current).length === 0) return;
+      const due = getDuePrayerCheckIn(prayerTimesRef.current);
+      if (!due) return;
+      const todayKey = new Date().toISOString().slice(0, 10);
+      notificationService.notify(
+        `Have you prayed ${due.prayerName}?`,
+        `It has been ${due.minutesSince} minutes since ${due.prayerName}${due.prayerTimeStr ? ` (${due.prayerTimeStr})` : ''}. Take a calm moment to pray if you haven't yet.`,
+        'prayer',
+        '/#/prayers',
+        {
+          dedupeKey: `prayer-check20-${todayKey}-${due.prayerName.toLowerCase()}`,
+          prayerName: due.prayerName,
+          prayerTime: due.prayerTimeStr,
+        }
+      );
+    };
+
+    const initialTimer = setTimeout(checkDue, 5000);
+    const interval = setInterval(checkDue, 60_000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, [prayerTimes]);
+
   const lastPlayedRef = useRef<string | null>(null);
   const audioUnlockedRef = useRef<boolean>(false);
 
@@ -1464,25 +1644,47 @@ export default function App() {
         localStorage.setItem('sanctuary_last_prayer_times', JSON.stringify(timings));
       } catch {}
       const currentRamadan = getRamadanStatus();
-      notificationService.schedulePrayerNotifications(timings);
-      notificationService.scheduleDailyAdhkarAndDuaReminders();
-      notificationService.scheduleTahajjudNotifications(timings);
-      notificationService.scheduleWhiteDaysNotifications();
-      void notificationService.scheduleSpecialIslamicDaysNotifications();
-      void notificationService.scheduleRamadanNotifications(timings, currentRamadan.isRamadanActive);
-      void notificationService.triggerRamadanWelcomeIfDue(currentRamadan);
-      void notificationService.scheduleDailyKhatamNotifications();
-      void notificationService.schedulePremiumPaymentNotifications();
-      void notificationService.scheduleDailyNoorTalkNotifications();
+      if (currentUser?.uid) {
+        void notificationService.resyncAllSchedules(timings, currentRamadan.isRamadanActive);
+        void notificationService.triggerRamadanWelcomeIfDue(currentRamadan);
+      }
     };
 
     const fetchTimings = async () => {
-      // Zero-setup automatic location detection on first launch so prayer notifications match the user's real city
-      // without ever needing to visit the Prayer Times screen or tap GPS manually.
+      const approxLngFromTz = Math.max(-180, Math.min(180, (-new Date().getTimezoneOffset() / 60) * 15));
+      const initialLat = Number(localStorage.getItem('prayer-lat')) || 21.4225;
+      const initialLng = Number(localStorage.getItem('prayer-lng')) || approxLngFromTz;
+      const initialMethod = localStorage.getItem('prayer-method') || 'MuslimWorldLeague';
+
+      // OFFLINE-FIRST: Immediately calculate and arm prayer + worship alarms locally
+      // so users with no/poor internet ALWAYS receive prayer alerts without waiting on API calls.
+      try {
+        let savedOffsets: Record<string, number> = {};
+        try {
+          const rawOffsets = localStorage.getItem('prayer-offsets');
+          if (rawOffsets) savedOffsets = JSON.parse(rawOffsets) || {};
+        } catch {}
+        const localData = computeLocalPrayerTimes(initialLat, initialLng, initialMethod, savedOffsets);
+        const fmt = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        scheduleAll({
+          Fajr: fmt(localData.fajr),
+          Sunrise: fmt(localData.sunrise),
+          Dhuhr: fmt(localData.dhuhr),
+          Asr: fmt(localData.asr),
+          Maghrib: fmt(localData.maghrib),
+          Isha: fmt(localData.isha)
+        });
+      } catch {}
+
+      // Skip network calls when clearly offline
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return;
+      }
+
       if (!localStorage.getItem('prayer-lat') || !localStorage.getItem('prayer-lng')) {
         try {
           const detected = await resolveCurrentLocation({
-            timeoutMs: 3500,
+            timeoutMs: 3000,
             enableHighAccuracy: false,
             allowCachedFallback: true,
             allowIpFallback: true,
@@ -1503,10 +1705,9 @@ export default function App() {
         let endpoint = '';
         const savedLat = localStorage.getItem('prayer-lat');
         const savedLng = localStorage.getItem('prayer-lng');
-        const approxLngFromTz = Math.max(-180, Math.min(180, (-new Date().getTimezoneOffset() / 60) * 15));
-        const lat = savedLat ? Number(savedLat) : 21.4225;
-        const lng = savedLng ? Number(savedLng) : approxLngFromTz;
-        
+        const lat = savedLat ? Number(savedLat) : initialLat;
+        const lng = savedLng ? Number(savedLng) : initialLng;
+
         const methodMap: Record<string, number> = {
           MuslimWorldLeague: 3,
           NorthAmerica: 2,
@@ -1533,48 +1734,31 @@ export default function App() {
           endpoint = `/api/proxy/aladhan/timingsByCity?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${aladhanMethod}`;
         }
 
-        const res = await apiFetch(endpoint);
-        const data = await res.json();
-        if (data.data && data.data.timings) {
-          scheduleAll(data.data.timings);
-          return;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        try {
+          const res = await apiFetch(endpoint, { signal: controller.signal });
+          const data = await res.json();
+          if (data?.data?.timings) {
+            scheduleAll(data.data.timings);
+          }
+        } finally {
+          clearTimeout(timeoutId);
         }
       } catch (e) {
-        console.warn("Global prayer sync failed, falling back to local calculation:", e);
+        console.warn("Online prayer sync skipped (offline schedule already active):", e);
       }
-
-      // Offline / fallback Adhan computation so notifications never silently drop
-      try {
-        const savedLat = localStorage.getItem('prayer-lat');
-        const savedLng = localStorage.getItem('prayer-lng');
-        const approxLngFromTz = Math.max(-180, Math.min(180, (-new Date().getTimezoneOffset() / 60) * 15));
-        const lat = savedLat ? Number(savedLat) : 21.4225;
-        const lng = savedLng ? Number(savedLng) : approxLngFromTz;
-        const methodId = localStorage.getItem('prayer-method') || 'MuslimWorldLeague';
-        const localData = computeLocalPrayerTimes(lat, lng, methodId);
-        const fmt = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-        scheduleAll({
-          Fajr: fmt(localData.fajr),
-          Sunrise: fmt(localData.sunrise),
-          Dhuhr: fmt(localData.dhuhr),
-          Asr: fmt(localData.asr),
-          Maghrib: fmt(localData.maghrib),
-          Isha: fmt(localData.isha)
-        });
-      } catch {}
     };
 
-    void notificationService.scheduleDailyAdhkarAndDuaReminders();
-    void notificationService.scheduleWhiteDaysNotifications();
-    void notificationService.scheduleSpecialIslamicDaysNotifications();
-    void notificationService.scheduleDailyKhatamNotifications();
-    void notificationService.schedulePremiumPaymentNotifications();
-    void notificationService.scheduleDailyNoorTalkNotifications();
-    fetchTimings();
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      void notificationService.ensurePushSubscription(currentUser?.uid);
-      void notificationService.syncPrayerProfileToServer(currentUser?.uid);
-    }
+    const bootSyncTimer = window.setTimeout(() => {
+      if (!currentUser?.uid) return;
+      void notificationService.resyncNativeSchedules(false);
+      fetchTimings();
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        void notificationService.ensurePushSubscription(currentUser.uid);
+        void notificationService.syncPrayerProfileToServer(currentUser.uid);
+      }
+    }, 1200);
 
     const handleUpdate = (ev: Event) => {
       const detailTimings = (ev as CustomEvent)?.detail?.timings;
@@ -1585,11 +1769,11 @@ export default function App() {
       }
     };
     const handleVisibilityRefresh = () => {
-      if (document.visibilityState === 'visible') {
-        void notificationService.syncAndroidBackgroundPush(currentUser || undefined, false);
+      if (document.visibilityState === 'visible' && currentUser?.uid) {
+        void notificationService.syncAndroidBackgroundPush(currentUser, false);
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          void notificationService.ensurePushSubscription(currentUser?.uid);
-          void notificationService.syncPrayerProfileToServer(currentUser?.uid);
+          void notificationService.ensurePushSubscription(currentUser.uid);
+          void notificationService.syncPrayerProfileToServer(currentUser.uid);
         }
       }
     };
@@ -1598,6 +1782,7 @@ export default function App() {
 
     const interval = setInterval(fetchTimings, 60 * 60 * 1000); // Refetch hourly
     return () => {
+      window.clearTimeout(bootSyncTimer);
       clearInterval(interval);
       window.removeEventListener('prayer_times_updated', handleUpdate);
       document.removeEventListener('visibilitychange', handleVisibilityRefresh);
@@ -1608,6 +1793,7 @@ export default function App() {
     const lastNextNotifiedRef = { key: '' };
 
     const checkPrayerTimes = () => {
+      if (!currentUserRef.current?.uid && !auth.currentUser?.uid) return;
       const now = new Date();
       const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
       const prayersToCheck = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
@@ -1628,12 +1814,12 @@ export default function App() {
         const prayerMinutes = pH * 60 + pM;
         const cleanTime = `${String(pH).padStart(2, '0')}:${String(pM).padStart(2, '0')}`;
 
-        // Trigger exact Adhan time (10-minute catch-up window resists heavy background tab throttling)
+        // Only trigger live in-app Adhan when prayer time just entered (no stale catch-up burst on app open)
         const athanDayKey = `${prayer}-${now.toDateString()}`;
         const activeAlertUid = currentUserRef.current?.uid || auth.currentUser?.uid;
         if (
           currentTotalMinutes >= prayerMinutes &&
-          currentTotalMinutes <= prayerMinutes + 10 &&
+          currentTotalMinutes <= prayerMinutes + 1 &&
           lastPlayedRef.current !== `${prayer}-${cleanTime}` &&
           !getUserScopedItem(`sanctuary_athan_fired_${athanDayKey}`, activeAlertUid)
         ) {
@@ -1643,9 +1829,9 @@ export default function App() {
           break;
         }
 
-        // Trigger 15-minute upcoming Next Prayer alert (resilient 5-minute window for throttled background tabs)
+        // Only trigger 15-minute upcoming alert right at 14–15 minutes before prayer (no late burst on reopen)
         const minsUntil = prayerMinutes - currentTotalMinutes;
-        if (minsUntil <= 15 && minsUntil >= 10) {
+        if (minsUntil === 15 || minsUntil === 14) {
           const nextKey = `${prayer}-${now.toDateString()}`;
           if (
             lastNextNotifiedRef.key !== nextKey &&
@@ -1717,13 +1903,13 @@ export default function App() {
             prayerTime: timeParam || prayerTimesRef.current[prayer] || '',
             preferredAdhanId: preferredId
           });
-          window.history.replaceState({}, document.title, window.location.pathname);
+          window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
         }
 
         if (claimedPrayer) {
           addHasanatRef.current(5);
           notificationService.notify('Prayer Claimed', `Masha'Allah! You earned +50 Hasanat for completing ${claimedPrayer} prayer on time.`, 'system');
-          window.history.replaceState({}, document.title, window.location.pathname);
+          window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
         }
       } catch (e) {
         console.warn("Deep link parse error:", e);
@@ -1734,6 +1920,17 @@ export default function App() {
 
     // Listen for Service Worker postMessage when app is active/woken
     const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'ATHAN_STOP') {
+        setActiveAdhanAlert(null);
+        return;
+      }
+
+      if (event.data?.type === 'ADHAN_DISABLE') {
+        setActiveAdhanAlert(null);
+        void notificationService.setCategoryReminderEnabled('prayers', false);
+        return;
+      }
+
       if (event.data?.type === 'ATHAN_AUTO_PLAY') {
         const { prayerName, prayerTime, adhanId } = event.data;
         try {
@@ -1744,12 +1941,15 @@ export default function App() {
           const activeAlertUid = currentUserRef.current?.uid || auth.currentUser?.uid;
           if (getUserScopedItem(`sanctuary_athan_fired_${athanDayKey}`, activeAlertUid)) return;
           setUserScopedItem(`sanctuary_athan_fired_${athanDayKey}`, '1', activeAlertUid);
-        } catch {}
+        } catch {
+          return;
+        }
         const preferredId = adhanId || localStorage.getItem('preferred-adhan-id') || 'makkah';
         setActiveAdhanAlert({
           prayerName: prayerName || 'Prayer',
           prayerTime: prayerTime || prayerTimesRef.current[prayerName] || '',
-          preferredAdhanId: preferredId
+          preferredAdhanId: preferredId,
+          previewOnly: document.visibilityState === 'hidden'
         });
         return;
       }
@@ -1836,10 +2036,11 @@ export default function App() {
   }, [location.pathname]);
 
   useEffect(() => {
-    // Splash Screen safety fallback (matches moderate 3-beat Aloha -> Firdaws -> Habibi pacing)
+    // Splash Screen safety fallback (matches dynamic admin-configured duration)
+    const fallbackMs = Math.max(1800, (SplashConfigService.getConfig().durationMs || 1400) + 500);
     const timer = setTimeout(() => {
       setShowSplash(false);
-    }, 6200);
+    }, fallbackMs);
 
     return () => clearTimeout(timer);
   }, []);
@@ -2091,13 +2292,30 @@ export default function App() {
         if (
           (typeof data.displayName === 'string' && data.displayName && data.displayName !== activeCur?.displayName) ||
           (typeof data.photoURL === 'string' && data.photoURL !== (activeCur?.photoURL || '')) ||
-          (typeof data.bio === 'string' && data.bio !== (activeCur?.bio || ''))
+          (typeof data.bio === 'string' && data.bio !== (activeCur?.bio || '')) ||
+          (data.kidsTrialStartedAt && data.kidsTrialStartedAt !== activeCur?.kidsTrialStartedAt) ||
+          (data.trialStartedAt && data.trialStartedAt !== activeCur?.trialStartedAt) ||
+          (data.promoCodeUsed && data.promoCodeUsed !== activeCur?.promoCodeUsed) ||
+          (data.premiumExpiresAt && data.premiumExpiresAt !== activeCur?.premiumExpiresAt) ||
+          (data.isPremium !== undefined && data.isPremium !== activeCur?.isPremium)
         ) {
           setCurrentUser((prev: any) => prev ? {
             ...prev,
             displayName: data.displayName || prev.displayName,
             photoURL: data.photoURL || prev.photoURL,
             bio: typeof data.bio === 'string' ? data.bio : prev.bio,
+            ...(data.isPremium !== undefined ? { isPremium: data.isPremium } : {}),
+            ...(data.subscriptionTier !== undefined ? { subscriptionTier: data.subscriptionTier } : {}),
+            ...(data.subscriptionExpired !== undefined ? { subscriptionExpired: data.subscriptionExpired } : {}),
+            ...(data.premiumExpiresAt !== undefined ? { premiumExpiresAt: data.premiumExpiresAt } : {}),
+            ...(data.premiumActivatedAt !== undefined ? { premiumActivatedAt: data.premiumActivatedAt } : {}),
+            ...(data.promoCodeUsed !== undefined ? { promoCodeUsed: data.promoCodeUsed } : {}),
+            ...(Array.isArray(data.promoCodesRedeemed) ? { promoCodesRedeemed: data.promoCodesRedeemed } : {}),
+            ...(Array.isArray(data.redeemedPasses) ? { redeemedPasses: data.redeemedPasses } : {}),
+            ...(data.trialStartedAt !== undefined ? { trialStartedAt: data.trialStartedAt } : {}),
+            ...(data.kidsTrialStartedAt !== undefined ? { kidsTrialStartedAt: data.kidsTrialStartedAt } : {}),
+            ...(data.kidsTrialEndsAt !== undefined ? { kidsTrialEndsAt: data.kidsTrialEndsAt } : {}),
+            ...(data.createdAt !== undefined ? { createdAt: data.createdAt } : {}),
           } : prev);
         }
 
@@ -2143,18 +2361,59 @@ export default function App() {
 
     // Local window event listener for instantaneous UI reactivity
     const handleLocalUserUpdate = (e: any) => {
-      const { uid: targetUid, hasanat: newH, streak: newS, versesRead: newV, duaCount: newD, isPremium: newP, rank: newR, subscriptionTier: newTier, premiumExpiresAt: newExp, premiumActivatedAt: newAct, displayName: newName, photoURL: newPhoto, bio: newBio } = e.detail || {};
+      const {
+        uid: targetUid,
+        hasanat: newH,
+        streak: newS,
+        versesRead: newV,
+        duaCount: newD,
+        isPremium: newP,
+        rank: newR,
+        subscriptionTier: newTier,
+        subscriptionExpired: newSubExp,
+        premiumExpiresAt: newExp,
+        premiumActivatedAt: newAct,
+        promoCodeUsed: newPromoCode,
+        kidsTrialStartedAt: newKidsStart,
+        kidsTrialEndsAt: newKidsEnd,
+        trialStartedAt: newTrialStart,
+        displayName: newName,
+        photoURL: newPhoto,
+        bio: newBio
+      } = e.detail || {};
       if (targetUid === uid || !targetUid) {
         if (newH !== undefined) setHasanat(newH);
         if (newS !== undefined) setStreak(newS);
         if (newV !== undefined) setVersesRead(newV);
         if (newD !== undefined) setDuaCount(newD);
-        if (newName !== undefined || newPhoto !== undefined || newBio !== undefined) {
+        if (
+          newName !== undefined ||
+          newPhoto !== undefined ||
+          newBio !== undefined ||
+          newP !== undefined ||
+          newTier !== undefined ||
+          newExp !== undefined ||
+          newAct !== undefined ||
+          newSubExp !== undefined ||
+          newPromoCode !== undefined ||
+          newKidsStart !== undefined ||
+          newKidsEnd !== undefined ||
+          newTrialStart !== undefined
+        ) {
           setCurrentUser((prev: any) => prev ? {
             ...prev,
             ...(newName !== undefined ? { displayName: newName } : {}),
             ...(newPhoto !== undefined ? { photoURL: newPhoto } : {}),
             ...(newBio !== undefined ? { bio: newBio } : {}),
+            ...(newP !== undefined ? { isPremium: newP } : {}),
+            ...(newTier !== undefined ? { subscriptionTier: newTier } : {}),
+            ...(newSubExp !== undefined ? { subscriptionExpired: newSubExp } : {}),
+            ...(newExp !== undefined ? { premiumExpiresAt: newExp } : {}),
+            ...(newAct !== undefined ? { premiumActivatedAt: newAct } : {}),
+            ...(newPromoCode !== undefined ? { promoCodeUsed: newPromoCode } : {}),
+            ...(newKidsStart !== undefined ? { kidsTrialStartedAt: newKidsStart } : {}),
+            ...(newKidsEnd !== undefined ? { kidsTrialEndsAt: newKidsEnd } : {}),
+            ...(newTrialStart !== undefined ? { trialStartedAt: newTrialStart } : {}),
           } : prev);
         }
         if (newP !== undefined) {
@@ -2225,9 +2484,9 @@ export default function App() {
     }
   }, [currentUser?.uid]);
 
-  // App State - Default to Aloha Oceanic Gold theme + Universal Light/Dark mode
+  // App State - Default to Rawdah Sage Daylight (emerald) theme + Light mode
   const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('app-theme') || 'aloha';
+    const saved = localStorage.getItem('app-theme') || 'emerald';
     if (saved === 'blue' || saved === 'light') return 'sapphire';
     if (saved === 'green' || saved === 'light-green') return 'emerald';
     return saved;
@@ -2558,7 +2817,20 @@ export default function App() {
     if (activeTab !== 'chat') {
       setIsChatKeyboardOpen(false);
     }
+    if (activeTab !== 'market') {
+      setIsMarketCartOpen(false);
+    }
   }, [activeTab]);
+
+  // Hide mobile floating navigation dock while Habibi Shop cart drawer is open
+  useEffect(() => {
+    const handleCartState = (ev: Event) => {
+      const open = Boolean((ev as CustomEvent<{ open?: boolean }>).detail?.open);
+      setIsMarketCartOpen(open);
+    };
+    window.addEventListener('sanctuary_market_cart_state', handleCartState);
+    return () => window.removeEventListener('sanctuary_market_cart_state', handleCartState);
+  }, []);
 
   // Bookmarks Listener
   useEffect(() => {
@@ -2568,37 +2840,34 @@ export default function App() {
       return;
     }
 
-    let unsubFirestore: (() => void) | null = null;
-    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
-      if (unsubFirestore) {
-        unsubFirestore();
-        unsubFirestore = null;
-      }
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
         setBookmarks([]);
         return;
       }
 
-      const q = query(
-        collection(db, 'users', fbUser.uid, 'ayahBookmarks'),
-        orderBy('createdAt', 'desc'),
-        limit(200)
-      );
-
-      unsubFirestore = onSnapshot(q, (snapshot) => {
+      try {
+        const q = query(
+          collection(db, 'users', fbUser.uid, 'ayahBookmarks'),
+          orderBy('createdAt', 'desc'),
+          limit(100)
+        );
+        const snapshot = await getDocs(q);
+        if (cancelled) return;
         const bks: Ayah[] = snapshot.docs.map(doc => ({
           ...doc.data(),
           number: Number(doc.id) // Ayah number is the doc ID
         } as any));
         setBookmarks(bks);
-      }, (error) => {
-        console.warn('Firestore bookmarks listener fallback:', error);
-      });
+      } catch (error) {
+        console.warn('Firestore bookmarks load fallback:', error);
+      }
     });
 
     return () => {
+      cancelled = true;
       unsubAuth();
-      if (unsubFirestore) unsubFirestore();
     };
   }, [currentUser?.uid]);
 
@@ -2688,7 +2957,11 @@ export default function App() {
   }, [addHasanat]);
 
   const updateStreak = useCallback(() => {
-    setStreak(prev => prev + 1);
+    setStreak((prev) => {
+      const next = prev + 1;
+      notificationService.notifyStreakMilestone(next);
+      return next;
+    });
     addHasanat(1);
     const uid = currentUserRef.current?.uid;
     if (uid) {
@@ -2712,19 +2985,6 @@ export default function App() {
 
   const level = Math.floor(hasanat / 100) + 1;
   const levelProgress = ((hasanat % 100) / 100) * 100;
-  const prevLevel = useRef(level);
-
-  useEffect(() => {
-    if (level > prevLevel.current) {
-      notificationService.notify(
-        'Spiritual Ascension',
-        `SubhanAllah! You have ascended to Level ${level}. Your aura glows brighter!`,
-        'system',
-        '/profile'
-      );
-      prevLevel.current = level;
-    }
-  }, [level]);
 
   useEffect(() => {
     // Update rank based on level
@@ -2751,7 +3011,6 @@ export default function App() {
       pendingHasanatFirestoreRef.current = 0;
       pendingHasanatUidRef.current = null;
       lastSeenDirectAlertRef.current = null;
-      prevLevel.current = 1;
       setHasanat(0);
       setStreak(0);
       setVersesRead(0);
@@ -2776,8 +3035,25 @@ export default function App() {
       setTrialState(trialService.getStatus(nextUser));
     };
 
-    const initializeAuth = async () => {
-      setAuthLoading(true);
+    let lastSyncedProfileUid: string | null = null;
+    let bootTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const initializeAuth = () => {
+      const cachedBootUser = getRememberedUser();
+      if (cachedBootUser) {
+        setCurrentUser((prev: any) => prev || cachedBootUser);
+        if (typeof cachedBootUser.hasanat === 'number') setHasanat(cachedBootUser.hasanat);
+        if (typeof cachedBootUser.streak === 'number') setStreak(cachedBootUser.streak);
+        if (typeof cachedBootUser.versesRead === 'number') setVersesRead(cachedBootUser.versesRead);
+        if (typeof cachedBootUser.duaCount === 'number') setDuaCount(cachedBootUser.duaCount);
+        setAuthLoading(false);
+      } else {
+        setAuthLoading(true);
+        // Never trap the user on a slow "Restoring session..." spinner if IndexedDB is slow
+        bootTimeoutId = setTimeout(() => {
+          if (!isCancelled) setAuthLoading(false);
+        }, 1200);
+      }
       authStatePersistence.markAsProcessed();
 
       if (isCancelled) return;
@@ -2785,9 +3061,10 @@ export default function App() {
       // Register Firebase Auth state observer
       unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
         if (isCancelled) return;
-
-        await authStatePersistence.waitForRedirect();
-        if (isCancelled) return;
+        if (bootTimeoutId) {
+          clearTimeout(bootTimeoutId);
+          bootTimeoutId = null;
+        }
 
         const nextUid = fbUser?.uid || null;
         if (previousAuthUidRef.current !== nextUid) {
@@ -2796,13 +3073,39 @@ export default function App() {
         }
 
         if (fbUser) {
+          const isOfflineFallback = Boolean((fbUser as any).isOfflineSession);
           setCurrentUser(fbUser);
+          // Unblock UI immediately — never wait for Firestore reads before showing the app
+          if (!isCancelled) setAuthLoading(false);
+
+          if (isOfflineFallback) {
+            if (typeof (fbUser as any).hasanat === 'number') setHasanat((fbUser as any).hasanat);
+            if (typeof (fbUser as any).streak === 'number') setStreak((fbUser as any).streak);
+            if (typeof (fbUser as any).versesRead === 'number') setVersesRead((fbUser as any).versesRead);
+            if (typeof (fbUser as any).duaCount === 'number') setDuaCount((fbUser as any).duaCount);
+            if (typeof (fbUser as any).isPremium === 'boolean') setIsPremium((fbUser as any).isPremium);
+            if ((fbUser as any).subscriptionTier) setSubscriptionTier((fbUser as any).subscriptionTier);
+            return;
+          }
+
+          // Prevent duplicate heavy profile syncs if onAuthStateChanged fires repeatedly for the same user
+          if (lastSyncedProfileUid === fbUser.uid) {
+            return;
+          }
+          lastSyncedProfileUid = fbUser.uid;
+
           notificationService.setOneSignalUser(fbUser.uid, fbUser.email || undefined);
           notificationService.initUserNotificationsWatcher(fbUser.uid);
-          void notificationService.syncAndroidBackgroundPush(fbUser, false);
-          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            void notificationService.ensurePushSubscription(fbUser.uid);
-          }
+
+          // Defer background push registration slightly so first frame & interactions stay snappy
+          setTimeout(() => {
+            if (isCancelled || auth.currentUser?.uid !== fbUser.uid) return;
+            void notificationService.syncAndroidBackgroundPush(fbUser, false);
+            if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+              void notificationService.ensurePushSubscription(fbUser.uid);
+            }
+            void ensureMandatoryFollow(fbUser);
+          }, 1500);
 
           try {
             const userRef = doc(db, 'users', fbUser.uid);
@@ -2967,9 +3270,60 @@ export default function App() {
                 setPremiumExpiresAt(finalPremium && resolvedExpiresDate ? resolvedExpiresDate : null);
                 setIsPremium(finalPremium);
                 setPremiumActivatedAt(finalPremium ? rawActivatedAt : null);
+                if (!finalPremium && fbUser.uid) {
+                  void checkServerCheckoutStatus('', {
+                    uid: fbUser.uid,
+                    email: fbUser.email || undefined,
+                  }).then((statusRes) => {
+                    if (
+                      !isCancelled &&
+                      statusRes?.status === 'paid' &&
+                      statusRes.paid !== false &&
+                      statusRes.activated !== false &&
+                      (!statusRes.uid || statusRes.uid === fbUser.uid)
+                    ) {
+                      applyConfirmedPayment({
+                        txRef: statusRes.transactionId || `PT-${fbUser.uid.slice(0, 8).toUpperCase()}`,
+                        amount: statusRes.amount,
+                        planId: statusRes.planId,
+                        tier: statusRes.tier,
+                        expiresAt: statusRes.expiresAt,
+                        activatedAt: statusRes.activatedAt,
+                        expectedUid: statusRes.uid || fbUser.uid,
+                      });
+                    }
+                  }).catch(() => {});
+                }
               }
               setUserJoinedAt(data.createdAt ? (data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt)) : new Date());
               setHasanat(updatedHasanat);
+
+              // Ensure currentUser immediately carries authoritative Firestore trial, promo, and Kids trial timestamps
+              setCurrentUser((prev: any) => {
+                const base = prev && prev.uid === fbUser.uid ? prev : fbUser;
+                return {
+                  ...base,
+                  uid: fbUser.uid,
+                  displayName: updatedDisplayName || base.displayName,
+                  photoURL: data.photoURL || base.photoURL,
+                  isPremium: pendingSyncObj ? true : finalPremium,
+                  subscriptionTier: pendingSyncObj ? pendingSyncObj.tier : (finalPremium ? tier : 'free'),
+                  subscriptionExpired: !pendingSyncObj && !finalPremium && Boolean(data.subscriptionExpired),
+                  premiumExpiresAt: pendingSyncObj
+                    ? pendingSyncObj.expiresAt
+                    : (finalPremium && resolvedExpiresDate ? resolvedExpiresDate.toISOString() : data.premiumExpiresAt || null),
+                  premiumActivatedAt: pendingSyncObj
+                    ? pendingSyncObj.activatedAt
+                    : (rawActivatedAt ? rawActivatedAt.toISOString() : null),
+                  ...(data.promoCodeUsed ? { promoCodeUsed: data.promoCodeUsed } : {}),
+                  ...(Array.isArray(data.promoCodesRedeemed) ? { promoCodesRedeemed: data.promoCodesRedeemed } : {}),
+                  ...(Array.isArray(data.redeemedPasses) ? { redeemedPasses: data.redeemedPasses } : {}),
+                  ...(data.trialStartedAt ? { trialStartedAt: data.trialStartedAt } : {}),
+                  ...(data.kidsTrialStartedAt ? { kidsTrialStartedAt: data.kidsTrialStartedAt } : {}),
+                  ...(data.kidsTrialEndsAt ? { kidsTrialEndsAt: data.kidsTrialEndsAt } : {}),
+                  ...(data.createdAt ? { createdAt: data.createdAt } : {}),
+                };
+              });
 
               if (data.coins !== undefined && Number.isFinite(Number(data.coins))) {
                 const nextCoins = Math.max(0, Number(data.coins));
@@ -2979,7 +3333,8 @@ export default function App() {
 
               const localOnboardingDone = localStorage.getItem(`sanctuary_onboarding_done_${fbUser.uid}`) === 'true';
               const hasRealName = !!updatedDisplayName && !updatedDisplayName.startsWith('Seeker_');
-              if (data.onboardingCompleted === true || hasRealName || localOnboardingDone) {
+              const onboardingDoneFinal = data.onboardingCompleted === true || hasRealName || localOnboardingDone;
+              if (onboardingDoneFinal) {
                 setNeedsOnboarding(false);
                 try {
                   localStorage.setItem(`sanctuary_onboarding_done_${fbUser.uid}`, 'true');
@@ -2989,6 +3344,20 @@ export default function App() {
               } else {
                 setNeedsOnboarding(false);
               }
+
+              updateRememberedProfile({
+                uid: fbUser.uid,
+                displayName: updatedDisplayName || fbUser.displayName || '',
+                photoURL: data.photoURL || fbUser.photoURL || '',
+                isPremium: pendingSyncObj ? true : finalPremium,
+                subscriptionTier: pendingSyncObj ? pendingSyncObj.tier : (finalPremium ? tier : 'free'),
+                hasanat: updatedHasanat,
+                streak: updatedStreak,
+                versesRead: updatedVersesRead,
+                duaCount: updatedDuaCount,
+                coins: data.coins !== undefined && Number.isFinite(Number(data.coins)) ? Math.max(0, Number(data.coins)) : undefined,
+                onboardingCompleted: onboardingDoneFinal,
+              });
 
               const callerIsAdmin = AdminConfigService.isAdminUser(fbUser);
               if (!callerIsAdmin) {
@@ -3046,30 +3415,31 @@ export default function App() {
             if (!isCancelled) setAuthLoading(false);
           }
         } else {
+          const remembered = !wasExplicitlySignedOut() ? getRememberedUser() : null;
+          if (remembered) {
+            setCurrentUser(remembered);
+            if (!isCancelled) setAuthLoading(false);
+            return;
+          }
+          lastSyncedProfileUid = null;
           setCurrentUser(null);
           resetPerUserUiState(null);
           if (!isCancelled) setAuthLoading(false);
         }
       });
-
-      // Ensure Firebase finishes restoring IndexedDB persistence before releasing any waiting gate
-      if (typeof (auth as any).authStateReady === 'function') {
-        try {
-          await (auth as any).authStateReady();
-        } catch {}
-      }
-      if (!isCancelled && !auth.currentUser) {
-        setAuthLoading(false);
-      }
     };
 
     initializeAuth();
 
-    // Silently refresh auth token when returning to the app or regaining connectivity (never logs user out on failure)
+    // Silently refresh auth token when returning to the app or regaining connectivity (throttled, never logs user out)
+    let lastSilentRefreshMs = 0;
     const refreshSessionSilently = () => {
       const active = auth.currentUser;
       if (!active) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const now = Date.now();
+      if (now - lastSilentRefreshMs < 5 * 60 * 1000) return;
+      lastSilentRefreshMs = now;
       void active.getIdToken(false).catch(() => {});
       void notificationService.syncAndroidBackgroundPush(active, false);
     };
@@ -3086,6 +3456,7 @@ export default function App() {
 
     return () => {
       isCancelled = true;
+      if (bootTimeoutId) clearTimeout(bootTimeoutId);
       if (unsubscribe) unsubscribe();
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', refreshSessionSilently);
@@ -3117,11 +3488,14 @@ export default function App() {
       localStorage.removeItem('sanctuary_admin_logged_in');
       localStorage.removeItem('sanctuary_admin_verified_uid');
       localStorage.removeItem('sanctuary_admin_mode');
-      authStatePersistence.clear();
       notificationService.stopUserNotificationsWatcher();
       notificationService.clearOneSignalUser();
       await signOut(auth);
-      window.location.reload();
+      setCurrentUser(null);
+      setShowSignOutConfirm(false);
+      setIsSigningOut(false);
+      setAuthLoading(false);
+      navigate('/');
     } catch (error) {
       console.error("Logout failed", error);
       setIsSigningOut(false);
@@ -3134,10 +3508,12 @@ export default function App() {
   };
 
   useEffect(() => {
-    // Request notification permission automatically on mount AND on first user tap (for browsers that require a user gesture)
-    if (Capacitor.isNativePlatform() || ('Notification' in window && Notification.permission === 'default')) {
-      void notificationService.requestPermission();
-    }
+    // Defer notification permission check so cold launch never stalls behind a native prompt
+    const permTimer = window.setTimeout(() => {
+      if (Capacitor.isNativePlatform() || ('Notification' in window && Notification.permission === 'default')) {
+        void notificationService.requestPermission();
+      }
+    }, 2500);
 
     let cleanupGesturePrompt: (() => void) | null = null;
     if (!Capacitor.isNativePlatform() && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
@@ -3203,6 +3579,7 @@ export default function App() {
       }, 12000);
     }
     return () => {
+      window.clearTimeout(permTimer);
       cleanupGesturePrompt?.();
     };
   }, [currentUser?.uid]);
@@ -3302,8 +3679,8 @@ export default function App() {
       setInitialResId('quran');
       navigate('/resources', { state: { activeRes: 'quran', juzIndex: extra?.juzIndex } });
       return;
-    } else if (tab === 'khatam' || tab === 'khatam_journey' || tab === 'khatam-journey') {
-      navigate('/khatam');
+    } else if (tab === 'kids' || tab === 'kids_section' || tab === 'kids-section' || tab === 'khatam' || tab === 'khatam_journey' || tab === 'khatam-journey') {
+      navigate('/kids');
       return;
     } else if (tab === 'wisdom' || tab === 'islamic_wisdom' || tab === 'islamic-wisdom' || tab === 'guides') {
       navigate('/wisdom');
@@ -3319,8 +3696,10 @@ export default function App() {
       setInitialResId(null);
     }
     
-    navigate(`/${tab}`, extra ? { state: extra } : undefined);
-    if (tab !== 'resources') setSelectedSurah(null);
+    startTransition(() => {
+      navigate(`/${tab}`, extra ? { state: extra } : undefined);
+      if (tab !== 'resources') setSelectedSurah(null);
+    });
   }, [navigate]);
 
   useEffect(() => {
@@ -3345,21 +3724,26 @@ export default function App() {
       const exists = bookmarks.some(b => b.number === ayah.number);
       if (exists) {
         await deleteDoc(bookmarkRef);
+        setBookmarks(prev => prev.filter(b => b.number !== ayah.number));
         notificationService.notify('Reflections Updated', 'Verse removed from your sacred collection.', 'system', '/bookmarks');
       } else {
         // Need to find surah number if not present (ayah object from API usually has it in ayah.numberInSurah relative etc)
         // Actually, the API response for surah endpoint usually includes surah number in the ayah object if fetched via surah
         // But let's be safe.
         const surahNum = selectedSurah?.number || 1; // Fallback to 1 if somehow missing
-
-        await setDoc(bookmarkRef, {
+        const newBookmark: any = {
           number: ayah.number,
           surahNumber: surahNum,
           numberInSurah: ayah.numberInSurah,
           text: ayah.text,
           translation: ayah.translation || '',
+        };
+
+        await setDoc(bookmarkRef, {
+          ...newBookmark,
           createdAt: serverTimestamp()
         });
+        setBookmarks(prev => [newBookmark, ...prev.filter(b => b.number !== ayah.number)]);
         notificationService.notify('Sanctuary Expanded', 'Verse added to your curated wisdom.', 'system', '/bookmarks');
         addHasanat(2);
       }
@@ -3370,20 +3754,21 @@ export default function App() {
 
   const isAdmin = AdminConfigService.isAdminUser(currentUser);
 
-  const tabsWithCompanion = useMemo(() => {
-    const base = [
-      ...NAVIGATION_TABS.filter(t => t.id !== 'admin' && t.id !== 'leaderboard' && t.id !== 'notifications' && t.id !== 'profile' && t.id !== 'ummah'),
-      { id: 'companion', label: 'Aliyah AI', icon: 'Sparkles' },
-      { id: 'about-creators', label: 'About App Creators', icon: 'Heart' }
-    ];
-    // Guarantee unique IDs across all tabs
-    const seen = new Set<string>();
-    return base.filter(tab => {
-      if (seen.has(tab.id)) return false;
-      seen.add(tab.id);
-      return true;
-    });
-  }, []);
+  const tabsWithCompanion = useMemo(() => ([
+    { id: 'home', label: 'Home', icon: 'Home' },
+    { id: 'resources', label: 'Library', icon: 'BookOpen' },
+    { id: 'companion', label: 'Aliyah AI', icon: 'Sparkles' },
+    { id: 'chat', label: 'Habibi Chat', icon: 'MessageCircle' },
+    { id: 'settings', label: 'Settings', icon: 'Settings' },
+  ]), []);
+
+  const drawerTabs = useMemo(() => ([
+    { id: 'home', label: 'Home' },
+    { id: 'resources', label: 'Library' },
+    { id: 'market', label: 'Halal Market' },
+    { id: 'chat', label: 'Habibi Chat' },
+    { id: 'settings', label: 'Settings' },
+  ]), []);
 
   const isStandaloneFirdausPortal =
     location.pathname === '/firdaus-manage' ||
@@ -3426,20 +3811,67 @@ export default function App() {
     );
   }
 
+  const isStandaloneSellerHub = location.pathname === '/seller-hub';
+
+  if (isStandaloneSellerHub) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen w-full bg-brand-depth text-app-text flex items-center justify-center text-sm">
+            Loading Habibi Shop Seller Hub...
+          </div>
+        }
+      >
+        <SellerHubView
+          currentUser={currentUser}
+          isPremium={isPremium}
+          onShowPremium={() => {
+            setPremiumGatewayFeature('Habibi Shop Seller Hub & Storefront');
+            setShowPremiumGateway(true);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  const isStandaloneMarketCreate = location.pathname === '/market/create';
+
+  if (isStandaloneMarketCreate) {
+    return <Navigate to="/seller-hub?section=products&create=1" replace />;
+  }
+
   if (showSplash) {
     return <SplashScreen onEnter={handleCloseSplash} />;
   }
 
+  if (!currentUser && authLoading) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-white dark:bg-brand-depth text-app-text px-6 text-center">
+        <div className="w-10 h-10 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin mb-4" />
+        <p className="text-sm font-medium text-app-text-muted">Restoring your Sanctuary session...</p>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
-      <div className="min-h-screen w-full flex flex-col text-app-text overflow-x-clip font-sans selection:bg-brand-primary/30 islamic-pattern bg-white dark:bg-brand-depth">
+      <div className="min-h-screen w-full flex flex-col text-app-text overflow-x-clip font-sans selection:bg-brand-primary/30 islamic-pattern bg-brand-depth">
         <HeadsUpNotification />
-        <AuthView onSuccess={(user) => {
-          if (user) {
-            setCurrentUser(user);
+        <Suspense
+          fallback={
+            <div className="min-h-screen flex items-center justify-center">
+              <div className="w-8 h-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+            </div>
           }
-          setAuthLoading(false);
-        }} />
+        >
+          <AuthView onSuccess={(user) => {
+            if (user) {
+              saveRememberedUser(user);
+              setCurrentUser(user);
+            }
+            setAuthLoading(false);
+          }} />
+        </Suspense>
       </div>
     );
   }
@@ -3556,38 +3988,126 @@ export default function App() {
 
   if (needsOnboarding) {
     return (
-      <div className="min-h-screen w-full flex flex-col text-app-text overflow-x-clip font-sans selection:bg-brand-primary/30 islamic-pattern bg-white dark:bg-brand-depth relative">
-        {/* Visible Spiritual Kaaba Dua Ambient Background (Dark mode only for fast Light Mode compositing) */}
-        {darkMode && (
-          <div 
-            data-ambient-bg="true"
-            className="fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat opacity-25 z-0"
-            style={{ backgroundImage: `url(${kaabaDuaThemeBg})` }}
-          />
-        )}
-        <div data-ambient-bg="true" className="fixed inset-0 pointer-events-none bg-gradient-to-t from-brand-depth via-brand-depth/92 to-brand-depth/95 dark:via-brand-depth/80 dark:to-brand-depth/60 z-0" />
+      <div className="min-h-screen w-full flex flex-col text-app-text overflow-x-clip font-sans selection:bg-brand-primary/30 islamic-pattern bg-brand-depth relative">
+        {/* Ambient Background (Dark mode: Kaaba Dua; Light mode: Sunlit Rawdah Courtyard) */}
+        <div
+          aria-hidden="true"
+          data-ambient-bg="true"
+          className={`fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat z-0 ${
+            darkMode ? 'opacity-25' : 'opacity-[0.52]'
+          }`}
+          style={{
+            backgroundImage: darkMode
+              ? `url(${kaabaDuaThemeBg})`
+              : `url(${rawdahDaylightBg})`,
+          }}
+        />
+        <div
+          aria-hidden="true"
+          data-ambient-bg="true"
+          className={
+            darkMode
+              ? 'fixed inset-0 pointer-events-none bg-gradient-to-t from-brand-depth via-brand-depth/80 to-brand-depth/60 z-0'
+              : 'fixed inset-0 pointer-events-none z-0'
+          }
+          style={
+            darkMode
+              ? undefined
+              : {
+                  background:
+                    'linear-gradient(180deg, color-mix(in srgb, var(--color-brand-depth) 72%, transparent) 0%, color-mix(in srgb, var(--color-brand-depth) 56%, transparent) 48%, color-mix(in srgb, var(--color-brand-depth) 84%, transparent) 100%)',
+                }
+          }
+        />
         <HeadsUpNotification />
         <div className="relative z-10 w-full max-w-2xl mx-auto px-4 py-8 md:py-16">
-          <OnboardingView user={currentUser} onComplete={() => setNeedsOnboarding(false)} />
+          <Suspense
+            fallback={
+              <div className="py-24 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+              </div>
+            }
+          >
+            <OnboardingView user={currentUser} onComplete={() => setNeedsOnboarding(false)} />
+          </Suspense>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full flex text-app-text bg-white dark:bg-brand-depth overflow-x-clip font-sans selection:bg-brand-primary/30 relative">
-      {/* Visible Spiritual Kaaba Dua Ambient Background (Dark mode only to eliminate Light Mode texture paint cost) */}
-      {darkMode && (
-        <div 
-          data-ambient-bg="true"
-          className="fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat opacity-25 z-0"
-          style={{ backgroundImage: `url(${kaabaDuaThemeBg})` }}
-        />
-      )}
-      
+    <div className="min-h-screen w-full flex text-app-text bg-brand-depth overflow-x-clip font-sans selection:bg-brand-primary/30 relative">
+      {/* Skip link for keyboard and screen-reader users */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[99999] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-brand-primary focus:text-on-primary focus:font-bold focus:text-sm focus:shadow-2xl"
+      >
+        Skip to main content
+      </a>
+
+      {/* Polite screen-reader route announcer for SPA navigation */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {(() => {
+          const isInQuranRoute =
+            activeTab === 'resources' &&
+            (location.search.includes('resId=quran') || isResourcesInQuran || Boolean(selectedSurah));
+          if (selectedSurah) return `Reading Surah ${selectedSurah.englishName}`;
+          if (isInQuranRoute) return 'Quran reader';
+          const ROUTE_NAMES: Record<string, string> = {
+            home: 'Home',
+            resources: 'Library',
+            companion: 'Aliyah AI companion',
+            ummah: 'Ummah community',
+            profile: 'Profile and account',
+            market: 'Halal Market',
+            feed: 'NoorTalk Feed',
+            noortalk: 'NoorTalk Feed',
+            chat: 'Habibi Chat',
+            settings: 'Settings',
+            premium: 'Premium plans',
+            memorise: 'Aliyah Memorise',
+            prayers: 'Prayer Times',
+            qibla: 'Qibla Finder',
+            ramadan: 'Ramadan Sanctuary',
+            bookmarks: 'Bookmarks',
+          };
+          return `Navigated to ${ROUTE_NAMES[activeTab] || activeTab.replace(/-/g, ' ')}`;
+        })()}
+      </div>
+
+      {/* Ambient Background (Dark mode: Kaaba Dua; Light mode: Sunlit Rawdah Courtyard) */}
+      <div
+        aria-hidden="true"
+        data-ambient-bg="true"
+        className={`fixed inset-0 pointer-events-none bg-cover bg-center bg-no-repeat z-0 ${
+          darkMode ? 'opacity-25' : 'opacity-[0.52]'
+        }`}
+        style={{
+          backgroundImage: darkMode
+            ? `url(${kaabaDuaThemeBg})`
+            : `url(${rawdahDaylightBg})`,
+        }}
+      />
+
       {/* Delicate Theme Gradient Blends + Composited Geometric Pattern */}
-      <div data-ambient-bg="true" className="fixed inset-0 pointer-events-none bg-gradient-to-t from-brand-depth via-brand-depth/92 to-brand-depth/95 dark:via-brand-depth/50 dark:to-brand-depth/70 z-0" />
-      <div data-ambient-bg="true" className="fixed inset-0 pointer-events-none islamic-pattern z-0" />
+      <div
+        aria-hidden="true"
+        data-ambient-bg="true"
+        className={
+          darkMode
+            ? 'fixed inset-0 pointer-events-none bg-gradient-to-t from-brand-depth via-brand-depth/50 to-brand-depth/70 z-0'
+            : 'fixed inset-0 pointer-events-none z-0'
+        }
+        style={
+          darkMode
+            ? undefined
+            : {
+                background:
+                  'linear-gradient(180deg, color-mix(in srgb, var(--color-brand-depth) 72%, transparent) 0%, color-mix(in srgb, var(--color-brand-depth) 56%, transparent) 48%, color-mix(in srgb, var(--color-brand-depth) 84%, transparent) 100%)',
+              }
+        }
+      />
+      <div aria-hidden="true" data-ambient-bg="true" className="fixed inset-0 pointer-events-none islamic-pattern z-0" />
 
       <HeadsUpNotification />
       {/* Background Glow (Zero-blur CSS radial gradient for 60fps Android WebView) */}
@@ -3657,31 +4177,36 @@ export default function App() {
       {/* Desktop/Tablet Navigation Rail (Narrow Sidebar) Strictly Glued to the screen */}
       <aside 
         id="tour-desktop-rail"
-        className="hidden md:flex fixed top-0 left-0 bottom-0 w-16 h-screen bg-brand-sidebar/98 border-r border-brand-border flex-col items-center justify-between py-4 z-40 select-none overflow-hidden transform-gpu"
+        aria-label="Primary sidebar"
+        className={`${isKidsLocked ? 'hidden' : 'hidden md:flex'} fixed top-0 left-0 bottom-0 w-16 h-screen bg-brand-sidebar/98 border-r border-brand-border flex-col items-center justify-between py-4 z-40 select-none overflow-hidden transform-gpu`}
         style={{ height: '100vh', maxHeight: '100vh', minHeight: '100vh', pointerEvents: 'auto' }}
       >
         {/* Top Sacred Logo */}
-        <div 
+        <button 
+          type="button"
           onClick={() => navigate(isRamadanActive ? '/ramadan' : '/home')}
-          className={`relative w-10 h-10 rounded-xl overflow-visible border shadow-lg shrink-0 group cursor-pointer bg-brand-depth p-1 flex items-center justify-center text-brand-primary active:scale-95 transition-all ${
-            isRamadanActive
-              ? 'border-[#047857]/60 dark:border-amber-400/70 shadow-[#047857]/20 dark:shadow-amber-400/25'
-              : 'border-brand-primary/40 shadow-brand-primary/25'
-          }`}
+          aria-label={isRamadanActive ? `Ramadan Day ${ramadanStatus.ramadanDay} of 30, open Ramadan Sanctuary` : 'Habibi Islamic Sanctuary, go to Home'}
+          className="relative w-10 h-10 shrink-0 group cursor-pointer active:scale-95 transition-transform flex items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
           title={isRamadanActive ? `Ramadan Day ${ramadanStatus.ramadanDay}/30 · Open Ramadan Sanctuary` : 'Habibi Islamic Sanctuary'}
         >
-          <Moon size={20} className="fill-brand-primary/25 text-brand-primary group-hover:scale-110 group-hover:rotate-12 transition-transform" />
+          <img
+            src="/habibi-emblem.png"
+            alt=""
+            aria-hidden="true"
+            className="w-10 h-10 object-contain drop-shadow-[0_4px_12px_rgba(4,120,87,0.35)] group-hover:scale-105 transition-transform"
+          />
           {isRamadanActive && (
             <span
+              aria-hidden="true"
               className="absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full bg-[#047857] dark:bg-amber-400 text-white dark:text-slate-950 text-[8px] font-black font-mono flex items-center justify-center shadow"
             >
               {ramadanStatus.ramadanDay}
             </span>
           )}
-        </div>
+        </button>
         
         {/* Navigation Items (Glued, Compact, Absolute Overflow Hidden, Never Moves or Scrolls) */}
-        <nav className="flex flex-col gap-1.5 my-auto w-full items-center shrink-0 overflow-hidden py-1">
+        <nav aria-label="Main navigation" className="flex flex-col gap-1.5 my-auto w-full items-center shrink-0 overflow-hidden py-1">
           {tabsWithCompanion.map((tab) => {
             const Icon = { 
               Home, 
@@ -3707,18 +4232,25 @@ export default function App() {
               <button
                 key={tab.id}
                 id={`tour-nav-${tab.id}`}
+                onPointerDown={() => prefetchRoute(tab.id)}
+                onTouchStart={() => prefetchRoute(tab.id)}
+                onMouseEnter={() => prefetchRoute(tab.id)}
                 onClick={() => {
-                  navigate(`/${tab.id}`);
-                  if (tab.id !== 'resources') setSelectedSurah(null);
+                  startTransition(() => {
+                    navigate(`/${tab.id}`);
+                    if (tab.id !== 'resources') setSelectedSurah(null);
+                  });
                 }}
-                className={`btn-3d w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-200 relative group cursor-pointer shrink-0 ${
+                className={`btn-3d w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-200 relative group cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
                   isActive 
                     ? 'bg-brand-primary text-on-primary shadow-lg shadow-brand-primary/30' 
                     : 'text-app-text-muted hover:text-brand-primary hover:bg-brand-primary/10'
                 }`}
+                aria-label={tab.label}
+                aria-current={isActive ? 'page' : undefined}
                 title={tab.label}
               >
-                <Icon size={19} />
+                <Icon size={19} aria-hidden="true" />
                 {isActive && (
                   <div 
                     className="absolute left-[-12px] w-[3px] h-5 bg-brand-primary rounded-r-full shadow-[0_0_8px_var(--color-brand-primary)]" 
@@ -3726,7 +4258,7 @@ export default function App() {
                 )}
                 
                 {/* TOOLTIP */}
-                <div className="absolute left-14 bg-brand-sidebar text-app-text border border-brand-border px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 pointer-events-none transition-all translate-x-[-8px] group-hover:translate-x-0 whitespace-nowrap z-50 shadow-xl">
+                <div aria-hidden="true" className="absolute left-14 bg-brand-sidebar text-app-text border border-brand-border px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 pointer-events-none transition-all translate-x-[-8px] group-hover:translate-x-0 whitespace-nowrap z-50 shadow-xl">
                   {tab.label}
                 </div>
               </button>
@@ -3737,51 +4269,72 @@ export default function App() {
         {/* Bottom Profile & Full Directory Trigger (Glued) */}
         <div className="flex flex-col items-center gap-2.5 shrink-0 pt-1">
            {currentUser ? (
-             <div className="group relative">
-               {currentUser.photoURL ? (
-                 <img 
-                   src={currentUser.photoURL} 
-                   alt="" 
-                   className="w-9 h-9 rounded-full border border-brand-primary/30 cursor-pointer hover:border-brand-primary transition-all object-cover" 
-                 />
-               ) : (
-                 <div className="w-9 h-9 rounded-full bg-purple-700/80 border border-brand-primary/40 flex items-center justify-center text-sky-200 font-black text-xs cursor-pointer hover:border-brand-primary transition-all shadow-md">
-                   {(currentUser.displayName || currentUser.email || 'U').charAt(0).toUpperCase()}
-                 </div>
-               )}
+             <div className="group relative flex items-center justify-center">
+               <button
+                 type="button"
+                 onPointerDown={() => prefetchRoute('profile')}
+                 onTouchStart={() => prefetchRoute('profile')}
+                 onMouseEnter={() => prefetchRoute('profile')}
+                 onClick={() => startTransition(() => navigate('/profile'))}
+                 aria-label={`Open profile and account${currentUser.displayName ? ` for ${currentUser.displayName}` : ''}`}
+                 aria-current={activeTab === 'profile' ? 'page' : undefined}
+                 className="rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                 title="Open Profile"
+               >
+                 {currentUser.photoURL ? (
+                   <img 
+                     src={currentUser.photoURL} 
+                     alt=""
+                     aria-hidden="true"
+                     className="w-9 h-9 rounded-full border border-brand-primary/30 hover:border-brand-primary transition-all object-cover" 
+                   />
+                 ) : (
+                   <div aria-hidden="true" className="w-9 h-9 rounded-full bg-purple-700/80 border border-brand-primary/40 flex items-center justify-center text-sky-200 font-black text-xs hover:border-brand-primary transition-all shadow-md">
+                     {(currentUser.displayName || currentUser.email || 'U').charAt(0).toUpperCase()}
+                   </div>
+                 )}
+               </button>
                <button 
+                 type="button"
                  onClick={handleLogout}
-                 className="absolute left-14 bottom-0 bg-brand-sidebar border border-brand-border px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-all shadow-2xl text-red-400 whitespace-nowrap cursor-pointer z-50"
+                 aria-label="Sign out"
+                 className="absolute left-14 bottom-0 bg-brand-sidebar border border-brand-border px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 transition-all shadow-2xl text-red-400 whitespace-nowrap cursor-pointer z-50"
                >
                  Logout
                </button>
              </div>
            ) : (
-             <button 
+             <button
+               type="button"
                onClick={handleLogin}
-               className="w-9 h-9 rounded-full bg-brand-primary/10 flex items-center justify-center text-brand-primary hover:bg-brand-primary hover:text-brand-depth transition-all group cursor-pointer"
+               aria-label="Sign in to account"
+               className="w-9 h-9 rounded-full bg-brand-primary/10 flex items-center justify-center text-brand-primary hover:bg-brand-primary hover:text-brand-depth transition-all group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                title="Login / Account"
              >
-                <UserIcon size={18} />
+                <UserIcon size={18} aria-hidden="true" />
              </button>
            )}
            <button 
+             type="button"
              onClick={() => setIsSidebarOpen(true)}
-             className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-brand-primary hover:bg-white/5 transition-all cursor-pointer"
+             aria-label="Open full navigation menu"
+             aria-expanded={isSidebarOpen}
+             aria-controls="tour-mobile-drawer-content"
+             className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-brand-primary hover:bg-white/5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
              title="Open Full Directory"
            >
-              <LayoutGrid size={19} />
+              <LayoutGrid size={19} aria-hidden="true" />
            </button>
         </div>
       </aside>
 
       {/* Desktop Fixed Sidebar Spacer (Guarantees layout offset without shifting) */}
-      <div className="hidden md:block w-16 shrink-0 select-none pointer-events-none" aria-hidden="true" />
+      <div className={`${isKidsLocked ? 'hidden' : 'hidden md:block'} w-16 shrink-0 select-none pointer-events-none`} aria-hidden="true" />
 
       {/* Main Content Area */}
-      <main className="flex-1 relative flex flex-col z-10 min-w-0 w-full">
-        {/* Floating Point Popups */}
-        <div className="fixed top-24 right-8 z-[100] flex flex-col gap-2 pointer-events-none">
+      <main id="main-content" tabIndex={-1} className="flex-1 relative flex flex-col z-10 min-w-0 w-full focus:outline-none">
+        {/* Floating Point Popups (hidden from screen readers so they don't interrupt reading) */}
+        <div aria-hidden="true" className="fixed top-24 right-8 z-[100] flex flex-col gap-2 pointer-events-none">
           <AnimatePresence>
             {pointPopups.map(p => (
               <motion.div
@@ -3799,21 +4352,35 @@ export default function App() {
         </div>
 
         {/* Mobile Top Header (Optimized for All Phone Screens 320px–430px+) */}
-        <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-white/98 dark:bg-brand-sidebar/98 border-b border-brand-border px-3 sm:px-4 flex items-center justify-between gap-2 z-40 shadow-sm dark:shadow-none transform-gpu">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+        <header aria-label="Top navigation bar" className={`${isInAliyahMemorise || isKidsLocked ? 'hidden' : 'md:hidden fixed'} top-0 left-0 right-0 h-15 bg-[#fbfdfb]/95 dark:bg-brand-sidebar/98 border-b border-brand-border dark:border-white/10 px-3 sm:px-4 flex items-center justify-between gap-2 z-40 transform-gpu`}>
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <button 
+              type="button"
               id="tour-mobile-drawer-toggle"
               onClick={() => setIsSidebarOpen(true)}
-              className="min-w-[40px] min-h-[40px] p-2 text-app-text-muted hover:text-app-text rounded-xl bg-brand-primary/[0.07] dark:bg-white/5 border border-brand-border active:scale-95 transition-all cursor-pointer flex items-center justify-center shrink-0"
+              aria-label="Open navigation menu"
+              aria-expanded={isSidebarOpen}
+              aria-controls="tour-mobile-drawer-content"
+              className="min-w-[38px] min-h-[38px] p-2 text-app-text-muted hover:text-app-text rounded-xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 active:scale-95 transition-all cursor-pointer flex items-center justify-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               title="Open Navigation Menu"
             >
-              <Menu size={20} className="text-brand-primary" />
+              <Menu size={19} className="text-app-text" aria-hidden="true" />
             </button>
-            <div className="flex items-center gap-1.5 sm:gap-2 cursor-pointer min-w-0" onClick={() => navigate('/home')}>
-              <div className="w-7 h-7 bg-brand-primary/15 border border-brand-border rounded-lg flex items-center justify-center text-brand-primary shrink-0">
-                <Moon size={14} className="fill-brand-primary/30 text-brand-primary" />
-              </div>
-              <span className="text-sm font-black text-app-text uppercase tracking-tight truncate">HABIBI</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate('/home')}
+                aria-label="Habibi Sanctuary, go to Home"
+                className="flex items-center gap-1.5 sm:gap-2 cursor-pointer min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                <img
+                  src="/habibi-emblem.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="w-7 h-7 object-contain shrink-0"
+                />
+                <span className="text-sm font-black text-app-text uppercase tracking-tight truncate">HABIBI</span>
+              </button>
               {isRamadanActive && (
                 <button
                   type="button"
@@ -3821,7 +4388,7 @@ export default function App() {
                     e.stopPropagation();
                     navigate('/ramadan');
                   }}
-                  className="px-1.5 py-0.5 rounded-md bg-[#047857]/12 dark:bg-amber-400/15 border border-[#047857]/30 dark:border-amber-400/35 text-[9px] font-black font-mono text-[#047857] dark:text-amber-300 uppercase tracking-wider shrink-0 cursor-pointer"
+                  className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/15 text-[9px] font-bold font-mono text-app-text-muted uppercase tracking-wider shrink-0 cursor-pointer"
                   title={`Ramadan Day ${ramadanStatus.ramadanDay} of 30`}
                 >
                   RMD {ramadanStatus.ramadanDay}
@@ -3830,42 +4397,49 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             {/* Offline-First Mode Status Indicator */}
             <OfflineStatusIndicator compact />
 
-            {/* Mobile Tour Guide Button */}
+            {/* Quiet Mobile Tour Guide Button */}
             <button 
+              type="button"
               id="tour-mobile-guide-btn"
               onClick={() => setShowTour(true)}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-full bg-brand-primary/12 border border-brand-border flex items-center gap-1.5 text-brand-primary hover:bg-brand-primary hover:text-on-primary font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 shadow-sm cursor-pointer shrink-0"
+              aria-label="Start guided tour"
+              className="min-h-[36px] min-w-[36px] px-2 rounded-full text-app-text-muted hover:text-app-text hover:bg-slate-100 dark:hover:bg-white/[0.06] flex items-center justify-center gap-1 text-[10px] font-semibold transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               title="Launch In-App Guided Tour"
             >
-              <HelpCircle size={14} className="animate-pulse shrink-0" />
-              <span className="hidden min-[380px]:inline">Tour</span>
+              <HelpCircle size={16} className="shrink-0" aria-hidden="true" />
             </button>
 
-            {/* Light / Dark Mode Switch right next to Hasanat */}
+            {/* Light / Dark Mode Switch */}
             <button
               type="button"
               onClick={handleToggleColorMode}
-              className="min-h-[36px] min-w-[36px] px-2 py-1.5 rounded-full bg-brand-primary/10 hover:bg-brand-primary/20 border border-brand-border flex items-center justify-center text-brand-primary transition-all active:scale-95 cursor-pointer shrink-0"
+              className="min-h-[36px] min-w-[36px] px-2 rounded-full text-app-text-muted hover:text-app-text hover:bg-slate-100 dark:hover:bg-white/[0.06] flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              {darkMode ? <Sun size={15} /> : <Moon size={15} />}
+              {darkMode ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
             </button>
 
-            {/* Hasanat Badge */}
-            <div className="flex items-baseline gap-1 px-2.5 py-1.5 bg-brand-primary/10 rounded-full border border-brand-border shrink-0">
-              <span className="text-[10px] font-black text-brand-primary uppercase">★</span>
-              <span className="text-xs font-black text-app-text font-mono tabular-nums">{hasanat.toLocaleString()}</span>
-            </div>
+            {/* Quiet Hasanat Counter — full stats live in Profile */}
+            <button
+              type="button"
+              onClick={() => navigate('/profile')}
+              aria-label={`${hasanat.toLocaleString()} Hasanat points. View profile`}
+              title="View stats & Hasanat in Profile"
+              className="flex items-center gap-1 px-2 py-1.5 rounded-full text-app-text-muted hover:text-app-text hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors shrink-0 cursor-pointer"
+            >
+              <span aria-hidden="true" className="text-[10px] text-brand-primary">★</span>
+              <span className="text-[11px] font-semibold font-mono tabular-nums">{hasanat.toLocaleString()}</span>
+            </button>
           </div>
         </header>
 
         {/* Desktop Header */}
-        <header className="hidden md:flex sticky top-0 z-30 shrink-0 h-20 items-center justify-between gap-4 px-5 lg:px-10 border-b border-brand-border bg-white/96 dark:bg-brand-depth/96 shadow-sm dark:shadow-none transform-gpu">
+        <header className={`${isInAliyahMemorise || isKidsLocked ? 'hidden' : 'hidden md:flex'} sticky top-0 z-30 shrink-0 h-20 items-center justify-between gap-4 px-5 lg:px-10 border-b border-brand-border bg-[#fbfdfb]/94 dark:bg-brand-depth/96 shadow-sm dark:shadow-none transform-gpu`}>
           <div className="flex items-center gap-3 lg:gap-5 flex-1 min-w-0">
              <button
                type="button"
@@ -3905,29 +4479,42 @@ export default function App() {
                 </div>
              )}
              <button 
+                type="button"
                 onClick={() => setShowHabibiVoiceModal(true)}
-                className="w-10 h-10 rounded-full border border-brand-primary/40 bg-brand-primary/10 flex items-center justify-center text-brand-primary hover:bg-brand-primary/20 hover:scale-105 transition-all shadow-lg shadow-brand-primary/10 cursor-pointer group"
+                aria-label="Open Habibi voice assistant"
+                className="w-9 h-9 rounded-full border border-slate-200/80 dark:border-white/12 bg-slate-100/70 dark:bg-white/[0.04] flex items-center justify-center text-app-text-muted hover:text-app-text hover:bg-slate-200/70 dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                 title="Habibi Voice Assistant ('Habibi, show Qibla', etc.) [Alt+V]"
              >
-                <Mic size={18} className="group-hover:animate-pulse" />
+                <Mic size={16} aria-hidden="true" />
              </button>
              <button 
-                onClick={() => setShowTour(true)}
-                className="w-10 h-10 rounded-full border border-brand-border bg-white/5 flex items-center justify-center hover:bg-white/10 text-app-text-muted hover:text-brand-primary transition-colors shadow-lg shadow-brand-primary/5 cursor-pointer"
-                title="Spiritual Tour & Guide"
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('open_aliyah_app_guide'))}
+                aria-label="Open offline app guide"
+                className="w-9 h-9 rounded-full border border-slate-200/80 dark:border-white/12 bg-slate-100/70 dark:bg-white/[0.04] flex items-center justify-center text-app-text-muted hover:text-app-text hover:bg-slate-200/70 dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                title="Offline App Guide"
              >
-                <HelpCircle size={18} />
+                <Compass size={16} aria-hidden="true" />
+             </button>
+             <button 
+                type="button"
+                onClick={() => setShowTour(true)}
+                aria-label="Start guided tour"
+                className="w-9 h-9 rounded-full border border-slate-200/80 dark:border-white/12 bg-slate-100/70 dark:bg-white/[0.04] flex items-center justify-center text-app-text-muted hover:text-app-text hover:bg-slate-200/70 dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                title="Quick Guided Tour"
+             >
+                <HelpCircle size={16} aria-hidden="true" />
              </button>
 
-             {/* Light / Dark Mode Switch right next to Hasanat */}
+             {/* Light / Dark Mode Switch */}
              <button
                 type="button"
                 onClick={handleToggleColorMode}
-                className="h-10 px-3 rounded-full border border-brand-primary/30 bg-brand-primary/10 hover:bg-brand-primary/20 flex items-center gap-1.5 text-brand-primary font-bold text-xs transition-all cursor-pointer shadow-lg shadow-brand-primary/5 active:scale-95"
+                className="h-9 px-3 rounded-full border border-slate-200/80 dark:border-white/12 bg-slate-100/70 dark:bg-white/[0.04] hover:bg-slate-200/70 dark:hover:bg-white/[0.08] flex items-center gap-1.5 text-app-text-muted hover:text-app-text font-semibold text-xs transition-colors cursor-pointer active:scale-95"
                 title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
              >
-                {darkMode ? <Sun size={16} /> : <Moon size={16} />}
+                {darkMode ? <Sun size={15} /> : <Moon size={15} />}
                 <span className="hidden lg:inline">{darkMode ? 'Light' : 'Dark'}</span>
              </button>
 
@@ -3935,28 +4522,31 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigate('/ramadan')}
-                  className="h-10 px-3 rounded-full border border-[#047857]/35 dark:border-amber-400/35 bg-[#047857]/10 dark:bg-amber-400/10 hover:bg-[#047857]/20 dark:hover:bg-amber-400/20 flex items-center gap-1.5 text-[#047857] dark:text-amber-300 font-bold text-xs transition-all cursor-pointer shrink-0"
+                  className="h-9 px-3 rounded-full border border-slate-200/80 dark:border-white/15 bg-slate-100/70 dark:bg-white/[0.06] hover:bg-slate-200/70 dark:hover:bg-white/[0.1] flex items-center gap-1.5 text-app-text font-semibold text-xs transition-colors cursor-pointer shrink-0"
                   title="Open Ramadan Sanctuary & Daily Fasting Clock"
                 >
-                  <Moon size={14} className="fill-current shrink-0" />
+                  <Moon size={13} className="shrink-0" />
                   <span className="font-mono tabular-nums">Ramadan {ramadanStatus.ramadanDay}/30</span>
                 </button>
              )}
 
-             <div className="flex items-baseline gap-1.5 px-3 py-1.5 bg-brand-primary/10 rounded-full border border-brand-primary/20">
-                <span className="text-[10px] font-black text-brand-primary uppercase">Hasanat</span>
-                <span className="text-sm font-black text-app-text font-mono tabular-nums">{hasanat.toLocaleString()}</span>
-             </div>
-             <div className="w-10 h-10 rounded-full border border-brand-border bg-white/5 flex items-center justify-center text-xs font-bold text-brand-primary shadow-lg shadow-brand-primary/5">
-                {level}
-             </div>
+             <button
+               type="button"
+               onClick={() => navigate('/profile')}
+               title="View stats, coins & rank in Profile"
+               className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-app-text-muted hover:text-app-text hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+             >
+                <span className="text-[10px] text-brand-primary">★</span>
+                <span className="text-xs font-semibold font-mono tabular-nums">{hasanat.toLocaleString()}</span>
+                <span className="text-[10px] opacity-60">· Lv {level}</span>
+             </button>
           </div>
         </header>
 
       {/* Content Scroll Area */}
-        <div className={`flex-1 min-w-0 pt-16 md:pt-0 ${['/memorise', '/aliyah', '/aliyah-memorise', '/hifz'].includes(location.pathname) ? 'md:pb-0 pb-20' : `md:pb-12 ${isChatKeyboardOpen && activeTab === 'chat' ? 'pb-0' : 'pb-36'}`}`}>
+        <div className={`flex-1 min-w-0 ${isInAliyahMemorise || isKidsLocked ? 'pt-0 pb-0' : `pt-16 md:pt-0 ${isInAliyah || activeTab === 'firdaus-charity' ? 'md:pb-0 pb-24' : activeTab === 'chat' ? `md:pb-0 ${isChatKeyboardOpen ? 'pb-0' : 'pb-24'}` : 'md:pb-12 pb-36'}`}`}>
           <div className={
-            ['/memorise', '/aliyah', '/aliyah-memorise', '/hifz'].includes(location.pathname)
+            ['/memorise', '/aliyah', '/aliyah-memorise', '/hifz', '/firdaus-charity', '/chat'].includes(location.pathname)
               ? 'w-full'
               : `max-w-6xl mx-auto md:p-10 ${isChatKeyboardOpen && activeTab === 'chat' ? 'px-2 py-1 sm:px-6 sm:py-3' : 'px-3 py-3 sm:px-6 sm:py-6'}`
           }>
@@ -4009,65 +4599,37 @@ export default function App() {
                       </div>
                     } />
                     <Route path="/market" element={
-                      (isPremium || !trialExpired) ? (
-                        <div id="tour-market-container">
-                          <MarketView 
-                            searchQuery={searchQuery} 
-                            setSearchQuery={setSearchQuery} 
-                            currentUser={currentUser}
-                            currentHasanat={hasanat}
-                            onHasanatDeducted={(amt) => setHasanat(prev => Math.max(0, prev - amt))}
-                            isPremium={isPremium}
-                            onShowPremium={() => {
-                              setPremiumGatewayFeature('Suq Al-Mubaraki Seller Storefront & Marketplace');
-                              setShowPremiumGateway(true);
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        <TrialExpiredPaywallModal
+                      <div id="tour-market-container">
+                        <MarketView 
+                          searchQuery={searchQuery} 
+                          setSearchQuery={setSearchQuery} 
                           currentUser={currentUser}
-                          featureName="Halal Marketplace & Bazaar"
-                          onUnlocked={() => {
-                            setIsPremium(true);
-                            setPremiumActivatedAt(new Date());
+                          currentHasanat={hasanat}
+                          onHasanatDeducted={(amt) => setHasanat(prev => Math.max(0, prev - amt))}
+                          isPremium={isPremium}
+                          onShowPremium={() => {
+                            setPremiumGatewayFeature('Verified Seller Storefront (7-Day Free Trial Included)');
+                            setShowPremiumGateway(true);
                           }}
-                          onOpenFullGateway={() => setShowPremiumGateway(true)}
-                          onContinueFree={() => navigate('/home')}
-                          onClose={() => navigate('/home')}
                         />
-                      )
+                      </div>
                     } />
                     <Route path="/market/:productId" element={
-                      (isPremium || !trialExpired) ? (
-                        <div id="tour-market-container">
-                          <MarketView 
-                            detailMode 
-                            searchQuery={searchQuery} 
-                            setSearchQuery={setSearchQuery} 
-                            currentUser={currentUser}
-                            currentHasanat={hasanat}
-                            onHasanatDeducted={(amt) => setHasanat(prev => Math.max(0, prev - amt))}
-                            isPremium={isPremium}
-                            onShowPremium={() => {
-                              setPremiumGatewayFeature('Suq Al-Mubaraki Seller Storefront & Marketplace');
-                              setShowPremiumGateway(true);
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        <TrialExpiredPaywallModal
+                      <div id="tour-market-container">
+                        <MarketView 
+                          detailMode 
+                          searchQuery={searchQuery} 
+                          setSearchQuery={setSearchQuery} 
                           currentUser={currentUser}
-                          featureName="Halal Marketplace & Bazaar"
-                          onUnlocked={() => {
-                            setIsPremium(true);
-                            setPremiumActivatedAt(new Date());
+                          currentHasanat={hasanat}
+                          onHasanatDeducted={(amt) => setHasanat(prev => Math.max(0, prev - amt))}
+                          isPremium={isPremium}
+                          onShowPremium={() => {
+                            setPremiumGatewayFeature('Verified Seller Storefront (7-Day Free Trial Included)');
+                            setShowPremiumGateway(true);
                           }}
-                          onOpenFullGateway={() => setShowPremiumGateway(true)}
-                          onContinueFree={() => navigate('/home')}
-                          onClose={() => navigate('/home')}
                         />
-                      )
+                      </div>
                     } />
                     <Route path="/bookmarks" element={
                       (isPremium || !trialExpired) ? (
@@ -4113,19 +4675,21 @@ export default function App() {
                     } />
                     <Route path="/hall-of-fame" element={<Navigate to="/leaderboard" replace />} />
                     <Route path="/ramadan" element={
-                      <RamadanRouteView
-                        prayerTimes={prayerTimes}
-                        addHasanat={addHasanat}
-                        onExitRamadanMode={() => {
-                          setUserScopedItem('force-ramadan-mode', 'false', currentUser);
-                          const s = getRamadanStatus();
-                          if (s.isActualRamadan) {
-                            setUserScopedItem('sanctuary_ramadan_exited_year', String(s.currentHijriYear), currentUser);
-                          }
-                          window.dispatchEvent(new CustomEvent('ramadan_mode_updated'));
-                          navigate('/home');
-                        }}
-                      />
+                      <div id="tour-ramadan-container">
+                        <RamadanRouteView
+                          prayerTimes={prayerTimes}
+                          addHasanat={addHasanat}
+                          onExitRamadanMode={() => {
+                            setUserScopedItem('force-ramadan-mode', 'false', currentUser);
+                            const s = getRamadanStatus();
+                            if (s.isActualRamadan) {
+                              setUserScopedItem('sanctuary_ramadan_exited_year', String(s.currentHijriYear), currentUser);
+                            }
+                            window.dispatchEvent(new CustomEvent('ramadan_mode_updated'));
+                            navigate('/home');
+                          }}
+                        />
+                      </div>
                     } />
                     <Route path="/profile" element={
                       <div id="tour-profile-container">
@@ -4186,29 +4750,61 @@ export default function App() {
                     } />
                     <Route path="/notifications" element={<div id="tour-notifications-container"><NotificationsView /></div>} />
                     <Route path="/companion" element={
-                      <div id="tour-companion-container">
-                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
-                      </div>
+                      (isPremium || !trialExpired) ? (
+                        <div id="tour-companion-container">
+                          <CompanionView currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} addHasanat={addHasanat} />
+                        </div>
+                      ) : (
+                        <TrialExpiredPaywallModal
+                          currentUser={currentUser}
+                          featureName="Aliyah AI 24/7 Talk Pal"
+                          onUnlocked={() => {
+                            setIsPremium(true);
+                            setPremiumActivatedAt(new Date());
+                          }}
+                          onOpenFullGateway={() => setShowPremiumGateway(true)}
+                          onContinueFree={() => navigate('/home')}
+                          onClose={() => navigate('/home')}
+                        />
+                      )
                     } />
                     <Route path="/talk" element={
-                      <div id="tour-companion-container">
-                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
-                      </div>
+                      (isPremium || !trialExpired) ? (
+                        <div id="tour-companion-container">
+                          <CompanionView currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} addHasanat={addHasanat} />
+                        </div>
+                      ) : (
+                        <TrialExpiredPaywallModal
+                          currentUser={currentUser}
+                          featureName="Aliyah AI 24/7 Talk Pal"
+                          onUnlocked={() => {
+                            setIsPremium(true);
+                            setPremiumActivatedAt(new Date());
+                          }}
+                          onOpenFullGateway={() => setShowPremiumGateway(true)}
+                          onContinueFree={() => navigate('/home')}
+                          onClose={() => navigate('/home')}
+                        />
+                      )
                     } />
                     <Route path="/talk-pal" element={
-                      <div id="tour-companion-container">
-                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
-                      </div>
-                    } />
-                    <Route path="/noor" element={
-                      <div id="tour-companion-container">
-                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
-                      </div>
-                    } />
-                    <Route path="/aliyah-ai" element={
-                      <div id="tour-companion-container">
-                        <NoorAIView currentUser={currentUser} addHasanat={addHasanat} />
-                      </div>
+                      (isPremium || !trialExpired) ? (
+                        <div id="tour-companion-container">
+                          <CompanionView currentUser={currentUser} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} addHasanat={addHasanat} />
+                        </div>
+                      ) : (
+                        <TrialExpiredPaywallModal
+                          currentUser={currentUser}
+                          featureName="Aliyah AI 24/7 Talk Pal"
+                          onUnlocked={() => {
+                            setIsPremium(true);
+                            setPremiumActivatedAt(new Date());
+                          }}
+                          onOpenFullGateway={() => setShowPremiumGateway(true)}
+                          onContinueFree={() => navigate('/home')}
+                          onClose={() => navigate('/home')}
+                        />
+                      )
                     } />
                     <Route path="/premium" element={<PremiumView currentUser={currentUser} addHasanat={addHasanat} />} />
                     <Route path="/qibla" element={<div id="tour-qibla-container"><QiblaView addHasanat={addHasanat} incrementDua={incrementDua} /></div>} />
@@ -4322,28 +4918,26 @@ export default function App() {
                         />
                       )
                     } />
-                    <Route path="/khatam" element={
-                      (isPremium || !trialExpired) ? (
-                        <div id="tour-khatam-container">
-                          <KhatamJourneyView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} onOpenAdmin={() => navigate('/admin')} />
-                        </div>
-                      ) : (
-                        <TrialExpiredPaywallModal
+                    <Route path="/kids" element={
+                      <div id="tour-kids-container">
+                        <KidsSectionView
                           currentUser={currentUser}
-                          featureName="Khatam Journey & Video Reflections"
-                          onUnlocked={() => {
-                            setIsPremium(true);
-                            setPremiumActivatedAt(new Date());
+                          isPremium={isPremium}
+                          onShowPremium={() => {
+                            setPremiumGatewayFeature('Kids AND Learn (Premium Family Videos)');
+                            setShowPremiumGateway(true);
                           }}
-                          onOpenFullGateway={() => setShowPremiumGateway(true)}
-                          onContinueFree={() => navigate('/resources')}
-                          onClose={() => navigate('/resources')}
+                          onNavigate={(path) => navigate(path)}
+                          onBack={() => navigate('/resources')}
                         />
-                      )
+                      </div>
                     } />
+                    <Route path="/khatam" element={<Navigate to="/kids" replace />} />
                     <Route path="/memorise" element={
                       (isPremium || !trialExpired) ? (
-                        <AliyahMemoriseView onBack={() => navigate('/resources')} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} currentUser={currentUser} />
+                        <div id="tour-memorise-container">
+                          <AliyahMemoriseView onBack={() => navigate('/resources')} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} currentUser={currentUser} />
+                        </div>
                       ) : (
                         <TrialExpiredPaywallModal
                           currentUser={currentUser}
@@ -4360,7 +4954,9 @@ export default function App() {
                     } />
                     <Route path="/aliyah" element={
                       (isPremium || !trialExpired) ? (
-                        <AliyahMemoriseView onBack={() => navigate('/resources')} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} currentUser={currentUser} />
+                        <div id="tour-memorise-container">
+                          <AliyahMemoriseView onBack={() => navigate('/resources')} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} currentUser={currentUser} />
+                        </div>
                       ) : (
                         <TrialExpiredPaywallModal
                           currentUser={currentUser}
@@ -4377,7 +4973,9 @@ export default function App() {
                     } />
                     <Route path="/aliyah-memorise" element={
                       (isPremium || !trialExpired) ? (
-                        <AliyahMemoriseView onBack={() => navigate('/resources')} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} currentUser={currentUser} />
+                        <div id="tour-memorise-container">
+                          <AliyahMemoriseView onBack={() => navigate('/resources')} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} currentUser={currentUser} />
+                        </div>
                       ) : (
                         <TrialExpiredPaywallModal
                           currentUser={currentUser}
@@ -4394,7 +4992,9 @@ export default function App() {
                     } />
                     <Route path="/hifz" element={
                       (isPremium || !trialExpired) ? (
-                        <AliyahMemoriseView onBack={() => navigate('/resources')} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} currentUser={currentUser} />
+                        <div id="tour-memorise-container">
+                          <AliyahMemoriseView onBack={() => navigate('/resources')} addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} currentUser={currentUser} />
+                        </div>
                       ) : (
                         <TrialExpiredPaywallModal
                           currentUser={currentUser}
@@ -4422,11 +5022,13 @@ export default function App() {
                     <Route path="/coin_shop" element={<Navigate to="/coin-shop" replace />} />
                     <Route path="/coinshop" element={<Navigate to="/coin-shop" replace />} />
                     <Route path="/firdaus-charity" element={
-                      <FirdausCharityView
-                        currentUser={currentUser}
-                        addHasanat={addHasanat}
-                        onBack={() => navigate(-1)}
-                      />
+                      <div id="tour-firdaus-container">
+                        <FirdausCharityView
+                          currentUser={currentUser}
+                          addHasanat={addHasanat}
+                          onBack={() => navigate(-1)}
+                        />
+                      </div>
                     } />
                     <Route path="/about-creators" element={<AboutCreatorsView onBack={() => navigate('/home')} addHasanat={addHasanat} />} />
                     <Route path="/about" element={<AboutCreatorsView onBack={() => navigate('/home')} addHasanat={addHasanat} />} />
@@ -4647,10 +5249,12 @@ export default function App() {
                         />
                       )
                     } />
-                    <Route path="/chat" element={<ChatView currentUser={currentUser} isPremium={isPremium || !trialExpired} searchQuery={searchQuery} setSearchQuery={setSearchQuery} addHasanat={addHasanat} />} />
+                    <Route path="/chat" element={<div id="tour-chat-container" className="w-full min-w-0"><ChatView currentUser={currentUser} isPremium={isPremium || !trialExpired} searchQuery={searchQuery} setSearchQuery={setSearchQuery} addHasanat={addHasanat} onShowPremium={() => { setPremiumGatewayFeature('Business & 48h Chat Retention'); setShowPremiumGateway(true); }} /></div>} />
                     <Route path="/feed" element={
                       (isPremium || !trialExpired) ? (
-                        <FeedView addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} />
+                        <div id="tour-feed-container">
+                          <FeedView addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} />
+                        </div>
                       ) : (
                         <TrialExpiredPaywallModal
                           currentUser={currentUser}
@@ -4673,7 +5277,9 @@ export default function App() {
                     } />
                     <Route path="/noortalk" element={
                       (isPremium || !trialExpired) ? (
-                        <FeedView addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} />
+                        <div id="tour-feed-container">
+                          <FeedView addHasanat={addHasanat} isPremium={isPremium || !trialExpired} onShowPremium={() => setShowPremiumGateway(true)} />
+                        </div>
                       ) : (
                         <TrialExpiredPaywallModal
                           currentUser={currentUser}
@@ -4763,52 +5369,8 @@ export default function App() {
                         />
                       )
                     } />
-                    <Route path="/khatam-journey" element={
-                      (isPremium || !trialExpired) ? (
-                        <KhatamJourneyView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} onOpenAdmin={() => navigate('/admin')} />
-                      ) : (
-                        <TrialExpiredPaywallModal
-                          currentUser={currentUser}
-                          featureName="Khatam Journey & Video Reflections"
-                          onUnlocked={() => {
-                            const updated = trialService.getStatus(currentUser);
-                            setTrialState(updated);
-                            setIsPremium(updated.isPremium);
-                            setSubscriptionTier(updated.tier);
-                            setPremiumActivatedAt(new Date());
-                          }}
-                          onOpenFullGateway={() => {
-                            setPremiumGatewayFeature('Khatam Journey & Video Reflections');
-                            setShowPremiumGateway(true);
-                          }}
-                          onContinueFree={() => navigate('/home')}
-                          onClose={() => navigate('/home')}
-                        />
-                      )
-                    } />
-                    <Route path="/khatam_journey" element={
-                      (isPremium || !trialExpired) ? (
-                        <KhatamJourneyView onBack={() => navigate('/resources')} addHasanat={addHasanat} currentUser={currentUser} onOpenAdmin={() => navigate('/admin')} />
-                      ) : (
-                        <TrialExpiredPaywallModal
-                          currentUser={currentUser}
-                          featureName="Khatam Journey & Video Reflections"
-                          onUnlocked={() => {
-                            const updated = trialService.getStatus(currentUser);
-                            setTrialState(updated);
-                            setIsPremium(updated.isPremium);
-                            setSubscriptionTier(updated.tier);
-                            setPremiumActivatedAt(new Date());
-                          }}
-                          onOpenFullGateway={() => {
-                            setPremiumGatewayFeature('Khatam Journey & Video Reflections');
-                            setShowPremiumGateway(true);
-                          }}
-                          onContinueFree={() => navigate('/home')}
-                          onClose={() => navigate('/home')}
-                        />
-                      )
-                    } />
+                    <Route path="/khatam-journey" element={<Navigate to="/kids" replace />} />
+                    <Route path="/khatam_journey" element={<Navigate to="/kids" replace />} />
                     <Route path="/payment-success" element={<div className="py-20 text-center text-app-text text-sm font-bold">Confirming your Sanctuary Pass...</div>} />
                     <Route path="/payment/success" element={<div className="py-20 text-center text-app-text text-sm font-bold">Confirming your Sanctuary Pass...</div>} />
                     <Route path="/paytrust/success" element={<div className="py-20 text-center text-app-text text-sm font-bold">Confirming your Sanctuary Pass...</div>} />
@@ -4855,6 +5417,9 @@ export default function App() {
             />
             <motion.div 
               id="tour-mobile-drawer-content"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
               initial={{ x: '-100%' }} 
               animate={{ x: 0 }} 
               exit={{ x: '-100%' }}
@@ -4864,62 +5429,150 @@ export default function App() {
                <div>
                  <div className="flex justify-between items-center mb-8">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 bg-brand-primary rounded-xl flex items-center justify-center shadow-lg shadow-brand-primary/20">
-                        <Moon size={18} className="fill-on-primary text-on-primary" />
-                      </div>
+                      <img
+                        src="/habibi-emblem.png"
+                        alt=""
+                        aria-hidden="true"
+                        className="w-10 h-10 object-contain shrink-0 drop-shadow-md"
+                      />
                       <h2 className="text-xl font-bold text-app-text uppercase tracking-tighter">HABIBI</h2>
                     </div>
-                    <button onClick={() => setIsSidebarOpen(false)} className="text-app-text-muted hover:text-app-text p-2 cursor-pointer"><X size={22} /></button>
+                    <button type="button" onClick={() => setIsSidebarOpen(false)} aria-label="Close navigation menu" className="text-app-text-muted hover:text-app-text p-2 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><X size={22} aria-hidden="true" /></button>
                  </div>
-                 <nav className="space-y-1.5">
-                   {tabsWithCompanion.map((tab) => (
+                 <nav aria-label="Full navigation directory" className="space-y-1.5">
+                   {drawerTabs.map((tab) => (
                      <button
                        key={tab.id}
+                       type="button"
+                       aria-current={activeTab === tab.id ? 'page' : undefined}
                        onClick={() => { navigate(`/${tab.id}`); setIsSidebarOpen(false); if (tab.id !== 'resources') setSelectedSurah(null); }}
-                       className={`w-full flex items-center gap-4 px-4 py-3 rounded-2xl transition-colors duration-150 active:scale-[0.98] cursor-pointer ${activeTab === tab.id ? 'bg-brand-primary/15 text-brand-primary border border-brand-border font-bold' : 'text-app-text-muted hover:text-app-text hover:bg-brand-primary/[0.06] font-medium'}`}
+                       className={`w-full flex items-center gap-4 px-4 py-3 rounded-2xl transition-colors duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${activeTab === tab.id ? 'bg-brand-primary/15 text-brand-primary border border-brand-border font-bold' : 'text-app-text-muted hover:text-app-text hover:bg-brand-primary/[0.06] font-medium'}`}
                      >
                        <span>{tab.label}</span>
                      </button>
                    ))}
                  </nav>
 
-                 <div className="mt-5 pt-4 border-t border-white/10 space-y-2.5">
-                   <div className="flex items-center justify-between px-1">
-                     <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                       <Sparkles size={13} className="text-brand-primary" />
-                       Content Size
-                     </span>
-                     <span className="text-[11px] font-bold text-brand-primary uppercase">
-                       {FONT_SIZE_OPTIONS.find(o => o.id === appFontSize)?.scale || '100%'}
-                     </span>
-                   </div>
-                   <div className="grid grid-cols-2 gap-2">
-                     {FONT_SIZE_OPTIONS.map((opt) => {
-                       const isActive = appFontSize === opt.id;
-                       return (
-                         <button
-                           key={opt.id}
-                           type="button"
-                           onClick={() => {
-                             ThemeService.applyFontSize(opt.id);
-                             setAppFontSize(opt.id);
-                           }}
-                           className={`min-h-[44px] px-3 py-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
-                             isActive
-                               ? 'bg-brand-primary/20 border-brand-primary text-brand-primary font-bold shadow-sm'
-                               : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10 font-medium'
-                           }`}
-                         >
-                           <span className="text-xs truncate">{opt.label}</span>
-                           <span className="text-[10px] opacity-80 font-mono shrink-0">{opt.scale}</span>
-                         </button>
-                       );
-                     })}
-                   </div>
+                 <div className="mt-4 pt-4 border-t border-brand-border">
+                   <button
+                     type="button"
+                     aria-expanded={isDrawerMoreOpen}
+                     aria-controls="mobile-drawer-more-panel"
+                     onClick={() => setIsDrawerMoreOpen((prev) => !prev)}
+                     className="w-full min-h-[44px] flex items-center justify-between px-4 py-2.5 rounded-2xl bg-[#fbfdfb]/85 dark:bg-white/[0.04] hover:bg-brand-primary/[0.08] dark:hover:bg-white/[0.08] border border-brand-border text-app-text font-semibold text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                   >
+                     <span>More</span>
+                     <ChevronRight
+                       size={17}
+                       aria-hidden="true"
+                       className={`text-brand-primary transition-transform duration-200 ${isDrawerMoreOpen ? 'rotate-90' : ''}`}
+                     />
+                   </button>
+
+                   <AnimatePresence initial={false}>
+                     {isDrawerMoreOpen && (
+                       <motion.div
+                         id="mobile-drawer-more-panel"
+                         initial={{ opacity: 0, height: 0 }}
+                         animate={{ opacity: 1, height: 'auto' }}
+                         exit={{ opacity: 0, height: 0 }}
+                         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                         className="overflow-hidden"
+                       >
+                         <div className="pt-2.5 space-y-1.5">
+                           <button
+                             type="button"
+                             aria-current={activeTab === 'resources' && (location.search.includes('resId=quran') || isResourcesInQuran) ? 'page' : undefined}
+                             onClick={() => { navigate('/resources?resId=quran'); setIsSidebarOpen(false); }}
+                             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${activeTab === 'resources' && (location.search.includes('resId=quran') || isResourcesInQuran) ? 'bg-brand-primary/15 text-brand-primary border border-brand-border font-bold' : 'text-app-text-muted hover:text-app-text hover:bg-brand-primary/[0.06] font-medium'}`}
+                           >
+                             <BookOpen size={16} aria-hidden="true" />
+                             <span>Quran Reader</span>
+                           </button>
+                           <button
+                             type="button"
+                             aria-current={activeTab === 'ramadan' ? 'page' : undefined}
+                             onClick={() => { navigate('/ramadan'); setIsSidebarOpen(false); setSelectedSurah(null); }}
+                             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${activeTab === 'ramadan' ? 'bg-brand-primary/15 text-brand-primary border border-brand-border font-bold' : 'text-app-text-muted hover:text-app-text hover:bg-brand-primary/[0.06] font-medium'}`}
+                           >
+                             <Moon size={16} aria-hidden="true" />
+                             <span>Ramadan Planner</span>
+                           </button>
+                           <button
+                             type="button"
+                             aria-current={activeTab === 'premium' ? 'page' : undefined}
+                             onClick={() => { navigate('/premium'); setIsSidebarOpen(false); setSelectedSurah(null); }}
+                             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${activeTab === 'premium' ? 'bg-brand-primary/15 text-brand-primary border border-brand-border font-bold' : 'text-app-text-muted hover:text-app-text hover:bg-brand-primary/[0.06] font-medium'}`}
+                           >
+                             <Crown size={16} aria-hidden="true" />
+                             <span>Premium</span>
+                           </button>
+                           <button
+                             type="button"
+                             aria-current={activeTab === 'profile' ? 'page' : undefined}
+                             onClick={() => { navigate('/profile'); setIsSidebarOpen(false); setSelectedSurah(null); }}
+                             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${activeTab === 'profile' ? 'bg-brand-primary/15 text-brand-primary border border-brand-border font-bold' : 'text-app-text-muted hover:text-app-text hover:bg-brand-primary/[0.06] font-medium'}`}
+                           >
+                             <UserIcon size={16} aria-hidden="true" />
+                             <span>Profile</span>
+                           </button>
+                           <button
+                             type="button"
+                             onClick={() => {
+                               setIsSidebarOpen(false);
+                               window.dispatchEvent(new CustomEvent('open_aliyah_app_guide'));
+                             }}
+                             className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm transition-colors cursor-pointer text-app-text-muted hover:text-app-text hover:bg-brand-primary/[0.06] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                           >
+                             <Compass size={16} aria-hidden="true" />
+                             <span>App Guide (Offline)</span>
+                           </button>
+
+                           <div className="mt-3 pt-3 border-t border-brand-border space-y-2.5 px-1">
+                             <div className="flex items-center justify-between">
+                               <span className="text-xs font-bold uppercase tracking-wider text-app-text-muted flex items-center gap-1.5">
+                                 <Sparkles size={13} aria-hidden="true" className="text-brand-primary" />
+                                 Text Size
+                               </span>
+                               <span className="text-[11px] font-bold text-brand-primary uppercase">
+                                 {FONT_SIZE_OPTIONS.find(o => o.id === appFontSize)?.scale || '100%'}
+                               </span>
+                             </div>
+                             <div className="grid grid-cols-2 gap-2">
+                               {FONT_SIZE_OPTIONS.map((opt) => {
+                                 const isActive = appFontSize === opt.id;
+                                 return (
+                                   <button
+                                     key={opt.id}
+                                     type="button"
+                                     aria-pressed={isActive}
+                                     onClick={() => {
+                                       ThemeService.applyFontSize(opt.id);
+                                       setAppFontSize(opt.id);
+                                     }}
+                                     className={`min-h-[42px] px-3 py-1.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                                       isActive
+                                         ? 'bg-brand-primary/15 border-brand-primary text-brand-primary font-bold shadow-sm'
+                                         : 'bg-[#fbfdfb]/85 dark:bg-white/5 border-brand-border text-app-text hover:bg-brand-primary/[0.06] dark:hover:bg-white/10 font-medium'
+                                     }`}
+                                   >
+                                     <span className="text-xs truncate">{opt.label}</span>
+                                     <span className="text-[10px] opacity-80 font-mono shrink-0">{opt.scale}</span>
+                                   </button>
+                                 );
+                               })}
+                             </div>
+                           </div>
+
+                           <div className="pt-2">
+                             <SponsorsDrawerSection onCloseDrawer={() => setIsSidebarOpen(false)} />
+                           </div>
+                         </div>
+                       </motion.div>
+                     )}
+                   </AnimatePresence>
                  </div>
                </div>
-
-               <SponsorsDrawerSection onCloseDrawer={() => setIsSidebarOpen(false)} />
             </motion.div>
           </>
         )}
@@ -4943,37 +5596,61 @@ export default function App() {
         </Suspense>
       )}
 
+      {/* Floating Offline Aliyah App Guide (lazy-loaded off initial bundle) */}
+      <Suspense fallback={null}>
+        <AliyahAppGuideBot
+          activeSectionKey={`${location.pathname}:${initialResId || ''}`}
+          onNavigate={handleNavigate}
+          onStartTour={() => setShowTour(true)}
+          hideIcon={
+            isKidsLocked ||
+            showTour ||
+            isSidebarOpen ||
+            showSplash ||
+            needsOnboarding ||
+            (isChatKeyboardOpen && activeTab === 'chat') ||
+            Boolean(activeAdhanAlert) ||
+            Boolean(activeTahajjudAlert)
+          }
+        />
+      </Suspense>
+
       {/* Adhan Caller Modal with sacred caller voice, dynamic imagery & Du'a */}
       {!!activeAdhanAlert && (
-        <AdhanCallerModal 
-          isOpen={!!activeAdhanAlert}
-          onClose={() => setActiveAdhanAlert(null)}
-          prayerName={activeAdhanAlert?.prayerName || 'Prayer'}
-          prayerTime={activeAdhanAlert?.prayerTime}
-          preferredAdhanId={activeAdhanAlert?.preferredAdhanId}
-          addHasanat={addHasanat}
-          onNavigateToQibla={() => {
-            setActiveAdhanAlert(null);
-            navigate('/qibla');
-          }}
-        />
+        <Suspense fallback={null}>
+          <AdhanCallerModal 
+            isOpen={!!activeAdhanAlert}
+            onClose={() => setActiveAdhanAlert(null)}
+            prayerName={activeAdhanAlert?.prayerName || 'Prayer'}
+            prayerTime={activeAdhanAlert?.prayerTime}
+            preferredAdhanId={activeAdhanAlert?.preferredAdhanId}
+            previewOnly={Boolean(activeAdhanAlert?.previewOnly)}
+            addHasanat={addHasanat}
+            onNavigateToQibla={() => {
+              setActiveAdhanAlert(null);
+              navigate('/qibla');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Tahajjud Vigil & Night Alarm Modal with Audio Chime & Du'a */}
       {!!activeTahajjudAlert && (
-        <TahajjudAlarmModal
-          isOpen={!!activeTahajjudAlert}
-          onClose={() => {
-            TahajjudAlarmService.stopAlarm();
-            setActiveTahajjudAlert(null);
-          }}
-          onNavigateToAdhkar={() => {
-            navigate('/resources');
-            setInitialResId('adhkar');
-          }}
-          addHasanat={addHasanat}
-          alarmInfo={activeTahajjudAlert || undefined}
-        />
+        <Suspense fallback={null}>
+          <TahajjudAlarmModal
+            isOpen={!!activeTahajjudAlert}
+            onClose={() => {
+              TahajjudAlarmService.stopAlarm();
+              setActiveTahajjudAlert(null);
+            }}
+            onNavigateToAdhkar={() => {
+              navigate('/resources');
+              setInitialResId('adhkar');
+            }}
+            addHasanat={addHasanat}
+            alarmInfo={activeTahajjudAlert || undefined}
+          />
+        </Suspense>
       )}
 
       {/* Universal Search Modal (Surahs, Hadiths, Adhkar, Duas, Names) */}
@@ -5017,7 +5694,9 @@ export default function App() {
         }
       />
 
-      <UniversalShareModal />
+      <Suspense fallback={null}>
+        <UniversalShareModal />
+      </Suspense>
 
       {/* Habibi Voice Assistant Modal with Voice Commands (e.g. 'Habibi, show Qibla', 'Habibi, open Tasbih') */}
       {showHabibiVoiceModal && (
@@ -5252,41 +5931,60 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Mobile Floating Bottom Navigation Dock (Hidden while typing in Chat, reappears when keyboard closes) */}
+      {/* Mobile Floating Bottom Navigation Dock (5 Calm Primary Tabs) */}
       <nav 
         id="tour-mobile-dock"
         aria-label="Mobile Navigation"
-        aria-hidden={isChatKeyboardOpen && activeTab === 'chat'}
-        className={`md:hidden fixed bottom-2.5 left-2.5 right-2.5 z-40 bg-white/98 dark:bg-brand-sidebar/98 border border-slate-200/85 dark:border-white/10 rounded-2xl px-1.5 py-1.5 shadow-[0_-6px_26px_rgba(15,23,42,0.1)] dark:shadow-2xl dark:shadow-black/80 grid-cols-6 gap-0.5 pb-safe transform-gpu ${
-          isChatKeyboardOpen && activeTab === 'chat' ? 'hidden' : 'grid'
+        aria-hidden={isInAliyah || isKidsLocked || isFullscreenOverlayOpen || isMarketCartOpen || (isChatKeyboardOpen && activeTab === 'chat')}
+        className={`md:hidden fixed bottom-2.5 left-2.5 right-2.5 z-40 bg-[#fbfdfb]/95 dark:bg-brand-sidebar/98 border border-brand-border dark:border-white/10 rounded-2xl px-2 py-1.5 shadow-[0_-4px_24px_rgba(18,32,25,0.08)] dark:shadow-2xl dark:shadow-black/75 grid-cols-5 gap-1 pb-safe transform-gpu ${
+          isInAliyah || isKidsLocked || isFullscreenOverlayOpen || isMarketCartOpen || (isChatKeyboardOpen && activeTab === 'chat') ? 'hidden' : 'grid'
         }`}
       >
         {[
-          { id: 'home', label: 'Home', icon: Home },
-          { id: 'resources', label: 'Library', icon: BookOpen },
-          { id: 'market', label: 'Market', icon: ShoppingBag },
-          { id: 'companion', label: 'Aliyah', icon: Sparkles },
-          { id: 'ummah', label: 'Ummah', icon: Users },
-          { id: 'profile', label: 'Profile', icon: UserIcon }
+          { id: 'home', label: 'Home', icon: Home, path: '/home' },
+          { id: 'quran', label: 'Quran', icon: BookOpen, path: '/resources?resId=quran' },
+          { id: 'resources', label: 'Library', icon: Compass, path: '/resources' },
+          { id: 'companion', label: 'Aliyah AI', icon: Sparkles, path: '/companion' },
+          { id: 'profile', label: 'Profile', icon: UserIcon, path: '/profile' }
         ].map((tab) => {
           const Icon = tab.icon;
-          const isActive = activeTab === tab.id || (tab.id === 'resources' && activeTab === 'bookmarks');
+          const isInQuranTab = activeTab === 'resources' && (location.search.includes('resId=quran') || isResourcesInQuran || Boolean(selectedSurah));
+          const isActive =
+            tab.id === 'quran'
+              ? isInQuranTab
+              : tab.id === 'resources'
+              ? (activeTab === 'resources' && !isInQuranTab) || activeTab === 'bookmarks'
+              : activeTab === tab.id;
           return (
             <button
               key={tab.id}
+              type="button"
               id={`tour-nav-${tab.id}`}
+              aria-label={tab.label}
+              aria-current={isActive ? 'page' : undefined}
+              onPointerDown={() => prefetchRoute(tab.id === 'quran' ? 'resources' : tab.id)}
+              onTouchStart={() => prefetchRoute(tab.id === 'quran' ? 'resources' : tab.id)}
               onClick={() => {
-                navigate(`/${tab.id}`);
-                if (tab.id !== 'resources') setSelectedSurah(null);
+                startTransition(() => {
+                  if (tab.id === 'resources') {
+                    setSelectedSurah(null);
+                    navigate('/resources', { state: { resetRes: true } });
+                  } else if (tab.id === 'quran') {
+                    navigate('/resources?resId=quran');
+                  } else {
+                    setSelectedSurah(null);
+                    navigate(tab.path);
+                  }
+                });
               }}
-              className={`flex flex-col items-center justify-center min-h-[48px] py-1.5 px-1 rounded-xl transition-colors duration-150 active:scale-95 relative min-w-0 ${
+              className={`flex flex-col items-center justify-center min-h-[48px] py-1.5 px-1 rounded-xl transition-colors duration-100 active:scale-95 relative min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
                 isActive 
-                  ? 'text-brand-primary font-bold bg-brand-primary/15 border border-brand-primary/25' 
-                  : 'text-app-text-muted hover:text-app-text border border-transparent'
+                  ? 'text-brand-primary font-semibold bg-brand-primary/[0.10] dark:bg-white/[0.08]' 
+                  : 'text-app-text-muted hover:text-app-text'
               }`}
             >
-              <Icon size={19} className="relative z-10 shrink-0" />
-              <span className="text-[10px] leading-tight mt-0.5 tracking-tight relative z-10 font-semibold whitespace-nowrap truncate max-w-full">{tab.label}</span>
+              <Icon size={19} strokeWidth={isActive ? 2.2 : 1.75} className="relative z-10 shrink-0" aria-hidden="true" />
+              <span className="text-[10px] leading-tight mt-0.5 tracking-tight relative z-10 font-medium whitespace-nowrap truncate max-w-full">{tab.label}</span>
             </button>
           );
         })}

@@ -56,9 +56,15 @@ import {
   Clock,
   Lock,
   ClipboardCheck,
-  ArrowUpDown
+  ArrowUpDown,
+  HeartHandshake
 } from 'lucide-react';
 import { ReportService } from '../services/reportService.ts';
+import {
+  SELLER_TRIAL_DAYS,
+  getSellerTrialState,
+  startSellerTrial,
+} from '../services/sellerTrialService.ts';
 import { auth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
 import {
   db,
@@ -66,12 +72,14 @@ import {
   addDoc, 
   query, 
   orderBy, 
-  onSnapshot, 
   serverTimestamp,
   where,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
+  getCountFromServer,
+  startAfter,
   Timestamp,
   updateDoc,
   increment,
@@ -79,7 +87,7 @@ import {
 } from '../lib/sanctuaryStore.ts';
 import CoinShopModal, { getStoredCoins, deductStoredCoins } from './CoinShopModal';
 import { STARTER_MARKET_LISTINGS } from '../data/marketData';
-import { shareService } from '../services/shareService';
+import { shareService, copyTextWithDownloadLink } from '../services/shareService';
 import { ActivityLoggerService } from '../services/activityLoggerService';
 import { MediaLightboxModal, LightboxMediaItem } from './MediaLightboxModal';
 import { notificationService } from '../services/notificationService';
@@ -88,14 +96,47 @@ import {
   SellerQuestionnaireModal,
   SellerProfile,
   SUPERMARKET_AISLES,
-  SHIPPING_COUNTRIES_CATALOG,
   getLocalSellerProfile
 } from './SellerQuestionnaireModal';
+import { WORLD_COUNTRY_NAMES } from '../data/worldCountries.ts';
+import { trialService } from '../services/trialService.ts';
 import { MarketCartDrawer, CartItem } from './MarketCartDrawer';
+import { MarketOrdersPanel } from './MarketOrdersPanel';
+import MarketImageFrame from './MarketImageFrame';
+import {
+  MARKET_IMAGE_ACCEPT,
+  compressMarketImage,
+  estimateJsonByteSize,
+  isValidMarketImageSrc,
+  mergeListingsById,
+  saveCompactMarketCache,
+} from '../lib/marketImageUtils';
+import {
+  MarketplaceOrderRecord,
+  subscribeMarketplaceOrders
+} from '../services/marketOrdersService.ts';
 import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
 
 
 import { handleFirestoreError, OperationType } from '../lib/utils';
+import suqHeroShowcase from '../assets/images/suq_hero_showcase_1798534630279.jpg';
+import suqSellerStudio from '../assets/images/suq_seller_studio_1798534631679.jpg';
+import suqFragranceCollection from '../assets/images/suq_fragrance_collection_1798534630883.jpg';
+import { MarketPlacementModal } from './MarketPlacementModal.tsx';
+import { useMarketCurrency } from '../services/currencyService.ts';
+import {
+  DEFAULT_PLACEMENT_PRICING,
+  MarketPlacement,
+  MarketPlacementPricing,
+  MarketPlacementSlotId,
+  getDiscountedPriceUsd,
+  getLowestTierPrice,
+  getPlacementCountdown,
+  incrementMarketPlacementClick,
+  pickActivePlacementForSlot,
+  subscribeActivePlacements,
+  subscribePlacementPricing,
+} from '../services/marketPlacementsService.ts';
 
 export interface Listing {
   id: string;
@@ -113,6 +154,7 @@ export interface Listing {
   cityLocation?: string;
   isNegotiable?: boolean;
   halalCertified?: boolean;
+  charityPledgePct?: number;
   sellerId: string;
   sellerName: string;
   sellerPhoto?: string;
@@ -197,18 +239,31 @@ export default function MarketView({
   const navigate = useNavigate();
   const location = useLocation();
   const { productId } = useParams<{ productId: string }>();
-  const [activeTab, setActiveTab] = useState<'all' | 'my' | 'digital'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'digital' | 'my' | 'orders'>(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('tab') === 'orders' ? 'orders' : 'all';
+  });
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedCountryFilter, setSelectedCountryFilter] = useState('All Countries');
   const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'rating' | 'popular'>('newest');
   const [activeProduct, setActiveProduct] = useState<Listing | null>(null);
   const [listings, setListings] = useState<Listing[]>([]);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [createFormError, setCreateFormError] = useState<string | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [hasMoreListings, setHasMoreListings] = useState(false);
+  const [loadingMoreListings, setLoadingMoreListings] = useState(false);
+  const [totalListingsCount, setTotalListingsCount] = useState<number | null>(null);
+  const livePageRef = useRef<Listing[]>([]);
+  const extraPagesRef = useRef<Listing[]>([]);
+  const lastCursorRef = useRef<any | null>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const fetchedSellerIdsRef = useRef<Set<string>>(new Set());
+  const usingUnorderedFallbackRef = useRef(false);
+  const [buyerOrders, setBuyerOrders] = useState<MarketplaceOrderRecord[]>([]);
+  const [sellerOrders, setSellerOrders] = useState<MarketplaceOrderRecord[]>([]);
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
+
+  const MARKET_INITIAL_PAGE_SIZE = 24;
+  const MARKET_LOAD_MORE_SIZE = 24;
 
   // 🖼️ Universal Media Lightbox Expansion State
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -228,36 +283,6 @@ export default function MarketView({
     setIsLightboxOpen(true);
   };
 
-  // Form State
-  const [newListing, setNewListing] = useState({
-    title: '',
-    description: '',
-    brand: '',
-    pricingMode: 'both' as 'both' | 'coins' | 'cash',
-    price: '',
-    coinPrice: '',
-    category: 'Worship & Prayer',
-    stockCount: '25',
-    unitLabel: '1 unit',
-    imageUrl: '',
-    images: ['', '', ''], // 3 additional images
-    videoUrl: '',
-    contactInfo: '',
-    whatsappNumber: '',
-    cityLocation: '',
-    isNegotiable: true,
-    condition: 'New' as Listing['condition'],
-    specifications: '',
-    shippingEstimate: 'Standard Shipping (3-5 business days)',
-    features: ['', '', ''],
-    // Digital Download Fields
-    isDigital: false,
-    downloadUrl: '',
-    downloadFormat: 'PDF',
-    downloadFileName: '',
-    downloadSize: ''
-  });
-
   // State for interactive gallery, product detail tabs, and review form
   const [actionImageIndex, setActionImageIndex] = useState(0);
   const [activeDetailTab, setActiveDetailTab] = useState<'details' | 'specs' | 'reviews'>('details');
@@ -266,7 +291,6 @@ export default function MarketView({
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const activeUser = currentUser || auth.currentUser;
   const isAdmin = AdminConfigService.isAdminUser(activeUser);
-  const isEligibleSeller = Boolean(isPremium || currentUser?.isPremium || isAdmin);
 
   const [isCoinShopOpen, setIsCoinShopOpen] = useState(false);
   const [userCoins, setUserCoins] = useState<number>(() => getStoredCoins(activeUser));
@@ -283,10 +307,92 @@ export default function MarketView({
   const [mySellerProfile, setMySellerProfile] = useState<SellerProfile | null>(() =>
     getLocalSellerProfile(activeUser?.uid)
   );
+  const [sellerTrialTick, setSellerTrialTick] = useState(0);
+  const sellerTrial = getSellerTrialState({
+    uid: activeUser?.uid,
+    isPremium: Boolean(isPremium || currentUser?.isPremium),
+    isAdmin,
+    sellerCompletedAt: mySellerProfile?.completedAt,
+  });
+  // Re-evaluate trial status cleanly when tick changes
+  void sellerTrialTick;
+  const isEligibleSeller = sellerTrial.isEligibleSeller;
+  const isPaidPremiumSeller = Boolean(isAdmin || trialService.isPaidPremiumPlan(activeUser));
   const [showPremiumSellerGate, setShowPremiumSellerGate] = useState(false);
   const [showSellerQuestionnaire, setShowSellerQuestionnaire] = useState(false);
   const [pendingCreateAfterOnboarding, setPendingCreateAfterOnboarding] = useState(false);
   const [pendingDeleteListing, setPendingDeleteListing] = useState<{ id: string; title: string } | null>(null);
+  const { format: formatMoney } = useMarketCurrency();
+
+  // Featured Storefront Campaign Banner Slots (Hero + Seller Spotlight)
+  const [placementPricing, setPlacementPricing] = useState<Record<MarketPlacementSlotId, MarketPlacementPricing>>(DEFAULT_PLACEMENT_PRICING);
+  const [activePlacements, setActivePlacements] = useState<MarketPlacement[]>([]);
+  const [placementModalOpen, setPlacementModalOpen] = useState(false);
+  const [placementModalSlot, setPlacementModalSlot] = useState<MarketPlacementSlotId>('hero_featured');
+  const [placementModalTab, setPlacementModalTab] = useState<'rates' | 'book' | 'manage'>('rates');
+
+  useEffect(() => {
+    const unsubPricing = subscribePlacementPricing(setPlacementPricing);
+    const unsubActive = subscribeActivePlacements(setActivePlacements);
+    return () => {
+      unsubPricing();
+      unsubActive();
+    };
+  }, [activeUser?.uid]);
+
+  const heroPlacement = useMemo(
+    () => pickActivePlacementForSlot(activePlacements, 'hero_featured'),
+    [activePlacements]
+  );
+  const spotlightPlacement = useMemo(
+    () => pickActivePlacementForSlot(activePlacements, 'seller_spotlight'),
+    [activePlacements]
+  );
+  const heroLowestTier = getLowestTierPrice(placementPricing.hero_featured);
+  const spotlightLowestTier = getLowestTierPrice(placementPricing.seller_spotlight);
+
+  const openPlacementModal = (
+    slot: MarketPlacementSlotId = 'hero_featured',
+    nextTab: 'rates' | 'book' | 'manage' = 'rates'
+  ) => {
+    setPlacementModalSlot(slot);
+    setPlacementModalTab(nextTab);
+    setPlacementModalOpen(true);
+  };
+
+  const handlePlacementCtaClick = (placement: MarketPlacement) => {
+    void incrementMarketPlacementClick(placement.id);
+    if (placement.listingId) {
+      const target = listings.find((l) => l.id === placement.listingId);
+      if (target) {
+        navigate(`/market/product/${target.id}`);
+        return;
+      }
+      navigate(`/market/product/${placement.listingId}`);
+      return;
+    }
+    setSearchQuery(placement.storeName || placement.title);
+    const el = document.getElementById('suq-catalog-start');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const myPlacementListingOptions = useMemo(() => {
+    const uid = activeUser?.uid;
+    if (!uid) return [];
+    return listings
+      .filter((item) => item.sellerId === uid || isAdmin)
+      .slice(0, 60)
+      .map((item) => ({
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        price: Number(item.price || 0),
+        coinPrice: item.coinPrice,
+        imageUrl: item.imageUrl,
+        charityPledgePct: item.charityPledgePct,
+        sellerStoreName: item.sellerStoreName || mySellerProfile?.storeName,
+      }));
+  }, [listings, activeUser?.uid, isAdmin, mySellerProfile?.storeName]);
 
   // Supermarket Cart State
   const cartStorageKey = `sanctuary_market_cart_${activeUser?.uid || 'guest'}`;
@@ -299,6 +405,20 @@ export default function MarketView({
     }
   });
   const [isCartOpen, setIsCartOpen] = useState(false);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('sanctuary_market_cart_state', { detail: { open: isCartOpen } })
+    );
+  }, [isCartOpen]);
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('sanctuary_market_cart_state', { detail: { open: false } })
+      );
+    };
+  }, []);
 
   useEffect(() => {
     setUserCoins(getStoredCoins(activeUser));
@@ -339,6 +459,8 @@ export default function MarketView({
   // Edit Product State
   const [editingListing, setEditingListing] = useState<Listing | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editImageError, setEditImageError] = useState<string | null>(null);
+  const [processingEditSlot, setProcessingEditSlot] = useState<number | null>(null);
   const [editProductForm, setEditProductForm] = useState<{
     title: string;
     description: string;
@@ -354,6 +476,8 @@ export default function MarketView({
     isDigital: boolean;
     downloadUrl: string;
     downloadFormat: string;
+    imageUrl: string;
+    images: string[];
   }>({
     title: '',
     description: '',
@@ -368,7 +492,9 @@ export default function MarketView({
     halalCertified: true,
     isDigital: false,
     downloadUrl: '',
-    downloadFormat: 'PDF'
+    downloadFormat: 'PDF',
+    imageUrl: '',
+    images: ['', '', '']
   });
 
   const handleOpenEditListing = (product: Listing, e?: React.MouseEvent) => {
@@ -378,7 +504,11 @@ export default function MarketView({
       setTimeout(() => setPurchaseSuccessToast(null), 3500);
       return;
     }
+    const existingExtras = Array.isArray(product.images)
+      ? product.images.filter((u) => u && u !== product.imageUrl)
+      : [];
     setEditingListing(product);
+    setEditImageError(null);
     setEditProductForm({
       title: product.title || '',
       description: product.description || '',
@@ -393,9 +523,42 @@ export default function MarketView({
       halalCertified: product.halalCertified !== false,
       isDigital: !!product.isDigital,
       downloadUrl: product.downloadUrl || '',
-      downloadFormat: product.downloadFormat || 'PDF'
+      downloadFormat: product.downloadFormat || 'PDF',
+      imageUrl: product.imageUrl || (product.images?.[0] || ''),
+      images: [existingExtras[0] || '', existingExtras[1] || '', existingExtras[2] || '']
     });
     setIsEditModalOpen(true);
+  };
+
+  const setEditSlotImage = (slotIdx: number, value: string) => {
+    setEditImageError(null);
+    if (slotIdx === 0) {
+      setEditProductForm((prev) => ({ ...prev, imageUrl: value }));
+    } else {
+      setEditProductForm((prev) => {
+        const next = [...prev.images];
+        next[slotIdx - 1] = value;
+        return { ...prev, images: next };
+      });
+    }
+  };
+
+  const handleEditImageFile = async (file: File, slotIdx: number) => {
+    setEditImageError(null);
+    setProcessingEditSlot(slotIdx);
+    try {
+      const dataUrl = await compressMarketImage(file, {
+        maxDimension: 960,
+        maxDataUrlBytes: 155_000,
+      });
+      setEditSlotImage(slotIdx, dataUrl);
+    } catch (err) {
+      setEditImageError(
+        err instanceof Error ? err.message : 'Could not load this image file.'
+      );
+    } finally {
+      setProcessingEditSlot(null);
+    }
   };
 
   const handleSaveListingEdit = async (e: React.FormEvent) => {
@@ -407,24 +570,39 @@ export default function MarketView({
 
     const numPrice = Number(editProductForm.price) || 0;
     const numCoins = Number(editProductForm.coinPrice) || Math.round(numPrice * 100);
+    const cleanedImages = [editProductForm.imageUrl, ...editProductForm.images]
+      .map((u) => (u || '').trim())
+      .filter((u) => u !== '');
+
+    if (cleanedImages.some((u) => !isValidMarketImageSrc(u))) {
+      setEditImageError('One of the image links is invalid. Upload a file or paste a valid https:// URL.');
+      return;
+    }
 
     const updatedData: Partial<Listing> = {
-      title: editProductForm.title.trim(),
-      description: editProductForm.description.trim(),
+      title: editProductForm.title.trim().slice(0, 200),
+      description: editProductForm.description.trim().slice(0, 4000),
       price: numPrice,
       coinPrice: numCoins,
       category: editProductForm.category,
       aisle: editProductForm.category,
-      brand: editProductForm.brand.trim(),
+      brand: editProductForm.brand.trim().slice(0, 160),
       condition: editProductForm.condition as any,
-      cityLocation: editProductForm.cityLocation.trim(),
+      cityLocation: editProductForm.cityLocation.trim().slice(0, 160),
       stockCount: editProductForm.isDigital ? 999 : Math.max(0, Number(editProductForm.stockCount) || 0),
-      unitLabel: editProductForm.unitLabel.trim() || (editProductForm.isDigital ? 'Digital Pack' : '1 unit'),
+      unitLabel: (editProductForm.unitLabel.trim() || (editProductForm.isDigital ? 'Digital Pack' : '1 unit')).slice(0, 120),
       halalCertified: editProductForm.halalCertified,
       isDigital: editProductForm.isDigital,
-      downloadUrl: editProductForm.downloadUrl.trim(),
-      downloadFormat: editProductForm.downloadFormat
+      downloadUrl: editProductForm.downloadUrl.trim().slice(0, 1000),
+      downloadFormat: editProductForm.downloadFormat,
+      imageUrl: cleanedImages[0] || '',
+      images: cleanedImages
     };
+
+    if (estimateJsonByteSize(updatedData) > 900_000) {
+      setEditImageError('Combined photos are too large. Remove one photo or use smaller image files.');
+      return;
+    }
 
     try {
       // 1. Update local state
@@ -433,12 +611,8 @@ export default function MarketView({
         setActiveProduct(prev => prev ? { ...prev, ...updatedData } : null);
       }
 
-      const localKey = 'sanctuary_local_market_listings';
-      const stored = localStorage.getItem(localKey);
-      if (stored) {
-        const parsed = JSON.parse(stored).map((p: any) => p.id === editingListing.id ? { ...p, ...updatedData } : p);
-        localStorage.setItem(localKey, JSON.stringify(parsed));
-      }
+      const updatedLocalList = listings.map(p => p.id === editingListing.id ? { ...p, ...updatedData } : p);
+      saveCompactMarketCache(updatedLocalList);
 
       // 2. Update Firestore
       if (activeUser && !activeUser.uid?.startsWith('local_') && !activeUser.uid?.startsWith('rest_')) {
@@ -475,16 +649,37 @@ export default function MarketView({
 
   const handleShareListing = (product: Listing, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    const charityLine =
+      product.charityPledgePct && product.charityPledgePct > 0
+        ? `\nBarakah Pledge: ${product.charityPledgePct}% to Firdaus Charity Organisation`
+        : '';
     shareService.open({
       title: `${product.title} • Suq Al-Mubaraki`,
       badge: product.category,
-      text: `${product.title} - ${product.pricingMode === 'coins' ? `${(product.coinPrice || 100).toLocaleString()} Noor Coins` : `$${product.price}`}\n${product.description}`,
+      text: `${product.title} - ${product.pricingMode === 'coins' ? `${(product.coinPrice || 100).toLocaleString()} Noor Coins` : `$${product.price}`}\n${product.description}${charityLine}`,
       source: `Listed by ${product.sellerName}`,
       author: 'Suq Al-Mubaraki',
       category: product.category,
       imageUrl: product.imageUrl,
-      url: `${window.location.origin}/market`
     });
+  };
+
+  const handleSharePlacement = async (placement: MarketPlacement, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const priceSnippet =
+      placement.productPriceUsd > 0
+        ? ` — ${formatMoney(getDiscountedPriceUsd(placement.productPriceUsd, placement.discountPercent))}${placement.discountPercent > 0 ? ` (${placement.discountPercent}% off)` : ''}`
+        : '';
+    const charitySnippet =
+      placement.charityPledgePct > 0
+        ? `\nBarakah Pledge: ${placement.charityPledgePct}% to Firdaus Charity`
+        : '';
+    const text = `${placement.title} by ${placement.storeName}${priceSnippet}${placement.message ? `\n${placement.message}` : ''}${charitySnippet}\n\nShop live on Suq Al-Mubaraki inside Habibi Sanctuary.`;
+    const ok = await copyTextWithDownloadLink(text, true);
+    if (ok) {
+      setPurchaseSuccessToast('Campaign link copied with Play Store download link!');
+      setTimeout(() => setPurchaseSuccessToast(null), 3200);
+    }
   };
 
   const handleOpenFlagModal = (product: Listing, e?: React.MouseEvent) => {
@@ -510,8 +705,7 @@ export default function MarketView({
         return p;
       });
       setListings(updatedListings);
-      const localKey = 'sanctuary_local_market_listings';
-      localStorage.setItem(localKey, JSON.stringify(updatedListings));
+      saveCompactMarketCache(updatedListings);
 
       if (activeUser && !activeUser.uid?.startsWith('local_') && !activeUser.uid?.startsWith('rest_')) {
         await updateDoc(doc(db, 'listings', flaggingListing.id), {
@@ -596,7 +790,8 @@ export default function MarketView({
         try {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) {
-            setListings(parsed.filter((p: Listing) => !deletedIds.has(p.id)));
+            const incomingLocal = parsed.filter((p: Listing) => !deletedIds.has(p.id));
+            setListings((prev) => mergeListingsById(incomingLocal, prev.filter((p) => !deletedIds.has(p.id))));
           }
         } catch (e) {}
       }
@@ -740,70 +935,130 @@ export default function MarketView({
     } catch {}
   }, [cartItems, cartStorageKey]);
 
-  // Sync seller_profiles from Firestore so buyers can inspect store SLA, countries & delivery methods
+  // Load own seller profile + initial sellers directory; additional sellers load on demand as cards paginate
   useEffect(() => {
     const localProf = getLocalSellerProfile(activeUser?.uid);
     setMySellerProfile(localProf || null);
     if (localProf) {
       setSellerProfilesMap((prev) => ({ ...prev, [localProf.sellerId]: localProf }));
+      fetchedSellerIdsRef.current.add(localProf.sellerId);
     }
 
     if (!activeUser || activeUser.uid?.startsWith('local_') || activeUser.uid?.startsWith('rest_') || !auth.currentUser) {
       return;
     }
 
-    const unsubProfiles = onSnapshot(
-      query(collection(db, 'seller_profiles'), limit(100)),
-      (snapshot) => {
-        const nextMap: Record<string, SellerProfile> = {};
+    let cancelled = false;
+    const ownUid = auth.currentUser.uid;
+    getDoc(doc(db, 'seller_profiles', ownUid))
+      .then((snap) => {
+        if (cancelled || !snap.exists()) return;
+        const own = { ...(snap.data() as SellerProfile), sellerId: snap.id };
+        fetchedSellerIdsRef.current.add(own.sellerId);
+        setMySellerProfile(own);
+        setSellerProfilesMap((prev) => ({ ...prev, [own.sellerId]: own }));
+        try {
+          localStorage.setItem(`sanctuary_seller_profile_${ownUid}`, JSON.stringify(own));
+        } catch {}
+      })
+      .catch(() => {});
+
+    getDocs(query(collection(db, 'seller_profiles'), limit(120)))
+      .then((snapshot) => {
+        if (cancelled) return;
+        const fetched: Record<string, SellerProfile> = {};
         snapshot.docs.forEach((docSnap) => {
           const data = docSnap.data() as SellerProfile;
-          nextMap[docSnap.id] = { ...data, sellerId: docSnap.id };
+          fetched[docSnap.id] = { ...data, sellerId: docSnap.id };
+          fetchedSellerIdsRef.current.add(docSnap.id);
         });
-        setSellerProfilesMap(nextMap);
-        if (activeUser?.uid && nextMap[activeUser.uid]) {
-          setMySellerProfile(nextMap[activeUser.uid]);
-          try {
-            localStorage.setItem(`sanctuary_seller_profile_${activeUser.uid}`, JSON.stringify(nextMap[activeUser.uid]));
-          } catch {}
-        }
-      },
-      () => {}
-    );
+        setSellerProfilesMap((prev) => ({ ...prev, ...fetched }));
+      })
+      .catch(() => {});
 
-    return () => unsubProfiles();
+    return () => {
+      cancelled = true;
+    };
   }, [activeUser?.uid]);
 
-  const openPrefilledCreateModal = (profile: SellerProfile | null) => {
-    if (profile) {
-      setNewListing((prev) => ({
-        ...prev,
-        whatsappNumber: prev.whatsappNumber || profile.whatsappNumber || '',
-        cityLocation: prev.cityLocation || `${profile.dispatchCity}, ${profile.dispatchCountry}`,
-        category: profile.primaryAisle || prev.category,
-        shippingEstimate:
-          prev.shippingEstimate === 'Standard Shipping (3-5 business days)'
-            ? `${profile.prepTime} prep · Local ${profile.localDeliveryTime}`
-            : prev.shippingEstimate
-      }));
+  // Lazily fetch seller profiles for any seller whose listing cards just loaded (supports unlimited sellers)
+  useEffect(() => {
+    if (!auth.currentUser || !listings.length) return;
+    const missingIds: string[] = [];
+    for (const item of listings) {
+      const sid = item.sellerId;
+      if (
+        !sid ||
+        sid.startsWith('mock_') ||
+        sid.startsWith('starter_') ||
+        sid.startsWith('local_') ||
+        sellerProfilesMap[sid] ||
+        fetchedSellerIdsRef.current.has(sid)
+      ) {
+        continue;
+      }
+      fetchedSellerIdsRef.current.add(sid);
+      missingIds.push(sid);
+      if (missingIds.length >= 20) break;
     }
-    setCreateFormError(null);
-    setShowCreateModal(true);
-  };
+    if (missingIds.length === 0) return;
+
+    let cancelled = false;
+    Promise.all(
+      missingIds.map((sid) =>
+        getDoc(doc(db, 'seller_profiles', sid))
+          .then((snap) => (snap.exists() ? ({ ...(snap.data() as SellerProfile), sellerId: snap.id } as SellerProfile) : null))
+          .catch(() => null)
+      )
+    ).then((results) => {
+      if (cancelled) return;
+      const additions: Record<string, SellerProfile> = {};
+      for (const prof of results) {
+        if (prof && prof.sellerId) {
+          additions[prof.sellerId] = prof;
+        }
+      }
+      if (Object.keys(additions).length > 0) {
+        setSellerProfilesMap((prev) => ({ ...prev, ...additions }));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [listings, sellerProfilesMap]);
+
+  useEffect(() => {
+    if (!activeUser?.uid) {
+      setBuyerOrders([]);
+      setSellerOrders([]);
+      return;
+    }
+    return subscribeMarketplaceOrders(
+      activeUser.uid,
+      (orders) => setBuyerOrders(orders),
+      (orders) => setSellerOrders(orders)
+    );
+  }, [activeUser?.uid]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get('openCreate') !== '1') return;
-    const latestProfile = getLocalSellerProfile(activeUser?.uid) || mySellerProfile;
-    if (latestProfile) {
-      setMySellerProfile(latestProfile);
-      setSellerProfilesMap((prev) => ({ ...prev, [latestProfile.sellerId]: latestProfile }));
-      setPurchaseSuccessToast(`Storefront "${latestProfile.storeName}" verified! You can now publish products.`);
-      setTimeout(() => setPurchaseSuccessToast(null), 4000);
-      openPrefilledCreateModal(latestProfile);
+    if (params.get('tab') === 'orders') {
+      setActiveTab('orders');
     }
-    navigate('/market', { replace: true });
-  }, [location.search, activeUser?.uid]);
+    if (params.get('openCreate') === '1') {
+      navigate('/seller-hub?section=products&create=1', { replace: true });
+    }
+  }, [location.search, navigate]);
+
+  useEffect(() => {
+    const state = location.state as { toast?: string } | null;
+    if (state?.toast) {
+      setPurchaseSuccessToast(state.toast);
+      setTimeout(() => setPurchaseSuccessToast(null), 4500);
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, location.search, navigate]);
 
   // Strict Premium + Seller Onboarding Gate when trying to sell/post
   const handleBecomeSellerOrPost = () => {
@@ -815,7 +1070,7 @@ export default function MarketView({
       navigate('/seller-onboarding?next=create');
       return;
     }
-    openPrefilledCreateModal(mySellerProfile);
+    navigate('/seller-hub?section=products&create=1');
   };
 
   const resolveListingAisle = (p: Listing): string => {
@@ -904,32 +1159,6 @@ export default function MarketView({
 
   const categories = ['All', ...SUPERMARKET_AISLES];
 
-  // Handle upload for any slot index (0 = main cover, 1 = image 2, etc.)
-  const handleImageUploadForSlot = (e: React.ChangeEvent<HTMLInputElement>, slotIdx: number) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 800000) {
-      setPurchaseSuccessToast("Image is too large. Please upload an image under 800KB.");
-      setTimeout(() => setPurchaseSuccessToast(null), 3500);
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64String = reader.result as string;
-      if (slotIdx === 0) {
-        setNewListing(prev => ({ ...prev, imageUrl: base64String }));
-        setImagePreview(base64String);
-      } else {
-        const updated = [...newListing.images];
-        updated[slotIdx - 1] = base64String;
-        setNewListing(prev => ({ ...prev, images: updated }));
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
   useEffect(() => {
     // Load local storage first or merge with STARTER_MARKET_LISTINGS
     const localKey = 'sanctuary_local_market_listings';
@@ -961,7 +1190,7 @@ export default function MarketView({
         }
       } catch (e) {}
     } else {
-      localStorage.setItem(localKey, JSON.stringify(initialListings));
+      saveCompactMarketCache(initialListings);
     }
 
     setListings(initialListings);
@@ -975,6 +1204,36 @@ export default function MarketView({
     }
 
     let unsubFirestore: (() => void) | null = null;
+    let cancelled = false;
+    const readDeletedSet = (): Set<string> => {
+      try {
+        const storedDel = localStorage.getItem(deletedKey);
+        return storedDel ? new Set(JSON.parse(storedDel)) : new Set<string>();
+      } catch {
+        return new Set<string>();
+      }
+    };
+
+    const applyMergedCloud = (pageOneDocs: Listing[], fallbackRawCount: number) => {
+      const currentDeleted = readDeletedSet();
+      livePageRef.current = pageOneDocs.filter((d) => !currentDeleted.has(d.id));
+      const starters = (STARTER_MARKET_LISTINGS as Listing[]).filter((s) => !currentDeleted.has(s.id));
+      const merged = mergeListingsById(
+        livePageRef.current,
+        extraPagesRef.current.filter((d) => !currentDeleted.has(d.id)),
+        starters
+      );
+      setListings(merged);
+      saveCompactMarketCache(merged);
+      if (extraPagesRef.current.length === 0 && !usingUnorderedFallbackRef.current) {
+        setHasMoreListings(fallbackRawCount >= MARKET_INITIAL_PAGE_SIZE);
+      }
+      if (productId) {
+        const found = merged.find((p) => p.id === productId);
+        if (found) setActiveProduct(found);
+      }
+    };
+
     const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
       if (unsubFirestore) {
         unsubFirestore();
@@ -982,55 +1241,152 @@ export default function MarketView({
       }
       if (!fbUser) return;
 
-      const q = query(collection(db, 'listings'), limit(100));
+      // Reset pagination cursors on auth change
+      extraPagesRef.current = [];
+      lastCursorRef.current = null;
+      usingUnorderedFallbackRef.current = false;
 
-      unsubFirestore = onSnapshot(q, (snapshot) => {
-        // Reload deleted IDs
-        let currentDeleted = new Set<string>();
-        try {
-          const storedDel = localStorage.getItem(deletedKey);
-          if (storedDel) currentDeleted = new Set(JSON.parse(storedDel));
-        } catch (e) {}
+      // Lightweight one-time total count so users can see the full marketplace catalog size
+      getCountFromServer(collection(db, 'listings'))
+        .then((agg) => {
+          if (!cancelled) setTotalListingsCount(agg.data().count);
+        })
+        .catch(() => {});
 
-        if (!snapshot.empty) {
-          const docs = snapshot.docs
-            .map(docSnap => ({
+      const orderedQuery = query(
+        collection(db, 'listings'),
+        orderBy('createdAt', 'desc'),
+        limit(MARKET_INITIAL_PAGE_SIZE)
+      );
+
+      // Use one-time getDocs instead of a permanent live listener to save Firestore reads.
+      // Reuse local cache if refreshed within the last 3 minutes and contains non-starter items.
+      const MARKET_CACHE_TS_KEY = 'suq_listings_cloud_ts_v1';
+      let canReuseRecentCache = false;
+      try {
+        const lastTs = Number(localStorage.getItem(MARKET_CACHE_TS_KEY) || 0);
+        canReuseRecentCache = lastTs > 0 && Date.now() - lastTs < 3 * 60 * 1000 && initialListings.length > 0;
+      } catch {}
+
+      if (!canReuseRecentCache) {
+        getDocs(orderedQuery)
+          .then((snapshot) => {
+            if (cancelled) return;
+            if (extraPagesRef.current.length === 0 && snapshot.docs.length > 0) {
+              lastCursorRef.current = snapshot.docs[snapshot.docs.length - 1];
+            }
+            const docs = snapshot.docs.map((docSnap) => ({
               id: docSnap.id,
-              ...docSnap.data()
-            }))
-            .filter((d: any) => !currentDeleted.has(d.id)) as Listing[];
-          
-          // Sort by newest first
-          docs.sort((a: any, b: any) => {
-            const timeA = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
-            const timeB = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
-            return timeB - timeA;
+              ...docSnap.data(),
+            })) as Listing[];
+            try {
+              localStorage.setItem(MARKET_CACHE_TS_KEY, String(Date.now()));
+            } catch {}
+            applyMergedCloud(docs, snapshot.docs.length);
+          })
+          .catch((error) => {
+            console.warn('Ordered listings fetch fallback:', error);
+            usingUnorderedFallbackRef.current = true;
+            getDocs(query(collection(db, 'listings'), limit(120)))
+              .then((snap) => {
+                if (cancelled) return;
+                const docs = snap.docs.map((docSnap) => ({
+                  id: docSnap.id,
+                  ...docSnap.data(),
+                })) as Listing[];
+                setHasMoreListings(false);
+                applyMergedCloud(docs, snap.docs.length);
+              })
+              .catch((err2) => {
+                console.warn('Using local marketplace listings fallback:', err2);
+              });
           });
+      }
 
-          // Merge starter items if not present and not deleted
-          const firestoreIds = new Set(docs.map(d => d.id));
-          const merged = [
-            ...docs,
-            ...(STARTER_MARKET_LISTINGS as Listing[]).filter(s => !firestoreIds.has(s.id) && !currentDeleted.has(s.id))
-          ];
-          setListings(merged);
-          localStorage.setItem(localKey, JSON.stringify(merged));
-          if (productId) {
-            const found = merged.find(p => p.id === productId);
-            if (found) setActiveProduct(found);
-          }
-        }
-      }, (error) => {
-        // Non-fatal fallback
-        console.warn("Using local marketplace listings fallback:", error);
-      });
+      // If deep-linking to a listing outside the first page, fetch that single doc directly
+      if (productId && !productId.startsWith('mock_') && !productId.startsWith('starter_')) {
+        getDoc(doc(db, 'listings', productId))
+          .then((snap) => {
+            if (cancelled || !snap.exists()) return;
+            const item = { id: snap.id, ...snap.data() } as Listing;
+            setActiveProduct(item);
+            setListings((prev) => mergeListingsById([item], prev));
+          })
+          .catch(() => {});
+      }
     });
 
     return () => {
+      cancelled = true;
       unsubAuth();
       if (unsubFirestore) unsubFirestore();
     };
   }, [productId, activeUser?.uid]);
+
+  const loadMoreListings = async () => {
+    if (
+      loadingMoreListings ||
+      !hasMoreListings ||
+      !lastCursorRef.current ||
+      !auth.currentUser ||
+      usingUnorderedFallbackRef.current
+    ) {
+      return;
+    }
+    setLoadingMoreListings(true);
+    try {
+      const nextSnap = await getDocs(
+        query(
+          collection(db, 'listings'),
+          orderBy('createdAt', 'desc'),
+          startAfter(lastCursorRef.current),
+          limit(MARKET_LOAD_MORE_SIZE)
+        )
+      );
+      if (nextSnap.empty) {
+        setHasMoreListings(false);
+        return;
+      }
+      lastCursorRef.current = nextSnap.docs[nextSnap.docs.length - 1];
+      setHasMoreListings(nextSnap.docs.length >= MARKET_LOAD_MORE_SIZE);
+
+      let currentDeleted = new Set<string>();
+      try {
+        const storedDel = localStorage.getItem('sanctuary_deleted_market_ids');
+        if (storedDel) currentDeleted = new Set(JSON.parse(storedDel));
+      } catch {}
+
+      const nextDocs = nextSnap.docs
+        .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() } as Listing))
+        .filter((d) => !currentDeleted.has(d.id));
+
+      extraPagesRef.current = mergeListingsById(extraPagesRef.current, nextDocs);
+      const starters = (STARTER_MARKET_LISTINGS as Listing[]).filter((s) => !currentDeleted.has(s.id));
+      const merged = mergeListingsById(livePageRef.current, extraPagesRef.current, starters);
+      setListings(merged);
+    } catch (err) {
+      console.warn('Could not load additional marketplace listings:', err);
+    } finally {
+      setLoadingMoreListings(false);
+    }
+  };
+
+  // Auto-load more cards as the user scrolls near the bottom of the marketplace grid
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || !hasMoreListings || detailMode || activeTab === 'orders') return;
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMoreListings();
+        }
+      },
+      { rootMargin: '420px 0px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreListings, loadingMoreListings, detailMode, activeTab, listings.length]);
 
   const recordedListingViewsRef = useRef<Set<string>>(
     (() => {
@@ -1065,9 +1421,7 @@ export default function MarketView({
       const updated = prev.map(item =>
         item.id === prodId ? { ...item, views: (item.views || 0) + 1 } : item
       );
-      try {
-        localStorage.setItem('sanctuary_local_market_listings', JSON.stringify(updated));
-      } catch {}
+      saveCompactMarketCache(updated);
       return updated;
     });
     setActiveProduct(prev => (prev && prev.id === prodId ? { ...prev, views: (prev.views || 0) + 1 } : prev));
@@ -1078,154 +1432,16 @@ export default function MarketView({
     }
   }, [activeProduct?.id]);
 
-  const handleCreateListing = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeUser) return;
-    setCreateFormError(null);
-
-    if (!isEligibleSeller) {
-      setShowCreateModal(false);
-      setShowPremiumSellerGate(true);
-      return;
-    }
-    if (!mySellerProfile) {
-      setShowCreateModal(false);
-      navigate('/seller-onboarding?next=create');
-      return;
-    }
-    
-    const allImages = [newListing.imageUrl, ...newListing.images].filter(url => url && url.trim() !== '');
-    
-    // Digital items only require 1 preview image; physical items require 2 images
-    if (!newListing.isDigital && allImages.length < 2) {
-      setCreateFormError('Please provide at least 2 photos of physical products so buyers can inspect them before ordering.');
-      return;
-    } else if (newListing.isDigital && allImages.length < 1) {
-      setCreateFormError('Please provide at least 1 cover/preview image for your downloadable digital resource.');
-      return;
-    }
-
-    const numericPrice = parseFloat(newListing.price) || 0;
-    const numericCoins = parseInt(newListing.coinPrice, 10) || Math.round(numericPrice * 100);
-    const numericStock = Math.max(1, parseInt(newListing.stockCount, 10) || (newListing.isDigital ? 999 : 25));
-
-    if (newListing.pricingMode === 'cash' && numericPrice < 0) {
-      setCreateFormError('Please enter a valid USD Cash Price for this item.');
-      return;
-    }
-    if (newListing.pricingMode === 'coins' && numericCoins < 0) {
-      setCreateFormError('Please enter a valid Noor Coin Price for this item.');
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const payload: any = {
-        title: newListing.title.trim(),
-        description: newListing.description.trim(),
-        brand: newListing.brand.trim() || mySellerProfile.storeName || (newListing.isDigital ? 'Digital Sanctuary' : 'Halal Pantry & Goods'),
-        price: numericPrice,
-        coinPrice: numericCoins,
-        pricingMode: newListing.pricingMode,
-        category: newListing.category,
-        aisle: newListing.category,
-        stockCount: newListing.isDigital ? 999 : numericStock,
-        unitLabel: newListing.unitLabel.trim() || (newListing.isDigital ? 'Digital Resource' : '1 unit'),
-        imageUrl: allImages[0] || '',
-        images: allImages,
-        videoUrl: newListing.videoUrl?.trim() || '',
-        contactInfo: newListing.contactInfo?.trim() || mySellerProfile.whatsappNumber || '',
-        whatsappNumber: newListing.whatsappNumber?.trim() || mySellerProfile.whatsappNumber || '',
-        cityLocation: newListing.cityLocation?.trim() || `${mySellerProfile.dispatchCity}, ${mySellerProfile.dispatchCountry}`,
-        isNegotiable: newListing.isNegotiable,
-        condition: newListing.condition,
-        specifications: newListing.specifications?.trim() || (newListing.isDigital ? `${newListing.downloadFormat} Format • Instant Download` : ''),
-        shippingEstimate: newListing.isDigital
-          ? 'Instant Digital Download (0s)'
-          : (newListing.shippingEstimate || `${mySellerProfile.prepTime} prep · Local ${mySellerProfile.localDeliveryTime}`),
-        fulfillmentLeadTime: newListing.isDigital ? 'Instant (0s)' : mySellerProfile.prepTime,
-        shippingCountries: newListing.isDigital ? ['Worldwide'] : mySellerProfile.countriesServed,
-        deliveryMethods: newListing.isDigital ? ['Instant Digital Delivery (0s)'] : mySellerProfile.deliveryMethods,
-        features: newListing.features.filter(f => f && f.trim() !== ''),
-        isDigital: newListing.isDigital,
-        downloadUrl: newListing.downloadUrl.trim(),
-        downloadFormat: newListing.downloadFormat,
-        downloadFileName: newListing.downloadFileName.trim() || `${newListing.title.replace(/[^a-z0-9]/gi, '_')}.${newListing.downloadFormat.toLowerCase()}`,
-        downloadSize: newListing.downloadSize.trim() || 'Direct Download',
-        downloadCount: 0,
-        sellerId: activeUser.uid,
-        sellerName: activeUser.displayName || mySellerProfile.sellerName || 'Verified Merchant',
-        sellerStoreName: mySellerProfile.storeName,
-        sellerPhoto: activeUser.photoURL || '',
-        status: 'active',
-        createdAt: serverTimestamp(),
-        rating: 5.0,
-        reviews: []
-      };
-
-      if (auth.currentUser && activeUser?.uid && !activeUser.uid.startsWith('local_') && !activeUser.uid.startsWith('rest_')) {
-        await addDoc(collection(db, 'listings'), payload);
-      }
-      
-      // Save locally as well for instant UI response
-      const localKey = 'sanctuary_local_market_listings';
-      const stored = localStorage.getItem(localKey);
-      const list = stored ? JSON.parse(stored) : [];
-      const newLocalItem = {
-        ...payload,
-        id: 'item_' + Date.now(),
-        createdAt: new Date().toISOString()
-      };
-      const updated = [newLocalItem, ...list];
-      localStorage.setItem(localKey, JSON.stringify(updated));
-      setListings(updated);
-
-      setShowCreateModal(false);
-      setImagePreview(null);
-      setNewListing({ 
-        title: '', 
-        description: '', 
-        brand: '',
-        pricingMode: 'both',
-        price: '', 
-        coinPrice: '',
-        category: mySellerProfile.primaryAisle || 'Worship & Prayer',
-        stockCount: '25',
-        unitLabel: '1 unit',
-        imageUrl: '', 
-        images: ['', '', ''], 
-        videoUrl: '', 
-        contactInfo: '',
-        whatsappNumber: mySellerProfile.whatsappNumber || '',
-        cityLocation: `${mySellerProfile.dispatchCity}, ${mySellerProfile.dispatchCountry}`,
-        isNegotiable: true,
-        condition: 'New',
-        specifications: '',
-        shippingEstimate: `${mySellerProfile.prepTime} prep · Local ${mySellerProfile.localDeliveryTime}`,
-        features: ['', '', ''],
-        isDigital: false,
-        downloadUrl: '',
-        downloadFormat: 'PDF',
-        downloadFileName: '',
-        downloadSize: ''
-      });
-      setPurchaseSuccessToast(newListing.isDigital ? '📥 Alhamdulillah! Your downloadable digital resource is now live in the marketplace.' : '✨ Alhamdulillah! Your product is now stocked in Suq Al-Mubaraki Supermarket.');
-      setTimeout(() => setPurchaseSuccessToast(null), 4500);
-
-      // Trigger notification signal for new marketplace product
-      notificationService.notifyNewMarketProduct(
-        payload.title,
-        payload.price ? `$${payload.price}` : `${payload.coinPrice || 0} Coins`,
-        payload.sellerStoreName || payload.sellerName || 'Verified Merchant',
-        newLocalItem.id
-      );
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, 'listings');
-      setCreateFormError('Could not publish listing to Sanctuary Firestore. Ensure your Premium Seller profile is saved and try again.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const activeOrdersCount = useMemo(
+    () =>
+      [...buyerOrders, ...sellerOrders].filter(
+        (o, idx, arr) =>
+          o.status !== 'completed' &&
+          o.status !== 'cancelled' &&
+          arr.findIndex((x) => x.orderId === o.orderId) === idx
+      ).length,
+    [buyerOrders, sellerOrders]
+  );
 
   const handleMessageSeller = async (listing: Listing) => {
     if (!activeUser || activeUser.uid === listing.sellerId) return;
@@ -1314,12 +1530,9 @@ export default function MarketView({
         navigate('/market');
       }
 
-      const localKey = 'sanctuary_local_market_listings';
-      const stored = localStorage.getItem(localKey);
-      if (stored) {
-        const parsed = JSON.parse(stored).filter((p: any) => p.id !== id);
-        localStorage.setItem(localKey, JSON.stringify(parsed));
-      }
+      livePageRef.current = livePageRef.current.filter(p => p.id !== id);
+      extraPagesRef.current = extraPagesRef.current.filter(p => p.id !== id);
+      saveCompactMarketCache(listings.filter(p => p.id !== id));
 
       // 3. Delete from Firestore collection
       try {
@@ -1446,6 +1659,14 @@ export default function MarketView({
     });
   }, [listings, selectedCategory, searchQuery, activeTab, activeUser?.uid, sellerProfilesMap, selectedCountryFilter, sortBy]);
 
+  const uniqueSellersCount = useMemo(() => {
+    const ids = new Set<string>();
+    for (const item of listings) {
+      if (item.sellerId) ids.add(item.sellerId);
+    }
+    return ids.size;
+  }, [listings]);
+
   // Build detail mode variables cleanly when viewing a single item
   const detailViewNode = (() => {
     if (!detailMode || !activeProduct) return null;
@@ -1562,7 +1783,13 @@ export default function MarketView({
               title="Click to expand full high-res photo gallery"
             >
               {currentMainPhoto ? (
-                <img src={currentMainPhoto} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                <MarketImageFrame
+                  src={currentMainPhoto}
+                  alt={activeProduct.title}
+                  loading="eager"
+                  ambient
+                  imgClassName="group-hover:scale-105 transition-transform duration-700"
+                />
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center text-slate-700">
                   <Package size={80} className="mb-4 opacity-20" />
@@ -1624,7 +1851,7 @@ export default function MarketView({
                     onClick={() => setActionImageIndex(i)}
                     className={`w-20 h-20 rounded-2xl overflow-hidden border transition-all cursor-pointer ${actionImageIndex === i ? 'border-amber-400 ring-2 ring-amber-400/50 scale-105 bg-amber-500/10' : 'border-white/10 hover:border-white/30 opacity-70 hover:opacity-100'}`}
                   >
-                    <img src={url} alt="" className="w-full h-full object-cover" />
+                    <MarketImageFrame src={url} alt="" iconSize={16} ambient />
                   </button>
                 ))}
                 {activeProduct.videoUrl && (
@@ -2135,206 +2362,387 @@ export default function MarketView({
   return (
     <div className="relative">
       {detailViewNode ?? (
-        <div className="space-y-4 sm:space-y-5 pb-20">
-          {/* Supermarket Header Section */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 border border-white/10 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-xl md:text-2xl font-black text-white tracking-tight italic">Suq Al-Mubaraki</h2>
-            <span className="text-[11px] font-black text-amber-400 uppercase tracking-wider">
-              · Halal Supermarket & Verified Storefronts
-            </span>
-          </div>
-          <p className="text-slate-400 font-medium text-xs mt-0.5 line-clamp-1">
-            Browse curated supermarket aisles, bundle multi-vendor orders in your cart, or become a verified Premium seller.
-          </p>
-        </div>
-        
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Supermarket Cart Drawer Trigger */}
-          <button
-            type="button"
-            onClick={() => setIsCartOpen(true)}
-            className="min-h-[44px] px-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer tabular-nums"
-            title="Open Supermarket Cart"
-          >
-            <ShoppingCart size={16} className="text-emerald-400" />
-            <span>Cart ({totalCartUnits})</span>
-          </button>
+        <div className="space-y-8 sm:space-y-10 pb-24 max-w-7xl mx-auto">
+          {/* Editorial Storefront Hero */}
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch pt-1">
+            <div className="lg:col-span-7 flex flex-col justify-center space-y-5 py-2 sm:py-4">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+                <span className="font-semibold text-emerald-700 dark:text-emerald-400">Suq Al-Mubaraki</span>
+                <span aria-hidden="true">·</span>
+                <span>Verified Halal Marketplace</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">
+                  {uniqueSellersCount.toLocaleString()} {uniqueSellersCount === 1 ? 'store' : 'stores'}
+                </span>
+              </div>
 
-          {/* Quick Hasanat Exchange / Noor Coin Shop Button */}
-          <button
-            onClick={() => setIsCoinShopOpen(true)}
-            className="min-h-[44px] px-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-amber-500/20 hover:brightness-105 active:scale-95 transition-all cursor-pointer"
-            title="Open Noor Coin Shop & Hasanat Exchange"
-          >
-            <Coins size={15} />
-            <span>Coins</span>
-            <span className="px-1.5 py-0.5 rounded bg-black/20 text-black font-mono text-[11px] font-black tabular-nums">
-              {userCoins.toLocaleString()}
-            </span>
-          </button>
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-900 dark:text-white leading-[1.08] [text-wrap:balance] max-w-xl">
+                Curated halal goods, direct from trusted makers.
+              </h1>
 
-          {/* Seller Settings for Completed Premium Sellers */}
-          {isEligibleSeller && mySellerProfile && (
-            <button
-              type="button"
-              onClick={() => navigate('/seller-onboarding')}
-              className="min-h-[44px] px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Update store logistics, delivery countries & partners"
-            >
-              <Store size={15} />
-              <span className="hidden sm:inline">Store Profile</span>
-            </button>
-          )}
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+                Discover fragrances, modest fashion, books, foods, and digital resources—always free to browse. Ready to sell? Open your own storefront free for {SELLER_TRIAL_DAYS} days with built-in bundles and WhatsApp share cards.
+              </p>
 
-          {/* Become a Seller / Post Product CTA */}
-          <button 
-            type="button"
-            onClick={handleBecomeSellerOrPost}
-            className="bg-amber-400 hover:bg-amber-300 text-black min-h-[44px] px-4 rounded-xl flex items-center gap-1.5 font-black text-xs uppercase tracking-wider hover:brightness-105 active:scale-95 transition-all shadow-lg shadow-amber-400/20 cursor-pointer"
-          >
-            {!isEligibleSeller ? <Lock size={14} /> : !mySellerProfile ? <ClipboardCheck size={15} /> : <Plus size={16} />}
-            <span>
-              {!isEligibleSeller
-                ? 'Become a Seller'
-                : !mySellerProfile
-                  ? 'Seller Onboarding'
-                  : 'Post Product'}
-            </span>
-          </button>
-        </div>
-      </div>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleBecomeSellerOrPost}
+                  className="min-h-[44px] px-6 py-2.5 rounded-xl bg-slate-900 dark:bg-amber-400 hover:bg-slate-800 dark:hover:bg-amber-300 text-white dark:text-slate-950 font-semibold text-sm flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                >
+                  {!isEligibleSeller ? <Store size={16} /> : !mySellerProfile ? <ClipboardCheck size={16} /> : <Plus size={16} />}
+                  <span>
+                    {!isEligibleSeller
+                      ? sellerTrial.canStartTrial
+                        ? `Open Shop Free (${SELLER_TRIAL_DAYS} Days)`
+                        : 'Upgrade to Sell'
+                      : !mySellerProfile
+                        ? 'Finish Store Setup'
+                        : 'Post Product'}
+                  </span>
+                </button>
 
-      {/* Quick Hasanat -> Coins Conversion Strip */}
-      <div className="px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-brand-sidebar/85 to-brand-depth/95 border border-emerald-500/25 shadow-lg flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 text-slate-300">
-          <Flame size={15} className="text-emerald-400 shrink-0" />
-          <span>
-            <strong className="text-emerald-400 font-mono tabular-nums">{currentHasanat.toLocaleString()} Hasanat</strong> available to exchange
-          </span>
-        </div>
-        <button
-          onClick={() => setIsCoinShopOpen(true)}
-          className="px-3 py-1.5 text-emerald-300 hover:text-emerald-200 text-[11px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap underline underline-offset-4"
-        >
-          <Sparkles size={12} />
-          <span>Convert to Coins</span>
-        </button>
-      </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById('suq-catalog-start');
+                    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-300 dark:border-white/20 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/10 font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Browse Catalog
+                </button>
 
-      {/* Search Bar & Category Filter */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl space-y-3">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="relative flex-1 w-full">
-            <Search className="absolute left-1 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-            <input 
-              type="text" 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search items, PDFs, mushaf, fragrance..."
-              className="w-full min-h-[42px] bg-transparent border-b border-white/15 py-2 pl-8 pr-16 text-xs sm:text-sm text-white focus:border-amber-400 outline-none transition-all placeholder:text-slate-500"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-9 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 cursor-pointer"
-                title="Clear Search"
-              >
-                <X size={14} />
-              </button>
-            )}
-            <button 
-              onClick={toggleListening}
-              className={`absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-all cursor-pointer ${isListening ? 'text-amber-400' : 'text-slate-400 hover:text-white'}`}
-              title="Voice Search"
-            >
-              <Mic size={15} />
-            </button>
-          </div>
+                {isEligibleSeller && mySellerProfile && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/seller-hub')}
+                    className="min-h-[44px] px-4 py-2.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Store size={15} />
+                    <span>Seller Hub</span>
+                  </button>
+                )}
+              </div>
 
-          <div className="flex gap-4 border-b border-white/10 sm:border-b-0 w-full sm:w-auto justify-start sm:justify-end shrink-0">
-            <button 
-              onClick={() => setActiveTab('all')}
-              className={`py-2 text-[11px] font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer ${activeTab === 'all' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'}`}
-            >
-              All
-            </button>
-            <button 
-              onClick={() => setActiveTab('digital')}
-              className={`py-2 text-[11px] font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-1 ${activeTab === 'digital' ? 'border-cyan-400 text-cyan-400' : 'border-transparent text-slate-400 hover:text-cyan-300'}`}
-            >
-              <Download size={12} />
-              <span>Digital</span>
-            </button>
-            <button 
-              onClick={() => setActiveTab('my')}
-              className={`py-2 text-[11px] font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer ${activeTab === 'my' ? 'border-amber-400 text-amber-400' : 'border-transparent text-slate-400 hover:text-white'}`}
-            >
-              Mine
-            </button>
-          </div>
-        </div>
+              <div className="pt-4 border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
+                <span>Free to browse &amp; buy</span>
+                <span aria-hidden="true">·</span>
+                <span>{SELLER_TRIAL_DAYS}-day free seller trial</span>
+                <span aria-hidden="true">·</span>
+                <span>Multi-vendor cart</span>
+                <span aria-hidden="true">·</span>
+                <span>Firdaus Charity pledges</span>
+              </div>
+            </div>
 
-        {/* Supermarket Aisles Bar + Country Shipping & Sort Filters */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 shrink-0 flex items-center gap-1">
-              <Filter size={11} /> Aisles
-            </span>
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`py-1.5 text-[11px] whitespace-nowrap transition-all border-b-2 cursor-pointer shrink-0 ${
-                  selectedCategory === cat 
-                  ? 'border-amber-400 text-amber-400 font-black' 
-                  : 'border-transparent text-slate-400 font-bold hover:text-white'
-                }`}
-              >
-                {cat === 'All' ? 'All Aisles' : cat}
-              </button>
-            ))}
-          </div>
+            <div className="lg:col-span-5 relative rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-900 min-h-[260px] sm:min-h-[320px] lg:min-h-[380px] group">
+              {heroPlacement ? (
+                <>
+                  <img
+                    src={heroPlacement.imageUrl || suqHeroShowcase}
+                    alt={`${heroPlacement.title} by ${heroPlacement.storeName}`}
+                    loading="eager"
+                    decoding="async"
+                    className="w-full h-full lg:h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-4 sm:p-5 flex flex-col gap-2 text-white">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/85">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="font-semibold text-amber-300">Sponsored · {heroPlacement.storeName}</span>
+                        {getPlacementCountdown(heroPlacement.scheduledEndMs || heroPlacement.endDate) && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{getPlacementCountdown(heroPlacement.scheduledEndMs || heroPlacement.endDate)}</span>
+                          </>
+                        )}
+                        {heroPlacement.charityPledgePct > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-emerald-300 inline-flex items-center gap-1">
+                              <HeartHandshake size={11} />
+                              {heroPlacement.charityPledgePct}% to Firdaus
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openPlacementModal('hero_featured', 'rates')}
+                        className="text-white/75 hover:text-amber-200 underline underline-offset-2 whitespace-nowrap cursor-pointer"
+                      >
+                        From {formatMoney(heroLowestTier.priceUsd)}
+                      </button>
+                    </div>
+                    <p className="text-base sm:text-lg font-bold tracking-tight leading-snug line-clamp-1">
+                      {heroPlacement.title}
+                    </p>
+                    {heroPlacement.message && (
+                      <p className="text-xs text-white/80 line-clamp-1">{heroPlacement.message}</p>
+                    )}
+                    <div className="flex items-end justify-between gap-3 pt-1">
+                      <div className="tabular-nums">
+                        {heroPlacement.productPriceUsd > 0 ? (
+                          <div className="flex flex-wrap items-baseline gap-2">
+                            <span className="text-lg font-bold text-amber-300">
+                              {formatMoney(getDiscountedPriceUsd(heroPlacement.productPriceUsd, heroPlacement.discountPercent))}
+                            </span>
+                            {heroPlacement.discountPercent > 0 && (
+                              <>
+                                <span className="text-xs text-white/60 line-through">
+                                  {formatMoney(heroPlacement.productPriceUsd)}
+                                </span>
+                                <span className="text-xs font-semibold text-emerald-300">
+                                  -{heroPlacement.discountPercent}%
+                                </span>
+                              </>
+                            )}
+                            <span className="text-[11px] text-white/75">
+                              · {(heroPlacement.productCoinPrice || Math.round(heroPlacement.productPriceUsd * 100)).toLocaleString()} coins
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-white/80">Featured store campaign</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => void handleSharePlacement(heroPlacement, e)}
+                          className="min-h-[36px] min-w-[36px] px-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 backdrop-blur-sm transition-colors cursor-pointer"
+                          title="Share campaign"
+                          aria-label="Share campaign"
+                        >
+                          <Share2 size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePlacementCtaClick(heroPlacement)}
+                          className="min-h-[36px] px-4 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                        >
+                          {heroPlacement.ctaLabel || 'Shop Now'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <img
+                    src={suqHeroShowcase}
+                    alt="Curated halal artisan fragrances, modest linen shawl, leather-bound Quran gift box, and Ajwa dates on travertine stone"
+                    loading="eager"
+                    decoding="async"
+                    className="w-full h-full lg:h-full object-cover"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 sm:p-5 flex flex-col gap-2 text-white">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-white/85">
+                      <span>Featured Campaign Spot</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-emerald-300 font-semibold">Top of Store · Instant Go-Live</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-amber-300 tabular-nums">
+                        {placementPricing.hero_featured.tiers.map((t) => `${formatMoney(t.priceUsd)}/${t.days}d`).join(' · ')}
+                      </span>
+                    </div>
+                    <div className="flex items-end justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm sm:text-base font-semibold tracking-tight truncate">
+                          Oud, Sunnah Gifts &amp; Essentials
+                        </p>
+                        <p className="text-[11px] text-white/75 tabular-nums">
+                          Open to sellers · from {heroLowestTier.priceCoins.toLocaleString()} Noor Coins
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openPlacementModal('hero_featured', 'rates')}
+                        className="min-h-[36px] px-3.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                      >
+                        Book this spot
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5">
-              <Globe size={12} className="text-emerald-400 shrink-0" />
-              <select
-                value={selectedCountryFilter}
-                onChange={(e) => setSelectedCountryFilter(e.target.value)}
-                aria-label="Filter by delivery country"
-                className="bg-transparent text-[11px] font-bold text-white outline-none cursor-pointer"
-              >
-                <option value="All Countries" className="bg-slate-950">All Countries</option>
-                {SHIPPING_COUNTRIES_CATALOG.filter((c) => c !== 'Worldwide').map((c) => (
-                  <option key={c} value={c} className="bg-slate-950">{c}</option>
+          {/* Clean Hairline Discovery & Action Toolbar */}
+          <section id="suq-catalog-start" className="space-y-4 border-y border-slate-200 dark:border-white/10 py-4 scroll-mt-20">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              {/* Search input */}
+              <div className="relative flex-1 max-w-xl">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search fragrances, mushaf, modest wear, books, PDFs..."
+                  className="w-full min-h-[42px] bg-slate-100/80 dark:bg-white/[0.06] rounded-xl pl-9 pr-16 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/40 dark:focus:ring-amber-400/50 placeholder:text-slate-500 dark:placeholder:text-slate-400 transition-shadow"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-9 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white p-1 cursor-pointer"
+                    title="Clear Search"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={toggleListening}
+                  className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-colors cursor-pointer ${isListening ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                  title="Voice Search"
+                >
+                  <Mic size={15} />
+                </button>
+              </div>
+
+              {/* Cart, Coins & Hasanat Exchange */}
+              <div className="flex items-center flex-wrap gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsCartOpen(true)}
+                  className="min-h-[42px] px-4 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-900 dark:text-white font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer tabular-nums whitespace-nowrap"
+                  title="Open Supermarket Cart"
+                >
+                  <ShoppingCart size={15} className="text-emerald-600 dark:text-emerald-400" />
+                  <span>Cart ({totalCartUnits})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsCoinShopOpen(true)}
+                  className="min-h-[42px] px-4 rounded-xl bg-amber-400/20 dark:bg-amber-400/15 hover:bg-amber-400/30 text-amber-900 dark:text-amber-300 font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer tabular-nums whitespace-nowrap"
+                  title="Open Noor Coin Shop & Hasanat Exchange"
+                >
+                  <Coins size={15} className="text-amber-600 dark:text-amber-400" />
+                  <span>{userCoins.toLocaleString()} Coins</span>
+                </button>
+
+                {currentHasanat > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsCoinShopOpen(true)}
+                    className="min-h-[40px] px-2 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap tabular-nums"
+                  >
+                    <span>Swap {currentHasanat.toLocaleString()} Hasanat</span>
+                    <ArrowRight size={12} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Underline Navigation Tabs + Shipping & Sort */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex items-center gap-5 overflow-x-auto no-scrollbar">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('all')}
+                  className={`py-1.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${activeTab === 'all' ? 'border-slate-900 dark:border-amber-400 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                >
+                  All Items
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('digital')}
+                  className={`py-1.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTab === 'digital' ? 'border-slate-900 dark:border-cyan-400 text-slate-900 dark:text-cyan-300' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                >
+                  <Download size={13} />
+                  <span>Digital</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('my')}
+                  className={`py-1.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${activeTab === 'my' ? 'border-slate-900 dark:border-amber-400 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                >
+                  My Listings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('orders')}
+                  className={`py-1.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 tabular-nums ${activeTab === 'orders' ? 'border-emerald-600 dark:border-emerald-400 text-emerald-700 dark:text-emerald-300' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                >
+                  <Truck size={13} />
+                  <span>Orders{activeOrdersCount > 0 ? ` (${activeOrdersCount})` : ''}</span>
+                </button>
+              </div>
+
+              {activeTab !== 'orders' && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 bg-slate-100/80 dark:bg-white/[0.06] rounded-lg px-2.5 py-1.5">
+                    <Globe size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <select
+                      value={selectedCountryFilter}
+                      onChange={(e) => setSelectedCountryFilter(e.target.value)}
+                      aria-label="Filter by delivery country"
+                      className="bg-transparent text-xs font-medium text-slate-800 dark:text-white outline-none cursor-pointer"
+                    >
+                      <option value="All Countries" className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white">All Countries</option>
+                      {WORLD_COUNTRY_NAMES.map((c) => (
+                        <option key={c} value={c} className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white">{c}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 bg-slate-100/80 dark:bg-white/[0.06] rounded-lg px-2.5 py-1.5">
+                    <ArrowUpDown size={13} className="text-slate-500 dark:text-amber-400 shrink-0" />
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as any)}
+                      aria-label="Sort products"
+                      className="bg-transparent text-xs font-medium text-slate-800 dark:text-white outline-none cursor-pointer"
+                    >
+                      <option value="newest" className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white">Newest</option>
+                      <option value="popular" className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white">Most Viewed</option>
+                      <option value="rating" className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white">Top Rated</option>
+                      <option value="price_asc" className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white">Price: Low to High</option>
+                      <option value="price_desc" className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white">Price: High to Low</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Clean Aisles Underline Row */}
+            {activeTab !== 'orders' && (
+              <div className="flex items-center gap-4 overflow-x-auto pb-0.5 no-scrollbar">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`py-1 text-xs whitespace-nowrap transition-colors border-b-2 cursor-pointer shrink-0 ${
+                      selectedCategory === cat
+                        ? 'border-emerald-600 dark:border-amber-400 text-emerald-700 dark:text-amber-300 font-semibold'
+                        : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium'
+                    }`}
+                  >
+                    {cat === 'All' ? 'All Aisles' : cat}
+                  </button>
                 ))}
-              </select>
-            </div>
+              </div>
+            )}
+          </section>
 
-            <div className="flex items-center gap-1.5 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5">
-              <ArrowUpDown size={12} className="text-amber-400 shrink-0" />
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                aria-label="Sort products"
-                className="bg-transparent text-[11px] font-bold text-white outline-none cursor-pointer"
-              >
-                <option value="newest" className="bg-slate-950">Newest</option>
-                <option value="popular" className="bg-slate-950">Most Viewed</option>
-                <option value="rating" className="bg-slate-950">Top Rated</option>
-                <option value="price_asc" className="bg-slate-950">Price: Low to High</option>
-                <option value="price_desc" className="bg-slate-950">Price: High to Low</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Compact Small Market Cards Grid */}
-      {filteredProducts.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
+      {/* Orders Panel OR Clean Spacious Product Grid */}
+      {activeTab === 'orders' ? (
+        <MarketOrdersPanel
+          currentUser={activeUser}
+          buyerOrders={buyerOrders}
+          sellerOrders={sellerOrders}
+          onOpenStoreProfile={() => navigate('/seller-onboarding')}
+          onNotify={(msg) => {
+            setPurchaseSuccessToast(msg);
+            setTimeout(() => setPurchaseSuccessToast(null), 4500);
+          }}
+        />
+      ) : filteredProducts.length > 0 ? (
+        <>
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
           {filteredProducts.map((p) => {
             const isOwner = p.sellerId === activeUser?.uid;
             const isFree = (p.price === 0 && (p.coinPrice === 0 || !p.coinPrice));
@@ -2347,61 +2755,29 @@ export default function MarketView({
               p.pricingMode
             );
             const coinCost = p.coinPrice || (p.price > 0 ? Math.round(p.price * 100) : 100);
+            const isOutOfStock = !p.isDigital && typeof p.stockCount === 'number' && p.stockCount <= 0;
 
             return (
-              <motion.div
+              <div
                 key={p.id}
-                layout
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                whileHover={{ y: -3 }}
-                className="group rounded-2xl border border-white/10 hover:border-amber-400/35 overflow-hidden flex flex-col h-full bg-gradient-to-br from-brand-sidebar/90 via-[#081b28]/85 to-brand-depth/95 cursor-pointer shadow-lg relative transition-colors"
+                className="group rounded-2xl border border-slate-200 dark:border-white/10 hover:border-slate-400 dark:hover:border-amber-400/50 overflow-hidden flex flex-col h-full bg-white dark:bg-slate-900/60 cursor-pointer shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 relative [content-visibility:auto] [contain-intrinsic-size:320px]"
                 onClick={() => navigate(`/market/${p.id}`)}
               >
-                {/* Compact Image Cover */}
-                <div data-keep-dark="true" className="relative h-28 sm:h-32 overflow-hidden bg-slate-950 shrink-0">
-                  {p.imageUrl ? (
-                    <img
-                      src={p.imageUrl}
-                      alt={p.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-600">
-                      <Package size={24} className="opacity-30" />
-                    </div>
-                  )}
+                {/* Clean Leading Media Frame — fast single-image render fitting any ratio without cropping */}
+                <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-slate-900 shrink-0">
+                  <MarketImageFrame
+                    src={p.imageUrl}
+                    alt={p.title}
+                    iconSize={28}
+                    ambient={false}
+                    imgClassName="group-hover:scale-[1.03] transition-transform duration-300 ease-out"
+                  />
 
-                  {/* Compact Price Tag Bottom-Left */}
-                  <div className="absolute bottom-1.5 left-1.5 bg-black/85 backdrop-blur-md px-2 py-0.5 rounded-lg border border-white/10 flex items-center gap-1 shadow">
-                    {isFree ? (
-                      <span className="text-[10px] font-black text-emerald-400 font-mono">Free</span>
-                    ) : p.pricingMode === 'coins' ? (
-                      <span className="text-[10px] font-black text-amber-400 font-mono flex items-center gap-1">
-                        <Coins size={10} />
-                        {coinCost.toLocaleString()}
-                      </span>
-                    ) : p.pricingMode === 'cash' ? (
-                      <span className="text-[10px] font-black text-emerald-400 font-mono">
-                        ${p.price.toFixed(2)}
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-black text-emerald-400 font-mono">
-                        ${p.price}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Quick Top-Left Digital Indicator */}
-                  {p.isDigital && (
-                    <div className="absolute top-1.5 left-1.5 bg-cyan-500/90 text-black px-1.5 py-0.5 rounded-md font-black text-[9px] uppercase tracking-wider flex items-center gap-0.5 shadow">
-                      <Download size={9} /> {p.downloadFormat || 'PDF'}
-                    </div>
-                  )}
-
-                  {/* Compact Top-Right Utility Buttons */}
-                  <div className="absolute top-1.5 right-1.5 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  {/* Subtle top-right action controls (appear prominently on hover) */}
+                  <div
+                    className="absolute top-2 right-2 flex items-center gap-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {p.imageUrl && (
                       <button
                         type="button"
@@ -2409,564 +2785,498 @@ export default function MarketView({
                           e.stopPropagation();
                           openProductGalleryLightbox(p, 0);
                         }}
-                        className="w-6 h-6 rounded-lg bg-black/70 hover:bg-black text-amber-300 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
+                        className="w-7 h-7 rounded-full bg-black/65 hover:bg-black/90 text-white backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
                         title="Zoom Photo"
+                        aria-label="Zoom product photo"
                       >
-                        <ZoomIn size={11} />
+                        <ZoomIn size={12} />
                       </button>
                     )}
-                    <button 
+                    <button
                       type="button"
                       onClick={(e) => handleShareListing(p, e)}
-                      className="w-6 h-6 bg-black/70 hover:bg-amber-400 hover:text-black text-white rounded-lg flex items-center justify-center transition-all cursor-pointer"
+                      className="w-7 h-7 rounded-full bg-black/65 hover:bg-brand-primary hover:text-on-primary text-white backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
                       title="Share listing"
+                      aria-label="Share listing"
                     >
-                      <Share2 size={11} />
+                      <Share2 size={12} />
                     </button>
-                    <button 
+                    <button
                       type="button"
                       onClick={(e) => handleOpenFlagModal(p, e)}
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
-                        p.isFlagged 
-                          ? 'bg-rose-600 text-white' 
-                          : 'bg-black/70 hover:bg-rose-500 text-slate-300 hover:text-white'
+                      className={`w-7 h-7 rounded-full backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer ${
+                        p.isFlagged
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-black/65 hover:bg-rose-500 text-white/90 hover:text-white'
                       }`}
                       title={p.isFlagged ? `Flagged: ${p.flagReason || 'Under Review'}` : 'Flag item'}
+                      aria-label="Flag listing"
                     >
-                      <Flag size={11} />
+                      <Flag size={12} />
                     </button>
-                    {canModifyListing(p) && (
-                      <>
-                        <button 
-                          type="button"
-                          onClick={(e) => handleOpenEditListing(p, e)}
-                          className="w-6 h-6 bg-amber-500/90 hover:bg-amber-400 text-black rounded-lg flex items-center justify-center transition-all cursor-pointer"
-                          title="Edit listing"
-                        >
-                          <Edit3 size={11} />
-                        </button>
-                        <button 
-                          type="button"
-                          onClick={(e) => handleDeleteListing(p.id, e)}
-                          className="w-6 h-6 bg-red-600/90 hover:bg-red-500 text-white rounded-lg flex items-center justify-center transition-all cursor-pointer"
-                          title="Delete listing"
-                        >
-                          <Trash2 size={11} />
-                        </button>
-                      </>
-                    )}
                   </div>
 
-                  {p.isFlagged && (
-                    <div className="absolute bottom-1.5 right-1.5 bg-rose-600/95 text-white px-1.5 py-0.5 rounded text-[8px] font-black uppercase flex items-center gap-0.5">
-                      <AlertTriangle size={9} /> Flagged
+                  {/* Owner quick edit/delete bar bottom-left on hover */}
+                  {canModifyListing(p) && (
+                    <div
+                      className="absolute bottom-2 left-2 flex items-center gap-1 opacity-95 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => handleOpenEditListing(p, e)}
+                        className="w-7 h-7 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 flex items-center justify-center shadow cursor-pointer"
+                        title="Edit listing"
+                        aria-label="Edit listing"
+                      >
+                        <Edit3 size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteListing(p.id, e)}
+                        className="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow cursor-pointer"
+                        title="Delete listing"
+                        aria-label="Delete listing"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Minimal single status scrim only when flagged or out of stock */}
+                  {(p.isFlagged || isOutOfStock) && (
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 py-2 flex items-center justify-end pointer-events-none">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-200 flex items-center gap-1">
+                        {p.isFlagged ? (
+                          <>
+                            <AlertTriangle size={10} /> Flagged
+                          </>
+                        ) : (
+                          'Out of stock'
+                        )}
+                      </span>
                     </div>
                   )}
                 </div>
-                
-                {/* Compact Card Body */}
-                <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-1 text-[10px]">
-                      <span className="font-bold text-amber-400 uppercase tracking-wider truncate">
-                        {p.category}
-                      </span>
-                      <span className="text-slate-400 shrink-0 font-medium">
-                        {p.isDigital ? (p.downloadFormat || 'Digital') : (p.condition || 'New')}
-                      </span>
+
+                {/* Clean Editorial Card Body */}
+                <div className="p-3.5 sm:p-4 flex-1 flex flex-col gap-2">
+                  {/* Unboxed Eyebrow Metadata */}
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="font-medium text-emerald-700 dark:text-amber-300 truncate">
+                      {p.category}
+                    </span>
+                    <span className="shrink-0">
+                      {p.isDigital ? (p.downloadFormat || 'Digital') : (p.condition || 'New')}
+                    </span>
+                  </div>
+
+                  {/* Product Title (aligned 2-line max height) */}
+                  <h3 className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-white line-clamp-2 min-h-[2.5em] leading-snug group-hover:text-emerald-700 dark:group-hover:text-amber-300 transition-colors">
+                    {p.title}
+                  </h3>
+
+                  {/* Seller & Rating Meta Row */}
+                  <div className="flex items-center justify-between gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="truncate">
+                      {p.sellerStoreName || p.sellerName}
+                    </span>
+                    <span className="shrink-0 font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
+                      ★ {p.rating || 5}
+                    </span>
+                  </div>
+                  {p.charityPledgePct && p.charityPledgePct > 0 ? (
+                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                      {p.charityPledgePct}% to Firdaus Charity
+                    </p>
+                  ) : null}
+
+                  {/* Price & Availability Baseline Row */}
+                  <div className="mt-auto pt-3 border-t border-slate-100 dark:border-white/10 space-y-2.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="font-mono font-bold tabular-nums leading-none">
+                        {isFree ? (
+                          <span className="text-sm text-emerald-700 dark:text-emerald-400">Free</span>
+                        ) : p.pricingMode === 'coins' ? (
+                          <span className="text-sm text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
+                            <Coins size={12} />
+                            {coinCost.toLocaleString()}
+                          </span>
+                        ) : (
+                          <span className="text-base text-slate-900 dark:text-white">
+                            ${Number(p.price || 0).toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <span className="inline-flex items-center gap-1" title="Total views">
+                          <Eye size={11} /> {(p.views || 0).toLocaleString()}
+                        </span>
+                        {waUrl && !p.isDigital && (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium inline-flex items-center gap-0.5 transition-colors"
+                            title="Message seller on WhatsApp"
+                            aria-label="Message seller on WhatsApp"
+                          >
+                            <Phone size={11} />
+                            <span className="hidden sm:inline">Chat</span>
+                          </a>
+                        )}
+                      </div>
                     </div>
 
-                    <h3 className="text-xs sm:text-[13px] font-black text-white line-clamp-1 group-hover:text-amber-400 transition-colors leading-snug">
-                      {p.title}
-                    </h3>
-                    
-                    <p className="text-[11px] text-slate-400 line-clamp-1 leading-snug">
-                      {p.unitLabel || (p.isDigital ? 'Digital Pack' : '1 unit')} · {p.isDigital ? 'Instant Delivery' : `${p.stockCount ?? 25} in stock`}
-                    </p>
-                  </div>
-
-                  {/* Compact Supermarket Add to Cart & Unlock Row */}
-                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    {p.isDigital ? (
-                      <button
-                        onClick={(e) => handleTriggerDownload(p, e)}
-                        className={`flex-1 min-h-[36px] py-1.5 px-2 rounded-xl font-black text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 transition-all cursor-pointer ${
-                          isUnlocked
-                            ? 'bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-black border border-cyan-500/40'
-                            : 'bg-amber-400 hover:bg-amber-300 text-black'
-                        }`}
-                      >
-                        <Download size={11} />
-                        <span className="truncate">{isUnlocked ? 'Download' : `Unlock · ${coinCost}`}</span>
-                      </button>
-                    ) : (
-                      <button
-                        onClick={(e) => handleAddToCart(p, 1, e)}
-                        className="flex-1 min-h-[36px] py-1.5 px-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 transition-all cursor-pointer"
-                      >
-                        <ShoppingCart size={11} />
-                        <span className="truncate">Add to Cart</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Compact Footer Row */}
-                  <div className="pt-1.5 border-t border-white/5 flex items-center justify-between gap-1 text-[10px]">
-                    <span className="font-semibold text-slate-400 truncate">
-                      {(p.sellerStoreName || p.sellerName).split(' ')[0]}
-                    </span>
-
-                    <div className="flex items-center gap-2 shrink-0 tabular-nums" onClick={e => e.stopPropagation()}>
-                      {waUrl && !p.isDigital && (
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="px-1.5 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-black font-bold flex items-center gap-0.5 transition-all cursor-pointer"
-                          title="Message on WhatsApp"
+                    {/* Primary Action CTA */}
+                    <div onClick={(e) => e.stopPropagation()}>
+                      {p.isDigital ? (
+                        <button
+                          type="button"
+                          onClick={(e) => handleTriggerDownload(p, e)}
+                          className={`w-full min-h-[38px] py-2 px-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98] ${
+                            isUnlocked
+                              ? 'bg-cyan-500/15 hover:bg-cyan-500 text-cyan-800 dark:text-cyan-300 hover:text-slate-950 border border-cyan-500/35'
+                              : 'bg-slate-900 dark:bg-amber-400 hover:bg-slate-800 dark:hover:bg-amber-300 text-white dark:text-slate-950'
+                          }`}
                         >
-                          <Phone size={10} />
-                          <span className="hidden sm:inline">Chat</span>
-                        </a>
+                          <Download size={13} />
+                          <span className="truncate">{isUnlocked ? 'Download' : `Unlock · ${coinCost}`}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isOutOfStock}
+                          onClick={(e) => handleAddToCart(p, 1, e)}
+                          className="w-full min-h-[38px] py-2 px-3 rounded-xl bg-slate-900 dark:bg-amber-400 hover:bg-slate-800 dark:hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-white dark:text-slate-950 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98]"
+                        >
+                          <ShoppingCart size={13} />
+                          <span className="truncate">{isOutOfStock ? 'Unavailable' : 'Add to Cart'}</span>
+                        </button>
                       )}
-                      <span className="text-slate-400 font-semibold flex items-center gap-0.5" title="Total views">
-                        <Eye size={10} className="text-slate-400" /> {(p.views || 0).toLocaleString()}
-                      </span>
-                      <span className="text-amber-400 font-bold">★ {p.rating || 5}</span>
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             );
           })}
         </div>
+
+        {/* Scalable Multi-Seller Pagination Footer */}
+        {(hasMoreListings || loadingMoreListings || listings.length > 0) && (
+          <div className="pt-2 pb-2 flex flex-col items-center gap-3">
+            <div ref={loadMoreSentinelRef} className="h-px w-full" aria-hidden="true" />
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+              Showing {filteredProducts.length.toLocaleString()}
+              {totalListingsCount && totalListingsCount > listings.length
+                ? ` of ${totalListingsCount.toLocaleString()}+`
+                : ''}{' '}
+              listings from {uniqueSellersCount.toLocaleString()}{' '}
+              {uniqueSellersCount === 1 ? 'seller' : 'sellers'}
+            </p>
+            {hasMoreListings && (
+              <button
+                type="button"
+                onClick={loadMoreListings}
+                disabled={loadingMoreListings}
+                className="min-h-[42px] px-6 rounded-xl border border-slate-300 dark:border-white/20 hover:bg-slate-900 hover:text-white dark:hover:bg-amber-400 dark:hover:text-slate-950 text-slate-800 dark:text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
+              >
+                {loadingMoreListings ? (
+                  <>
+                    <div className="w-3.5 h-3.5 rounded-full border-2 border-current/30 border-t-current animate-spin" />
+                    <span>Loading more cards...</span>
+                  </>
+                ) : (
+                  <span>Load more listings</span>
+                )}
+              </button>
+            )}
+          </div>
+        )}
+      </>
       ) : (
-        <div className="flex flex-col items-center justify-center py-20 px-6 text-center rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081b28]/80 to-brand-depth/95 border border-white/10 shadow-xl">
-          <ShoppingBag size={40} className="text-amber-400 mb-5 opacity-80" />
-          <h3 className="text-xl font-black text-white mb-2 uppercase italic">No Listings Found</h3>
-          <p className="text-slate-400 max-w-sm mx-auto text-xs font-medium leading-relaxed mb-6">
-            {searchQuery ? `No listings match "${searchQuery}" in Suq Al-Mubaraki.` : "No products match the selected supermarket aisle or destination filter."}
+        <div className="flex flex-col items-center justify-center py-16 px-6 text-center border-y border-slate-200 dark:border-white/10">
+          <ShoppingBag size={36} className="text-emerald-600 dark:text-amber-400 mb-4 opacity-80" />
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No listings match yet</h3>
+          <p className="text-slate-600 dark:text-slate-400 max-w-sm mx-auto text-sm leading-relaxed mb-6">
+            {searchQuery
+              ? `No listings match "${searchQuery}" in Suq Al-Mubaraki.`
+              : 'Be the first verified maker to stock this aisle and reach the Sanctuary community.'}
           </p>
-          <button 
+          <button
             type="button"
             onClick={handleBecomeSellerOrPost}
-            className="px-6 py-3.5 bg-amber-400 text-black rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all cursor-pointer"
+            className="min-h-[44px] px-6 py-2.5 bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 rounded-xl font-semibold text-sm hover:opacity-95 transition-opacity cursor-pointer"
           >
-            {!isEligibleSeller ? 'Upgrade to Premium to Sell' : !mySellerProfile ? 'Complete Seller Questionnaire' : 'Create First Listing'}
+            {!isEligibleSeller
+              ? sellerTrial.canStartTrial
+                ? `Start ${SELLER_TRIAL_DAYS}-Day Free Seller Trial`
+                : 'Upgrade to Keep Selling'
+              : !mySellerProfile
+                ? 'Complete Seller Onboarding'
+                : 'Create First Listing'}
           </button>
         </div>
       )}
+
+          {/* Editorial Seller Attraction Band */}
+          {activeTab !== 'orders' && (
+            <section className="pt-10 border-t border-slate-200 dark:border-white/10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              <div className="lg:col-span-6 relative rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-900 min-h-[280px] sm:min-h-[320px] group">
+                {spotlightPlacement ? (
+                  <>
+                    <img
+                      src={spotlightPlacement.imageUrl || suqSellerStudio}
+                      alt={`${spotlightPlacement.title} by ${spotlightPlacement.storeName}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full lg:h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-4 sm:p-5 flex flex-col gap-2 text-white">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/85">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-semibold text-amber-300">Spotlight · {spotlightPlacement.storeName}</span>
+                          {getPlacementCountdown(spotlightPlacement.scheduledEndMs || spotlightPlacement.endDate) && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{getPlacementCountdown(spotlightPlacement.scheduledEndMs || spotlightPlacement.endDate)}</span>
+                            </>
+                          )}
+                          {spotlightPlacement.charityPledgePct > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-emerald-300 inline-flex items-center gap-1">
+                                <HeartHandshake size={11} />
+                                {spotlightPlacement.charityPledgePct}% to Firdaus
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openPlacementModal('seller_spotlight', 'rates')}
+                          className="text-white/75 hover:text-amber-200 underline underline-offset-2 whitespace-nowrap cursor-pointer"
+                        >
+                          From {formatMoney(spotlightLowestTier.priceUsd)}
+                        </button>
+                      </div>
+                      <p className="text-base sm:text-xl font-bold tracking-tight leading-snug line-clamp-1">
+                        {spotlightPlacement.title}
+                      </p>
+                      {spotlightPlacement.message && (
+                        <p className="text-xs text-white/80 line-clamp-2">{spotlightPlacement.message}</p>
+                      )}
+                      <div className="flex items-end justify-between gap-3 pt-1">
+                        <div className="tabular-nums">
+                          {spotlightPlacement.productPriceUsd > 0 ? (
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <span className="text-lg font-bold text-amber-300">
+                                {formatMoney(getDiscountedPriceUsd(spotlightPlacement.productPriceUsd, spotlightPlacement.discountPercent))}
+                              </span>
+                              {spotlightPlacement.discountPercent > 0 && (
+                                <>
+                                  <span className="text-xs text-white/60 line-through">
+                                    {formatMoney(spotlightPlacement.productPriceUsd)}
+                                  </span>
+                                  <span className="text-xs font-semibold text-emerald-300">
+                                    -{spotlightPlacement.discountPercent}%
+                                  </span>
+                                </>
+                              )}
+                              <span className="text-[11px] text-white/75">
+                                · {(spotlightPlacement.productCoinPrice || Math.round(spotlightPlacement.productPriceUsd * 100)).toLocaleString()} coins
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-white/80">Featured seller spotlight</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => void handleSharePlacement(spotlightPlacement, e)}
+                            className="min-h-[36px] min-w-[36px] px-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 backdrop-blur-sm transition-colors cursor-pointer"
+                            title="Share spotlight campaign"
+                            aria-label="Share spotlight campaign"
+                          >
+                            <Share2 size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePlacementCtaClick(spotlightPlacement)}
+                            className="min-h-[36px] px-4 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                          >
+                            {spotlightPlacement.ctaLabel || 'Shop Now'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <img
+                      src={suqSellerStudio}
+                      alt="Boutique artisan carefully wrapping an order gift box beside handmade oud oils"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full lg:h-full object-cover"
+                    />
+                    <div className="hidden sm:block absolute top-4 right-4 w-32 aspect-[4/3] rounded-xl overflow-hidden shadow-2xl border-2 border-white/80 dark:border-slate-950">
+                      <img
+                        src={suqFragranceCollection}
+                        alt="Minimalist glass attar and oud bottles on limestone"
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 sm:p-5 flex flex-col gap-2 text-white">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-white/85">
+                        <span>Seller Spotlight Slot</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-emerald-300 font-semibold">High-Visibility Slot · Open</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-amber-300 tabular-nums">
+                          {placementPricing.seller_spotlight.tiers.map((t) => `${formatMoney(t.priceUsd)}/${t.days}d`).join(' · ')}
+                        </span>
+                      </div>
+                      <div className="flex items-end justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm sm:text-base font-semibold tracking-tight">
+                            Feature your brand &amp; top product here
+                          </p>
+                          <p className="text-[11px] text-white/75 tabular-nums">
+                            From {formatMoney(spotlightLowestTier.priceUsd)} or {spotlightLowestTier.priceCoins.toLocaleString()} Noor Coins
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openPlacementModal('seller_spotlight', 'rates')}
+                          className="min-h-[36px] px-3.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                        >
+                          See prices
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
+                <div className="space-y-2.5">
+                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    For makers, artisans &amp; small businesses
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight [text-wrap:balance]">
+                    Build your halal storefront in minutes and grow with built-in marketing.
+                  </h2>
+                  <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Every buyer browses Suq Al-Mubaraki for free. Launch your shop with a full {SELLER_TRIAL_DAYS}-day free trial, reach engaged Muslim shoppers, and manage every order from one clean Seller Hub.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 pt-2 border-t border-slate-200 dark:border-white/10">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">01. Start free for {SELLER_TRIAL_DAYS} days</h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      Publish physical products or instant digital downloads with any image format—pay nothing to test your store.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">02. Bundles &amp; share cards</h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      Launch Seasonal &amp; Sunnah Bundles with countdowns and generate square WhatsApp share cards in one tap.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">03. Barakah charity pledges</h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      Pledge an optional % of any listing or campaign to Firdaus Charity so buyers see your impact directly.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">04. Direct orders &amp; analytics</h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      Take orders via WhatsApp, cash, or Noor Coins with 2-way delivery confirmation, cancellations, and revenue charts.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Quick Campaign Slot Comparison Strip */}
+                <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-white/10">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Compare Campaign Slots
+                    </p>
+                    <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                      Free for Paid Premium · Max 7 days
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openPlacementModal('hero_featured', 'rates')}
+                      className="text-left p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.04] hover:border-amber-400/70 transition-colors cursor-pointer space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">Hero Featured</span>
+                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          {heroLowestTier.priceUsd > 0 ? `From ${formatMoney(heroLowestTier.priceUsd)}` : 'FREE · Premium'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        Top of store · Fair FIFO queue · Max 7 days
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openPlacementModal('seller_spotlight', 'rates')}
+                      className="text-left p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.04] hover:border-amber-400/70 transition-colors cursor-pointer space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">Seller Spotlight</span>
+                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          {spotlightLowestTier.priceUsd > 0 ? `From ${formatMoney(spotlightLowestTier.priceUsd)}` : 'FREE · Premium'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        High-visibility showcase · Max 7 days
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleBecomeSellerOrPost}
+                    className="min-h-[44px] px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-400 dark:hover:bg-emerald-300 text-white dark:text-slate-950 font-semibold text-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <span>
+                      {isEligibleSeller && mySellerProfile
+                        ? 'Add Another Product'
+                        : sellerTrial.canStartTrial
+                          ? `Start ${SELLER_TRIAL_DAYS}-Day Free Trial`
+                          : 'Open Seller Hub'}
+                    </span>
+                    <ArrowRight size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/seller-onboarding')}
+                    className="min-h-[44px] px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white underline underline-offset-4 cursor-pointer"
+                  >
+                    See seller setup guide
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       )}
 
-      {/* Create Listing Modal (Supports Physical Products & Downloadable Digital Items) */}
-      <AnimatePresence>
-        {showCreateModal && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-             <motion.div 
-               initial={{ opacity: 0 }}
-               animate={{ opacity: 1 }}
-               exit={{ opacity: 0 }}
-               onClick={() => setShowCreateModal(false)}
-               className="absolute inset-0 bg-black/80 backdrop-blur-xl"
-             />
-             <motion.div 
-               initial={{ opacity: 0, scale: 0.95, y: 20 }}
-               animate={{ opacity: 1, scale: 1, y: 0 }}
-               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-               className="relative w-full max-w-xl bg-slate-950 border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
-             >
-                {/* Modal Header */}
-                <div className="p-6 md:p-7 border-b border-white/10 flex items-center justify-between bg-black/40 shrink-0">
-                   <div>
-                     <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest">Suq Al-Mubaraki Trade</span>
-                     <h3 className="text-lg md:text-xl font-black text-white">Create New Listing</h3>
-                   </div>
-                   <button 
-                     onClick={() => setShowCreateModal(false)} 
-                     className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-all cursor-pointer"
-                   >
-                     <X size={18}/>
-                   </button>
-                </div>
-                
-                {/* Modal Form Content */}
-                <div className="overflow-y-auto p-6 md:p-8 no-scrollbar space-y-6">
-                  {createFormError && (
-                    <div className="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-xs font-bold text-rose-200 flex items-center gap-2">
-                      <AlertCircle size={15} className="text-rose-400 shrink-0" />
-                      <span>{createFormError}</span>
-                    </div>
-                  )}
-                  <form onSubmit={handleCreateListing} className="space-y-6">
-                     
-                     {/* Item Type: Physical or Downloadable Digital */}
-                     <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 space-y-3">
-                        <label className="text-[10px] font-black text-cyan-300 uppercase tracking-widest block">
-                          Listing Type *
-                        </label>
-                        <div className="grid grid-cols-2 gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setNewListing(prev => ({ ...prev, isDigital: false }))}
-                            className={`p-3.5 rounded-xl border text-center transition-all cursor-pointer ${
-                              !newListing.isDigital
-                                ? 'bg-amber-400 text-black border-amber-400 font-black shadow-md'
-                                : 'bg-black/50 text-slate-400 border-white/10 hover:border-white/20'
-                            }`}
-                          >
-                            <Package size={18} className="mx-auto mb-1" />
-                            <p className="text-xs font-black">Physical Product</p>
-                            <p className="text-[9px] opacity-75 mt-0.5">Rug, Attar, Tasbih, Clothing</p>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setNewListing(prev => ({ ...prev, isDigital: true }))}
-                            className={`p-3.5 rounded-xl border text-center transition-all cursor-pointer ${
-                              newListing.isDigital
-                                ? 'bg-cyan-400 text-black border-cyan-400 font-black shadow-md'
-                                : 'bg-black/50 text-slate-400 border-white/10 hover:border-white/20'
-                            }`}
-                          >
-                            <Download size={18} className="mx-auto mb-1" />
-                            <p className="text-xs font-black">Digital Download</p>
-                            <p className="text-[9px] opacity-75 mt-0.5">PDF Mushaf, Audio, eBooks, Art</p>
-                          </button>
-                        </div>
-
-                        {/* Digital Fields Configuration */}
-                        {newListing.isDigital && (
-                          <div className="pt-3 border-t border-cyan-500/20 space-y-3">
-                            <div className="space-y-1.5">
-                              <label className="text-[9px] font-bold text-cyan-300 uppercase tracking-wider">
-                                Download File URL / Cloud Resource Link *
-                              </label>
-                              <input
-                                required={newListing.isDigital}
-                                type="url"
-                                value={newListing.downloadUrl || ''}
-                                onChange={(e) => setNewListing(prev => ({ ...prev, downloadUrl: e.target.value }))}
-                                placeholder="https://example.com/files/tajweed-mushaf.pdf"
-                                className="w-full bg-black/60 border border-cyan-500/30 rounded-xl py-2.5 px-3 text-xs text-white outline-none focus:border-cyan-400 font-mono"
-                              />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="space-y-1.5">
-                                <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">File Format</label>
-                                <select
-                                  value={newListing.downloadFormat || 'PDF'}
-                                  onChange={(e) => setNewListing(prev => ({ ...prev, downloadFormat: e.target.value }))}
-                                  className="w-full bg-black/60 border border-white/10 rounded-xl py-2.5 px-3 text-xs text-white outline-none focus:border-cyan-400"
-                                >
-                                  {['PDF', 'MP3', 'ZIP', 'EPUB', 'XLSX', 'IMAGE', 'OTHER'].map(fmt => (
-                                    <option key={fmt} value={fmt}>{fmt}</option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">File Size (e.g. 24 MB)</label>
-                                <input
-                                  type="text"
-                                  value={newListing.downloadSize || ''}
-                                  onChange={(e) => setNewListing(prev => ({ ...prev, downloadSize: e.target.value }))}
-                                  placeholder="e.g. 15.4 MB"
-                                  className="w-full bg-black/60 border border-white/10 rounded-xl py-2.5 px-3 text-xs text-white outline-none focus:border-cyan-400"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                     </div>
-
-                     {/* Title */}
-                     <div className="space-y-2">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Product Title *</label>
-                        <input 
-                          required
-                          type="text" 
-                          value={newListing.title || ''}
-                          onChange={(e) => setNewListing({...newListing, title: e.target.value})}
-                          placeholder={newListing.isDigital ? "e.g. The Noble Quran Tajweed PDF (Full 604 Pages)" : "e.g. Handcrafted Velvet Prayer Rug (Musalla)"}
-                          className="w-full bg-black/50 border border-white/10 rounded-2xl py-3.5 px-4 text-xs text-white font-medium outline-none focus:border-amber-400/50 transition-all"
-                        />
-                     </div>
-
-                     {/* Payment & Pricing Flexibility Choice */}
-                     <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-3">
-                        <label className="text-[10px] font-black text-amber-300 uppercase tracking-widest block">
-                          Accepted Payment Method *
-                        </label>
-
-                        <div className="grid grid-cols-3 gap-2">
-                          {[
-                            { id: 'both', label: '🪙 + 💵 Both', desc: 'Accept Coins or Cash' },
-                            { id: 'coins', label: '🪙 Coins Only', desc: 'Noor Coins Only' },
-                            { id: 'cash', label: '💵 Cash Only', desc: 'USD Dollars Only' }
-                          ].map(opt => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setNewListing(prev => ({ ...prev, pricingMode: opt.id as any }))}
-                              className={`p-3 rounded-xl text-center border transition-all cursor-pointer ${
-                                newListing.pricingMode === opt.id
-                                  ? 'bg-amber-400 text-black border-amber-400 font-black shadow-md'
-                                  : 'bg-black/40 text-slate-300 border-white/10 hover:border-white/20'
-                              }`}
-                            >
-                              <p className="text-xs font-black">{opt.label}</p>
-                              <p className="text-[9px] opacity-75 mt-0.5">{opt.desc}</p>
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                          {newListing.pricingMode !== 'coins' && (
-                            <div className="space-y-1.5">
-                              <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">USD Cash Price ($) [Set 0 for Free]</label>
-                              <div className="relative">
-                                 <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={14} />
-                                 <input 
-                                   type="number" 
-                                   step="0.01"
-                                   value={newListing.price ?? ''}
-                                   onChange={(e) => {
-                                     const p = e.target.value;
-                                     setNewListing(prev => ({
-                                       ...prev,
-                                       price: p,
-                                       coinPrice: prev.coinPrice ? prev.coinPrice : (parseFloat(p) ? (Math.round(parseFloat(p) * 100)).toString() : '0')
-                                     }));
-                                   }}
-                                   placeholder="0.00"
-                                   className="w-full bg-black/50 border border-white/10 rounded-xl py-2.5 pl-8 pr-3 text-xs text-white font-mono outline-none focus:border-amber-400/50"
-                                 />
-                              </div>
-                            </div>
-                          )}
-
-                          {newListing.pricingMode !== 'cash' && (
-                            <div className="space-y-1.5">
-                              <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Noor Coin Price (🪙)</label>
-                              <div className="relative">
-                                 <Coins className="absolute left-3 top-1/2 -translate-y-1/2 text-amber-400" size={14} />
-                                 <input 
-                                   type="number" 
-                                   step="1"
-                                   value={newListing.coinPrice ?? ''}
-                                   onChange={(e) => setNewListing(prev => ({ ...prev, coinPrice: e.target.value }))}
-                                   placeholder="0"
-                                   className="w-full bg-black/50 border border-white/10 rounded-xl py-2.5 pl-8 pr-3 text-xs text-white font-mono outline-none focus:border-amber-400/50"
-                                 />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Open to negotiation checkbox */}
-                        <label className="flex items-center gap-2 pt-1 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={!!newListing.isNegotiable}
-                            onChange={(e) => setNewListing(prev => ({ ...prev, isNegotiable: e.target.checked }))}
-                            className="rounded accent-amber-400"
-                          />
-                          <span className="text-xs text-slate-300 font-medium">🤝 Price is negotiable (open to counter offers / barter)</span>
-                        </label>
-                     </div>
-
-                     {/* WhatsApp Contact & Direct Number */}
-                     <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
-                        <label className="text-[10px] font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
-                          <Phone size={13} />
-                          WhatsApp Direct Contact Number
-                        </label>
-                        <p className="text-[11px] text-slate-400">
-                          Buyers will be able to click a 1-tap WhatsApp button to instantly message and inquire from you.
-                        </p>
-                        <input 
-                          type="tel"
-                          value={newListing.whatsappNumber || ''}
-                          onChange={(e) => setNewListing({...newListing, whatsappNumber: e.target.value})}
-                          placeholder="e.g., +1 234 567 8900 or +256 708515639 (with country code)"
-                          className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-4 text-xs text-white font-mono outline-none focus:border-emerald-500/50"
-                        />
-                     </div>
-
-                     {/* Supermarket Aisle, Stock, Unit & Condition */}
-                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Supermarket Aisle *</label>
-                          <select 
-                            value={newListing.category || 'Worship & Prayer'}
-                            onChange={(e) => setNewListing({...newListing, category: e.target.value})}
-                            className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white outline-none focus:border-amber-400/50"
-                          >
-                             {SUPERMARKET_AISLES.map(c => <option key={c} value={c}>{c}</option>)}
-                          </select>
-                        </div>
-
-                        <div className="space-y-1.5">
-                           <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Condition</label>
-                           <select 
-                             value={newListing.condition || 'New'}
-                             onChange={(e) => setNewListing({...newListing, condition: e.target.value as any})}
-                             className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white outline-none focus:border-amber-400/50"
-                           >
-                              {['New', 'Like New', 'Good', 'Fair'].map(c => <option key={c} value={c}>{c}</option>)}
-                           </select>
-                        </div>
-
-                        {!newListing.isDigital && (
-                          <>
-                            <div className="space-y-1.5">
-                              <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Stock Available *</label>
-                              <input
-                                type="number"
-                                min="1"
-                                value={newListing.stockCount || '25'}
-                                onChange={(e) => setNewListing({...newListing, stockCount: e.target.value})}
-                                placeholder="25"
-                                className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white font-mono outline-none focus:border-amber-400/50"
-                              />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Unit Size / Pack Label *</label>
-                              <input
-                                type="text"
-                                value={newListing.unitLabel || ''}
-                                onChange={(e) => setNewListing({...newListing, unitLabel: e.target.value})}
-                                placeholder="e.g. 1 kg box, 500 ml bottle, 1 piece"
-                                className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white outline-none focus:border-amber-400/50"
-                              />
-                            </div>
-                          </>
-                        )}
-
-                        <div className="space-y-1.5 sm:col-span-2">
-                           <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Dispatch City / Region</label>
-                           <input 
-                             type="text" 
-                             value={newListing.cityLocation || ''}
-                             onChange={(e) => setNewListing({...newListing, cityLocation: e.target.value})}
-                             placeholder={newListing.isDigital ? "Instant Digital Download" : "e.g. Dubai, UAE or Kampala, Uganda"}
-                             className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-3 text-xs text-white outline-none focus:border-amber-400/50"
-                           />
-                        </div>
-                     </div>
-
-                     {/* Description */}
-                     <div className="space-y-2">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Product Description *</label>
-                        <textarea 
-                          required
-                          rows={3}
-                          value={newListing.description || ''}
-                          onChange={(e) => setNewListing({...newListing, description: e.target.value})}
-                          placeholder="Detail your item's features, material, download specifications, and spiritual craft..."
-                          className="w-full bg-black/50 border border-white/10 rounded-2xl py-3 px-4 text-xs text-white outline-none focus:border-amber-400/50 resize-none"
-                        />
-                     </div>
-
-                     {/* Product Images */}
-                     <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">
-                            {newListing.isDigital ? 'Product Preview Cover Image *' : 'Product Images (Minimum 2 Pictures Required) *'}
-                          </label>
-                          <span className="text-[9px] text-amber-400 font-bold">Verified Trade Standard</span>
-                        </div>
-
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          {[0, 1, 2, 3].map((idx) => {
-                            const isMain = idx === 0;
-                            const currentVal = isMain ? newListing.imageUrl : newListing.images[idx - 1];
-                            const label = isMain ? 'Cover Photo' : `Photo ${idx + 1}`;
-                            
-                            return (
-                              <div key={idx} className="bg-black/40 border border-white/10 rounded-2xl p-2.5 space-y-2 flex flex-col justify-between">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-[8px] font-black uppercase text-amber-400 tracking-wider">{label}</span>
-                                  {currentVal && (
-                                    <button 
-                                      type="button"
-                                      onClick={() => {
-                                        if (isMain) {
-                                          setNewListing(prev => ({ ...prev, imageUrl: '' }));
-                                          setImagePreview(null);
-                                        } else {
-                                          const updated = [...newListing.images];
-                                          updated[idx - 1] = '';
-                                          setNewListing(prev => ({ ...prev, images: updated }));
-                                        }
-                                      }}
-                                      className="text-red-400 hover:text-red-300 p-0.5 cursor-pointer"
-                                      title="Remove"
-                                    >
-                                      <Trash2 size={11} />
-                                    </button>
-                                  )}
-                                </div>
-                                
-                                <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-white/10 bg-slate-900 flex flex-col items-center justify-center">
-                                  {currentVal ? (
-                                    <img src={currentVal} alt="Preview" className="w-full h-full object-cover" />
-                                  ) : (
-                                    <div className="text-center p-1">
-                                      <ImageIcon size={14} className="text-slate-600 mx-auto mb-0.5" />
-                                      <span className="text-[8px] text-slate-500 font-bold">Add Photo</span>
-                                    </div>
-                                  )}
-                                  <input 
-                                    type="file" 
-                                    accept="image/*"
-                                    onChange={(e) => handleImageUploadForSlot(e, idx)}
-                                    className="absolute inset-0 opacity-0 cursor-pointer"
-                                    title="Choose File"
-                                  />
-                                </div>
-                                
-                                <input 
-                                  type="url"
-                                  value={currentVal || ''}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    if (isMain) {
-                                      setNewListing(prev => ({ ...prev, imageUrl: val }));
-                                      setImagePreview(val);
-                                    } else {
-                                      const updated = [...newListing.images];
-                                      updated[idx - 1] = val;
-                                      setNewListing(prev => ({ ...prev, images: updated }));
-                                    }
-                                  }}
-                                  placeholder="Or paste URL..."
-                                  className="w-full bg-black/60 border border-white/10 rounded-lg py-1 px-1.5 text-[8px] text-white outline-none focus:border-amber-400/50"
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                     </div>
-
-                     {/* Submit Button */}
-                     <button 
-                       disabled={isSubmitting}
-                       type="submit"
-                       className="w-full bg-gradient-to-r from-amber-400 to-orange-500 text-black font-black py-4 rounded-2xl flex items-center justify-center gap-2 shadow-xl shadow-amber-400/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 uppercase tracking-wider text-xs cursor-pointer"
-                     >
-                        {isSubmitting ? 'Publishing to Suq...' : (newListing.isDigital ? 'Publish Digital Download Item' : 'Publish Listing to Suq Al-Mubaraki')}
-                        <ArrowRight size={16} />
-                     </button>
-                  </form>
-                </div>
-             </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* Create Listing now lives on its own dedicated page (/market/create) */}
 
       {/* Order Confirmed / Notification Toast */}
       <AnimatePresence>
@@ -3147,11 +3457,78 @@ export default function MarketView({
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Description *</label>
                     <textarea 
                       required
+                      maxLength={4000}
                       rows={3}
                       value={editProductForm.description || ''}
                       onChange={(e) => setEditProductForm({...editProductForm, description: e.target.value})}
                       className="w-full bg-black/50 border border-white/10 rounded-2xl py-3 px-4 text-xs text-white outline-none focus:border-amber-400/50 resize-none leading-relaxed"
                     />
+                  </div>
+
+                  {/* Product Photos Editor */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">
+                        Photos (All formats &amp; shapes supported)
+                      </label>
+                    </div>
+                    {editImageError && (
+                      <p className="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded-xl px-3 py-2">
+                        {editImageError}
+                      </p>
+                    )}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {[0, 1, 2, 3].map((idx) => {
+                        const isMain = idx === 0;
+                        const val = isMain ? editProductForm.imageUrl : editProductForm.images[idx - 1];
+                        const isBusy = processingEditSlot === idx;
+                        return (
+                          <div key={idx} className="space-y-1.5">
+                            <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-dashed border-white/20 bg-black/50 flex items-center justify-center">
+                              {isBusy ? (
+                                <div className="w-4 h-4 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin" />
+                              ) : val ? (
+                                <>
+                                  <MarketImageFrame src={val} alt={`Photo ${idx + 1}`} iconSize={16} ambient />
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditSlotImage(idx, '')}
+                                    aria-label="Remove photo"
+                                    className="absolute top-1 right-1 w-6 h-6 rounded-md bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer z-20"
+                                  >
+                                    <Trash2 size={11} />
+                                  </button>
+                                </>
+                              ) : (
+                                <div className="text-center text-slate-500 pointer-events-none">
+                                  <ImageIcon size={15} className="mx-auto mb-0.5" />
+                                  <span className="text-[9px] font-bold block">{isMain ? 'Cover' : `Photo ${idx + 1}`}</span>
+                                </div>
+                              )}
+                              <input
+                                type="file"
+                                accept={MARKET_IMAGE_ACCEPT}
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (f) handleEditImageFile(f, idx);
+                                }}
+                                className="absolute inset-0 opacity-0 cursor-pointer z-10"
+                                title="Upload or replace image"
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              inputMode="url"
+                              value={val && val.startsWith('data:') ? '' : val || ''}
+                              onChange={(e) => setEditSlotImage(idx, e.target.value)}
+                              placeholder={val && val.startsWith('data:') ? 'Uploaded' : 'Image URL'}
+                              className="w-full min-h-[30px] bg-black/50 border border-white/10 rounded-lg px-2 text-[10px] text-white outline-none focus:border-amber-400/50"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {/* Action Buttons */}
@@ -3287,7 +3664,7 @@ export default function MarketView({
                   </div>
                   <div>
                     <p className="text-[10px] font-black text-amber-400 uppercase tracking-widest">
-                      Premium Seller Requirement
+                      {sellerTrial.canStartTrial ? `${SELLER_TRIAL_DAYS}-Day Free Seller Trial` : 'Seller Subscription Required'}
                     </p>
                     <h3 className="text-lg font-black text-white">Become a Verified Seller</h3>
                   </div>
@@ -3302,7 +3679,15 @@ export default function MarketView({
               </div>
 
               <p className="text-xs text-slate-300 leading-relaxed">
-                To protect buyers and maintain authentic halal supermarket quality, opening a storefront and listing products is reserved exclusively for active <strong className="text-white">Premium Members</strong>.
+                {sellerTrial.canStartTrial ? (
+                  <>
+                    Browsing and buying on Habibi Shop is always <strong className="text-white">free</strong>. Ready to sell? Open your storefront free for <strong className="text-white">{SELLER_TRIAL_DAYS} days</strong>, then continue with Sanctuary Pass.
+                  </>
+                ) : (
+                  <>
+                    Your {SELLER_TRIAL_DAYS}-day free seller trial has ended. Browsing and buying stay <strong className="text-white">free</strong>—upgrade to Sanctuary Pass to keep publishing and managing your storefront.
+                  </>
+                )}
               </p>
 
               <ul className="space-y-2 text-xs text-slate-300">
@@ -3328,16 +3713,31 @@ export default function MarketView({
                 >
                   Keep Browsing
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowPremiumSellerGate(false);
-                    onShowPremium?.();
-                  }}
-                  className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg cursor-pointer"
-                >
-                  Upgrade to Premium
-                </button>
+                {sellerTrial.canStartTrial ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      startSellerTrial(activeUser?.uid);
+                      setSellerTrialTick((t) => t + 1);
+                      setShowPremiumSellerGate(false);
+                      navigate(mySellerProfile ? '/seller-hub?section=products&create=1' : '/seller-onboarding?next=create');
+                    }}
+                    className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg cursor-pointer"
+                  >
+                    Start Free Trial
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPremiumSellerGate(false);
+                      onShowPremium?.();
+                    }}
+                    className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg cursor-pointer"
+                  >
+                    Upgrade to Sell
+                  </button>
+                )}
               </div>
             </motion.div>
           </div>
@@ -3401,7 +3801,7 @@ export default function MarketView({
           setTimeout(() => setPurchaseSuccessToast(null), 4000);
           if (pendingCreateAfterOnboarding) {
             setPendingCreateAfterOnboarding(false);
-            openPrefilledCreateModal(profile);
+            navigate('/market/create');
           }
         }}
       />
@@ -3426,9 +3826,34 @@ export default function MarketView({
             })
           );
           setPurchaseSuccessToast(
-            `Order #${summary.orderId.slice(-6).toUpperCase()} placed! (${summary.itemsCount} items)`
+            `Order #${summary.orderId.slice(-6).toUpperCase()} placed! Track delivery in Orders.`
           );
           setTimeout(() => setPurchaseSuccessToast(null), 5000);
+        }}
+        onViewOrders={() => setActiveTab('orders')}
+      />
+
+      {/* Featured Storefront Banner Campaign Booking & Rates Modal */}
+      <MarketPlacementModal
+        isOpen={placementModalOpen}
+        onClose={() => setPlacementModalOpen(false)}
+        initialSlotId={placementModalSlot}
+        initialTab={placementModalTab}
+        pricing={placementPricing}
+        activePlacements={activePlacements}
+        currentUser={activeUser}
+        sellerListings={myPlacementListingOptions}
+        sellerStoreName={mySellerProfile?.storeName}
+        isPaidPremium={isPaidPremiumSeller}
+        isAdmin={isAdmin}
+        onUpgradePremium={onShowPremium}
+        onOpenCoinShop={() => {
+          setPlacementModalOpen(false);
+          setIsCoinShopOpen(true);
+        }}
+        onNotify={(msg) => {
+          setPurchaseSuccessToast(msg);
+          setTimeout(() => setPurchaseSuccessToast(null), 4500);
         }}
       />
     </div>

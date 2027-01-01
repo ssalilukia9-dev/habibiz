@@ -8563,4 +8563,605 @@ export const ISLAMIC_BABY_NAMES: BabyNameItem[] = [
     "isQuranic": false,
     "gender": "girl"
   }
+,
+{
+  "id": "b_new_001",
+  "name": "Abdal",
+  "arabic": "أَبْدَال",
+  "meaning": "Noble righteous servants devoted to worship and mercy",
+  "origin": "Classical Islamic Spirituality",
+  "pronunciation": "Ab-DAAL",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_002",
+  "name": "Abdurrahman",
+  "arabic": "عَبْدُ الرَّحْمَٰن",
+  "meaning": "Servant of the Most Merciful",
+  "origin": "Most beloved name to the Prophet (ﷺ), Sahih Muslim",
+  "pronunciation": "Ab-dur-rah-MAAN",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_003",
+  "name": "Arkam",
+  "arabic": "أَرْقَم",
+  "meaning": "Refined, eloquent, and steadfast writer of wisdom",
+  "origin": "Dar al-Arqam (RA), first sanctuary of Islam in Makkah",
+  "pronunciation": "Ar-QAM",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_004",
+  "name": "Ashar",
+  "arabic": "أَشْهَر",
+  "meaning": "Renowned, luminous, and wise with spiritual insight",
+  "origin": "Classical Arabic",
+  "pronunciation": "ASH-ar",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_005",
+  "name": "Awwab",
+  "arabic": "أَوَّاب",
+  "meaning": "One who repeatedly turns to Allah in repentance and devotion",
+  "origin": "Surah Sad (38:17, 38:30, 38:44)",
+  "pronunciation": "Aw-WAAB",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_006",
+  "name": "Ayaan",
+  "arabic": "أَيَّان",
+  "meaning": "Gift of Allah, blessed era and clear sign of grace",
+  "origin": "Arabic / Urdu Tradition",
+  "pronunciation": "Ay-YAAN",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_007",
+  "name": "Aydin",
+  "arabic": "آيْدِن",
+  "meaning": "Enlightened, radiant, and pure of heart",
+  "origin": "Classical Islamic Heritage",
+  "pronunciation": "EYE-din",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_008",
+  "name": "Baqir",
+  "arabic": "بَاقِر",
+  "meaning": "Deeply knowledgeable scholar who uncovers hidden wisdom",
+  "origin": "Imam Muhammad al-Baqir (RH)",
+  "pronunciation": "BAA-qir",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_009",
+  "name": "Bishr",
+  "arabic": "بِشْر",
+  "meaning": "Glad tidings, warmth, and cheerful serenity",
+  "origin": "Prophetic Hadith & Sahabi Bishr al-Hafi (RH)",
+  "pronunciation": "BISHR",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_010",
+  "name": "Burhan",
+  "arabic": "بُرْهَان",
+  "meaning": "Clear proof, decisive evidence, and illuminating truth",
+  "origin": "Surah An-Nisa (4:174)",
+  "pronunciation": "Bur-HAAN",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_011",
+  "name": "Dabir",
+  "arabic": "دَبِير",
+  "meaning": "Root of wisdom, secretary, and thoughtful planner",
+  "origin": "Classical Arabic",
+  "pronunciation": "Da-BEER",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_012",
+  "name": "Ehsan",
+  "arabic": "إِحْسَان",
+  "meaning": "Spiritual excellence, benevolence, and worshipping with sincerity",
+  "origin": "Hadith Jibril & Surah Ar-Rahman (55:60)",
+  "pronunciation": "Eh-SAAN",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_013",
+  "name": "Fadl",
+  "arabic": "فَضْل",
+  "meaning": "Abundant grace, virtue, and generosity from Allah",
+  "origin": "Surah Al-Baqarah (2:251) & Al-Fadl ibn Abbas (RA)",
+  "pronunciation": "FADL",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_014",
+  "name": "Fasih",
+  "arabic": "فَصِيح",
+  "meaning": "Eloquent, articulate, and clear in speech",
+  "origin": "Classical Arabic",
+  "pronunciation": "Fa-SEEH",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_015",
+  "name": "Ghassan",
+  "arabic": "غَسَّان",
+  "meaning": "Prime of youth, vigor, and noble vitality",
+  "origin": "Classical Arabic History",
+  "pronunciation": "Ghas-SAAN",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_016",
+  "name": "Hakam",
+  "arabic": "حَكَم",
+  "meaning": "Just arbiter, wise judge, and peacemaker",
+  "origin": "Classical Arabic & Divine Attribute al-Hakam",
+  "pronunciation": "Ha-KAM",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_017",
+  "name": "Hammad",
+  "arabic": "حَمَّاد",
+  "meaning": "One who continually praises and thanks Allah",
+  "origin": "Classical Arabic / Imam Hammad ibn Abi Sulayman (RH)",
+  "pronunciation": "Ham-MAAD",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_018",
+  "name": "Humaid",
+  "arabic": "حُمَيْد",
+  "meaning": "Praiseworthy, gentle, and gracious companion",
+  "origin": "Classical Arabic & Sahabi Humaid (RA)",
+  "pronunciation": "Hu-MAYD",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_019",
+  "name": "Iklil",
+  "arabic": "إِكْلِيل",
+  "meaning": "Crown of honor and wreath of noble character",
+  "origin": "Classical Arabic",
+  "pronunciation": "Ik-LEEL",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_020",
+  "name": "Irtaza",
+  "arabic": "اِرْتَضَى",
+  "meaning": "Chosen, favored, and well-pleasing to Allah",
+  "origin": "Surah Al-Jinn (72:27)",
+  "pronunciation": "Ir-ta-ZAA",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_021",
+  "name": "Junaid",
+  "arabic": "جُنَيْد",
+  "meaning": "Steadfast spiritual striver and humble seeker",
+  "origin": "Imam Junaid al-Baghdadi (RH)",
+  "pronunciation": "Ju-NAYD",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_022",
+  "name": "Labeeb",
+  "arabic": "لَبِيب",
+  "meaning": "Intelligent, perceptive, and sound of judgment",
+  "origin": "Classical Arabic",
+  "pronunciation": "La-BEEB",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_023",
+  "name": "Mudassir",
+  "arabic": "مُدَّثِّر",
+  "meaning": "Enveloped in a mantle, title of the Prophet (ﷺ)",
+  "origin": "Surah Al-Muddaththir (74:1)",
+  "pronunciation": "Mu-das-SIR",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_024",
+  "name": "Muneeb",
+  "arabic": "مُنِيب",
+  "meaning": "One who returns sincerely to Allah with humility",
+  "origin": "Surah Hud (11:75)",
+  "pronunciation": "Mu-NEEB",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_025",
+  "name": "Nafis",
+  "arabic": "نَفِيس",
+  "meaning": "Precious, refined, and of rare noble worth",
+  "origin": "Classical Arabic",
+  "pronunciation": "Na-FEES",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_026",
+  "name": "Owais",
+  "arabic": "أُوَيْس",
+  "meaning": "Steadfast devoted servant celebrated by the Prophet (ﷺ)",
+  "origin": "Uwais al-Qarni (RH), Sahih Muslim",
+  "pronunciation": "Oh-WAYS",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_027",
+  "name": "Raihan",
+  "arabic": "رَيْحَان",
+  "meaning": "Sweet basil, heavenly fragrance, and provision of Paradise",
+  "origin": "Surah Ar-Rahman (55:12) & Surah Al-Waqiah (56:89)",
+  "pronunciation": "Ray-HAAN",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_028",
+  "name": "Riyad",
+  "arabic": "رِيَاض",
+  "meaning": "Lush gardens of peace and remembrance",
+  "origin": "Classical Arabic (Riyad as-Salihin)",
+  "pronunciation": "Ri-YAAD",
+  "isQuranic": false,
+  "gender": "boy"
+},
+{
+  "id": "b_new_029",
+  "name": "Shuaib",
+  "arabic": "شُعَيْب",
+  "meaning": "Prophet sent to Madyan known for eloquence and justice",
+  "origin": "Surah Hud (11:84) & Surah Al-Araf (7:85)",
+  "pronunciation": "Shu-AYB",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "b_new_030",
+  "name": "Waqar",
+  "arabic": "وَقَار",
+  "meaning": "Dignity, solemn majesty, and calm composure",
+  "origin": "Surah Nuh (71:13)",
+  "pronunciation": "Wa-QAAR",
+  "isQuranic": true,
+  "gender": "boy"
+},
+{
+  "id": "g_new_001",
+  "name": "Amatullah",
+  "arabic": "أَمَةُ اللَّه",
+  "meaning": "Devoted female servant of Allah",
+  "origin": "Classical Prophetic Tradition",
+  "pronunciation": "A-ma-tul-LAAH",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_002",
+  "name": "Anabia",
+  "arabic": "أَنَابِيَة",
+  "meaning": "Gate of Paradise, one who turns swiftly toward Allah",
+  "origin": "Islamic Heritage (from Inabah)",
+  "pronunciation": "A-na-BEE-yah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_003",
+  "name": "Arisha",
+  "arabic": "عَرِيشَة",
+  "meaning": "Elevated, noble, and builder of dignity",
+  "origin": "Classical Arabic",
+  "pronunciation": "A-REE-shah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_004",
+  "name": "Atifa",
+  "arabic": "عَاطِفَة",
+  "meaning": "Compassionate, tender-hearted, and affectionate",
+  "origin": "Classical Arabic",
+  "pronunciation": "AA-ti-fah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_005",
+  "name": "Ayeza",
+  "arabic": "عَائِزَة",
+  "meaning": "Respectable, noble, and steadfast in faith",
+  "origin": "Modern Islamic Heritage",
+  "pronunciation": "A-YEE-zah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_006",
+  "name": "Azka",
+  "arabic": "أَزْكَى",
+  "meaning": "Purest, most righteous, and spiritually refined",
+  "origin": "Surah Al-Baqarah (2:232)",
+  "pronunciation": "AZ-kaa",
+  "isQuranic": true,
+  "gender": "girl"
+},
+{
+  "id": "g_new_007",
+  "name": "Badia",
+  "arabic": "بَدِيعَة",
+  "meaning": "Wonderfully unique, admirable, and luminous in beauty",
+  "origin": "Classical Arabic",
+  "pronunciation": "Ba-DEE-ah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_008",
+  "name": "Basira",
+  "arabic": "بَصِيرَة",
+  "meaning": "Insightful, wise, and clear in spiritual vision",
+  "origin": "Surah Yusuf (12:108)",
+  "pronunciation": "Ba-SEE-rah",
+  "isQuranic": true,
+  "gender": "girl"
+},
+{
+  "id": "g_new_009",
+  "name": "Bisma",
+  "arabic": "بِسْمَة",
+  "meaning": "Gentle smile carrying warmth and peace",
+  "origin": "Classical Arabic",
+  "pronunciation": "BIS-mah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_010",
+  "name": "Dania",
+  "arabic": "دَانِيَة",
+  "meaning": "Close at hand, tender, and abundant in sweetness",
+  "origin": "Surah Al-Haqqah (69:23)",
+  "pronunciation": "DAA-ni-yah",
+  "isQuranic": true,
+  "gender": "girl"
+},
+{
+  "id": "g_new_011",
+  "name": "Hadiya",
+  "arabic": "هَادِيَة",
+  "meaning": "Guiding light to righteousness; precious gift",
+  "origin": "Classical Arabic",
+  "pronunciation": "Haa-DI-yah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_012",
+  "name": "Hoorain",
+  "arabic": "حُورَيْن",
+  "meaning": "Graceful companions of Paradise with luminous eyes",
+  "origin": "Islamic Paradise Imagery",
+  "pronunciation": "Hoo-RAYN",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_013",
+  "name": "Iram",
+  "arabic": "إِرَم",
+  "meaning": "Garden of Paradise, storied oasis of timeless beauty",
+  "origin": "Surah Al-Fajr (89:7)",
+  "pronunciation": "I-RAM",
+  "isQuranic": true,
+  "gender": "girl"
+},
+{
+  "id": "g_new_014",
+  "name": "Isma",
+  "arabic": "عِصْمَة",
+  "meaning": "Safeguarded, protected in dignity and purity",
+  "origin": "Classical Arabic",
+  "pronunciation": "IS-mah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_015",
+  "name": "Juwairiyah",
+  "arabic": "جُوَيْرِيَة",
+  "meaning": "Little rose, Mother of the Believers known for abundant dhikr",
+  "origin": "Umm al-Muminin Juwairiyah bint al-Harith (RA)",
+  "pronunciation": "Ju-way-RI-yah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_016",
+  "name": "Kauthar",
+  "arabic": "كَوْثَر",
+  "meaning": "Abundance of goodness and the radiant river of Paradise",
+  "origin": "Surah Al-Kawthar (108:1)",
+  "pronunciation": "KAW-thar",
+  "isQuranic": true,
+  "gender": "girl"
+},
+{
+  "id": "g_new_017",
+  "name": "Mina",
+  "arabic": "مِنَى",
+  "meaning": "Blessed valley of Makkah where pilgrims gather in peace",
+  "origin": "Sacred Hajj Geography",
+  "pronunciation": "MI-naa",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_018",
+  "name": "Nashwa",
+  "arabic": "نَشْوَة",
+  "meaning": "Fragrance of joy and gentle spiritual uplift",
+  "origin": "Classical Arabic",
+  "pronunciation": "NASH-wah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_019",
+  "name": "Nazia",
+  "arabic": "نَازِيَة",
+  "meaning": "One who brings pride, graceful, and dignified",
+  "origin": "Classical Islamic Heritage",
+  "pronunciation": "NAA-zi-yah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_020",
+  "name": "Nuwairah",
+  "arabic": "نُوَيْرَة",
+  "meaning": "Little radiant blossom glowing softly",
+  "origin": "Classical Arabic",
+  "pronunciation": "Nu-WAY-rah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_021",
+  "name": "Rasha",
+  "arabic": "رَشَا",
+  "meaning": "Graceful young gazelle, gentle and swift",
+  "origin": "Classical Arabic",
+  "pronunciation": "RA-shaa",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_022",
+  "name": "Rehma",
+  "arabic": "رَحْمَة",
+  "meaning": "Tender mercy, compassion, and divine kindness",
+  "origin": "Surah Al-Anbiya (21:107)",
+  "pronunciation": "REH-mah",
+  "isQuranic": true,
+  "gender": "girl"
+},
+{
+  "id": "g_new_023",
+  "name": "Salsabeel",
+  "arabic": "سَلْسَبِيل",
+  "meaning": "Spring of crystal-clear sweetness flowing in Paradise",
+  "origin": "Surah Al-Insan (76:18)",
+  "pronunciation": "Sal-sa-BEEL",
+  "isQuranic": true,
+  "gender": "girl"
+},
+{
+  "id": "g_new_024",
+  "name": "Shanza",
+  "arabic": "شَانْزَا",
+  "meaning": "Dignified, noble woman of honor",
+  "origin": "Islamic Heritage",
+  "pronunciation": "SHAAN-zaa",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_025",
+  "name": "Shifa",
+  "arabic": "شِفَاء",
+  "meaning": "Healing, cure, and soothing mercy for the heart",
+  "origin": "Surah Yunus (10:57) & Surah Al-Isra (17:82)",
+  "pronunciation": "Shi-FAA",
+  "isQuranic": true,
+  "gender": "girl"
+},
+{
+  "id": "g_new_026",
+  "name": "Sobia",
+  "arabic": "ثَوبِيَة",
+  "meaning": "Rewarding, gracious, and virtuous",
+  "origin": "Classical Islamic Heritage",
+  "pronunciation": "SO-bi-yah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_027",
+  "name": "Suhaila",
+  "arabic": "سُهَيْلَة",
+  "meaning": "Gentle, serene, and bright like the guiding star Canopus",
+  "origin": "Classical Arabic",
+  "pronunciation": "Su-HAY-lah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_028",
+  "name": "Tahmina",
+  "arabic": "تَهْمِينَة",
+  "meaning": "Strong-hearted, wise, and composed woman",
+  "origin": "Classical Islamic Heritage",
+  "pronunciation": "Tah-MEE-nah",
+  "isQuranic": false,
+  "gender": "girl"
+},
+{
+  "id": "g_new_029",
+  "name": "Tooba",
+  "arabic": "طُوبَى",
+  "meaning": "Blessed tree of Paradise symbolizing eternal joy",
+  "origin": "Surah Ar-Rad (13:29)",
+  "pronunciation": "TOO-baa",
+  "isQuranic": true,
+  "gender": "girl"
+},
+{
+  "id": "g_new_030",
+  "name": "Zareen",
+  "arabic": "زَرِّين",
+  "meaning": "Golden, radiant, and full of warmth",
+  "origin": "Classical Islamic Heritage",
+  "pronunciation": "Za-REEN",
+  "isQuranic": false,
+  "gender": "girl"
+}
 ];

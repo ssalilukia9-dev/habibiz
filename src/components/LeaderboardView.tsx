@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { 
   db,
   collection, 
+  getDocs,
   query, 
   orderBy, 
   limit, 
-  onSnapshot,
   where
 } from '../lib/sanctuaryStore.ts';
 import { auth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
@@ -101,25 +101,39 @@ export default function LeaderboardView({
       return;
     }
 
-    let unsubFirestore: (() => void) | null = null;
-    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
-      if (unsubFirestore) {
-        unsubFirestore();
-        unsubFirestore = null;
+    const CACHE_KEY = 'sanctuary_leaderboard_cache_v1';
+    const CACHE_TS_KEY = 'sanctuary_leaderboard_ts_v1';
+    let usedCache = false;
+    try {
+      const ts = Number(localStorage.getItem(CACHE_TS_KEY) || 0);
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setUsers(parsed);
+          setIsLoading(false);
+          if (ts > 0 && Date.now() - ts < 5 * 60 * 1000) usedCache = true;
+        }
       }
-      if (!fbUser) {
+    } catch {}
+    if (usedCache) return;
+
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser || cancelled) {
         setIsLoading(false);
         return;
       }
 
       setIsLoading(true);
-      const q = query(
-        collection(db, 'users'),
-        orderBy('hasanat', 'desc'),
-        limit(50)
-      );
-
-      unsubFirestore = onSnapshot(q, (snapshot) => {
+      try {
+        const q = query(
+          collection(db, 'users'),
+          orderBy('hasanat', 'desc'),
+          limit(50)
+        );
+        const snapshot = await getDocs(q);
+        if (cancelled) return;
         const usersData: LeaderboardUser[] = [];
         snapshot.forEach((docSnap) => {
           const raw = docSnap.data() as any;
@@ -128,16 +142,20 @@ export default function LeaderboardView({
         });
         usersData.sort((a, b) => Number(b.hasanat || 0) - Number(a.hasanat || 0));
         setUsers(usersData);
-        setIsLoading(false);
-      }, (error) => {
-        console.warn('Firestore leaderboard listener fallback:', error);
-        setIsLoading(false);
-      });
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(usersData));
+          localStorage.setItem(CACHE_TS_KEY, String(Date.now()));
+        } catch {}
+      } catch (error) {
+        console.warn('Firestore leaderboard cache fetch fallback:', error);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
     });
 
     return () => {
+      cancelled = true;
       unsubAuth();
-      if (unsubFirestore) unsubFirestore();
     };
   }, [currentUser?.uid]);
 

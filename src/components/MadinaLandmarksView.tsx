@@ -50,6 +50,7 @@ import {
   materializeCuratedLandmarks,
 } from '../lib/sanctuaryLandmarks';
 import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
+import { copyTextWithDownloadLink } from '../services/shareService.ts';
 
 interface MadinaLandmarksViewProps {
   addHasanat?: (amount: number) => void;
@@ -173,7 +174,7 @@ export default function MadinaLandmarksView({
     const text = `${site.name} (${site.arabicName})\n${site.dua.title}\n${site.dua.arabic}\n${site.dua.transliteration}\n"${site.dua.translation}" — ${site.dua.source}`;
     try {
       if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
+        await copyTextWithDownloadLink(text, true);
       } else {
         const el = document.createElement('textarea');
         el.value = text;

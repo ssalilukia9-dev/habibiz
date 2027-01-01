@@ -1,41 +1,28 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { doc, setDoc, db } from '../lib/sanctuaryStore.ts';
 import { setUserScopedItem, userScopedKey } from '../lib/userStorage.ts';
-import { 
-  Sparkles, 
-  CheckCircle2, 
-  BookOpen, 
-  MessageCircle, 
-  X, 
-  ArrowRight, 
-  ArrowLeft, 
-  Compass, 
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  BookOpen,
+  Check,
+  ChevronDown,
+  Clock,
+  Compass,
+  Flame,
+  HeartHandshake,
+  Home,
+  MessageCircle,
+  Mic,
+  Moon,
+  Newspaper,
+  Settings,
   ShoppingBag,
-  Flame, 
-  Crown, 
-  Users, 
-  User, 
-  Moon, 
-  Sun, 
-  ShieldCheck, 
-  Zap, 
-  HelpCircle,
-  LocateFixed,
-  Play,
-  Trophy,
-  MapPin,
-  Smartphone,
-  Layers,
-  ChevronRight,
-  ExternalLink,
-  Menu,
-  Bell,
-  Heart,
-  Target,
-  Palette,
-  Volume2,
-  Baby
+  Sparkles,
+  Sun,
+  X,
 } from 'lucide-react';
 
 interface WalkthroughTourProps {
@@ -51,897 +38,765 @@ interface WalkthroughTourProps {
 
 export interface TourStep {
   id: string;
-  targetId: string;
-  targetTab?: string;
-  extraNav?: any;
+  category: string;
   title: string;
-  subtitle: string;
   description: string;
-  mobileTip: string;
-  badge: string;
-  icon: any;
-  preferredPosition?: 'top' | 'bottom' | 'center';
-  requiresDrawerOpen?: boolean;
+  tip: string;
+  targetTab: string;
+  extraNav?: any;
+  targetIds: string[];
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+  requiresDrawer?: boolean;
+  revealHomeSection?: 'athkar' | 'more';
+  scrollBlock?: ScrollLogicalPosition;
 }
 
-// 📱 COMPREHENSIVE MOBILE TOUR STEPS (Covers Every Page, Mobile Drawer & Interactive Tools)
-export const MOBILE_TOUR_STEPS: TourStep[] = [
+const TOUR_STEPS: TourStep[] = [
   {
-    id: "m-welcome",
-    targetId: "tour-salam-soul",
-    targetTab: "home",
-    title: "Welcome to Sanctuary 🌟",
-    subtitle: "Your Mobile Spiritual Haven",
-    description: "Assalamu Alaikum! Sanctuary is your digital home for daily worship—precise prayer calculations, Holy Quran recitations, Tahajjud vigil alarms, and AI companion Aliyah.",
-    mobileTip: "Swipe left or tap 'Next' to tour every console, page, and sacred feature across the app.",
-    badge: "Overview • 1/17",
-    icon: Smartphone,
-    preferredPosition: 'center'
+    id: 'navigation',
+    category: 'Orientation',
+    title: 'Simple 5-Tab Navigation',
+    description:
+      'Move between Home, Quran, Library, Ummah, and Profile from this bar. Open the top menu anytime for Aliyah, Market, Settings, and the Offline App Guide.',
+    tip: 'Desktop pins the navigation rail on the left; mobile keeps your 5 essentials along the bottom.',
+    targetTab: 'home',
+    targetIds: ['tour-mobile-dock', 'tour-desktop-rail'],
+    icon: Home,
+    scrollBlock: 'nearest',
   },
   {
-    id: "m-drawer",
-    targetId: "tour-mobile-drawer-content",
-    targetTab: "home",
-    requiresDrawerOpen: true,
-    title: "Navigation Drawer & Directory 📋",
-    subtitle: "All Sacred Features in One Place",
-    description: "Open the menu drawer anytime to reach Quran, Hadith, Marriage Duas, Islamic Baby Names, 99 Names of Allah, Zakat, 3D Qibla, Atmosphere Studio, and community sponsors.",
-    mobileTip: "Tap the top-left hamburger menu to open this full directory from any screen.",
-    badge: "Navigation • 2/17",
-    icon: Menu,
-    preferredPosition: 'center'
+    id: 'prayer-console',
+    category: 'Home',
+    title: 'Live Prayer & Clock',
+    description:
+      'See your current prayer window, Hijri date, and next Adhan countdown at a glance. Activate Ramadan Mode in Settings to transform this clock into the twilight lantern design.',
+    tip: 'Tap your location label whenever traveling to refresh local prayer timings.',
+    targetTab: 'home',
+    targetIds: ['tour-prayer-console'],
+    icon: Clock,
+    scrollBlock: 'center',
   },
   {
-    id: "m-salam-banner",
-    targetId: "tour-salam-soul",
-    targetTab: "home",
-    requiresDrawerOpen: false,
-    title: "Daily Sanctuary Banner 🌅",
-    subtitle: "Hijri Dates & 1-Tap Quran Resume",
-    description: "Updates daily with uplifting Islamic quotes, current Hijri date, and a one-tap button to resume reading your exact Quran verse progress.",
-    mobileTip: "Tap 'Resume' on the home banner anytime to jump straight into your last recited Ayah.",
-    badge: "Home Hub • 3/17",
-    icon: Flame,
-    preferredPosition: 'bottom'
+    id: 'home-athkar-checkins',
+    category: 'Home',
+    title: 'Daily Athkar, Reflections & Check-ins',
+    description:
+      'Morning and evening remembrance, Ayah/Hadith reflections, and daily prayer check-ins stay tucked inside closed dropdowns below the clock so Home stays calm.',
+    tip: 'Open only the section you want — dropdowns stay closed until you tap them.',
+    targetTab: 'home',
+    targetIds: ['tour-daily-athkar', 'tour-daily-vigor'],
+    revealHomeSection: 'athkar',
+    icon: Sparkles,
+    scrollBlock: 'center',
   },
   {
-    id: "m-prayer-console",
-    targetId: "tour-prayer-console",
-    targetTab: "home",
-    title: "Prayer Times & Sacred Adhans 🕋",
-    subtitle: "GPS Calculations & Live Countdown",
-    description: "Calculates precise prayer times for your exact coordinates. Choose beautiful Adhan voices from Makkah, Madinah, Al-Aqsa, and Cairo.",
-    mobileTip: "Receive full Adhan notifications and audio calls even when your phone is locked.",
-    badge: "Salah Precision • 4/17",
-    icon: Moon,
-    preferredPosition: 'top'
-  },
-  {
-    id: "m-tahajjud-vigil",
-    targetId: "tour-prayer-console",
-    targetTab: "home",
-    title: "Tahajjud Vigil & Night Alarms 🌌",
-    subtitle: "Last 1/3 of the Night Calculations",
-    description: "Automatically computes the blessed last third of the night. Features soothing wake-up chimes (Noor Chime, Madinah Melody) and Tahajjud Duas.",
-    mobileTip: "Tap the Bell on the prayer console to set your wake window (30m, 45m, or 60m before Fajr).",
-    badge: "Night Vigil • 5/17",
-    icon: Bell,
-    preferredPosition: 'top'
-  },
-  {
-    id: "m-quran-conservatory",
-    targetId: "tour-resource-quran",
-    targetTab: "resources",
-    extraNav: { resetRes: true },
-    title: "Holy Quran Conservatory 📚",
-    subtitle: "114 Surahs, 30 Juz & Audio Recitations",
-    description: "Read the entire Holy Quran in pristine Uthmani script. Listen to Alafasy, Sudais, and Minshawi with persistent background audio player bar.",
-    mobileTip: "Quran audio continues playing smoothly as you navigate anywhere in the app.",
-    badge: "Holy Quran • 6/17",
+    id: 'resources-library',
+    category: 'Library',
+    title: '6 Daily Essentials & Extra Guides',
+    description:
+      'Your six daily tools — Quran, Memorise, Prayer Times, Qibla, Daily Duas, and Nearby Mosques — stay pinned open at the top. Extra learning, Hajj & Umrah, 99 Names, and Marriage Duas sit inside closed dropdowns below.',
+    tip: 'Use the search bar at the top of Library to reveal matching guides instantly.',
+    targetTab: 'resources',
+    targetIds: ['tour-resource-quran', 'tour-resources-container'],
     icon: BookOpen,
-    preferredPosition: 'center'
+    scrollBlock: 'start',
   },
   {
-    id: "m-marriage-duas",
-    targetId: "tour-resource-marriage_duas",
-    targetTab: "resources",
-    extraNav: { resetRes: true },
-    title: "Marriage & Spousal Duas Hub 💍",
-    subtitle: "Authentic Quran & Hadith Supplications",
-    description: "Dedicated supplications for seeking a righteous spouse, easing marriage arrangements, and fostering peace, affection, and mercy between married couples.",
-    mobileTip: "Includes interactive Tasbih counters, phonetic transliteration, and audio pronunciation.",
-    badge: "Dua Categories • 7/17",
-    icon: Heart,
-    preferredPosition: 'center'
+    id: 'quran-reader',
+    category: 'Quran',
+    title: 'Quran Reader & Audio',
+    description:
+      'Read all 114 Surahs with translations, bookmarks, and smooth auto-scrolling recitation audio you can keep listening to while reflecting.',
+    tip: 'Jump right back to any Surah from the bottom Quran tab on mobile.',
+    targetTab: 'resources',
+    extraNav: { resId: 'quran' },
+    targetIds: ['tour-resources-container'],
+    icon: BookOpen,
+    scrollBlock: 'start',
   },
   {
-    id: "m-hadith-library",
-    targetId: "tour-resource-hadith",
-    targetTab: "resources",
-    extraNav: { resetRes: true },
-    title: "Hadith Library & Sunnah Gems 📜",
-    subtitle: "Sahih Bukhari, Muslim & Tirmidhi",
-    description: "Explore thousands of authentic Prophetic narrations. Search by keyword, browse verified chapters, and generate shareable Hadith cards.",
-    mobileTip: "Copy and share authentic Hadiths with family and friends in one tap.",
-    badge: "Sunnah Library • 8/17",
-    icon: Sparkles,
-    preferredPosition: 'center'
+    id: 'aliyah-memorise',
+    category: 'Hifz Studio',
+    title: 'Aliyah Memorise (Voice Hifz)',
+    description:
+      'Recite Quran pages aloud with live word-level feedback, automatic page progress, and gentle grading when you complete a Surah.',
+    tip: 'Tap any word or ayah to jump directly to it and start reciting.',
+    targetTab: 'memorise',
+    targetIds: ['tour-memorise-container'],
+    icon: Mic,
+    scrollBlock: 'start',
   },
   {
-    id: "m-baby-names",
-    targetId: "tour-babynames-container",
-    targetTab: "babynames",
-    title: "Islamic Baby Names & Meanings 👶",
-    subtitle: "Thousands of Boy & Girl Names",
-    description: "Search comprehensive collections of beautiful Muslim boy and girl names with authentic Arabic root definitions, origins, and spiritual meanings.",
-    mobileTip: "Bookmark favorite names and share spiritual meanings directly with family.",
-    badge: "Baby Names • 9/17",
-    icon: Baby,
-    preferredPosition: 'center'
-  },
-  {
-    id: "m-qibla-compass",
-    targetId: "tour-qibla-container",
-    targetTab: "qibla",
-    title: "3D Qibla Compass & Kaaba Pointer 🧭",
-    subtitle: "GPS Kaaba Direction & Degrees",
-    description: "Interactive visual compass accurately pointing to the Holy Kaaba in Makkah with real-time distance and degree readings.",
-    mobileTip: "Hold your device flat to calibrate and align towards the Qibla anywhere on earth.",
-    badge: "Qibla Direction • 10/17",
+    id: 'qibla-compass',
+    category: 'Tools',
+    title: 'Qibla Compass & Direction Map',
+    description:
+      'Align straight toward the Holy Kaaba using your phone compass or the focused Kaaba direction map.',
+    tip: 'Hold your phone flat away from magnets; move in a figure-8 if calibration is needed.',
+    targetTab: 'qibla',
+    targetIds: ['tour-qibla-container'],
     icon: Compass,
-    preferredPosition: 'center'
+    scrollBlock: 'start',
   },
   {
-    id: "m-khatam-journey",
-    targetId: "tour-khatam-container",
-    targetTab: "khatam",
-    title: "Khatam Journey & Memorisation 🎯",
-    subtitle: "Track 30-Day Quran Reading Plans",
-    description: "Set and achieve your Quran completion goals with daily targets, streak trackers, and interactive ayah-by-ayah memorisation tools.",
-    mobileTip: "Customize your target completion date to receive balanced daily reading milestones.",
-    badge: "Khatam Hub • 11/17",
-    icon: Target,
-    preferredPosition: 'center'
+    id: 'nearby-mosques',
+    category: 'Tools',
+    title: 'Nearby Mosques Map',
+    description:
+      'Nearby Mosques now has its own dedicated page inside Library so you can locate local masjids separately from Qibla and Hajj & Umrah guides.',
+    tip: 'Open Library → Nearby Mosques whenever you are in a new neighborhood.',
+    targetTab: 'resources',
+    extraNav: { resId: 'mosques' },
+    targetIds: ['tour-resources-container'],
+    icon: Compass,
+    scrollBlock: 'start',
   },
   {
-    id: "m-habibi-aliyah",
-    targetId: "tour-companion-container",
-    targetTab: "companion",
-    title: "Habibi Aliyah AI Companion ✨",
-    subtitle: "Scripture-Grounded Islamic Guidance",
-    description: "Ask Habibi Aliyah questions on Salah rulings, Fiqh, Quranic reflections, and authentic Duas. Fully backed by Quran and Hadith citations with authentic Islamic speech voice.",
-    mobileTip: "Type or use voice speech-to-text to ask questions and receive compassionate advice.",
-    badge: "Habibi Aliyah • 12/17",
-    icon: Sparkles,
-    preferredPosition: 'center'
+    id: 'kids-section',
+    category: 'Family',
+    title: 'Kids AND Learn',
+    description:
+      'Watch curated, child-safe Islamic stories, daily duas, and Quran lessons together with your children. Includes a 7-day free trial and twice-daily reminders.',
+    tip: 'Start your 7-day free trial right inside Kids AND Learn and turn on daily reminders for your family.',
+    targetTab: 'kids',
+    targetIds: ['tour-kids-container'],
+    icon: Award,
+    scrollBlock: 'start',
   },
   {
-    id: "m-ummah-hub",
-    targetId: "tour-ummah-container",
-    targetTab: "ummah",
-    title: "Global Ummah Hub & NoorTalk 🤝",
-    subtitle: "Friend Requests & Live Habibi Chat",
-    description: "Connect with brothers and sisters worldwide. Send and accept real-time friend requests, chat in private direct rooms, and share spiritual reflections on NoorTalk.",
-    mobileTip: "Accept incoming friend requests with 1-tap to start instant direct messaging.",
-    badge: "Global Ummah • 13/17",
-    icon: Users,
-    preferredPosition: 'center'
+    id: 'calendar-ramadan',
+    category: 'Seasonal',
+    title: 'Hijri Calendar & Ramadan Mode',
+    description:
+      'Explore lunar dates, fasting details, and holy occasions with closed dropdowns. When Ramadan Mode is turned on, both the Prayer Clock and Hijri Calendar shift into the twilight theme.',
+    tip: 'Turn on Ramadan Mode in Settings whenever you want the twilight sanctuary look.',
+    targetTab: 'ramadan',
+    targetIds: ['tour-ramadan-container'],
+    icon: Moon,
+    scrollBlock: 'start',
   },
   {
-    id: "m-halal-market",
-    targetId: "tour-market-container",
-    targetTab: "market",
-    title: "Sanctuary Halal Market 🛍️",
-    subtitle: "Islamic Timepieces & Waqf Goods",
-    description: "Curated spiritual artifacts, luxury prayer mats, authentic timepieces from ISIS WRISTS, halal goods, and waqf charity contributions.",
-    mobileTip: "Discover verified vendors, Islamic timepieces, and waqf charity initiatives.",
-    badge: "Halal Market • 14/17",
+    id: 'ummah-hub',
+    category: 'Community',
+    title: 'NoorTalk Feed & Habibi Chat (Separate Sections)',
+    description:
+      'NoorTalk Feed is your public reflection stream and stories, while Habibi Chat is your dedicated messaging space with separate Private Inboxes and Group Circles.',
+    tip: 'Open NoorTalk Feed or Habibi Chat directly from the navigation menu anytime.',
+    targetTab: 'ummah',
+    targetIds: ['tour-ummah-container'],
+    icon: HeartHandshake,
+    scrollBlock: 'start',
+  },
+  {
+    id: 'halal-market',
+    category: 'Marketplace',
+    title: 'Halal Market & Seller Hub',
+    description:
+      'Browse and buy Halal goods, books, fragrances, and digital resources for free. Ready to sell? Start a 7-day free seller trial to list items, launch seasonal bundles, share WhatsApp cards, and pledge sales to Firdaus Charity.',
+    tip: 'Browsing and buying are always free — open Seller Hub anytime from Market or the menu.',
+    targetTab: 'market',
+    targetIds: ['tour-market-container'],
     icon: ShoppingBag,
-    preferredPosition: 'center'
+    scrollBlock: 'start',
   },
   {
-    id: "m-leaderboard",
-    targetId: "tour-leaderboard-container",
-    targetTab: "leaderboard",
-    title: "Spiritual Hall of Fame 🏆",
-    subtitle: "Global Rankings & Hasanat Streaks",
-    description: "Climb through Bronze, Silver, Gold, and Diamond tiers by reciting verses, learning Hadiths, and completing daily Dhikr to earn the Habibi King crown.",
-    mobileTip: "Maintain daily consistency to keep your fiery streak burning and advance ranks.",
-    badge: "Hall of Fame • 15/17",
-    icon: Trophy,
-    preferredPosition: 'center'
+    id: 'firdaus-charity-hub',
+    category: 'Charity',
+    title: 'Firdaus Charity Hub',
+    description:
+      'Move easily between Overview, Active Drives, Donate, Field Updates, and Community Chat. Give via PayTrust, Mobile Money, Bank Transfer, or Noor Coins — and stay updated with daily reminders and group chat alerts.',
+    tip: 'Tap the bell icon at the top of Firdaus Hub to manage your daily check-in reminder.',
+    targetTab: 'firdaus-charity',
+    targetIds: ['tour-firdaus-container'],
+    icon: HeartHandshake,
+    scrollBlock: 'start',
   },
   {
-    id: "m-profile-themes",
-    targetId: "tour-profile-container",
-    targetTab: "profile",
-    title: "Pilgrim Passport & Themes 🎨",
-    subtitle: "Custom Themes, Offline Caches & Audio",
-    description: "Personalize your sanctuary with themes (Kaaba Gold, Royal Emerald, Midnight Noor), manage offline recitations, and switch languages.",
-    mobileTip: "Customize your reciters, typography sizes, and visual palette in Profile settings.",
-    badge: "Passport • 16/17",
-    icon: Palette,
-    preferredPosition: 'center'
+    id: 'profile-settings',
+    category: 'Personalize',
+    title: 'Profile, Adhan Alerts & Offline App Guide',
+    description:
+      'View your Hasanat, coins, and rank inside Profile. In Settings, toggle Adhan alerts only if you want them — and when an Adhan alert rings, swipe it away or tap Stop/Turn Off directly from the notification.',
+    tip: 'Open App Guide (Offline) from the top menu or Settings anytime, or email muslimhabibi06@gmail.com.',
+    targetTab: 'settings',
+    targetIds: ['tour-settings-container', 'tour-profile-container'],
+    icon: Settings,
+    scrollBlock: 'start',
   },
-  {
-    id: "m-mobile-dock",
-    targetId: "tour-mobile-dock",
-    targetTab: "home",
-    title: "Floating Bottom Navigation Dock 📱",
-    subtitle: "Fast 1-Thumb Switching Anywhere",
-    description: "The sleek bottom navigation bar keeps Home, Resources, Market, Habibi Aliyah, Ummah Hub, and Profile right at your fingertips.",
-    mobileTip: "You're all set! Enjoy your spiritual journey with Habibi Sanctuary.",
-    badge: "Quick Switch • 17/17",
-    icon: Smartphone,
-    preferredPosition: 'top'
-  }
 ];
 
-// 💻 DESKTOP TOUR STEPS (Focuses on Desktop Side Rail, Banners, Consoles & Directory)
-export const DESKTOP_TOUR_STEPS: TourStep[] = [
-  {
-    id: "d-welcome",
-    targetId: "tour-salam-soul",
-    targetTab: "home",
-    title: "Welcome to Sanctuary 🌟",
-    subtitle: "Your Comprehensive Islamic Sanctuary",
-    description: "Assalamu Alaikum! Sanctuary is your all-in-one digital sanctuary for daily worship, Holy Quran recitations, prayer precision, and spiritual growth.",
-    mobileTip: "Use arrow keys or click 'Next' to tour each console and feature.",
-    badge: "Sanctuary Tour • 1/17",
-    icon: Sparkles,
-    preferredPosition: 'center'
-  },
-  {
-    id: "d-rail",
-    targetId: "tour-desktop-rail",
-    targetTab: "home",
-    title: "Fixed Navigation Rail 🚀",
-    subtitle: "Glued to Screen with Instant Access",
-    description: "The persistent sidebar rail is fixed to the screen edge for fast one-click access across Home, Resources, Market, Habibi Aliyah, Diagnostics, and Profile.",
-    mobileTip: "Hover over any icon to view quick tooltips and keyboard shortcuts.",
-    badge: "Navigation Rail • 2/17",
-    icon: Layers,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-salam-banner",
-    targetId: "tour-salam-soul",
-    targetTab: "home",
-    title: "Daily Sanctuary Banner 🌅",
-    subtitle: "Hijri Dates & 1-Tap Quran Resume",
-    description: "Updates every morning with inspiring quotes, current Hijri calendar date, and a one-tap button to resume your exact Holy Quran reading progress.",
-    mobileTip: "Click 'Resume' anytime on your home screen to instantly jump back to your last recited Ayah.",
-    badge: "Home Hub • 3/17",
-    icon: Flame,
-    preferredPosition: 'bottom'
-  },
-  {
-    id: "d-prayer-console",
-    targetId: "tour-prayer-console",
-    targetTab: "home",
-    title: "Prayer Console & Adhan 🕋",
-    subtitle: "Real-time Countdown & Sacred Callers",
-    description: "Calculates precise prayer times via GPS with an animated live countdown ring. Configure Adhan callers from Makkah, Madinah, Al-Aqsa, and Cairo.",
-    mobileTip: "Receive full Adhan audio notifications with custom adhan caller selection.",
-    badge: "Salah Precision • 4/17",
-    icon: Moon,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-streak-fire",
-    targetId: "tour-streak-fire",
-    targetTab: "home",
-    title: "Hasanat Ledger & Streaks ⚡",
-    subtitle: "Track Deeds, Hadith Streaks & Ranks",
-    description: "Every verse you recite, daily Hadith you study, and Dhikr you complete mints Hasanat to advance you from Seeker to Habibi King.",
-    mobileTip: "Maintain daily consistency to keep your streak burning and unlock milestone rewards.",
-    badge: "Spiritual Growth • 5/17",
-    icon: Crown,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-resources-quran",
-    targetId: "tour-resource-quran",
-    targetTab: "resources",
-    extraNav: { resetRes: true },
-    title: "Holy Quran Conservatory 📚",
-    subtitle: "114 Surahs, 30 Juz & Audio Recitations",
-    description: "Read the entire Holy Quran in pristine Uthmani typography. Listen to Alafasy, Sudais, and Minshawi with persistent background audio player.",
-    mobileTip: "Supports page-by-page Mushaf reader, search by Ayah or keyword, and offline audio downloads.",
-    badge: "Holy Quran • 6/17",
-    icon: BookOpen,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-marriage-duas",
-    targetId: "tour-resource-marriage_duas",
-    targetTab: "resources",
-    extraNav: { resetRes: true },
-    title: "Marriage & Spousal Duas 💍",
-    subtitle: "Supplications for Spouse & Family Peace",
-    description: "Curated Quranic and Hadith supplications for finding a righteous spouse, easing marital search, and creating deep peace and affection in marriage.",
-    mobileTip: "Features interactive counters, Arabic audio pronunciation, and Hadith references.",
-    badge: "Dua Categories • 7/17",
-    icon: Heart,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-hadith",
-    targetId: "tour-resource-hadith",
-    targetTab: "resources",
-    extraNav: { resetRes: true },
-    title: "Hadith Library & Sunnah Collections 📜",
-    subtitle: "Sahih Bukhari, Muslim, Tirmidhi & Abu Dawud",
-    description: "Search and read thousands of authentic Hadiths with scholarly commentary, topics, and one-click sharing.",
-    mobileTip: "Easily search hadiths by topic (Charity, Prayer, Character, Marriage, Patience).",
-    badge: "Sunnah Hub • 8/17",
-    icon: BookOpen,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-baby-names",
-    targetId: "tour-babynames-container",
-    targetTab: "babynames",
-    title: "Islamic Baby Names & Meanings 👶",
-    subtitle: "Comprehensive Boy & Girl Names Directory",
-    description: "Search thousands of authentic Muslim boy and girl names with Arabic root origins, spiritual significance, and pronunciation guides.",
-    mobileTip: "Search by letter, origin, or meaning and save favorite names to your passport.",
-    badge: "Baby Names • 9/17",
-    icon: Baby,
-    preferredPosition: 'center'
-  },
-  {
-    id: "d-qibla",
-    targetId: "tour-qibla-container",
-    targetTab: "qibla",
-    title: "3D Qibla Compass & Kaaba Pointer 🧭",
-    subtitle: "Accurate GPS Kaaba Compass",
-    description: "3D visual compass pointing accurately towards the Sacred Kaaba in Makkah with real-time degrees and live coordinates.",
-    mobileTip: "Real-time heading calculations ensuring accurate prayer direction anywhere.",
-    badge: "Qibla Compass • 10/17",
-    icon: Compass,
-    preferredPosition: 'center'
-  },
-  {
-    id: "d-khatam",
-    targetId: "tour-khatam-container",
-    targetTab: "khatam",
-    title: "Khatam Journey & Memorisation 🎯",
-    subtitle: "30-Day Quran Reading Plans & Hifz",
-    description: "Plan your Khatam milestones, track daily Surah targets, and test your memory with interactive ayah memorisation.",
-    mobileTip: "Set your Ramadan or monthly Khatam goal and track daily completed pages.",
-    badge: "Khatam Journey • 11/17",
-    icon: Target,
-    preferredPosition: 'center'
-  },
-  {
-    id: "d-companion",
-    targetId: "tour-companion-container",
-    targetTab: "companion",
-    title: "Habibi Aliyah AI Companion ✨",
-    subtitle: "Scripture-Grounded Islamic Guidance",
-    description: "Consult Habibi Aliyah anytime on Salah rulings, Fiqh questions, Quranic reflections, and authentic Duas with instant Quran & Hadith citations and Islamic speech audio.",
-    mobileTip: "Type or use voice search to receive prompt, verified Islamic answers.",
-    badge: "Habibi Aliyah • 12/17",
-    icon: Sparkles,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-ummah",
-    targetId: "tour-ummah-container",
-    targetTab: "ummah",
-    title: "Global Ummah Hub & NoorTalk 🤝",
-    subtitle: "Community Reflections, Friend Requests & Chat",
-    description: "Connect with Muslims globally. Send and accept friend requests, chat in real-time direct rooms, share reflections on NoorTalk, and participate in community group Duas.",
-    mobileTip: "Connect with dedicated seekers worldwide and share barakah.",
-    badge: "Global Ummah • 13/17",
-    icon: Users,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-market",
-    targetId: "tour-market-container",
-    targetTab: "market",
-    title: "Sanctuary Halal Market 🛍️",
-    subtitle: "Islamic Timepieces & Waqf Goods",
-    description: "Explore curated spiritual artifacts, luxury prayer mats, authentic timepieces from ISIS WRISTS, halal goods, and waqf contributions.",
-    mobileTip: "Browse verified vendors, Islamic timepieces from ISIS WRISTS, and community offerings.",
-    badge: "Halal Market • 14/17",
-    icon: ShoppingBag,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-leaderboard",
-    targetId: "tour-leaderboard-container",
-    targetTab: "leaderboard",
-    title: "Spiritual Hall of Fame 🏆",
-    subtitle: "Global Seeker Rankings & Leagues",
-    description: "Track your standing among dedicated seekers worldwide. Climb through Bronze, Silver, Gold, and Diamond tiers to claim the revered Habibi King crown.",
-    mobileTip: "Earn bonus Hasanat by reading Quran, keeping daily streaks, and completing Tasbih Dhikr.",
-    badge: "Hall of Fame • 15/17",
-    icon: Trophy,
-    preferredPosition: 'center'
-  },
-  {
-    id: "d-profile",
-    targetId: "tour-profile-container",
-    targetTab: "profile",
-    title: "Pilgrim Passport & Themes 🎨",
-    subtitle: "Theme Customizers, Badges & Audio",
-    description: "View your earned achievements, customize visual color themes (Emerald, Gold, Kaaba Black), manage offline audio caches, and switch languages.",
-    mobileTip: "Personalize your app's typography, reciters, and adhan preferences in your profile.",
-    badge: "Pilgrim Profile • 16/17",
-    icon: User,
-    preferredPosition: 'top'
-  },
-  {
-    id: "d-notifications",
-    targetId: "tour-notifications-container",
-    targetTab: "notifications",
-    title: "Notifications & Lock-Screen Alerts 🔔",
-    subtitle: "Adhan, Next-Prayer & Community Updates",
-    description: "View and test live lock-screen alerts, 15-minute upcoming prayer reminders, Tahajjud calls, and community updates even when your device is locked.",
-    mobileTip: "Use the Test Lock-Screen Alert button to verify background and locked-screen notifications.",
-    badge: "Alerts Hub • 17/17",
-    icon: Bell,
-    preferredPosition: 'center'
-  }
-];
+interface SpotlightRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  isRail: boolean;
+  isClampedTall: boolean;
+}
 
-export default function WalkthroughTour({ 
-  isOpen, 
-  onClose, 
-  onNavigate, 
+function isElementVisible(el: Element): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
+    return false;
+  }
+  const rect = el.getBoundingClientRect();
+  return rect.width >= 8 && rect.height >= 8;
+}
+
+function findVisibleTarget(ids: string[]): HTMLElement | null {
+  for (const id of ids) {
+    const matches = document.querySelectorAll(`[id="${id}"]`);
+    for (let i = 0; i < matches.length; i += 1) {
+      const candidate = matches[i];
+      if (isElementVisible(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return null;
+}
+
+function measureSpotlight(el: HTMLElement): SpotlightRect {
+  const raw = el.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const pad = 6;
+
+  // For full-page containers, highlight the top visible showcase band so the card fits comfortably
+  const maxHighlightH = Math.round(vh * 0.44);
+  const isRail = raw.width < 110 && raw.height > vh * 0.45 && raw.left < 120;
+  const isBottomDock = raw.top > vh * 0.65 && raw.height < 130 && raw.width > vw * 0.6;
+  const isClampedTall = !isRail && !isBottomDock && raw.height > maxHighlightH + 80;
+
+  let top = Math.max(8, raw.top - pad);
+  let left = Math.max(8, raw.left - pad);
+  let right = Math.min(vw - 8, raw.right + pad);
+  let bottom = Math.min(vh - 8, (isClampedTall ? raw.top + maxHighlightH : raw.bottom) + pad);
+
+  if (isRail) {
+    top = Math.max(6, raw.top);
+    bottom = Math.min(vh - 6, raw.bottom);
+    left = Math.max(4, raw.left);
+    right = Math.min(vw - 8, raw.right + 4);
+  } else if (isBottomDock) {
+    top = Math.max(8, raw.top - 4);
+    bottom = Math.min(vh - 4, raw.bottom + 2);
+  }
+
+  return {
+    top,
+    left,
+    width: Math.max(36, right - left),
+    height: Math.max(36, bottom - top),
+    isRail,
+    isClampedTall,
+  };
+}
+
+export default function WalkthroughTour({
+  isOpen,
+  onClose,
+  onNavigate,
   addHasanat,
   onOpenDrawer,
-  isDrawerOpen,
   userId,
-  canAccessPremium = true
 }: WalkthroughTourProps) {
-  const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
-  const [windowDimensions, setWindowDimensions] = useState({
-    width: typeof window !== 'undefined' ? window.innerWidth : 1024,
-    height: typeof window !== 'undefined' ? window.innerHeight : 768
-  });
-  const [isPulsing, setIsPulsing] = useState(false);
-  const touchStartX = useRef<number>(0);
-  const touchStartY = useRef<number>(0);
-  const onNavigateRef = useRef(onNavigate);
-  const onOpenDrawerRef = useRef(onOpenDrawer);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [spotlight, setSpotlight] = useState<SpotlightRect | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [showJumpMenu, setShowJumpMenu] = useState(false);
+  const [cardSize, setCardSize] = useState({ width: 340, height: 220 });
 
-  useEffect(() => {
-    onNavigateRef.current = onNavigate;
-  }, [onNavigate]);
+  const targetElRef = useRef<HTMLElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const hasAwardedRef = useRef(false);
 
-  useEffect(() => {
-    onOpenDrawerRef.current = onOpenDrawer;
-  }, [onOpenDrawer]);
+  const totalSteps = TOUR_STEPS.length;
+  const currentStep = TOUR_STEPS[stepIndex] || TOUR_STEPS[0];
+  const StepIcon = currentStep.icon;
+  const isFirst = stepIndex === 0;
+  const isLast = stepIndex === totalSteps - 1;
 
-  const isMobile = windowDimensions.width < 768;
-  const rawSteps = isMobile ? MOBILE_TOUR_STEPS : DESKTOP_TOUR_STEPS;
-  const lockedTabs = new Set(['khatam', 'companion', 'market', 'leaderboard', 'babynames']);
-  const activeSteps = React.useMemo(() => {
-    const visibleSteps = rawSteps.filter((step) => step.targetTab !== 'leaderboard');
-    if (canAccessPremium !== false) return visibleSteps;
-    return visibleSteps.filter((step) => !step.targetTab || !lockedTabs.has(step.targetTab));
-  }, [rawSteps, canAccessPremium]);
+  const persistCompletion = useCallback(
+    (awardReward: boolean) => {
+      try {
+        const key = userId ? `sanctuary_tour_completed_${userId}` : userScopedKey('sanctuary_tour_completed');
+        localStorage.setItem(key, 'true');
+        if (userId) {
+          localStorage.removeItem(`sanctuary_tour_pending_${userId}`);
+          localStorage.removeItem(`sanctuary_is_new_user_${userId}`);
+        } else {
+          setUserScopedItem('sanctuary_tour_completed', 'true');
+        }
+      } catch {}
 
-  const currentStep = activeSteps[currentStepIndex] || activeSteps[0];
-  const isLastStep = currentStepIndex === activeSteps.length - 1;
+      if (
+        userId &&
+        !userId.startsWith('local_') &&
+        !userId.startsWith('guest_') &&
+        !userId.startsWith('rest_') &&
+        !userId.startsWith('usr_')
+      ) {
+        setDoc(doc(db, 'users', userId), { tourCompleted: true }, { merge: true }).catch(() => {});
+      }
 
-  // Reset step to 0 when tour opens
+      if (awardReward && !hasAwardedRef.current) {
+        hasAwardedRef.current = true;
+        addHasanat?.(10);
+      }
+    },
+    [userId, addHasanat]
+  );
+
+  const handleSkipOrClose = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('sanctuary_tour_reveal_home_section', { detail: { section: 'none' } }));
+    persistCompletion(false);
+    setShowJumpMenu(false);
+    onOpenDrawer?.(false);
+    onClose();
+  }, [persistCompletion, onOpenDrawer, onClose]);
+
+  const handleFinish = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('sanctuary_tour_reveal_home_section', { detail: { section: 'none' } }));
+    persistCompletion(true);
+    setShowJumpMenu(false);
+    onOpenDrawer?.(false);
+    onNavigate('home');
+    onClose();
+  }, [persistCompletion, onOpenDrawer, onNavigate, onClose]);
+
+  const goToStep = useCallback((nextIdx: number) => {
+    const clamped = Math.max(0, Math.min(totalSteps - 1, nextIdx));
+    setShowJumpMenu(false);
+    setStepIndex(clamped);
+  }, [totalSteps]);
+
+  // Reset to step 0 when opened
   useEffect(() => {
     if (isOpen) {
-      setCurrentStepIndex(0);
+      setStepIndex(0);
+      setShowJumpMenu(false);
+      hasAwardedRef.current = false;
     }
   }, [isOpen]);
 
-  // Window resize handler
-  useEffect(() => {
-    const handleResize = () => {
-      setWindowDimensions({
-        width: window.innerWidth,
-        height: window.innerHeight
-      });
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  // Sync navigation tab and drawer when step changes (refs prevent 3s re-renders from re-navigating)
-  useEffect(() => {
-    if (!isOpen || !currentStep) return;
-
-    if (isMobile && onOpenDrawerRef.current) {
-      if (currentStep.requiresDrawerOpen) {
-        onOpenDrawerRef.current(true);
-      } else {
-        onOpenDrawerRef.current(false);
-      }
-    }
-
-    if (currentStep.targetTab) {
-      onNavigateRef.current(currentStep.targetTab, currentStep.extraNav);
-    }
-  }, [isOpen, currentStepIndex, currentStep?.id, isMobile]);
-
-  // Update target rect based on current step with visibility verification
-  const updateSpotlightPosition = useCallback(() => {
-    if (!isOpen || !currentStep) return;
-
-    let element: HTMLElement | null = null;
-
-    if (currentStep.targetId) {
-      element = document.getElementById(currentStep.targetId);
-    }
-
-    if (!element && currentStep.targetTab) {
-      element = document.getElementById(`tour-${currentStep.targetTab}-container`) ||
-                document.getElementById(`tour-nav-${currentStep.targetTab}`);
-    }
-
-    if (!element && isMobile && currentStep.requiresDrawerOpen) {
-      element = document.getElementById("tour-mobile-drawer-content");
-    }
-
-    if (element) {
-      const style = window.getComputedStyle(element);
-      const rect = element.getBoundingClientRect();
-      if (style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0) {
-        setTargetRect(rect);
-      } else {
-        setTargetRect(null);
-      }
-    } else {
-      setTargetRect(null);
-    }
-  }, [isOpen, currentStep, isMobile]);
-
-  // Scroll element into view smoothly on step change
-  useEffect(() => {
-    if (!isOpen || !currentStep) return;
-    const timer = setTimeout(() => {
-      let element: HTMLElement | null = null;
-      if (currentStep.targetId) {
-        element = document.getElementById(currentStep.targetId);
-      }
-      if (!element && currentStep.targetTab) {
-        element = document.getElementById(`tour-${currentStep.targetTab}-container`) ||
-                  document.getElementById(`tour-nav-${currentStep.targetTab}`);
-      }
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-      }
-    }, 140);
-    return () => clearTimeout(timer);
-  }, [isOpen, currentStepIndex, currentStep?.id]);
-
-  useEffect(() => {
-    updateSpotlightPosition();
-    const interval = setInterval(updateSpotlightPosition, 280);
-    return () => clearInterval(interval);
-  }, [updateSpotlightPosition]);
-
-  // Keyboard navigation
+  // Navigate to step's route and locate its exact visible DOM target
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === 'Enter') {
-        handleNext();
-      } else if (e.key === 'ArrowLeft') {
-        handlePrev();
-      } else if (e.key === 'Escape') {
-        handleFinish(false);
+
+    let cancelled = false;
+    let pollTimer: number | null = null;
+    let scrollFollowTimer: number | null = null;
+    let settleTimer: number | null = null;
+    targetElRef.current = null;
+    setIsLocating(true);
+    setSpotlight(null);
+
+    if (currentStep.requiresDrawer) {
+      onOpenDrawer?.(true);
+    } else {
+      onOpenDrawer?.(false);
+    }
+
+    onNavigate(currentStep.targetTab, currentStep.extraNav);
+
+    // Temporarily open collapsed Home dropdowns strictly for tour steps 3, 4, and 5
+    const revealTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      window.dispatchEvent(
+        new CustomEvent('sanctuary_tour_reveal_home_section', {
+          detail: { section: currentStep.revealHomeSection || 'none' },
+        })
+      );
+    }, 80);
+
+    const startedAt = Date.now();
+    const maxWaitMs = 2600;
+    const initialDelay = currentStep.revealHomeSection ? 320 : 120;
+
+    const locateAndMeasure = () => {
+      if (cancelled) return;
+      const found = findVisibleTarget(currentStep.targetIds);
+
+      if (found) {
+        targetElRef.current = found;
+
+        // Scroll target smoothly into view unless it's fixed nav chrome
+        const pos = window.getComputedStyle(found).position;
+        if (pos !== 'fixed' && pos !== 'sticky') {
+          try {
+            found.scrollIntoView({
+              behavior: 'smooth',
+              block: currentStep.scrollBlock || 'center',
+              inline: 'nearest',
+            });
+          } catch {}
+        }
+
+        // Measure after initial mount, then refine twice as dropdown/smooth-scroll finishes
+        setSpotlight(measureSpotlight(found));
+        setIsLocating(false);
+
+        scrollFollowTimer = window.setTimeout(() => {
+          if (!cancelled && targetElRef.current) {
+            setSpotlight(measureSpotlight(targetElRef.current));
+          }
+        }, 360);
+
+        settleTimer = window.setTimeout(() => {
+          if (!cancelled && targetElRef.current) {
+            setSpotlight(measureSpotlight(targetElRef.current));
+          }
+        }, 720);
+        return;
+      }
+
+      if (Date.now() - startedAt < maxWaitMs) {
+        pollTimer = window.setTimeout(locateAndMeasure, 80);
+      } else {
+        setIsLocating(false);
+        setSpotlight(null);
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, currentStepIndex, activeSteps]);
+    pollTimer = window.setTimeout(locateAndMeasure, initialDelay);
 
-  // Mobile Touch Gestures (Swipe left to advance, swipe right to go back)
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
-    touchStartY.current = e.touches[0].clientY;
-  };
+    return () => {
+      cancelled = true;
+      window.clearTimeout(revealTimer);
+      if (pollTimer) window.clearTimeout(pollTimer);
+      if (scrollFollowTimer) window.clearTimeout(scrollFollowTimer);
+      if (settleTimer) window.clearTimeout(settleTimer);
+    };
+  }, [isOpen, stepIndex, currentStep, onNavigate, onOpenDrawer]);
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    const touchEndX = e.changedTouches[0].clientX;
-    const touchEndY = e.changedTouches[0].clientY;
-    const diffX = touchStartX.current - touchEndX;
-    const diffY = touchStartY.current - touchEndY;
+  // Keep spotlight aligned on scroll / resize / orientation change
+  useEffect(() => {
+    if (!isOpen) return;
 
-    if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 40) {
-      if (diffX > 0) {
-        handleNext();
-      } else {
-        handlePrev();
-      }
-    }
-  };
-
-  const handleNext = () => {
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try { navigator.vibrate(15); } catch {}
-    }
-    if (currentStepIndex < activeSteps.length - 1) {
-      setCurrentStepIndex(prev => prev + 1);
-      triggerPulse();
-    } else {
-      handleFinish(true);
-    }
-  };
-
-  const handlePrev = () => {
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try { navigator.vibrate(15); } catch {}
-    }
-    if (currentStepIndex > 0) {
-      setCurrentStepIndex(prev => prev - 1);
-      triggerPulse();
-    }
-  };
-
-  const triggerPulse = () => {
-    setIsPulsing(true);
-    setTimeout(() => setIsPulsing(false), 500);
-  };
-
-  const handleJumpToStep = (index: number) => {
-    setCurrentStepIndex(index);
-    triggerPulse();
-  };
-
-  const handleFinish = (completedAll: boolean = false) => {
-    if (isMobile && onOpenDrawerRef.current) {
-      onOpenDrawerRef.current(false);
-    }
-    const rewardKey = userScopedKey('sanctuary_tour_rewarded', userId);
-    if (completedAll && addHasanat && localStorage.getItem(rewardKey) !== 'true') {
-      try {
-        localStorage.setItem(rewardKey, 'true');
-      } catch {}
-      addHasanat(10);
-      window.dispatchEvent(new CustomEvent('hasanat_earned_popup', { 
-        detail: { amount: 10, reason: "Sanctuary Tour Completed! +10 Hasanat!" } 
-      }));
-    }
-    try {
-      if (userId) {
-        localStorage.setItem(`sanctuary_tour_completed_${userId}`, 'true');
-        localStorage.removeItem(`sanctuary_tour_pending_${userId}`);
-        localStorage.removeItem(`sanctuary_is_new_user_${userId}`);
-        if (!userId.startsWith('local_') && !userId.startsWith('guest_') && !userId.startsWith('rest_') && !userId.startsWith('usr_')) {
-          setDoc(doc(db, 'users', userId), { tourCompleted: true }, { merge: true }).catch(() => {});
+    let rafId = 0;
+    const syncRect = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        const el = targetElRef.current;
+        if (el && el.isConnected && isElementVisible(el)) {
+          setSpotlight(measureSpotlight(el));
         }
-      } else {
-        setUserScopedItem('sanctuary_tour_completed', 'true');
+      });
+    };
+
+    window.addEventListener('scroll', syncRect, true);
+    window.addEventListener('resize', syncRect);
+    window.addEventListener('orientationchange', syncRect);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', syncRect, true);
+      window.removeEventListener('resize', syncRect);
+      window.removeEventListener('orientationchange', syncRect);
+    };
+  }, [isOpen]);
+
+  // Track rendered card size for smart viewport clamping
+  useLayoutEffect(() => {
+    if (!isOpen || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      setCardSize((prev) =>
+        Math.abs(prev.width - rect.width) > 4 || Math.abs(prev.height - rect.height) > 4
+          ? { width: rect.width, height: rect.height }
+          : prev
+      );
+    }
+  }, [isOpen, stepIndex, showJumpMenu, spotlight]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleSkipOrClose();
+      } else if (e.key === 'ArrowRight') {
+        if (isLast) handleFinish();
+        else goToStep(stepIndex + 1);
+      } else if (e.key === 'ArrowLeft' && !isFirst) {
+        goToStep(stepIndex - 1);
       }
-    } catch {}
-    onNavigateRef.current('home');
-    onClose();
-    setCurrentStepIndex(0);
-  };
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isFirst, isLast, stepIndex, goToStep, handleFinish, handleSkipOrClose]);
 
   if (!isOpen) return null;
 
-  const Icon = currentStep.icon;
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+  const margin = 14;
+  const maxCardW = Math.min(368, vw - margin * 2);
+  const estCardH = Math.min(cardSize.height || 235, vh - margin * 2);
 
-  const padding = isMobile ? 6 : 10;
-  const spotlightX = targetRect ? Math.max(0, targetRect.left - padding) : 0;
-  const spotlightY = targetRect ? Math.max(0, targetRect.top - padding) : 0;
-  const spotlightWidth = targetRect ? targetRect.width + padding * 2 : 0;
-  const spotlightHeight = targetRect ? targetRect.height + padding * 2 : 0;
+  // Compute anchored tooltip coordinates clamped safely inside the viewport
+  let cardStyle: React.CSSProperties;
+  let pointerPlacement: 'top' | 'bottom' | 'left' | 'none' = 'none';
 
-  const showAbove = targetRect ? (targetRect.top > windowDimensions.height / 2) : false;
+  if (!spotlight) {
+    cardStyle = {
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+      width: maxCardW,
+    };
+  } else if (spotlight.isRail && vw >= 768) {
+    const left = Math.min(vw - maxCardW - margin, spotlight.left + spotlight.width + 18);
+    const top = Math.max(margin, Math.min(vh - estCardH - margin, vh * 0.28));
+    cardStyle = { top, left, width: maxCardW };
+    pointerPlacement = 'left';
+  } else {
+    const spotCenterX = spotlight.left + spotlight.width / 2;
+    const clampedLeft = Math.max(
+      margin,
+      Math.min(vw - maxCardW - margin, spotCenterX - maxCardW / 2)
+    );
+    const spaceBelow = vh - (spotlight.top + spotlight.height) - margin;
+    const spaceAbove = spotlight.top - margin;
+
+    if (spaceBelow >= estCardH + 14) {
+      cardStyle = {
+        top: Math.min(vh - estCardH - margin, spotlight.top + spotlight.height + 14),
+        left: clampedLeft,
+        width: maxCardW,
+      };
+      pointerPlacement = 'top';
+    } else if (spaceAbove >= estCardH + 14) {
+      cardStyle = {
+        top: Math.max(margin, spotlight.top - estCardH - 14),
+        left: clampedLeft,
+        width: maxCardW,
+      };
+      pointerPlacement = 'bottom';
+    } else {
+      // Target fills viewport height (e.g. mobile full container): dock cleanly near bottom with breathing room
+      cardStyle = {
+        bottom: Math.max(16, margin),
+        left: clampedLeft,
+        width: maxCardW,
+      };
+      pointerPlacement = 'none';
+    }
+  }
+
+  const progressPct = ((stepIndex + 1) / totalSteps) * 100;
 
   return (
-    <AnimatePresence>
-      <div 
-        className="fixed inset-0 z-[99990] pointer-events-auto overflow-hidden select-none"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        {/* SVG Spotlight Mask with Dark Overlay */}
-        <svg 
-          className="absolute inset-0 w-full h-full pointer-events-none transition-all duration-300 ease-out"
-          style={{ filter: 'drop-shadow(0 0 20px rgba(0,0,0,0.85))' }}
-        >
-          <defs>
-            <mask id="spotlight-mask">
-              <rect x="0" y="0" width="100%" height="100%" fill="white" />
-              {targetRect && (
-                <rect 
-                  x={spotlightX} 
-                  y={spotlightY} 
-                  width={spotlightWidth} 
-                  height={spotlightHeight} 
-                  rx={isMobile ? 16 : 22} 
-                  ry={isMobile ? 16 : 22} 
-                  fill="black" 
-                  className="transition-all duration-300 ease-out"
-                />
-              )}
-            </mask>
-          </defs>
-          <rect 
-            x="0" 
-            y="0" 
-            width="100%" 
-            height="100%" 
-            fill="rgba(0, 0, 0, 0.82)" 
-            mask="url(#spotlight-mask)" 
-          />
-        </svg>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Sanctuary guided tour step ${stepIndex + 1} of ${totalSteps}`}
+      className="fixed inset-0 z-[190]"
+    >
+      {/* Dim backdrop fallback when target isn't spotlighted yet */}
+      {!spotlight && (
+        <div
+          className="fixed inset-0 bg-slate-950/78 backdrop-blur-[2px] transition-opacity duration-200"
+          onClick={handleSkipOrClose}
+        />
+      )}
 
-        {/* Pulsing Highlight Target Frame with Corner Accents & Badge */}
-        {targetRect && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ 
-              opacity: 1, 
-              scale: isPulsing ? 1.02 : 1,
-              x: spotlightX,
-              y: spotlightY,
-              width: spotlightWidth,
-              height: spotlightHeight
+      {/* Exact DOM Spotlight Cutout with crisp emerald highlight ring */}
+      {spotlight && (
+        <>
+          {/* Click-blocker overlay so tapping outside closes cleanly */}
+          <div
+            className="fixed inset-0 cursor-default"
+            onClick={(e) => {
+              // Keep tour steady on accidental backdrop taps; user uses Skip or X to exit
+              e.stopPropagation();
             }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute pointer-events-none rounded-[1.25rem] sm:rounded-[1.5rem] border-2 border-brand-primary shadow-[0_0_35px_rgba(212,175,55,0.7)]"
+          />
+          <motion.div
+            aria-hidden="true"
+            initial={false}
+            animate={{
+              top: spotlight.top,
+              left: spotlight.left,
+              width: spotlight.width,
+              height: spotlight.height,
+            }}
+            transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.65 }}
+            className="fixed rounded-2xl pointer-events-none"
             style={{
-              boxShadow: '0 0 0 4px rgba(212,175,55,0.3), 0 0 35px rgba(212,175,55,0.6)'
+              boxShadow:
+                '0 0 0 9999px rgba(2, 6, 23, 0.74), 0 0 0 2px rgba(255, 255, 255, 0.7)',
             }}
           >
-            {/* Top Tag / Focus Beacon */}
-            <div className="absolute -top-3.5 left-4 px-2.5 py-0.5 rounded-full bg-black/90 border border-brand-primary/80 flex items-center gap-1.5 shadow-xl">
-              <span className="w-2 h-2 rounded-full bg-brand-primary" />
-              <span className="text-[9px] font-black uppercase tracking-wider text-brand-primary">
-                Active Focus
-              </span>
-            </div>
-
-            {/* Corner Accent Sparkle */}
-            <div className="absolute -top-2.5 -right-2.5 w-6 h-6 bg-brand-primary rounded-full flex items-center justify-center text-brand-depth shadow-lg">
-              <Sparkles size={13} />
-            </div>
-
-            {/* 4 Corner High-Tech Brackets */}
-            <div className="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 border-white/80 rounded-tl" />
-            <div className="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 border-white/80 rounded-tr" />
-            <div className="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 border-white/80 rounded-bl" />
-            <div className="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 border-white/80 rounded-br" />
+            <div className="absolute -inset-[1px] rounded-2xl border border-white/30" />
           </motion.div>
-        )}
+        </>
+      )}
 
-        {/* Top Header Bar with Progress Indicator and Exit */}
-        <div className="absolute top-0 left-0 right-0 p-3 sm:p-5 flex items-center justify-between z-50 pointer-events-auto bg-gradient-to-b from-black/90 via-black/60 to-transparent">
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-brand-primary/20 border border-brand-primary/40 flex items-center justify-center text-brand-primary">
-              <Sparkles size={14} className="sm:text-base" />
-            </div>
-            <div>
-              <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-white">
-                {isMobile ? 'Mobile Sanctuary Tour' : 'Sanctuary Tour'}
-              </span>
-              <p className="text-[9px] sm:text-[10px] text-brand-primary font-bold">
-                Step {currentStepIndex + 1} of {activeSteps.length}
-              </p>
-            </div>
+      {/* Anchored Compact Spotlight Tooltip Card */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={currentStep.id}
+          ref={cardRef}
+          initial={{ opacity: 0, y: 10, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -8, scale: 0.97 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          style={cardStyle}
+          className="fixed z-[195] max-h-[50dvh] overflow-y-auto rounded-2xl bg-[#0F172A]/98 border border-white/15 shadow-2xl text-slate-100"
+        >
+          {/* Top thin progress bar */}
+          <div className="h-[2px] w-full bg-white/10">
+            <div
+              className="h-full bg-white/80 transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
           </div>
 
-          <button
-            onClick={() => handleFinish(false)}
-            className="px-3 py-1.5 sm:px-3.5 sm:py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white border border-white/10 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 min-h-[36px]"
-          >
-            <span>Skip</span>
-            <X size={13} />
-          </button>
-        </div>
-
-        {/* Floating Coach-Mark Card with Dynamic Placement to never obstruct spotlight */}
-        <div className={`absolute inset-0 flex p-3.5 sm:p-6 pointer-events-none z-50 ${
-          isMobile
-            ? targetRect
-              ? (targetRect.top + targetRect.height / 2 < windowDimensions.height * 0.48)
-                ? 'flex-col justify-end pb-16 pt-2 items-center'
-                : 'flex-col justify-start pt-14 pb-2 items-center'
-              : 'items-center justify-center'
-            : 'items-center justify-center'
-        }`}>
-          <motion.div
-            key={currentStep.id}
-            initial={{ opacity: 0, y: isMobile ? 12 : (showAbove ? -20 : 20), scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: isMobile ? 8 : (showAbove ? -15 : 15), scale: 0.96 }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className={`pointer-events-auto w-[92vw] sm:w-full max-w-lg bg-gradient-to-b from-[#191428] via-[#0f111a] to-black border-2 border-brand-primary/40 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-[0_0_60px_rgba(0,0,0,0.95)] backdrop-blur-2xl flex flex-col justify-between max-h-[85dvh] sm:max-h-[82vh] overflow-hidden ${
-              targetRect && !isMobile
-                ? showAbove ? 'mb-auto mt-20' : 'mt-auto mb-20'
-                : ''
-            }`}
-          >
-            {/* Scrollable Content Container */}
-            <div className="overflow-y-auto scrollbar-hide space-y-2.5 sm:space-y-4 pr-0.5 max-h-[48dvh] sm:max-h-[50vh]">
-              {/* Step Header with Badge & Icon */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-brand-primary/20 border border-brand-primary/40 flex items-center justify-center text-brand-primary shadow-inner shrink-0">
-                    <Icon size={isMobile ? 20 : 24} />
-                  </div>
-                  <div>
-                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-brand-primary px-2.5 py-0.5 rounded-full bg-brand-primary/10 border border-brand-primary/20">
-                      {currentStep.badge.replace(/\d+\/\d+/, `${currentStepIndex + 1}/${activeSteps.length}`)}
+          <div className="p-4 space-y-3">
+            {/* Header row: icon + category + jump selector + close */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.08] border border-white/15 flex items-center justify-center shrink-0 text-slate-100">
+                  <StepIcon size={15} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                      {currentStep.category}
                     </span>
-                    <h3 className="text-base sm:text-2xl font-black text-white tracking-tight mt-0.5 leading-tight">
-                      {currentStep.title}
-                    </h3>
+                    <span className="text-[10px] text-white/25">•</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowJumpMenu((prev) => !prev)}
+                      className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
+                      aria-expanded={showJumpMenu}
+                      title="Jump to any step"
+                    >
+                      <span>
+                        {stepIndex + 1} / {totalSteps}
+                      </span>
+                      <ChevronDown
+                        size={11}
+                        className={`transition-transform duration-150 ${showJumpMenu ? 'rotate-180' : ''}`}
+                      />
+                    </button>
                   </div>
+                  <h3 className="text-sm sm:text-[15px] font-semibold text-white leading-snug">
+                    {currentStep.title}
+                  </h3>
                 </div>
               </div>
 
-              {/* Subtitle & Description */}
-              <div className="space-y-1">
-                <h4 className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-300">
-                  {currentStep.subtitle}
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-300/90 font-normal leading-relaxed">
-                  {currentStep.description}
-                </p>
-              </div>
-
-              {/* Mobile / Interaction Tip Box */}
-              <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-brand-primary/10 border border-brand-primary/20 flex items-start gap-2">
-                <Sparkles size={14} className="text-brand-primary shrink-0 mt-0.5" />
-                <p className="text-[10px] sm:text-[11px] text-brand-primary/95 font-medium leading-normal">
-                  {currentStep.mobileTip}
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={handleSkipOrClose}
+                aria-label="Close guided tour"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              >
+                <X size={16} />
+              </button>
             </div>
 
-            {/* Bottom Actions & Progress Dots (Fixed inside Card) */}
-            <div className="pt-3 sm:pt-4 border-t border-white/5 space-y-2.5 shrink-0 mt-2">
-              {/* Progress Dots Bar */}
-              <div className="flex items-center justify-center gap-1 sm:gap-1.5 py-0.5 overflow-x-auto scrollbar-hide max-w-full">
-                {activeSteps.map((step, idx) => (
+            {/* Closed-by-default step jump dropdown */}
+            <AnimatePresence initial={false}>
+              {showJumpMenu && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.16 }}
+                  className="overflow-hidden"
+                >
+                  <div className="max-h-44 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-1.5 space-y-0.5">
+                    {TOUR_STEPS.map((st, idx) => {
+                      const active = idx === stepIndex;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => goToStep(idx)}
+                          className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-white/15 text-white font-semibold'
+                              : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          <span className="truncate">
+                            <span className="font-mono text-[10px] opacity-60 mr-1.5">
+                              {idx + 1}
+                            </span>
+                            {st.title}
+                          </span>
+                          {active && <Check size={12} className="shrink-0 text-white" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Description & practical tip */}
+            <div className="space-y-2">
+              <p className="text-[12.5px] leading-relaxed text-slate-200">
+                {currentStep.description}
+              </p>
+              <p className="text-[11px] leading-relaxed text-slate-300 bg-white/[0.05] border border-white/10 rounded-xl px-2.5 py-1.5">
+                {currentStep.tip}
+              </p>
+              {isLocating && (
+                <p className="text-[10.5px] text-slate-400">
+                  Highlighting section…
+                </p>
+              )}
+            </div>
+
+            {/* Footer actions */}
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+              <button
+                type="button"
+                onClick={handleSkipOrClose}
+                className="text-[11px] font-medium text-slate-400 hover:text-white px-2 py-1.5 rounded-lg transition-colors cursor-pointer"
+              >
+                Skip tour
+              </button>
+
+              <div className="flex items-center gap-2">
+                {!isFirst && (
                   <button
-                    key={step.id}
-                    onClick={() => handleJumpToStep(idx)}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      idx === currentStepIndex
-                        ? 'w-5 sm:w-6 bg-brand-primary'
-                        : idx < currentStepIndex
-                        ? 'w-1.5 sm:w-2 bg-brand-primary/40'
-                        : 'w-1 sm:w-1.5 bg-white/20 hover:bg-white/40'
-                    }`}
-                    title={step.title}
-                  />
-                ))}
-              </div>
-
-              {/* Navigation Action Buttons */}
-              <div className="flex items-center gap-2 sm:gap-3">
-                <button
-                  onClick={handlePrev}
-                  disabled={currentStepIndex === 0}
-                  className="px-3.5 sm:px-4 py-2.5 sm:py-3.5 rounded-xl sm:rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 disabled:opacity-30 disabled:hover:bg-white/5 font-bold text-xs uppercase tracking-wider transition-all border border-white/10 flex items-center justify-center gap-1 cursor-pointer min-h-[44px]"
-                >
-                  <ArrowLeft size={15} />
-                  <span className="text-[11px] sm:text-xs">Back</span>
-                </button>
+                    type="button"
+                    onClick={() => goToStep(stepIndex - 1)}
+                    className="h-9 px-3 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-slate-200 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft size={13} />
+                    <span>Back</span>
+                  </button>
+                )}
 
                 <button
-                  onClick={handleNext}
-                  className="flex-1 py-2.5 sm:py-3.5 rounded-xl sm:rounded-2xl bg-brand-primary hover:bg-brand-primary/90 text-brand-depth font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-brand-primary/25 active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px]"
+                  type="button"
+                  onClick={() => (isLast ? handleFinish() : goToStep(stepIndex + 1))}
+                  className="h-9 px-4 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <span className="text-[11px] sm:text-xs">{isLastStep ? 'Complete (+50 Hasanat)' : 'Next Step'}</span>
-                  {isLastStep ? <CheckCircle2 size={15} /> : <ArrowRight size={15} />}
+                  <span>{isLast ? 'Finish (+10)' : 'Next'}</span>
+                  {isLast ? <Check size={13} /> : <ArrowRight size={13} />}
                 </button>
               </div>
             </div>
-          </motion.div>
-        </div>
-      </div>
-    </AnimatePresence>
+          </div>
+
+          {/* Subtle directional pointer dot on desktop rail */}
+          {pointerPlacement === 'left' && (
+            <span
+              aria-hidden="true"
+              className="hidden md:block absolute -left-1.5 top-10 w-3 h-3 rotate-45 bg-[#0F172A] border-l border-b border-white/15"
+            />
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </div>
   );
 }

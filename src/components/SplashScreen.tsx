@@ -1,18 +1,144 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Volume2, VolumeX, ArrowRight, Sparkles, Moon } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Volume2, VolumeX, ArrowRight } from 'lucide-react';
 import habibiFocusSplashBg from '../assets/images/habibi_focus_splash_1786912886877.jpg';
 import FirdawsLogo from './FirdawsLogo';
+import {
+  SplashConfigService,
+  SplashScreenConfig,
+  SplashSponsorConfig,
+  DEFAULT_SPLASH_CONFIG,
+  sanitizeImageUrl,
+} from '../services/splashConfigService.ts';
 
 interface SplashScreenProps {
   onEnter?: () => void;
+  configOverride?: SplashScreenConfig;
+  previewMode?: boolean;
 }
 
-export default function SplashScreen({ onEnter }: SplashScreenProps) {
-  const [currentScreen, setCurrentScreen] = useState<'aloha' | 'firdaws' | 'habibi'>('aloha');
+function getInitials(name: string): string {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'S';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+function SponsorTile({ sponsor }: { sponsor: SplashSponsorConfig }) {
+  const safeLogoUrl = sanitizeImageUrl(sponsor.logoUrl);
+  const showImageOnly = sponsor.logoStyle === 'image' && Boolean(safeLogoUrl) && sponsor.hideTextWhenLogo;
+
+  const tileStyle: React.CSSProperties = {
+    backgroundColor: sponsor.bgColor || 'rgba(6, 28, 34, 0.9)',
+    borderColor: sponsor.borderColor || 'rgba(245, 208, 97, 0.35)',
+  };
+
+  if (showImageOnly) {
+    return (
+      <div
+        style={tileStyle}
+        className="flex flex-col items-center justify-center rounded-xl sm:rounded-2xl border p-2 sm:p-2.5 shadow-lg overflow-hidden min-h-[62px] sm:min-h-[70px]"
+      >
+        <img
+          src={safeLogoUrl}
+          alt={sponsor.name || 'Sponsor'}
+          decoding="async"
+          fetchPriority="high"
+          className={`w-full h-11 sm:h-12 object-center ${
+            sponsor.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+          }`}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={tileStyle}
+      className="flex items-center justify-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl border px-2 sm:px-3 py-2 shadow-lg min-h-[62px] sm:min-h-[70px] overflow-hidden"
+    >
+      {sponsor.logoStyle === 'image' && safeLogoUrl ? (
+        <div className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg overflow-hidden">
+          <img
+            src={safeLogoUrl}
+            alt={sponsor.name}
+            decoding="async"
+            fetchPriority="high"
+            className={`w-full h-full object-center ${
+              sponsor.imageFit === 'cover' ? 'object-cover' : 'object-contain'
+            }`}
+          />
+        </div>
+      ) : sponsor.logoStyle === 'firdaws_emblem' ? (
+        <div className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center">
+          <FirdawsLogo variant="icon" size="sm" className="w-full h-full" />
+        </div>
+      ) : sponsor.logoStyle === 'isis_emblem' ? (
+        <div className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 rounded-full bg-gradient-to-br from-[#F5D061] via-[#C58F54] to-[#7C511E] flex items-center justify-center shadow-inner border border-[#FFF3C4]/40">
+          <svg
+            viewBox="0 0 24 24"
+            className="w-4 h-4 sm:w-5 sm:h-5 text-[#171107]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 8.5V12l2.5 1.5" />
+            <path d="M9.5 2.5h5M9.5 21.5h5" />
+          </svg>
+        </div>
+      ) : (
+        <div
+          style={{ color: sponsor.textColor || '#FFFFFF' }}
+          className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-[10px] sm:text-xs font-black tracking-wider"
+        >
+          {getInitials(sponsor.name)}
+        </div>
+      )}
+
+      <div className="text-left leading-tight min-w-0">
+        <p
+          style={{ color: sponsor.textColor || '#FFFFFF' }}
+          className="text-[10px] sm:text-xs font-black tracking-wider uppercase truncate"
+        >
+          {sponsor.name}
+        </p>
+        {sponsor.subtitle && (
+          <p
+            style={{ color: sponsor.subtitleColor || '#F5D061' }}
+            className="text-[7.5px] sm:text-[8.5px] font-bold tracking-wider uppercase truncate"
+          >
+            {sponsor.subtitle}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function SplashScreen({
+  onEnter,
+  configOverride,
+  previewMode = false,
+}: SplashScreenProps) {
+  const [liveConfig, setLiveConfig] = useState<SplashScreenConfig>(() =>
+    SplashConfigService.getConfig()
+  );
   const [soundEnabled, setSoundEnabled] = useState(false);
 
-  // Synthesized harmonic crystal chime (528Hz Solfeggio frequency)
+  useEffect(() => {
+    if (configOverride) return;
+    return SplashConfigService.subscribe((next) => setLiveConfig(next));
+  }, [configOverride]);
+
+  const config = configOverride || liveConfig;
+  const enabledSponsors = (config.sponsors || []).filter((s) => s.enabled);
+  const brandLogoSrc = sanitizeImageUrl(config.brandLogoUrl) || DEFAULT_SPLASH_CONFIG.brandLogoUrl;
+  const bgImageSrc = sanitizeImageUrl(config.backgroundImageUrl) || habibiFocusSplashBg;
+  const durationMs = Math.max(800, Math.min(6000, config.durationMs || DEFAULT_SPLASH_CONFIG.durationMs));
+
   const playHarmonicChime = () => {
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -39,24 +165,15 @@ export default function SplashScreen({ onEnter }: SplashScreenProps) {
   };
 
   const completeSplash = useCallback(() => {
+    if (previewMode) return;
     if (onEnter) onEnter();
-  }, [onEnter]);
+  }, [onEnter, previewMode]);
 
-  // Moderate, readable 3-beat brand sequence: Aloha (1.5s) -> Firdaws (1.5s) -> Habibi (1.7s)
   useEffect(() => {
-    if (currentScreen === 'aloha') {
-      const timer = setTimeout(() => setCurrentScreen('firdaws'), 1500);
-      return () => clearTimeout(timer);
-    }
-    if (currentScreen === 'firdaws') {
-      const timer = setTimeout(() => setCurrentScreen('habibi'), 1500);
-      return () => clearTimeout(timer);
-    }
-    if (currentScreen === 'habibi') {
-      const timer = setTimeout(completeSplash, 1700);
-      return () => clearTimeout(timer);
-    }
-  }, [currentScreen, completeSplash]);
+    if (previewMode) return;
+    const timer = setTimeout(completeSplash, durationMs);
+    return () => clearTimeout(timer);
+  }, [completeSplash, durationMs, previewMode]);
 
   const handleSoundToggle = () => {
     if (!soundEnabled) {
@@ -65,212 +182,157 @@ export default function SplashScreen({ onEnter }: SplashScreenProps) {
     setSoundEnabled((prev) => !prev);
   };
 
+  const sponsorGridClass =
+    enabledSponsors.length <= 1
+      ? 'grid-cols-1 max-w-[190px] mx-auto'
+      : enabledSponsors.length === 2
+      ? 'grid-cols-2 max-w-sm mx-auto'
+      : enabledSponsors.length === 3
+      ? 'grid-cols-3'
+      : 'grid-cols-2 sm:grid-cols-3';
+
   return (
     <motion.div
       data-keep-dark="true"
-      initial={{ opacity: 0 }}
+      initial={{ opacity: 1 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden select-none"
+      transition={{ duration: 0.2, ease: 'easeOut' }}
+      className={`${
+        previewMode
+          ? 'relative w-full h-full min-h-[520px] rounded-2xl px-4 py-4'
+          : 'fixed inset-0 z-[9999] px-5 sm:px-8 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+      } bg-[#041815] flex flex-col items-center justify-between overflow-hidden select-none`}
     >
-      {/* Top subtle floating controls (Sound & Skip) */}
-      <div className="absolute top-6 right-6 z-50 flex items-center gap-3">
-        <button
-          onClick={handleSoundToggle}
-          className={`btn-3d w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer shadow-md ${
-            currentScreen === 'aloha'
-              ? 'bg-[#0A3656]/10 text-[#0A3656] hover:bg-[#0A3656]/20 border border-[#0A3656]/20'
-              : currentScreen === 'firdaws'
-              ? 'bg-[#031F19]/90 text-[#F5D061] border border-emerald-700/40 hover:bg-[#031F19]'
-              : 'bg-[#06121C]/90 text-[#F5D061] border border-white/15 hover:bg-white/10'
-          }`}
-          title={soundEnabled ? 'Mute Sound' : 'Play Harmonic Chime (528Hz)'}
-        >
-          {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-        </button>
+      {/* Atmospheric Sanctuary Backdrop */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-35 pointer-events-none"
+        style={{ backgroundImage: `url(${bgImageSrc})` }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 68% 48% at 50% 42%, rgba(245, 208, 97, 0.16), transparent 64%), radial-gradient(ellipse 75% 55% at 50% 88%, rgba(16, 185, 129, 0.12), transparent 65%), linear-gradient(180deg, rgba(3, 18, 16, 0.90) 0%, rgba(5, 26, 23, 0.78) 46%, rgba(2, 12, 16, 0.96) 100%)',
+        }}
+      />
 
-        <button
-          onClick={completeSplash}
-          className={`btn-3d sheen-3d flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-colors cursor-pointer shadow-md ${
-            currentScreen === 'aloha'
-              ? 'bg-[#0A3656] text-[#F5EDE0] hover:bg-[#06243A]'
-              : currentScreen === 'firdaws'
-              ? 'bg-gradient-to-r from-[#D4AF37] to-[#F5D061] text-[#031F19] hover:brightness-110'
-              : 'bg-gradient-to-r from-[#C58F54] to-[#E2B789] text-[#06121C] hover:brightness-110'
-          }`}
+      {/* Delicate Orbital Rings Behind Center Emblem */}
+      {config.showOrbitalRings && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center pointer-events-none -translate-y-8"
         >
-          <span>Skip</span>
-          <ArrowRight size={12} />
-        </button>
+          <div className={`${previewMode ? 'w-60 h-60' : 'w-[320px] h-[320px] sm:w-[460px] sm:h-[460px]'} rounded-full border border-[#F5D061]/12 border-dashed`} />
+          <div className={`absolute ${previewMode ? 'w-44 h-44' : 'w-[230px] h-[230px] sm:w-[330px] sm:h-[330px]'} rounded-full border border-[#F5D061]/15`} />
+        </div>
+      )}
+
+      {/* Top Row: Minimal Sound & Skip Controls */}
+      <div className="relative z-20 w-full flex items-center justify-end gap-2.5 min-h-[36px]">
+        {config.showSoundToggle && (
+          <button
+            type="button"
+            onClick={handleSoundToggle}
+            className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 border border-[#F5D061]/25 text-[#F5D061] flex items-center justify-center transition-colors cursor-pointer"
+            title={soundEnabled ? 'Mute Sound' : 'Play Harmonic Chime (528Hz)'}
+            aria-label={soundEnabled ? 'Mute Sound' : 'Play Harmonic Chime'}
+          >
+            {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+          </button>
+        )}
+
+        {config.showSkipButton && (
+          <button
+            type="button"
+            onClick={completeSplash}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F5D061]/15 hover:bg-[#F5D061]/25 border border-[#F5D061]/35 text-[#FDE68A] text-[10px] font-black uppercase tracking-widest transition-colors cursor-pointer"
+          >
+            <span>Skip</span>
+            <ArrowRight size={12} />
+          </button>
+        )}
       </div>
 
-      <AnimatePresence mode="wait">
-        {/* 1. ALOHA GROUP OF COMPANIES */}
-        {currentScreen === 'aloha' && (
-          <motion.div
-            key="aloha"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.01 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="absolute inset-0 bg-[#F5EDE0] flex flex-col items-center justify-center p-6 text-center overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.7)_0%,rgba(245,237,224,0.9)_60%,rgba(235,224,208,1)_100%)] pointer-events-none" />
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-25">
-              <div className="w-[460px] h-[460px] sm:w-[620px] sm:h-[620px] rounded-full border border-[#C58F54]/30 border-dashed" />
-              <div className="absolute w-[340px] h-[340px] sm:w-[460px] sm:h-[460px] rounded-full border border-[#0A3656]/15" />
+      {/* Center Hero: Habibi Sanctuary Logo */}
+      <motion.div
+        initial={{ opacity: 0.9, scale: 0.96, y: 6 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: 'easeOut' }}
+        className="relative z-20 flex flex-col items-center text-center my-auto max-w-md space-y-4 sm:space-y-5"
+      >
+        {config.showBismillah && config.bismillahText && (
+          <p className="text-[#F5D061]/90 font-serif text-base sm:text-lg tracking-wide">
+            {config.bismillahText}
+          </p>
+        )}
+
+        <div className={`relative ${previewMode ? 'w-24 h-24' : 'w-32 h-32 sm:w-40 sm:h-40'} flex items-center justify-center`}>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full bg-[#F5D061]/20 blur-2xl"
+          />
+          <img
+            src={brandLogoSrc}
+            alt={config.brandTitle || 'Habibi Sanctuary'}
+            decoding="async"
+            fetchPriority="high"
+            className="relative w-full h-full object-contain drop-shadow-[0_0_32px_rgba(245,208,97,0.38)]"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          {config.brandTitle && (
+            <h1 className={`${previewMode ? 'text-4xl' : 'text-5xl sm:text-6xl'} font-serif font-black text-transparent bg-clip-text bg-gradient-to-b from-[#FFF3C4] via-[#F5D061] to-[#C58F54] tracking-tight leading-none`}>
+              {config.brandTitle}
+            </h1>
+          )}
+          {config.showSubtitle && config.brandSubtitle && (
+            <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.28em] text-emerald-200/80">
+              {config.brandSubtitle}
+            </p>
+          )}
+        </div>
+      </motion.div>
+
+      {/* Bottom Sponsors Strip */}
+      <motion.footer
+        initial={{ opacity: 0.85, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, delay: 0.05, ease: 'easeOut' }}
+        className="relative z-20 w-full max-w-xl mx-auto space-y-3"
+      >
+        {config.showSponsorsRow && enabledSponsors.length > 0 && (
+          <>
+            <div className="flex items-center gap-3">
+              <div className="flex-1 h-px bg-gradient-to-r from-transparent to-[#F5D061]/30" />
+              <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.3em] text-[#FDE68A]/80">
+                {config.sponsorsLabel || 'Sponsored By'}
+              </span>
+              <div className="flex-1 h-px bg-gradient-to-l from-transparent to-[#F5D061]/30" />
             </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
-              className="relative z-10 flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-8 max-w-xl mx-auto"
-            >
-              <div className="w-32 h-24 sm:w-40 sm:h-30 shrink-0">
-                <svg viewBox="0 0 200 160" className="w-full h-full" fill="none">
-                  <path
-                    d="M 95 32 C 120 16, 150 14, 180 26 C 150 32, 125 42, 100 59 C 80 46, 87 36, 95 32 Z"
-                    fill="#C58F54"
-                  />
-                  <path
-                    d="M 70 56 C 100 36, 140 34, 185 54 C 150 64, 110 74, 75 89 C 60 76, 65 62, 70 56 Z"
-                    fill="#B8824A"
-                  />
-                  <path
-                    d="M 27 92 C 55 72, 100 72, 145 96 C 170 110, 180 110, 180 110 C 145 122, 100 120, 60 102 C 43 94, 30 92, 27 92 Z"
-                    fill="#0A3656"
-                  />
-                  <path
-                    d="M 5 122 C 40 98, 90 100, 135 130 C 165 148, 180 146, 180 146 C 140 162, 85 156, 40 132 C 20 122, 10 122, 5 122 Z"
-                    fill="#062A45"
-                  />
-                </svg>
-              </div>
-
-              <div className="text-center sm:text-left flex flex-col justify-center">
-                <h1 className="text-5xl sm:text-7xl font-black tracking-[0.06em] text-[#0A3656] font-sans leading-none">
-                  ALOHA
-                </h1>
-                <p className="text-lg sm:text-2xl font-medium text-[#0A3656] tracking-normal mt-2.5">
-                  Group of Companies
-                </p>
-                <p className="text-[10px] font-bold tracking-[0.25em] text-[#C58F54] uppercase mt-2">
-                  Precision • Innovation • Excellence
-                </p>
-              </div>
-            </motion.div>
-          </motion.div>
+            <div className={`grid gap-2 sm:gap-3.5 items-stretch ${sponsorGridClass}`}>
+              {enabledSponsors.map((sponsor) => (
+                <SponsorTile key={sponsor.id} sponsor={sponsor} />
+              ))}
+            </div>
+          </>
         )}
 
-        {/* 2. FIRDAWS CHARITY ORGANIZATION */}
-        {currentScreen === 'firdaws' && (
-          <motion.div
-            key="firdaws"
-            data-keep-dark="true"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.01 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="absolute inset-0 bg-[#031F19] flex flex-col items-center justify-center p-6 text-center overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-gradient-to-t from-[#02130F] via-[#031F19] to-[#042A22]" />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.2)_0%,rgba(212,175,55,0.08)_45%,transparent_75%)] pointer-events-none" />
-
+        {config.showProgressBar && (
+          <div className="w-36 sm:w-44 h-0.5 mx-auto rounded-full bg-white/10 overflow-hidden mt-2">
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
-              className="relative z-10 flex flex-col items-center space-y-5 max-w-md mx-auto"
-            >
-              <div className="w-28 h-28 sm:w-36 sm:h-36 flex items-center justify-center">
-                <FirdawsLogo variant="icon" size="xl" />
-              </div>
-              <div className="space-y-2">
-                <h2 className="text-4xl sm:text-5xl font-black tracking-[0.08em] text-sky-200 font-sans">
-                  FIRDAWS
-                </h2>
-                <p className="text-xs sm:text-sm font-black tracking-[0.25em] text-[#F5D061] uppercase">
-                  Charity Organization
-                </p>
-                <p className="text-sm sm:text-base font-serif italic text-emerald-300/90 pt-1">
-                  "Empowering Lives, Shaping Futures"
-                </p>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-
-        {/* 3. HABIBI SANCTUARY */}
-        {currentScreen === 'habibi' && (
-          <motion.div
-            key="habibi"
-            data-keep-dark="true"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="absolute inset-0 bg-[#06121C] flex flex-col items-center justify-between p-6 sm:p-10 text-center overflow-hidden"
-          >
-            <div
-              className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-65 md:opacity-75"
-              style={{ backgroundImage: `url(${habibiFocusSplashBg})` }}
+              initial={{ width: '0%' }}
+              animate={{ width: '100%' }}
+              transition={{ duration: durationMs / 1000, ease: 'linear' }}
+              className="h-full bg-gradient-to-r from-[#C58F54] via-[#F5D061] to-[#10B981]"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#030910] via-[#06121C]/80 to-[#030910]/95" />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(226,183,137,0.22)_0%,rgba(16,185,129,0.08)_45%,transparent_75%)] pointer-events-none" />
-
-            <div className="relative z-20 w-full flex items-center justify-center pt-2">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-[#C58F54]/15 border border-[#C58F54]/30 rounded-full shadow-lg">
-                <Sparkles size={12} className="text-[#F5D061]" />
-                <span className="text-[10px] font-mono font-black tracking-[0.28em] text-[#F5D061] uppercase">
-                  Aloha × Firdaws Sanctuary
-                </span>
-              </div>
-            </div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
-              className="relative z-20 flex flex-col items-center text-center px-4 my-auto max-w-lg space-y-6"
-            >
-              <div className="w-28 h-28 md:w-36 md:h-36 rounded-[2.8rem] bg-gradient-to-b from-[#FFE8A3] via-[#C58F54] to-[#0A2A3F] p-[2px] shadow-[0_0_36px_rgba(245,208,97,0.35)] relative overflow-hidden">
-                <div className="w-full h-full bg-[#040D15]/95 rounded-[2.7rem] flex flex-col items-center justify-center relative overflow-hidden p-2">
-                  <div className="relative flex items-center justify-center">
-                    <Moon size={56} className="text-[#F5D061] fill-[#F5D061]/25 transform -rotate-12" />
-                    <Sparkles size={24} className="text-sky-200 absolute -top-1 -right-1" />
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <h1 className="text-5xl md:text-7xl font-serif font-black text-transparent bg-clip-text bg-gradient-to-b from-sky-200 via-[#F5D061] to-[#C58F54] tracking-tight">
-                  habibi
-                </h1>
-                <p className="text-xs md:text-sm text-slate-300 max-w-sm mx-auto leading-relaxed font-medium">
-                  Your Heart’s Digital Spiritual Haven — Inspiring Peace, Precision Worship & Humanitarian Purpose.
-                </p>
-              </div>
-            </motion.div>
-
-            <footer className="relative z-20 w-full max-w-md mx-auto text-center pb-4">
-              <div className="flex flex-col items-center justify-center gap-1.5">
-                <span className="text-[#F5D061] font-serif text-lg md:text-xl tracking-wide">
-                  بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-                </span>
-                <div className="flex items-center justify-center gap-2 text-[8px] font-mono font-bold tracking-[0.25em] uppercase text-slate-400">
-                  <span className="text-[#E2B789]">Aloha</span>
-                  <span className="text-[#C58F54]">•</span>
-                  <span className="text-[#10B981]">Firdaws</span>
-                  <span className="text-[#C58F54]">•</span>
-                  <span>Habibi Sanctuary</span>
-                </div>
-              </div>
-            </footer>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </motion.footer>
     </motion.div>
   );
 }

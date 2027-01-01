@@ -12,10 +12,43 @@ import {
   AlertCircle,
   Sparkles,
   MapPin,
-  ShieldCheck
+  ShieldCheck,
+  Lock,
+  Link2,
+  Smartphone,
+  Wallet
 } from 'lucide-react';
 import { doc, setDoc, serverTimestamp, db } from '../lib/sanctuaryStore.ts';
 import { auth } from '../lib/sanctuaryAuth.ts';
+import {
+  MOBILE_MONEY_PROVIDERS,
+  SellerPayoutDetails,
+  getLocalSellerPayout,
+  loadSellerPayout,
+  saveSellerPayout
+} from '../services/marketOrdersService.ts';
+import {
+  SellerComplianceRecord,
+  getLocalSellerCompliance,
+  loadSellerCompliance,
+  saveSellerCompliance
+} from '../services/sellerHubService.ts';
+import {
+  SellerTermsOfSaleModal,
+  TERMS_OF_SALE_VERSION
+} from './SellerTermsOfSaleModal.tsx';
+import {
+  getSellerTrialState,
+  startSellerTrial
+} from '../services/sellerTrialService.ts';
+import {
+  SHIPPING_COUNTRIES_CATALOG,
+  WORLD_COUNTRY_NAMES,
+  getCountryByName
+} from '../data/worldCountries.ts';
+import { CountryPhoneInput } from './CountryPhoneInput.tsx';
+
+export { SHIPPING_COUNTRIES_CATALOG };
 
 export const SUPERMARKET_AISLES = [
   'Worship & Prayer',
@@ -27,30 +60,6 @@ export const SUPERMARKET_AISLES = [
   'Wellness & Sunnah Care',
   'Digital Resources',
   'Gifts & Hampers'
-] as const;
-
-export const SHIPPING_COUNTRIES_CATALOG = [
-  'Worldwide',
-  'United Arab Emirates',
-  'Saudi Arabia',
-  'United Kingdom',
-  'United States',
-  'Canada',
-  'Uganda',
-  'Kenya',
-  'Nigeria',
-  'South Africa',
-  'Malaysia',
-  'Indonesia',
-  'Turkey',
-  'Egypt',
-  'Qatar',
-  'Kuwait',
-  'Pakistan',
-  'India',
-  'Germany',
-  'France',
-  'Australia'
 ] as const;
 
 export const DELIVERY_CHANNELS = [
@@ -83,14 +92,20 @@ export interface SellerProfile {
   packagingPolicy: string;
   returnPolicy: string;
   verifiedPremium: boolean;
+  halalPledgeAccepted?: boolean;
+  halalPledgeAcceptedAt?: string;
+  termsOfSaleAccepted?: boolean;
+  termsOfSaleAcceptedAt?: string;
+  termsOfSaleVersion?: string;
+  verificationStatus?: 'pending' | 'verified' | 'action_required' | string;
   completedAt: string;
   updatedAt?: string;
 }
 
 /**
- * Produces a 19-key Firestore payload matching firestore.rules isValidSellerProfile:
+ * Produces a bounded Firestore payload matching firestore.rules isValidSellerProfile:
  * includes required userId, enforces storeName <= 160 and whatsappNumber <= 40,
- * and stays strictly within the 20-key document cap.
+ * and stays strictly within the 32-key document cap.
  */
 export function buildFirestoreSellerPayload(uid: string, profile: SellerProfile) {
   return {
@@ -112,6 +127,12 @@ export function buildFirestoreSellerPayload(uid: string, profile: SellerProfile)
     deliveryMethods: Array.isArray(profile.deliveryMethods) ? profile.deliveryMethods : [],
     packagingPolicy: profile.packagingPolicy.trim(),
     returnPolicy: profile.returnPolicy.trim(),
+    halalPledgeAccepted: Boolean(profile.halalPledgeAccepted),
+    halalPledgeAcceptedAt: profile.halalPledgeAcceptedAt || '',
+    termsOfSaleAccepted: Boolean(profile.termsOfSaleAccepted),
+    termsOfSaleAcceptedAt: profile.termsOfSaleAcceptedAt || '',
+    termsOfSaleVersion: profile.termsOfSaleVersion || TERMS_OF_SALE_VERSION,
+    verificationStatus: profile.verificationStatus || 'pending',
     updatedAt: serverTimestamp()
   };
 }
@@ -121,6 +142,7 @@ interface SellerQuestionnaireModalProps {
   onClose: () => void;
   currentUser: any;
   isPremiumUser: boolean;
+  isPaidPremium?: boolean;
   isAdmin: boolean;
   existingProfile?: SellerProfile | null;
   onCompleted: (profile: SellerProfile) => void;
@@ -143,6 +165,7 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
   onClose,
   currentUser,
   isPremiumUser,
+  isPaidPremium = false,
   isAdmin,
   existingProfile,
   onCompleted,
@@ -161,7 +184,7 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
   const [dispatchCountry, setDispatchCountry] = useState('');
   const [worldwideShipping, setWorldwideShipping] = useState(false);
   const [countriesServed, setCountriesServed] = useState<string[]>([]);
-  const [customCountry, setCustomCountry] = useState('');
+  const [countrySearch, setCountrySearch] = useState('');
   const [partners, setPartners] = useState('');
   const [deliveryMethods, setDeliveryMethods] = useState<string[]>([
     'Door-to-Door Courier (DHL / FedEx / Aramex)'
@@ -174,6 +197,23 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Private Payout Details (strictly stored in seller_profiles/{uid}/private/payout)
+  const [paymentLink, setPaymentLink] = useState('');
+  const [mobileMoneyProvider, setMobileMoneyProvider] = useState<string>(MOBILE_MONEY_PROVIDERS[0]);
+  const [mobileMoneyNumber, setMobileMoneyNumber] = useState('');
+  const [otherPaymentDetails, setOtherPaymentDetails] = useState('');
+
+  // Private Identity & Compliance (strictly stored in seller_profiles/{uid}/private/compliance)
+  const [legalFullName, setLegalFullName] = useState('');
+  const [governmentIdType, setGovernmentIdType] = useState('National ID');
+  const [governmentIdLast4, setGovernmentIdLast4] = useState('');
+  const [businessRegistration, setBusinessRegistration] = useState('');
+  const [taxId, setTaxId] = useState('');
+  const [emergencyPhone, setEmergencyPhone] = useState('');
+  const [halalPledgeAccepted, setHalalPledgeAccepted] = useState(false);
+  const [termsOfSaleAccepted, setTermsOfSaleAccepted] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -205,10 +245,54 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
         existingProfile.returnPolicy ||
           '7-day unopened return or replacement for damaged parcels.'
       );
+      setHalalPledgeAccepted(Boolean(existingProfile.halalPledgeAccepted));
+      setTermsOfSaleAccepted(
+        Boolean(
+          existingProfile.termsOfSaleAccepted &&
+            existingProfile.termsOfSaleVersion === TERMS_OF_SALE_VERSION
+        )
+      );
     } else if (currentUser?.displayName) {
       setStoreName(`${currentUser.displayName}'s Halal Market`);
     }
-  }, [isOpen, existingProfile, currentUser?.displayName]);
+
+    const uid = auth.currentUser?.uid || currentUser?.uid;
+    if (uid) {
+      const localPayout = getLocalSellerPayout(uid);
+      if (localPayout) {
+        setPaymentLink(localPayout.paymentLink || '');
+        setMobileMoneyProvider(localPayout.mobileMoneyProvider || MOBILE_MONEY_PROVIDERS[0]);
+        setMobileMoneyNumber(localPayout.mobileMoneyNumber || '');
+        setOtherPaymentDetails(localPayout.otherPaymentDetails || '');
+      }
+      loadSellerPayout(uid).then((remote) => {
+        if (!remote) return;
+        setPaymentLink(remote.paymentLink || '');
+        setMobileMoneyProvider(remote.mobileMoneyProvider || MOBILE_MONEY_PROVIDERS[0]);
+        setMobileMoneyNumber(remote.mobileMoneyNumber || '');
+        setOtherPaymentDetails(remote.otherPaymentDetails || '');
+      });
+
+      const localComp = getLocalSellerCompliance(uid);
+      if (localComp) {
+        setLegalFullName(localComp.legalFullName || '');
+        setGovernmentIdType(localComp.governmentIdType || 'National ID');
+        setGovernmentIdLast4(localComp.governmentIdLast4 || '');
+        setBusinessRegistration(localComp.businessRegistration || '');
+        setTaxId(localComp.taxId || '');
+        setEmergencyPhone(localComp.emergencyPhone || '');
+      }
+      loadSellerCompliance(uid).then((remote) => {
+        if (!remote) return;
+        setLegalFullName(remote.legalFullName || '');
+        setGovernmentIdType(remote.governmentIdType || 'National ID');
+        setGovernmentIdLast4(remote.governmentIdLast4 || '');
+        setBusinessRegistration(remote.businessRegistration || '');
+        setTaxId(remote.taxId || '');
+        setEmergencyPhone(remote.emergencyPhone || '');
+      });
+    }
+  }, [isOpen, existingProfile, currentUser?.displayName, currentUser?.uid]);
 
   if (!isOpen) return null;
 
@@ -228,14 +312,11 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
     );
   };
 
-  const handleAddCustomCountry = () => {
-    const clean = customCountry.trim();
-    if (!clean) return;
-    if (!countriesServed.some((c) => c.toLowerCase() === clean.toLowerCase())) {
-      setCountriesServed((prev) => [...prev, clean]);
-    }
-    setCustomCountry('');
-  };
+  const filteredCountries = countrySearch.trim()
+    ? SHIPPING_COUNTRIES_CATALOG.filter((c) =>
+        c.toLowerCase().includes(countrySearch.trim().toLowerCase())
+      )
+    : SHIPPING_COUNTRIES_CATALOG;
 
   const toggleDeliveryMethod = (method: string) => {
     setDeliveryMethods((prev) =>
@@ -247,9 +328,18 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!isPremiumUser && !isAdmin) {
-      setErrorMsg('An active Premium membership is required to register as a marketplace seller.');
+    const trialState = getSellerTrialState({
+      uid: auth.currentUser?.uid || currentUser?.uid,
+      isPremium: isPaidPremium,
+      isAdmin,
+      sellerCompletedAt: existingProfile?.completedAt,
+    });
+    if (!trialState.isEligibleSeller && !trialState.canStartTrial) {
+      setErrorMsg('Your 7-day free seller trial has ended. Upgrade to Sanctuary Pass to keep selling.');
       return;
+    }
+    if (!isPaidPremium && !isAdmin && trialState.canStartTrial) {
+      startSellerTrial(auth.currentUser?.uid || currentUser?.uid);
     }
     if (storeName.trim().length < 2) {
       setErrorMsg('Please enter your Storefront Name (minimum 2 characters).');
@@ -279,6 +369,14 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
       setErrorMsg('Please select at least one fulfillment method showing how goods reach a buyer.');
       return;
     }
+    if (!halalPledgeAccepted) {
+      setErrorMsg('Please confirm the Halal & truthfulness pledge before opening your store.');
+      return;
+    }
+    if (!termsOfSaleAccepted) {
+      setErrorMsg(`Please accept the Terms & Conditions of Sale (${TERMS_OF_SALE_VERSION}) to continue.`);
+      return;
+    }
 
     const uid = auth.currentUser?.uid || currentUser?.uid || `seller_${Date.now()}`;
     const nowIso = new Date().toISOString();
@@ -303,7 +401,17 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
       deliveryMethods,
       packagingPolicy: packagingPolicy.trim(),
       returnPolicy: returnPolicy.trim(),
-      verifiedPremium: Boolean(isPremiumUser || isAdmin),
+      verifiedPremium: Boolean(isPaidPremium || isAdmin),
+      halalPledgeAccepted: true,
+      halalPledgeAcceptedAt: existingProfile?.halalPledgeAcceptedAt || nowIso,
+      termsOfSaleAccepted: true,
+      termsOfSaleAcceptedAt:
+        existingProfile?.termsOfSaleVersion === TERMS_OF_SALE_VERSION &&
+        existingProfile?.termsOfSaleAcceptedAt
+          ? existingProfile.termsOfSaleAcceptedAt
+          : nowIso,
+      termsOfSaleVersion: TERMS_OF_SALE_VERSION,
+      verificationStatus: existingProfile?.verificationStatus || 'pending',
       completedAt: existingProfile?.completedAt || nowIso,
       updatedAt: nowIso
     };
@@ -315,8 +423,8 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
       } catch {}
 
       if (auth.currentUser && !uid.startsWith('local_') && !uid.startsWith('rest_') && !uid.startsWith('guest_')) {
-        // Ensure Firestore user doc has isPremium flag synced when user holds active subscription
-        if (isPremiumUser) {
+        // NEVER let a free seller trial write isPremium: true — only genuinely paid Premium accounts sync that flag.
+        if (isPaidPremium) {
           await setDoc(
             doc(db, 'users', auth.currentUser.uid),
             {
@@ -333,6 +441,30 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
           doc(db, 'seller_profiles', auth.currentUser.uid),
           buildFirestoreSellerPayload(auth.currentUser.uid, profile)
         );
+      }
+
+      // Save payment link / mobile money / other payout details privately
+      const payoutPayload: SellerPayoutDetails = {
+        userId: uid,
+        paymentLink: paymentLink.trim(),
+        mobileMoneyProvider,
+        mobileMoneyNumber: mobileMoneyNumber.trim(),
+        otherPaymentDetails: otherPaymentDetails.trim()
+      };
+      await saveSellerPayout(uid, payoutPayload);
+
+      // Save private identity & compliance details isolated from public storefront
+      if (legalFullName.trim() || governmentIdLast4.trim() || businessRegistration.trim() || taxId.trim() || emergencyPhone.trim()) {
+        const compliancePayload: SellerComplianceRecord = {
+          legalFullName: legalFullName.trim(),
+          governmentIdType,
+          governmentIdLast4: governmentIdLast4.trim(),
+          businessRegistration: businessRegistration.trim(),
+          taxId: taxId.trim(),
+          emergencyPhone: emergencyPhone.trim(),
+          complianceStatus: 'pending',
+        };
+        await saveSellerCompliance(uid, compliancePayload);
       }
 
       onCompleted(profile);
@@ -409,16 +541,17 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div className="space-y-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5 sm:col-span-2">
                   <label className="text-[11px] font-bold text-slate-300">Store WhatsApp / Phone *</label>
-                  <input
+                  <CountryPhoneInput
                     required
-                    type="tel"
                     value={whatsappNumber}
-                    onChange={(e) => setWhatsappNumber(e.target.value)}
-                    placeholder="+971 50 123 4567"
-                    className="w-full min-h-[44px] bg-black/50 border border-white/15 rounded-xl px-3.5 text-xs text-white font-mono focus:border-amber-400 outline-none"
+                    onChange={setWhatsappNumber}
+                    countryHintName={dispatchCountry}
+                    placeholder="700 123 456"
+                    ariaLabel="Store WhatsApp or phone number"
+                    variant="dark"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -434,14 +567,26 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-bold text-slate-300">Dispatch Country *</label>
-                  <input
+                  <select
                     required
-                    type="text"
                     value={dispatchCountry}
                     onChange={(e) => setDispatchCountry(e.target.value)}
-                    placeholder="e.g. United Arab Emirates"
-                    className="w-full min-h-[44px] bg-black/50 border border-white/15 rounded-xl px-3.5 text-xs text-white focus:border-amber-400 outline-none"
-                  />
+                    className="w-full min-h-[44px] bg-black/50 border border-white/15 rounded-xl px-3 text-xs text-white focus:border-amber-400 outline-none cursor-pointer"
+                  >
+                    <option value="" className="bg-slate-950 text-slate-400">
+                      Select dispatch country...
+                    </option>
+                    {dispatchCountry && !getCountryByName(dispatchCountry) && (
+                      <option value={dispatchCountry} className="bg-slate-950 text-white">
+                        {dispatchCountry}
+                      </option>
+                    )}
+                    {WORLD_COUNTRY_NAMES.map((country) => (
+                      <option key={country} value={country} className="bg-slate-950 text-white">
+                        {country}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </div>
@@ -547,8 +692,46 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {SHIPPING_COUNTRIES_CATALOG.map((country) => {
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={countrySearch}
+                  onChange={(e) => setCountrySearch(e.target.value)}
+                  placeholder={`Search all ${WORLD_COUNTRY_NAMES.length} countries...`}
+                  className="flex-1 min-h-[40px] bg-black/50 border border-white/15 rounded-xl px-3 text-xs text-white focus:border-emerald-400 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => toggleCountry('Worldwide')}
+                  className={`min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
+                    worldwideShipping
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                      : 'bg-white/5 text-slate-200 border-white/15 hover:border-white/30'
+                  }`}
+                >
+                  🌍 Worldwide
+                </button>
+              </div>
+
+              {countriesServed.filter((c) => c !== 'Worldwide').length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {countriesServed
+                    .filter((c) => c !== 'Worldwide')
+                    .map((country) => (
+                      <button
+                        key={`sel-${country}`}
+                        type="button"
+                        onClick={() => toggleCountry(country)}
+                        className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 hover:bg-emerald-500/30 cursor-pointer"
+                      >
+                        {country} ×
+                      </button>
+                    ))}
+                </div>
+              )}
+
+              <div className="max-h-48 overflow-y-auto pr-1 flex flex-wrap gap-1.5 rounded-xl border border-white/10 bg-black/30 p-2.5">
+                {filteredCountries.map((country) => {
                   const selected =
                     country === 'Worldwide' ? worldwideShipping : countriesServed.includes(country);
                   return (
@@ -556,7 +739,7 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
                       key={country}
                       type="button"
                       onClick={() => toggleCountry(country)}
-                      className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
                         selected
                           ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-sm'
                           : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/25'
@@ -566,29 +749,11 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
                     </button>
                   );
                 })}
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <input
-                  type="text"
-                  value={customCountry}
-                  onChange={(e) => setCustomCountry(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddCustomCountry();
-                    }
-                  }}
-                  placeholder="Add another country (e.g. Morocco, Singapore)..."
-                  className="flex-1 min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3 text-xs text-white focus:border-emerald-400 outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddCustomCountry}
-                  className="px-4 min-h-[42px] rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer shrink-0"
-                >
-                  Add Country
-                </button>
+                {filteredCountries.length === 0 && (
+                  <p className="text-xs text-slate-400 py-2 px-1">
+                    No country matches "{countrySearch}".
+                  </p>
+                )}
               </div>
             </div>
 
@@ -659,6 +824,202 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
               </div>
             </div>
 
+            {/* Section 7: Private Payment & Payout Details (Unlocked Only After 2-Way Delivery Confirmation) */}
+            <div className="space-y-3 pt-4 border-t border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold text-white flex items-center gap-2">
+                  <Wallet size={14} className="text-emerald-400" />
+                  <span>7. Payment &amp; Payout Details</span>
+                </h4>
+                <span className="text-[11px] text-emerald-300 flex items-center gap-1">
+                  <Lock size={11} />
+                  <span>Unlocked after 2-way delivery confirmation</span>
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Add your payment link, mobile money number, or any other method you accept. These details stay private and only appear to a buyer after <strong className="text-slate-200">you confirm the package is delivered</strong> and <strong className="text-slate-200">the buyer confirms it is received</strong>.
+              </p>
+
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
+                    <Link2 size={12} className="text-amber-400" />
+                    <span>Payment link (PayPal, Stripe, Flutterwave, Paystack, Wise, etc.)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentLink}
+                    onChange={(e) => setPaymentLink(e.target.value)}
+                    placeholder="https://paypal.me/yourstore or any checkout link"
+                    className="w-full min-h-[44px] bg-black/50 border border-white/15 rounded-xl px-3.5 text-xs text-white focus:border-emerald-400 outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
+                      <Smartphone size={12} className="text-emerald-400" />
+                      <span>Mobile money / transfer provider</span>
+                    </label>
+                    <select
+                      value={mobileMoneyProvider}
+                      onChange={(e) => setMobileMoneyProvider(e.target.value)}
+                      className="w-full min-h-[44px] bg-black/50 border border-white/15 rounded-xl px-3 text-xs text-white focus:border-emerald-400 outline-none"
+                    >
+                      {MOBILE_MONEY_PROVIDERS.map((provider) => (
+                        <option key={provider} value={provider}>
+                          {provider}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-medium text-slate-300">
+                      Mobile money number / account
+                    </label>
+                    <input
+                      type="text"
+                      value={mobileMoneyNumber}
+                      onChange={(e) => setMobileMoneyNumber(e.target.value)}
+                      placeholder="e.g. +256 770 123 456"
+                      className="w-full min-h-[44px] bg-black/50 border border-white/15 rounded-xl px-3.5 text-xs text-white font-mono focus:border-emerald-400 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-medium text-slate-300">
+                    Other payment instructions (optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={otherPaymentDetails}
+                    onChange={(e) => setOtherPaymentDetails(e.target.value)}
+                    placeholder="Account name, bank transfer / IBAN, Cash App tag, or anything else buyers need when paying..."
+                    className="w-full bg-black/50 border border-white/15 rounded-xl p-3 text-xs text-white focus:border-emerald-400 outline-none resize-none leading-relaxed"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Section 8 & 9: Private Identity & Business Registration */}
+            <div className="space-y-3 pt-4 border-t border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold text-white flex items-center gap-2">
+                  <ShieldCheck size={14} className="text-sky-400" />
+                  <span>8. Identity &amp; 9. Business Details (Private)</span>
+                </h4>
+                <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                  <Lock size={11} /> Never shown to buyers
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={legalFullName}
+                  onChange={(e) => setLegalFullName(e.target.value)}
+                  placeholder="Legal full name / owner"
+                  className="w-full min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3.5 text-xs text-white outline-none focus:border-sky-400"
+                />
+                <input
+                  type="text"
+                  value={businessRegistration}
+                  onChange={(e) => setBusinessRegistration(e.target.value)}
+                  placeholder="Business registration no. (optional)"
+                  className="w-full min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3.5 text-xs text-white outline-none focus:border-sky-400"
+                />
+                <select
+                  value={governmentIdType}
+                  onChange={(e) => setGovernmentIdType(e.target.value)}
+                  className="w-full min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3 text-xs text-white outline-none focus:border-sky-400"
+                >
+                  <option value="National ID">National ID</option>
+                  <option value="Passport">Passport</option>
+                  <option value="Business License">Business License</option>
+                  <option value="Driver License">Driver License</option>
+                </select>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={governmentIdLast4}
+                  onChange={(e) => setGovernmentIdLast4(e.target.value)}
+                  placeholder="Last 4 digits of ID (for verification)"
+                  className="w-full min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3.5 text-xs font-mono text-white outline-none focus:border-sky-400"
+                />
+              </div>
+            </div>
+
+            {/* Section 10: Tax & Emergency Contact */}
+            <div className="space-y-3 pt-4 border-t border-white/10">
+              <h4 className="text-xs font-semibold text-white">
+                10. Tax &amp; Emergency Compliance Contact (Private)
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={taxId}
+                  onChange={(e) => setTaxId(e.target.value)}
+                  placeholder="Tax ID / TIN (optional)"
+                  className="w-full min-h-[42px] bg-black/50 border border-white/15 rounded-xl px-3.5 text-xs text-white outline-none focus:border-emerald-400"
+                />
+                <CountryPhoneInput
+                  value={emergencyPhone}
+                  onChange={setEmergencyPhone}
+                  countryHintName={dispatchCountry}
+                  placeholder="Emergency compliance phone"
+                  ariaLabel="Emergency compliance phone"
+                  variant="dark"
+                />
+              </div>
+            </div>
+
+            {/* Section 11: Halal & Truthfulness Pledge */}
+            <div className="space-y-2.5 pt-4 border-t border-white/10">
+              <h4 className="text-xs font-semibold text-white">
+                11. Halal &amp; Truthfulness Pledge *
+              </h4>
+              <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={halalPledgeAccepted}
+                  onChange={(e) => setHalalPledgeAccepted(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded accent-emerald-400 shrink-0 cursor-pointer"
+                />
+                <span className="leading-relaxed">
+                  I pledge that all goods and digital items I list are Halal, genuine, accurately priced, and lawfully owned.
+                </span>
+              </label>
+            </div>
+
+            {/* Section 12: Terms & Conditions of Sale */}
+            <div className="space-y-2.5 pt-4 border-t border-white/10">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h4 className="text-xs font-semibold text-white">
+                  12. Terms &amp; Conditions of Sale ({TERMS_OF_SALE_VERSION}) *
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setShowTermsModal(true)}
+                  className="text-xs font-semibold text-amber-400 hover:underline cursor-pointer"
+                >
+                  Read full agreement
+                </button>
+              </div>
+              <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={termsOfSaleAccepted}
+                  onChange={(e) => setTermsOfSaleAccepted(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded accent-amber-400 shrink-0 cursor-pointer"
+                />
+                <span className="leading-relaxed">
+                  I agree to the Habibi Shop Terms &amp; Conditions of Sale ({TERMS_OF_SALE_VERSION}), including zero-fraud rules, permanent suspension, and referral to authorities for apprehension on violation.
+                </span>
+              </label>
+            </div>
+
             {/* Submit Bar */}
             <div className="pt-5 border-t border-white/10 flex flex-col-reverse sm:flex-row gap-3">
               <button
@@ -690,6 +1051,16 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
     return (
       <div className="w-full rounded-2xl bg-slate-900/75 border border-white/10 shadow-2xl overflow-hidden">
         {formContent}
+        <SellerTermsOfSaleModal
+          isOpen={showTermsModal}
+          onClose={() => setShowTermsModal(false)}
+          alreadyAccepted={termsOfSaleAccepted}
+          acceptedVersion={termsOfSaleAccepted ? TERMS_OF_SALE_VERSION : undefined}
+          onAccept={() => {
+            setTermsOfSaleAccepted(true);
+            setShowTermsModal(false);
+          }}
+        />
       </div>
     );
   }
@@ -740,6 +1111,16 @@ export const SellerQuestionnaireModal: React.FC<SellerQuestionnaireModalProps> =
           {formContent}
         </motion.div>
       </div>
+      <SellerTermsOfSaleModal
+        isOpen={showTermsModal}
+        onClose={() => setShowTermsModal(false)}
+        alreadyAccepted={termsOfSaleAccepted}
+        acceptedVersion={termsOfSaleAccepted ? TERMS_OF_SALE_VERSION : undefined}
+        onAccept={() => {
+          setTermsOfSaleAccepted(true);
+          setShowTermsModal(false);
+        }}
+      />
     </AnimatePresence>
   );
 };

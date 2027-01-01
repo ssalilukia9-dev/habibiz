@@ -18,7 +18,6 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
-  deleteField,
   serverTimestamp,
 } from 'firebase/firestore';
 import {
@@ -40,11 +39,222 @@ import {
 export type SanctuaryUser = FirebaseUser & {
   bio?: string;
   role?: string;
+  isOfflineSession?: boolean;
+  isPremium?: boolean;
+  subscriptionTier?: string;
+  hasanat?: number;
+  streak?: number;
+  versesRead?: number;
+  duaCount?: number;
+  coins?: number;
+  onboardingCompleted?: boolean;
 };
 
 export type User = SanctuaryUser;
 
 export const auth = firebaseAuth;
+
+const REMEMBERED_USER_KEY = 'sanctuary_remembered_user_v1';
+const EXPLICIT_LOGOUT_KEY = 'sanctuary_explicit_logout_v1';
+
+export interface RememberedUserSnapshot {
+  uid: string;
+  displayName: string;
+  email: string;
+  photoURL: string;
+  emailVerified: boolean;
+  role?: string;
+  isPremium?: boolean;
+  subscriptionTier?: string;
+  hasanat?: number;
+  streak?: number;
+  versesRead?: number;
+  duaCount?: number;
+  coins?: number;
+  onboardingCompleted?: boolean;
+  signedInAt: number;
+  updatedAt: number;
+}
+
+export function wasExplicitlySignedOut(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem(EXPLICIT_LOGOUT_KEY) === '1') return true;
+    return NativeAudioBridge.isExplicitlySignedOutNative();
+  } catch {
+    return false;
+  }
+}
+
+export function saveRememberedUser(
+  fbUser: Partial<SanctuaryUser> | null | undefined,
+  extra?: Partial<RememberedUserSnapshot>
+): void {
+  if (typeof window === 'undefined' || !fbUser?.uid) return;
+  try {
+    const existingRaw =
+      localStorage.getItem(REMEMBERED_USER_KEY) || NativeAudioBridge.getRememberedSessionNative();
+    const existing: Partial<RememberedUserSnapshot> = existingRaw ? JSON.parse(existingRaw) : {};
+    const sameUser = existing?.uid === fbUser.uid;
+    const snapshot: RememberedUserSnapshot = {
+      uid: fbUser.uid,
+      displayName:
+        extra?.displayName ??
+        fbUser.displayName ??
+        (sameUser ? existing.displayName : '') ??
+        '',
+      email:
+        extra?.email ??
+        fbUser.email ??
+        (sameUser ? existing.email : '') ??
+        '',
+      photoURL:
+        extra?.photoURL ??
+        fbUser.photoURL ??
+        (sameUser ? existing.photoURL : '') ??
+        '',
+      emailVerified: Boolean(
+        extra?.emailVerified ??
+          fbUser.emailVerified ??
+          (sameUser ? existing.emailVerified : false)
+      ),
+      role: extra?.role ?? fbUser.role ?? (sameUser ? existing.role : undefined),
+      isPremium: extra?.isPremium ?? (sameUser ? existing.isPremium : undefined),
+      subscriptionTier:
+        extra?.subscriptionTier ?? (sameUser ? existing.subscriptionTier : undefined),
+      hasanat: extra?.hasanat ?? (sameUser ? existing.hasanat : undefined),
+      streak: extra?.streak ?? (sameUser ? existing.streak : undefined),
+      versesRead: extra?.versesRead ?? (sameUser ? existing.versesRead : undefined),
+      duaCount: extra?.duaCount ?? (sameUser ? existing.duaCount : undefined),
+      coins: extra?.coins ?? (sameUser ? existing.coins : undefined),
+      onboardingCompleted:
+        extra?.onboardingCompleted ?? (sameUser ? existing.onboardingCompleted : undefined),
+      signedInAt: sameUser && existing.signedInAt ? existing.signedInAt : Date.now(),
+      updatedAt: Date.now(),
+    };
+    const serialized = JSON.stringify(snapshot);
+    const identityUnchanged =
+      sameUser &&
+      existing.displayName === snapshot.displayName &&
+      existing.email === snapshot.email &&
+      existing.photoURL === snapshot.photoURL &&
+      Boolean(existing.emailVerified) === snapshot.emailVerified &&
+      existing.role === snapshot.role &&
+      !extra;
+    if (identityUnchanged && existing.updatedAt && Date.now() - existing.updatedAt < 60_000) {
+      return;
+    }
+    localStorage.setItem(REMEMBERED_USER_KEY, serialized);
+    localStorage.removeItem(EXPLICIT_LOGOUT_KEY);
+    NativeAudioBridge.saveRememberedSessionNative(serialized);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function updateRememberedProfile(patch: Partial<RememberedUserSnapshot>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw =
+      localStorage.getItem(REMEMBERED_USER_KEY) || NativeAudioBridge.getRememberedSessionNative();
+    if (!raw) return;
+    const existing = JSON.parse(raw) as RememberedUserSnapshot;
+    if (!existing?.uid) return;
+    if (patch.uid && patch.uid !== existing.uid) return;
+    const hasChanged = (Object.keys(patch) as Array<keyof RememberedUserSnapshot>).some(
+      (k) => k !== 'updatedAt' && patch[k] !== undefined && existing[k] !== patch[k]
+    );
+    if (!hasChanged) return;
+    const merged: RememberedUserSnapshot = {
+      ...existing,
+      ...patch,
+      uid: existing.uid,
+      updatedAt: Date.now(),
+    };
+    const serialized = JSON.stringify(merged);
+    localStorage.setItem(REMEMBERED_USER_KEY, serialized);
+    NativeAudioBridge.saveRememberedSessionNative(serialized);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearRememberedUser(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(REMEMBERED_USER_KEY);
+    localStorage.setItem(EXPLICIT_LOGOUT_KEY, '1');
+    NativeAudioBridge.clearRememberedSessionNative();
+  } catch {
+    // ignore
+  }
+}
+
+export function getRememberedUser(): SanctuaryUser | null {
+  if (typeof window === 'undefined') return null;
+  if (wasExplicitlySignedOut()) return null;
+  try {
+    let raw = localStorage.getItem(REMEMBERED_USER_KEY);
+    if (!raw) {
+      // Auto-recover from native Android SharedPreferences if WebView cache was cleared
+      const nativeRaw = NativeAudioBridge.getRememberedSessionNative();
+      if (nativeRaw) {
+        raw = nativeRaw;
+        try {
+          localStorage.setItem(REMEMBERED_USER_KEY, nativeRaw);
+        } catch {}
+      }
+    }
+    if (!raw) return null;
+    const snap = JSON.parse(raw) as RememberedUserSnapshot;
+    if (!snap?.uid) return null;
+    return {
+      uid: snap.uid,
+      displayName: snap.displayName || (snap.email ? snap.email.split('@')[0] : 'Sanctuary Pilgrim'),
+      email: snap.email || null,
+      photoURL: snap.photoURL || null,
+      emailVerified: Boolean(snap.emailVerified),
+      isAnonymous: false,
+      role: snap.role,
+      isPremium: snap.isPremium,
+      subscriptionTier: snap.subscriptionTier,
+      hasanat: snap.hasanat,
+      streak: snap.streak,
+      versesRead: snap.versesRead,
+      duaCount: snap.duaCount,
+      coins: snap.coins,
+      onboardingCompleted: snap.onboardingCompleted,
+      isOfflineSession: true,
+      metadata: {},
+      providerData: [],
+      getIdToken: async () => {
+        if (firebaseAuth.currentUser?.uid === snap.uid) {
+          return firebaseAuth.currentUser.getIdToken();
+        }
+        return '';
+      },
+      getIdTokenResult: async () => {
+        if (firebaseAuth.currentUser?.uid === snap.uid) {
+          return firebaseAuth.currentUser.getIdTokenResult();
+        }
+        throw new Error('Offline session');
+      },
+      reload: async () => {
+        if (firebaseAuth.currentUser?.uid === snap.uid) {
+          return firebaseAuth.currentUser.reload();
+        }
+      },
+      delete: async () => {
+        if (firebaseAuth.currentUser?.uid === snap.uid) {
+          return firebaseAuth.currentUser.delete();
+        }
+      },
+      toJSON: () => snap,
+    } as unknown as SanctuaryUser;
+  } catch {
+    return null;
+  }
+}
 
 const BOOTSTRAP_ADMIN_EMAILS = new Set([
   'hayatbevas3@gmail.com',
@@ -152,11 +362,31 @@ export function onAuthStateChanged(
   callback: (user: SanctuaryUser | null) => void
 ): () => void {
   return firebaseOnAuthStateChanged(authObj, (fbUser) => {
+    if (!fbUser) {
+      // Remember-me guarantee: never log out a remembered user automatically when offline
+      // or when WebView IndexedDB fails to hydrate transiently. Only explicit signOut()/deleteUser() clears it.
+      const remembered = getRememberedUser();
+      if (remembered && !wasExplicitlySignedOut()) {
+        if (getActiveStorageUid() !== remembered.uid) {
+          setActiveStorageUid(remembered.uid);
+        }
+        callback(remembered);
+        return;
+      }
+      const prevUid = getActiveStorageUid();
+      if (prevUid) {
+        setActiveStorageUid('');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('sanctuary_account_switched', { detail: { prevUid, nextUid: '' } }));
+        }
+      }
+      callback(null);
+      return;
+    }
+
     const prevUid = getActiveStorageUid();
-    const nextUid = fbUser?.uid || '';
+    const nextUid = fbUser.uid;
     if (prevUid !== nextUid) {
-      // Only clear cross-account session keys when actively switching from one signed-in user to another.
-      // Explicit signOut() and deleteUser() handle full session clearing on logout/deletion.
       if (prevUid && nextUid) {
         clearCrossAccountSessionKeys();
       }
@@ -165,15 +395,12 @@ export function onAuthStateChanged(
         window.dispatchEvent(new CustomEvent('sanctuary_account_switched', { detail: { prevUid, nextUid } }));
       }
     }
-    if (!fbUser) {
-      callback(null);
-      return;
-    }
     const emailLower = (fbUser.email || '').trim().toLowerCase();
     const enriched = fbUser as SanctuaryUser;
     if (fbUser.emailVerified && emailLower && BOOTSTRAP_ADMIN_EMAILS.has(emailLower)) {
       enriched.role = 'superadmin';
     }
+    saveRememberedUser(enriched);
     callback(enriched);
   });
 }
@@ -213,15 +440,10 @@ export async function provisionUserInFirestore(fbUser: FirebaseUser): Promise<{ 
       lastSeen: serverTimestamp(),
     });
   } else {
-    const existingData = existingSnap.data() || {};
-    const updatePayload: Record<string, any> = {
+    await updateDoc(userRef, {
       lastSeen: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    };
-    if ('email' in existingData) updatePayload.email = deleteField();
-    if ('phone' in existingData) updatePayload.phone = deleteField();
-    if ('address' in existingData) updatePayload.address = deleteField();
-    await updateDoc(userRef, updatePayload);
+    });
   }
 
   // Strictly isolate PII (email) in /users/{uid}/private/info
@@ -309,6 +531,7 @@ export async function signUpWithEmail(
     console.warn('Verification email notice:', e);
   }
 
+  saveRememberedUser(userCred.user as SanctuaryUser, { displayName: cleanName.slice(0, 120) });
   await provisionUserInFirestoreSafe(userCred.user);
   return { user: userCred.user as SanctuaryUser, isNewUser: true };
 }
@@ -320,6 +543,7 @@ export async function signInWithEmail(
   const cleanEmail = email.trim();
   await ensurePersistentAuthSession();
   const userCred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
+  saveRememberedUser(userCred.user as SanctuaryUser);
   const { isNewUser } = await provisionUserInFirestoreSafe(userCred.user);
   return { user: userCred.user as SanctuaryUser, isNewUser };
 }
@@ -419,6 +643,7 @@ export async function signInWithGoogle(): Promise<{ user: SanctuaryUser; isNewUs
 
     const credential = GoogleAuthProvider.credential(res.idToken);
     const userCred = await signInWithCredential(firebaseAuth, credential);
+    saveRememberedUser(userCred.user as SanctuaryUser);
     const freshAccount = isFreshFirebaseAccount(userCred.user);
     if (freshAccount) queueNewUserTourIfEligible(userCred.user.uid);
     const { isNewUser } = await provisionUserInFirestoreSafe(userCred.user);
@@ -430,6 +655,7 @@ export async function signInWithGoogle(): Promise<{ user: SanctuaryUser; isNewUs
   // 2. Desktop / Web Preview fallback: Firebase signInWithPopup (never signInWithRedirect)
   await ensurePersistentAuthSession();
   const userCred = await signInWithPopup(firebaseAuth, googleAuthProvider);
+  saveRememberedUser(userCred.user as SanctuaryUser);
   const freshAccount = isFreshFirebaseAccount(userCred.user);
   if (freshAccount) queueNewUserTourIfEligible(userCred.user.uid);
   const { isNewUser } = await provisionUserInFirestoreSafe(userCred.user);
@@ -439,31 +665,29 @@ export async function signInWithGoogle(): Promise<{ user: SanctuaryUser; isNewUs
 }
 
 export async function signOut(_authObj?: typeof firebaseAuth): Promise<void> {
-  const prevUid = firebaseAuth.currentUser?.uid || '';
+  const activeUser = firebaseAuth.currentUser;
+  const prevUid = activeUser?.uid || '';
+
+  // Fire-and-forget remote push cleanup so sign-out never hangs on slow networks
   if (NativeAudioBridge.isAndroidNative()) {
     NativeAudioBridge.clearBackgroundPushSync();
-    try {
-      const activeUser = firebaseAuth.currentUser;
-      const deviceId = localStorage.getItem('sanctuary_android_device_id') || '';
-      if (activeUser && deviceId) {
-        const idToken = await activeUser.getIdToken().catch(() => null);
-        if (idToken) {
-          await apiFetch('/api/push/unregister-android-device', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${idToken}`,
-            },
-            body: JSON.stringify({ deviceId }),
-          }).catch(() => {});
-        }
-      }
-    } catch {}
+    const deviceId = localStorage.getItem('sanctuary_android_device_id') || '';
+    if (activeUser && deviceId) {
+      void activeUser.getIdToken().then((idToken) => {
+        if (!idToken) return;
+        return apiFetch('/api/push/unregister-android-device', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ deviceId }),
+        });
+      }).catch(() => {});
+    }
   }
-  // Disassociate any Web Push subscription on this browser from the outgoing account
-  try {
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.getRegistration().then(async (reg) => {
       const sub = reg?.pushManager ? await reg.pushManager.getSubscription().catch(() => null) : null;
       if (sub?.endpoint || prevUid) {
         await apiFetch('/api/push/unsubscribe', {
@@ -472,18 +696,19 @@ export async function signOut(_authObj?: typeof firebaseAuth): Promise<void> {
           body: JSON.stringify({ endpoint: sub?.endpoint, userId: prevUid }),
         }).catch(() => {});
       }
-    }
-  } catch {}
+    }).catch(() => {});
+  }
 
+  clearRememberedUser();
   if (NativeAudioBridge.hasGoogleSignIn()) {
     NativeAudioBridge.signOutGoogleNative(FIREBASE_CONFIG.oAuthClientId);
   }
-  await firebaseSignOut(firebaseAuth);
   setActiveStorageUid('');
   clearCrossAccountSessionKeys();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('sanctuary_account_switched', { detail: { prevUid, nextUid: '' } }));
   }
+  await firebaseSignOut(firebaseAuth).catch(() => {});
 }
 
 export async function updateProfile(
@@ -534,35 +759,34 @@ export async function deleteUser(user: FirebaseUser): Promise<void> {
   if (!activeUser?.uid) return;
   const uid = activeUser.uid;
 
-  // Unregister Android closed-app push & Web Push before erasing auth token
+  // Fire-and-forget push cleanup so account deletion doesn't stall on slow networks
   if (NativeAudioBridge.isAndroidNative()) {
     NativeAudioBridge.clearBackgroundPushSync();
-    try {
-      const deviceId = localStorage.getItem('sanctuary_android_device_id') || '';
-      const idToken = await activeUser.getIdToken().catch(() => null);
-      if (idToken) {
-        await apiFetch('/api/push/unregister-android-device', {
+    const deviceId = localStorage.getItem('sanctuary_android_device_id') || '';
+    if (deviceId) {
+      void activeUser.getIdToken().then((idToken) => {
+        if (!idToken) return;
+        return apiFetch('/api/push/unregister-android-device', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${idToken}`,
           },
           body: JSON.stringify({ deviceId }),
-        }).catch(() => {});
-      }
-    } catch {}
+        });
+      }).catch(() => {});
+    }
   }
-  try {
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.getRegistration().then(async (reg) => {
       const sub = reg?.pushManager ? await reg.pushManager.getSubscription().catch(() => null) : null;
       await apiFetch('/api/push/unsubscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ endpoint: sub?.endpoint, userId: uid }),
       }).catch(() => {});
-    }
-  } catch {}
+    }).catch(() => {});
+  }
 
   try {
     await deleteDoc(doc(firebaseDb, 'users', uid, 'private', 'info'));
@@ -571,6 +795,7 @@ export async function deleteUser(user: FirebaseUser): Promise<void> {
     await deleteDoc(doc(firebaseDb, 'users', uid));
   } catch {}
   await firebaseDeleteUser(activeUser);
+  clearRememberedUser();
   if (NativeAudioBridge.hasGoogleSignIn()) {
     NativeAudioBridge.signOutGoogleNative(FIREBASE_CONFIG.oAuthClientId);
   }

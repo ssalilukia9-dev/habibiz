@@ -96,12 +96,12 @@ class GatePassService {
   /**
    * Checks locally or in Firestore if a pass has already been used.
    */
-  public async isCodeRedeemed(code: string): Promise<boolean> {
+  public async isCodeRedeemed(code: string, uid?: string): Promise<boolean> {
     const sanitized = this.sanitizeCode(code);
 
     // 1. Check Firestore & current user local redeemed list (never share local gate-pass blacklist across distinct accounts)
     try {
-      const localRedeemed = JSON.parse(getUserScopedItem(GatePassService.LOCAL_REDEEMED_KEY) || '[]');
+      const localRedeemed = JSON.parse(getUserScopedItem(GatePassService.LOCAL_REDEEMED_KEY, uid) || '[]');
       if (Array.isArray(localRedeemed) && localRedeemed.includes(sanitized)) {
         return true;
       }
@@ -166,6 +166,13 @@ class GatePassService {
         setUserScopedItem('sanctuary_premium_tier', 'lifetime', currentUser.uid);
         setUserScopedItem('sanctuary_premium_expires_at', expiryDate.toISOString(), currentUser.uid);
         setUserScopedItem('sanctuary_premium_started_at', String(now.getTime()), currentUser.uid);
+        setUserScopedItem('sanctuary_confirmed_payment_sync', JSON.stringify({
+          uid: currentUser.uid,
+          tier: 'lifetime',
+          days: durationDays,
+          expiresAt: expiryDate.toISOString(),
+          code: 'MH-VIP-2214',
+        }), currentUser.uid);
         removeUserScopedItem('sanctuary_subscription_expired', currentUser.uid);
 
         const localProfileKey = `sanctuary_profile_${currentUser.uid}`;
@@ -173,12 +180,13 @@ class GatePassService {
         if (cached) {
           const parsed = JSON.parse(cached);
           parsed.isPremium = true;
+          parsed.subscriptionExpired = false;
           parsed.subscriptionTier = 'lifetime';
           parsed.unlimitedVip = true;
           parsed.masterCodeRedeemed = true;
           parsed.premiumActivatedAt = now.toISOString();
           parsed.premiumExpiresAt = expiryDate.toISOString();
-          parsed.redeemedPasses = [...(parsed.redeemedPasses || []), 'MH-VIP-2214'];
+          parsed.redeemedPasses = Array.from(new Set([...(parsed.redeemedPasses || []), 'MH-VIP-2214']));
           localStorage.setItem(localProfileKey, JSON.stringify(parsed));
         }
       } catch (e) {
@@ -187,10 +195,12 @@ class GatePassService {
 
       const masterProfileFields = {
         isPremium: true,
+        subscriptionExpired: false,
         subscriptionTier: 'lifetime',
         unlimitedVip: true,
         masterCodeUsed: 'MH-VIP-2214',
-        premiumActivatedAt: serverTimestamp(),
+        gatePassUsed: 'MH-VIP-2214',
+        premiumActivatedAt: now.toISOString(),
         premiumExpiresAt: expiryDate.toISOString(),
         redeemedPasses: arrayUnion('MH-VIP-2214')
       };
@@ -199,8 +209,22 @@ class GatePassService {
         try {
           const userRef = doc(db, 'users', currentUser.uid);
           await updateDoc(userRef, masterProfileFields);
-        } catch (err) {
-          console.warn("Failed to update user doc with master code in Firestore:", err);
+        } catch (err: any) {
+          if (err?.code === 'not-found') {
+            try {
+              const userRef = doc(db, 'users', currentUser.uid);
+              await setDoc(userRef, {
+                uid: currentUser.uid,
+                displayName: currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Sanctuary Member'),
+                ...masterProfileFields,
+                redeemedPasses: ['MH-VIP-2214'],
+              }, { merge: true });
+            } catch (setErr) {
+              console.warn("Failed to create user doc with master code in Firestore:", setErr);
+            }
+          } else {
+            console.warn("Failed to update user doc with master code in Firestore:", err);
+          }
         }
       }
 
@@ -224,9 +248,11 @@ class GatePassService {
         detail: {
           uid: currentUser.uid,
           isPremium: true,
+          subscriptionExpired: false,
           subscriptionTier: 'lifetime',
           unlimitedVip: true,
-          premiumActivatedAt: now.toISOString()
+          premiumActivatedAt: now.toISOString(),
+          premiumExpiresAt: expiryDate.toISOString()
         }
       }));
 
@@ -253,8 +279,13 @@ class GatePassService {
       };
     }
 
-    // Standard single-use MH Pass flow: Check if code has already been redeemed anywhere
-    const alreadyUsed = await this.isCodeRedeemed(sanitized);
+    // Standard single-use MH Pass flow: Check if code has already been redeemed anywhere OR on this account profile
+    const alreadyOnUserProfile =
+      String(currentUser?.gatePassUsed || '').toUpperCase().trim() === sanitized ||
+      String(currentUser?.promoCodeUsed || '').toUpperCase().trim() === sanitized ||
+      (Array.isArray(currentUser?.redeemedPasses) &&
+        currentUser.redeemedPasses.some((p: any) => String(p).toUpperCase().trim() === sanitized));
+    const alreadyUsed = alreadyOnUserProfile || (await this.isCodeRedeemed(sanitized, currentUser.uid));
     if (alreadyUsed) {
       return {
         success: false,
@@ -300,7 +331,8 @@ class GatePassService {
       isPremium: true,
       subscriptionExpired: false,
       subscriptionTier: assignedTier,
-      premiumActivatedAt: serverTimestamp(),
+      gatePassUsed: sanitized,
+      premiumActivatedAt: now.toISOString(),
       premiumExpiresAt: expiryDate.toISOString(),
       redeemedPasses: arrayUnion(sanitized)
     };
@@ -309,18 +341,39 @@ class GatePassService {
       try {
         const userRef = doc(db, 'users', currentUser.uid);
         await updateDoc(userRef, updatedProfileFields);
-      } catch (err) {
-        console.warn("Failed to update user doc in Firestore, updating local cache:", err);
+      } catch (err: any) {
+        if (err?.code === 'not-found') {
+          try {
+            const userRef = doc(db, 'users', currentUser.uid);
+            await setDoc(userRef, {
+              uid: currentUser.uid,
+              displayName: currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Sanctuary Member'),
+              ...updatedProfileFields,
+              redeemedPasses: [sanitized],
+            }, { merge: true });
+          } catch (setErr) {
+            console.warn("Failed to create user doc in Firestore, keeping local sync:", setErr);
+          }
+        } else {
+          console.warn("Failed to update user doc in Firestore, updating local cache:", err);
+        }
       }
     }
 
-    // 4. Update strictly UID-scoped local session & profile cache
+    // 4. Update strictly UID-scoped local session & profile cache + pending sync guard
     try {
       setUserScopedItem('sanctuary_is_premium', 'true', currentUser.uid);
       setUserScopedItem('sanctuary_premium_uid', currentUser.uid, currentUser.uid);
       setUserScopedItem('sanctuary_premium_tier', assignedTier, currentUser.uid);
       setUserScopedItem('sanctuary_premium_started_at', String(now.getTime()), currentUser.uid);
       setUserScopedItem('sanctuary_premium_expires_at', expiryDate.toISOString(), currentUser.uid);
+      setUserScopedItem('sanctuary_confirmed_payment_sync', JSON.stringify({
+        uid: currentUser.uid,
+        tier: assignedTier,
+        days: durationDays,
+        expiresAt: expiryDate.toISOString(),
+        code: sanitized,
+      }), currentUser.uid);
       removeUserScopedItem('sanctuary_paid_amount', currentUser.uid);
       removeUserScopedItem('sanctuary_subscription_expired', currentUser.uid);
 

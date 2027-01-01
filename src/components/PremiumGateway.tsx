@@ -19,12 +19,16 @@ import {
   KeyRound,
   ExternalLink,
   Lock,
+  CreditCard,
+  RotateCcw,
 } from 'lucide-react';
 import { gatePassService } from '../services/gatePassService.ts';
 import { trialService } from '../services/trialService.ts';
 import { NativeAudioBridge } from '../services/nativeAudioService.ts';
 import CardPaymentGatewayModal from './CardPaymentGatewayModal';
 import { PAYMENT_LINKS, redirectToPayTrust } from '../config/paymentLinks';
+import { GOOGLE_PLAY_PRODUCTS } from '../config/googlePlayBilling';
+import { googlePlayBillingService } from '../services/googlePlayBillingService';
 
 export interface PremiumActivationDetails {
   planId: 'standard' | 'vip';
@@ -49,8 +53,67 @@ export default function PremiumGateway({
 }: PremiumGatewayProps) {
   const [selectedPlan, setSelectedPlan] = useState<'standard' | 'vip'>('vip');
   const [showCardModal, setShowCardModal] = useState<boolean>(false);
-  const standardPriceLabel = '$3.00';
-  const vipPriceLabel = '$21.00';
+  const isPlayBillingAvailable = googlePlayBillingService.isAvailable();
+  const [playPrices, setPlayPrices] = useState<Record<string, string>>({});
+  const [playBusy, setPlayBusy] = useState<boolean>(false);
+  const [playFeedback, setPlayFeedback] = useState<{ type: 'ok' | 'err' | 'info'; message: string } | null>(null);
+  const standardPriceLabel = playPrices[GOOGLE_PLAY_PRODUCTS.standard.productId] || '$3.00';
+  const vipPriceLabel = playPrices[GOOGLE_PLAY_PRODUCTS.vip.productId] || '$21.00';
+
+  useEffect(() => {
+    if (!googlePlayBillingService.isAvailable()) return;
+    const unsub = googlePlayBillingService.onProductsChange((map) => {
+      const next: Record<string, string> = {};
+      map.forEach((info, id) => {
+        if (info.formattedPrice) next[id] = info.formattedPrice;
+      });
+      setPlayPrices(next);
+    });
+    void googlePlayBillingService.loadProducts();
+    return unsub;
+  }, []);
+
+  const handlePlayPurchase = async () => {
+    const prod = selectedPlan === 'vip' ? GOOGLE_PLAY_PRODUCTS.vip : GOOGLE_PLAY_PRODUCTS.standard;
+    setPlayBusy(true);
+    setPlayFeedback(null);
+    try {
+      const res = await googlePlayBillingService.purchase(prod.productId, currentUser);
+      if (res.success && res.status === 'purchased') {
+        setPlayFeedback({ type: 'ok', message: `${prod.title} activated via Google Play!` });
+        onActivate({
+          planId: selectedPlan,
+          tier: prod.tier || 'standard_monthly',
+          amount: prod.fallbackUsdPrice,
+          days: prod.daysGranted || 30,
+          hasanatBonus: prod.hasanatBonus || 0,
+        });
+      } else if (res.status === 'pending' || res.status === 'cancelled') {
+        setPlayFeedback({ type: 'info', message: res.message || 'Purchase cancelled.' });
+      } else {
+        setPlayFeedback({ type: 'err', message: res.message || 'Google Play checkout failed.' });
+      }
+    } finally {
+      setPlayBusy(false);
+    }
+  };
+
+  const handleRestorePlay = async () => {
+    setPlayBusy(true);
+    setPlayFeedback(null);
+    try {
+      const res = await googlePlayBillingService.restorePurchases(currentUser);
+      setPlayFeedback({
+        type: res.success ? (res.restoredCount > 0 ? 'ok' : 'info') : 'err',
+        message: res.message,
+      });
+      if (res.restoredCount > 0) {
+        onActivate();
+      }
+    } finally {
+      setPlayBusy(false);
+    }
+  };
 
   const subStatus = trialService.getStatus(currentUser);
   const isSubscriptionExpired = !subStatus.isPremium && subStatus.subscriptionExpired;
@@ -139,10 +202,10 @@ export default function PremiumGateway({
       tag: 'MARKET',
     },
     {
-      label: 'Khatam Journey & Video Reflections',
-      desc: 'Full 30-Juz completion roadmaps, scholarly talks & broadcasts',
+      label: 'Kids AND Learn (7-Day Free Trial)',
+      desc: 'Curated Islamic stories, daily duas & family-safe videos for children',
       icon: BookOpen,
-      tag: 'KHATAM',
+      tag: 'KIDS',
     },
     {
       label: 'Google Gemini Pro AI Tajweed Masterclass',
@@ -246,7 +309,7 @@ export default function PremiumGateway({
                       }. Select the $3.00 Standard or $21.00 VIP plan to renew access immediately.`
                     : `Your ${
                         isSubscriptionExpired ? 'subscription period has ended' : 'free trial has ended'
-                      }. Premium modules (Halal Market, Khatam Journey, Aliyah AI, Hadith & 4K Streams) are locked until you renew.`}
+                      }. Premium modules (Kids Section, Aliyah AI, Hadith & 4K Streams) are locked until you renew.`}
                 </span>
               </div>
             )}
@@ -459,12 +522,46 @@ export default function PremiumGateway({
           </div>
 
           <div className="space-y-2 pt-1">
+            {playFeedback && (
+              <div
+                className={`p-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-2 ${
+                  playFeedback.type === 'ok'
+                    ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                    : playFeedback.type === 'err'
+                      ? 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+                      : 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                }`}
+              >
+                {playFeedback.type === 'ok' ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                <span>{playFeedback.message}</span>
+              </div>
+            )}
+
+            {isPlayBillingAvailable && (
+              <button
+                type="button"
+                disabled={playBusy}
+                onClick={() => void handlePlayPurchase()}
+                className="btn-3d btn-3d-aurora sheen-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <CreditCard size={16} />
+                <span>
+                  {playBusy
+                    ? 'Opening Google Play...'
+                    : `${isLockedRenewalState ? 'Renew' : 'Pay'} with Google (${selectedPlan === 'vip' ? vipPriceLabel : standardPriceLabel})`}
+                </span>
+                <ArrowRight size={16} />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
                 void redirectToPayTrust(selectedPlan, currentUser);
               }}
-              className="btn-3d btn-3d-aurora sheen-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className={isPlayBillingAvailable
+                ? 'w-full py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer'
+                : 'btn-3d btn-3d-aurora sheen-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-orange-500 hover:brightness-110 text-brand-depth font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer'}
             >
               <ExternalLink size={16} />
               <span>
@@ -473,8 +570,22 @@ export default function PremiumGateway({
               <ArrowRight size={16} />
             </button>
 
+            {isPlayBillingAvailable && (
+              <button
+                type="button"
+                disabled={playBusy}
+                onClick={() => void handleRestorePlay()}
+                className="w-full py-2 rounded-xl text-[10px] font-bold uppercase tracking-wider text-slate-300 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw size={12} />
+                <span>Restore Google Play Purchases</span>
+              </button>
+            )}
+
             <p className="text-[9px] text-center text-slate-500 uppercase font-bold tracking-widest">
-              Instant Automatic Activation Upon PayTrust Confirmation • 100% Secure
+              {isPlayBillingAvailable
+                ? 'Google Pay, Cards & Play Balance Supported • PayTrust Backup'
+                : 'Instant Automatic Activation Upon PayTrust Confirmation • 100% Secure'}
             </p>
           </div>
         </div>

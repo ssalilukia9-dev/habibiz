@@ -8,6 +8,7 @@ import {
   onSnapshot, 
   query, 
   orderBy, 
+  limit,
   serverTimestamp,
   addDoc,
   increment,
@@ -566,7 +567,29 @@ export class YoutubeBroadcastService {
       callback(combinedList);
     };
 
-    const loadServerVideos = async () => {
+    const CACHE_TS_KEY = 'sanctuary_khatam_cache_ts_v1';
+    const CACHE_TTL_MS = 5 * 60 * 1000;
+    const isCacheFresh = () => {
+      try {
+        const ts = Number(localStorage.getItem(CACHE_TS_KEY) || 0);
+        return ts > 0 && Date.now() - ts < CACHE_TTL_MS;
+      } catch {
+        return false;
+      }
+    };
+    const markCacheFresh = () => {
+      try {
+        localStorage.setItem(CACHE_TS_KEY, String(Date.now()));
+      } catch {}
+    };
+    const clearCacheTs = () => {
+      try {
+        localStorage.removeItem(CACHE_TS_KEY);
+      } catch {}
+    };
+
+    const loadServerVideos = async (force = false) => {
+      if (!force && isCacheFresh()) return;
       try {
         const res = await apiFetch('/api/db/khatam/videos');
         if (res.ok) {
@@ -583,10 +606,11 @@ export class YoutubeBroadcastService {
     const handleRealtimeWindowUpdate = (ev: Event) => {
       const detail = (ev as CustomEvent)?.detail;
       if (detail?.reset) {
+        clearCacheTs();
         serverVideosRaw = [];
         firestoreDeletedIds = this.getDeletedVideoIds();
         emitMergedList();
-        void loadServerVideos();
+        void loadServerVideos(true);
       } else if (detail?.deletedId) {
         serverVideosRaw = serverVideosRaw.filter((v) => v.id !== detail.deletedId);
         firestoreDeletedIds = new Set([...firestoreDeletedIds, detail.deletedId]);
@@ -596,58 +620,42 @@ export class YoutubeBroadcastService {
         firestoreDeletedIds.delete(detail.video.id);
         emitMergedList();
       } else {
-        void loadServerVideos();
+        clearCacheTs();
+        void loadServerVideos(true);
       }
     };
     if (typeof window !== 'undefined') {
       window.addEventListener('khatam_videos_updated', handleRealtimeWindowUpdate);
     }
 
-    let unsubVideos: (() => void) | null = null;
-    let unsubDeleted: (() => void) | null = null;
-    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
-      if (unsubVideos) {
-        unsubVideos();
-        unsubVideos = null;
-      }
-      if (unsubDeleted) {
-        unsubDeleted();
-        unsubDeleted = null;
-      }
-      if (!fbUser) return;
+    let cancelled = false;
+    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser || cancelled || isCacheFresh()) return;
       try {
-        // 1. Subscribe to khatam_videos collection
-        const colRef = collection(db, 'khatam_videos');
-        unsubVideos = onSnapshot(colRef, (snapshot) => {
-          firestoreVideosRaw = snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }));
-          emitMergedList();
-        }, (error) => {
-          console.warn("Firestore khatam_videos subscription warning, using local cache:", error);
-          callback(this.getLocalVideos());
-        });
-
-        // 2. Subscribe to deleted_khatam_videos collection for real-time deletion syncing across all devices
-        const delColRef = collection(db, 'deleted_khatam_videos');
-        unsubDeleted = onSnapshot(delColRef, (snapshot) => {
+        const [videoSnap, delSnap] = await Promise.all([
+          getDocs(query(collection(db, 'khatam_videos'), limit(60))),
+          getDocs(query(collection(db, 'deleted_khatam_videos'), limit(100))).catch(() => null),
+        ]);
+        if (cancelled) return;
+        firestoreVideosRaw = videoSnap.docs.map(doc => ({ id: doc.id, data: doc.data() }));
+        if (delSnap) {
           const nextDeleted = new Set<string>(this.getDeletedVideoIds());
-          snapshot.forEach(doc => nextDeleted.add(doc.id));
+          delSnap.forEach(doc => nextDeleted.add(doc.id));
           firestoreDeletedIds = nextDeleted;
-          emitMergedList();
-        }, (delErr) => {
-          console.warn("Firestore deleted_khatam_videos subscription fallback:", delErr);
-        });
+        }
+        emitMergedList();
+        markCacheFresh();
       } catch (e) {
-        console.warn("Firestore unconfigured, fallback to local storage:", e);
+        console.warn("Firestore khatam_videos cache fetch fallback:", e);
         callback(this.getLocalVideos());
       }
     });
 
     return () => {
+      cancelled = true;
       if (typeof window !== 'undefined') {
         window.removeEventListener('khatam_videos_updated', handleRealtimeWindowUpdate);
       }
-      if (unsubVideos) unsubVideos();
-      if (unsubDeleted) unsubDeleted();
       unsubAuth();
     };
   }
@@ -656,16 +664,26 @@ export class YoutubeBroadcastService {
    * Fetch all broadcast videos asynchronously
    */
   static async fetchVideos(): Promise<YoutubeBroadcastVideoItem[]> {
+    try {
+      const ts = Number(localStorage.getItem('sanctuary_khatam_cache_ts_v1') || 0);
+      if (ts > 0 && Date.now() - ts < 5 * 60 * 1000) {
+        const cached = this.getLocalVideos();
+        if (cached.length > 0) return cached;
+      }
+    } catch {}
     const deletedIds = this.getDeletedVideoIds();
     try {
-      // Fetch deleted tombstones
-      try {
-        const delSnap = await getDocs(collection(db, 'deleted_khatam_videos'));
+      // Fetch deleted tombstones and videos together (bounded)
+      const [snapshot, delSnap] = await Promise.all([
+        getDocs(query(collection(db, 'khatam_videos'), limit(60))),
+        getDocs(query(collection(db, 'deleted_khatam_videos'), limit(100))).catch(() => null),
+      ]);
+      if (delSnap) {
         delSnap.forEach(d => deletedIds.add(d.id));
-      } catch (e) {}
-
-      const colRef = collection(db, 'khatam_videos');
-      const snapshot = await getDocs(colRef);
+      }
+      try {
+        localStorage.setItem('sanctuary_khatam_cache_ts_v1', String(Date.now()));
+      } catch {}
       const firestoreList: YoutubeBroadcastVideoItem[] = [];
       const seenIds = new Set<string>();
 
@@ -1695,7 +1713,7 @@ export class YoutubeBroadcastService {
       }
       if (!fbUser) return;
       try {
-        const q = query(collection(db, 'announcements'), orderBy('createdAt', 'desc'));
+        const q = query(collection(db, 'announcements'), orderBy('createdAt', 'desc'), limit(25));
         unsub = onSnapshot(q, (snapshot) => {
           const list: any[] = [];
           snapshot.forEach((d) => {
@@ -1810,7 +1828,7 @@ export class YoutubeBroadcastService {
       }
       if (!fbUser) return;
       try {
-        const q = query(collection(db, 'khatam_videos', videoId, 'comments'), orderBy('createdAt', 'asc'));
+        const q = query(collection(db, 'khatam_videos', videoId, 'comments'), orderBy('createdAt', 'asc'), limit(80));
         unsub = onSnapshot(q, (snapshot) => {
           const remoteList: KhatamComment[] = [];
           snapshot.forEach((docSnap) => {

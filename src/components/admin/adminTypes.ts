@@ -4,7 +4,10 @@ export type AdminTabId =
   | 'paytrust_payments'
   | 'database'
   | 'khatam_videos'
+  | 'habibi_kids'
   | 'haramain_videos'
+  | 'five_pillars_videos'
+  | 'splash_screen'
   | 'market_moderation'
   | 'market_and_wisdom'
   | 'post_reports'
@@ -12,7 +15,9 @@ export type AdminTabId =
   | 'firdaus_charity'
   | 'broadcast'
   | 'audit'
-  | 'security';
+  | 'delete_manager'
+  | 'security'
+  | 'diagnostics';
 
 export interface SanctuaryUser {
   uid: string;

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Download, Share2, Copy, Check, Type, Sparkles, Image as ImageIcon, Eye, FileText, Smartphone, Send, MessageSquare } from 'lucide-react';
 import { notificationService } from '../services/notificationService';
+import { PLAY_STORE_DOWNLOAD_URL, DOWNLOAD_NOW_LABEL, copyTextWithDownloadLink } from '../services/shareService';
 
 interface AyahToShare {
   number: number;
@@ -404,13 +405,15 @@ export default function VerseShareModal({ ayah, onClose }: VerseShareModalProps)
         await navigator.share({
           files: [file],
           title: `Verse from Surah ${ayah.surahName}`,
-          text: `"${ayah.translation}" - Surah ${ayah.surahName}, Ayah ${ayah.numberInSurah}`
+          text: `"${ayah.translation}" - Surah ${ayah.surahName}, Ayah ${ayah.numberInSurah}\n\n${DOWNLOAD_NOW_LABEL}`,
+          url: PLAY_STORE_DOWNLOAD_URL
         });
       } else {
         // Fallback share text
         await navigator.share({
           title: `Verse from Surah ${ayah.surahName}`,
-          text: `"${ayah.translation}" - Surah ${ayah.surahName}, Ayah ${ayah.numberInSurah}`
+          text: `"${ayah.translation}" - Surah ${ayah.surahName}, Ayah ${ayah.numberInSurah}\n\n${DOWNLOAD_NOW_LABEL}`,
+          url: PLAY_STORE_DOWNLOAD_URL
         });
       }
     } catch (err: any) {
@@ -425,7 +428,7 @@ export default function VerseShareModal({ ayah, onClose }: VerseShareModalProps)
 
   const handleCopyTextOnly = () => {
     const textToCopy = `${ayah.text}\n\n"${ayah.translation}"\n\n— Surah ${ayah.surahName}, Ayah ${ayah.numberInSurah} (Shared via Sanctuary)`;
-    navigator.clipboard.writeText(textToCopy);
+    void copyTextWithDownloadLink(textToCopy, true);
     setCopiedType('text');
     notificationService.notify('Text Copied', 'Verse text and translation copied with citation.', 'system');
     setTimeout(() => setCopiedType(null), 2500);

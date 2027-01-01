@@ -17,6 +17,7 @@ import {
   History,
   ShoppingBag,
   ExternalLink,
+  RotateCcw,
 } from 'lucide-react';
 import { auth } from '../lib/sanctuaryAuth.ts';
 import { db, doc, updateDoc, increment } from '../lib/sanctuaryStore.ts';
@@ -36,6 +37,8 @@ import {
   resolveStorageUid,
   setUserScopedItem,
 } from '../lib/userStorage.ts';
+import { GOOGLE_PLAY_PRODUCTS } from '../config/googlePlayBilling.ts';
+import { googlePlayBillingService } from '../services/googlePlayBillingService.ts';
 
 interface CoinShopViewProps {
   currentUser?: any;
@@ -151,10 +154,10 @@ const COIN_TO_HASANAT_PACKS = [
 ];
 
 const COIN_BUNDLES = [
-  { id: 'cb1', usdPrice: 1.99, coins: 250, bonus: 0, title: 'Starter Coin Sack' },
-  { id: 'cb2', usdPrice: 4.99, coins: 750, bonus: 125, title: 'Spiritual Trader Cache', featured: true },
-  { id: 'cb3', usdPrice: 9.99, coins: 1800, bonus: 450, title: 'Sultan Gold Treasury' },
-  { id: 'cb4', usdPrice: 19.99, coins: 4500, bonus: 1500, title: 'Grand Ummah Vault' },
+  { id: 'cb1', productId: GOOGLE_PLAY_PRODUCTS.coins_250.productId, usdPrice: 1.99, coins: 250, bonus: 0, title: 'Starter Coin Sack' },
+  { id: 'cb2', productId: GOOGLE_PLAY_PRODUCTS.coins_875.productId, usdPrice: 4.99, coins: 750, bonus: 125, title: 'Spiritual Trader Cache', featured: true },
+  { id: 'cb3', productId: GOOGLE_PLAY_PRODUCTS.coins_2250.productId, usdPrice: 9.99, coins: 1800, bonus: 450, title: 'Sultan Gold Treasury' },
+  { id: 'cb4', productId: GOOGLE_PLAY_PRODUCTS.coins_6000.productId, usdPrice: 19.99, coins: 4500, bonus: 1500, title: 'Grand Ummah Vault' },
 ];
 
 export default function CoinShopView({
@@ -172,6 +175,8 @@ export default function CoinShopView({
   const [localHasanat, setLocalHasanat] = useState<number>(() =>
     currentHasanat > 0 ? currentHasanat : getStoredHasanat(currentUser || auth.currentUser)
   );
+  const isPlayBillingAvailable = googlePlayBillingService.isAvailable();
+  const [playPrices, setPlayPrices] = useState<Record<string, string>>({});
   const [unlockedIds, setUnlockedIds] = useState<string[]>(() => {
     try {
       const raw = getUserScopedItem(UNLOCKED_ITEMS_KEY, currentUser || auth.currentUser);
@@ -244,6 +249,19 @@ export default function CoinShopView({
       unsubCampaigns();
     };
   }, [activeUid, currentUser]);
+
+  useEffect(() => {
+    if (!googlePlayBillingService.isAvailable()) return;
+    const unsub = googlePlayBillingService.onProductsChange((map) => {
+      const next: Record<string, string> = {};
+      map.forEach((info, id) => {
+        if (info.formattedPrice) next[id] = info.formattedPrice;
+      });
+      setPlayPrices(next);
+    });
+    void googlePlayBillingService.loadProducts();
+    return unsub;
+  }, []);
 
   const showToast = (text: string, tone: 'ok' | 'err' = 'ok') => {
     setNotice({ text, tone });
@@ -571,16 +589,38 @@ export default function CoinShopView({
   const handleCreditBundle = async (bundle: (typeof COIN_BUNDLES)[0]) => {
     setBusyId(bundle.id);
     try {
-      const total = bundle.coins + bundle.bonus;
-      const nextCoins = addStoredCoins(total, currentUser);
-      setCoinsBalance(nextCoins);
-      await syncUserFirestoreFields({ coins: nextCoins });
-      pushLedger({
-        title: `Coin Bundle: ${bundle.title}`,
-        deltaLabel: `+${total.toLocaleString()} Coins`,
-        tone: 'gain',
-      });
-      showToast(`Credited +${total.toLocaleString()} Noor Coins (${bundle.title}) to your Sanctuary vault.`);
+      const res = await googlePlayBillingService.purchase(bundle.productId, currentUser || auth.currentUser);
+      if (res.success && res.status === 'purchased') {
+        const total = res.coinsGranted || bundle.coins + bundle.bonus;
+        setCoinsBalance(getStoredCoins(currentUser || auth.currentUser));
+        if (!res.alreadyApplied) {
+          pushLedger({
+            title: `Google Play Coin Pack: ${bundle.title}`,
+            deltaLabel: `+${total.toLocaleString()} Coins`,
+            tone: 'gain',
+          });
+        }
+        showToast(
+          res.alreadyApplied
+            ? 'This Google Play coin purchase is already credited.'
+            : `Purchased +${total.toLocaleString()} Noor Coins (${bundle.title}) via Google Play!`
+        );
+      } else if (res.status === 'cancelled') {
+        showToast('Purchase cancelled.', 'err');
+      } else {
+        showToast(res.message || 'Google Play purchase could not be completed.', 'err');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRestoreCoinPurchases = async () => {
+    setBusyId('restore_coins');
+    try {
+      const res = await googlePlayBillingService.restorePurchases(currentUser || auth.currentUser);
+      setCoinsBalance(getStoredCoins(currentUser || auth.currentUser));
+      showToast(res.message, res.success && res.restoredCount > 0 ? 'ok' : 'err');
     } finally {
       setBusyId(null);
     }
@@ -925,25 +965,46 @@ export default function CoinShopView({
         </section>
       )}
 
-      {/* TAB 3: COIN PACKAGES */}
+      {/* TAB 3: COIN PACKAGES (GOOGLE PLAY / GOOGLE PAY) */}
       {activeTab === 'bundles' && (
         <section className="space-y-4">
           <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <ShieldCheck size={20} className="text-emerald-400 shrink-0 mt-0.5" />
               <div className="text-xs text-slate-300">
-                <p className="font-bold text-white">Noor Coins Vault Top-Up</p>
-                <p>Use Noor Coins across the Halal Market (Suq), Coin Shop Themes, and Firdaus Charity Sadaqah.</p>
+                <p className="font-bold text-white">
+                  {isPlayBillingAvailable
+                    ? 'Google Play Billing (Google Pay, Cards & Play Balance)'
+                    : 'Noor Coins Vault Top-Up (Google Play Android App)'}
+                </p>
+                <p>
+                  {isPlayBillingAvailable
+                    ? 'All Noor Coin packs charge securely through Google Play Billing with instant vault delivery.'
+                    : 'Purchase Noor Coin packs with Google Pay inside the Habibi Sanctuary Android app from Google Play.'}
+                </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate('/market')}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-            >
-              <span>Visit Halal Market</span>
-              <ExternalLink size={13} />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {isPlayBillingAvailable && (
+                <button
+                  type="button"
+                  disabled={busyId !== null}
+                  onClick={() => void handleRestoreCoinPurchases()}
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  <RotateCcw size={13} />
+                  <span>{busyId === 'restore_coins' ? 'Checking...' : 'Restore Purchases'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/market')}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Visit Halal Market</span>
+                <ExternalLink size={13} />
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -963,15 +1024,16 @@ export default function CoinShopView({
                 </div>
                 <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
                   <span className="text-sm font-black text-white font-mono tabular-nums">
-                    {`$${b.usdPrice.toFixed(2)}`}
+                    {playPrices[b.productId] || `$${b.usdPrice.toFixed(2)}`}
                   </span>
                   <button
                     type="button"
-                    disabled={busyId === b.id}
+                    disabled={busyId !== null}
                     onClick={() => void handleCreditBundle(b)}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer disabled:opacity-60"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
                   >
-                    {busyId === b.id ? 'Processing...' : 'Claim Pack'}
+                    <CreditCard size={13} />
+                    <span>{busyId === b.id ? 'Opening...' : isPlayBillingAvailable ? 'Google Pay' : 'Play Store'}</span>
                   </button>
                 </div>
               </div>

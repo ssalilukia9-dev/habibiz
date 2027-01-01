@@ -25,7 +25,7 @@ interface QuickSanctuaryExplorerProps {
 const EXPLORER_ITEMS: QuickExplorerItem[] = [
   {
     id: 'quran',
-    name: 'AL Quran',
+    name: 'Quran',
     section: 'core',
     category: 'worship',
     isPremium: false,
@@ -44,7 +44,7 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
   },
   {
     id: 'adhkar',
-    name: 'Dua',
+    name: 'Duas',
     section: 'core',
     category: 'worship',
     isPremium: false,
@@ -64,7 +64,7 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
   },
   {
     id: 'prayers',
-    name: 'Prayer',
+    name: 'Prayer Times',
     section: 'core',
     category: 'worship',
     isPremium: false,
@@ -82,7 +82,7 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
   },
   {
     id: 'tasbih',
-    name: 'Tasbeeh',
+    name: 'Tasbih',
     section: 'core',
     category: 'worship',
     isPremium: false,
@@ -92,7 +92,7 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
   },
   {
     id: 'names',
-    name: 'Name',
+    name: '99 Names',
     section: 'core',
     category: 'learning',
     isPremium: true,
@@ -101,13 +101,13 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
     keywords: ['name', '99 names', 'allah', 'asma', 'asmaulhusna', 'attributes'],
   },
   {
-    id: 'ramadan',
-    name: 'Ramadan Planner',
+    id: 'memorise',
+    name: 'Aliyah Memorise',
     section: 'core',
-    category: 'worship',
-    isPremium: false,
-    tab: 'ramadan',
-    keywords: ['ramadan', 'planner', 'fasting', 'suhoor', 'iftar', 'taraweeh', 'laylatul qadr'],
+    category: 'learning',
+    isPremium: true,
+    tab: 'memorise',
+    keywords: ['aliyah', 'memorise', 'hifz', 'memorization'],
   },
   {
     id: 'hajj_umrah',
@@ -130,18 +130,18 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
     keywords: ['makkah', 'madina', 'madinah', 'haramain', 'kaaba', 'live stream', 'haram'],
   },
   {
-    id: 'khatam',
+    id: 'kids',
     iconId: 'islamic_video',
-    name: 'Islamic Video',
+    name: 'Kids AND Learn',
     section: 'core',
     category: 'learning',
     isPremium: true,
-    tab: 'khatam',
-    keywords: ['video', 'islamic video', 'khatam', 'broadcast', 'youtube', 'lectures'],
+    tab: 'kids',
+    keywords: ['kids', 'learn', 'kids and learn', 'children', 'family', 'video', 'islamic video', 'stories', 'youtube'],
   },
   {
     id: 'babynames',
-    name: 'Islamic Name',
+    name: 'Baby Names',
     section: 'core',
     category: 'lifestyle',
     isPremium: true,
@@ -150,7 +150,7 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
   },
   {
     id: 'mosques',
-    name: 'Find Mosque',
+    name: 'Nearby Mosques',
     section: 'core',
     category: 'lifestyle',
     isPremium: false,
@@ -159,14 +159,13 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
     keywords: ['mosque', 'masjid', 'find mosque', 'nearby', 'map', 'sanctuary'],
   },
   {
-    id: 'calendar_view',
-    name: 'Islamic Events',
+    id: 'feed',
+    name: 'NoorTalk Feed',
     section: 'core',
-    category: 'lifestyle',
-    isPremium: false,
-    tab: 'resources',
-    extra: { resId: 'calendar_view' },
-    keywords: ['events', 'islamic events', 'calendar', 'hijri', 'eid', 'white days', 'ashura'],
+    category: 'community',
+    isPremium: true,
+    tab: 'feed',
+    keywords: ['feed', 'noortalk', 'stories', 'posts', 'reflections'],
   },
   {
     id: 'prayers_guide',
@@ -178,33 +177,14 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
     keywords: ['prayer guide', 'how to pray', 'wudu', 'rakaat', 'salah guide'],
   },
   {
-    id: 'khatam_journey',
-    iconId: 'khatam',
-    name: 'Khatam Journey',
-    section: 'community',
-    category: 'learning',
-    isPremium: true,
-    tab: 'khatam',
-    keywords: ['khatam', 'journey', 'completion', '30 juz'],
-  },
-  {
     id: 'immerse',
-    name: 'Immersion',
+    name: 'Focus Mode',
     section: 'community',
     category: 'worship',
     isPremium: false,
     tab: 'resources',
     extra: { resId: 'immerse' },
     keywords: ['immersion', 'focus', 'reflection'],
-  },
-  {
-    id: 'memorise',
-    name: 'Aliyah Memorise',
-    section: 'community',
-    category: 'learning',
-    isPremium: true,
-    tab: 'memorise',
-    keywords: ['aliyah', 'memorise', 'hifz', 'memorization'],
   },
   {
     id: 'games',
@@ -236,17 +216,17 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
     keywords: ['wisdom', 'akhlaq', 'teachings', 'pearls'],
   },
   {
-    id: 'feed',
-    name: 'NoorTalk Feed',
+    id: 'chat',
+    name: 'Habibi Chat',
     section: 'community',
     category: 'community',
-    isPremium: true,
-    tab: 'feed',
-    keywords: ['feed', 'noortalk', 'community', 'ummah', 'posts'],
+    isPremium: false,
+    tab: 'chat',
+    keywords: ['chat', 'inbox', 'messages', 'private', 'groups', 'dm'],
   },
   {
     id: 'companion',
-    name: 'Habibi Scholar',
+    name: 'Aliyah AI',
     section: 'community',
     category: 'learning',
     isPremium: true,
@@ -255,7 +235,7 @@ const EXPLORER_ITEMS: QuickExplorerItem[] = [
   },
   {
     id: 'market',
-    name: 'Halal Suq',
+    name: 'Halal Market',
     section: 'community',
     category: 'lifestyle',
     isPremium: true,
@@ -299,41 +279,52 @@ function QuickSanctuaryExplorer({
   }, [filterQuery, activeTab]);
 
   return (
-    <section id="quick-sanctuary-explorer" className="w-full py-3 sm:py-4 border-b border-brand-border space-y-5">
+    <section
+      id="quick-sanctuary-explorer"
+      aria-label="Quick feature explorer"
+      className="w-full py-2 sm:py-2.5 border-b border-brand-border space-y-3"
+    >
       {/* Container-Free Search & View Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 min-w-0">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-primary" />
+          <Search size={15} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-primary" />
           <input
-            type="text"
-            placeholder="Search Quran, Dua, Qibla, Mosque, Ilm Games..."
+            type="search"
+            aria-label="Search features"
+            placeholder="Search Quran, Prayer Times, Duas, Qibla, Mosque..."
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
-            className="w-full min-h-[44px] bg-white/90 dark:bg-white/[0.04] border border-slate-200/90 dark:border-white/15 rounded-xl pl-10 pr-10 py-2 text-xs sm:text-sm text-app-text placeholder:text-app-text-dim focus:outline-none focus:border-brand-primary shadow-sm dark:shadow-none transition-colors"
+            className="w-full min-h-[44px] bg-[#fbfdfb]/95 dark:bg-white/[0.04] border border-brand-border dark:border-white/15 rounded-xl pl-10 pr-10 py-2 text-xs sm:text-sm text-app-text placeholder:text-app-text-dim focus:outline-none focus:border-brand-primary focus-visible:ring-2 focus-visible:ring-brand-primary/40 shadow-sm dark:shadow-none transition-colors"
           />
           {filterQuery && (
             <button
               type="button"
               onClick={() => setFilterQuery('')}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-app-text-muted hover:text-app-text cursor-pointer"
+              aria-label="Clear feature search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-app-text-muted hover:text-app-text cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
-              <X size={14} />
+              <X size={14} aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-brand-sidebar/80 dark:bg-white/[0.04] border border-brand-border self-start sm:self-auto">
+        <div
+          role="tablist"
+          aria-label="Feature categories"
+          className="inline-flex items-center gap-1 p-1 rounded-xl bg-brand-sidebar/80 dark:bg-white/[0.04] border border-brand-border self-start sm:self-auto"
+        >
           {[
-            { id: 'core', label: 'Sanctuary' },
+            { id: 'core', label: 'Daily Worship' },
             { id: 'community', label: 'Community & AI' },
             { id: 'all', label: 'All' },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id as 'core' | 'community' | 'all')}
-              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
                 activeTab === tab.id
                   ? 'bg-brand-primary text-on-primary shadow-md shadow-brand-primary/25 font-black'
                   : 'text-app-text-muted hover:text-app-text'
@@ -345,8 +336,15 @@ function QuickSanctuaryExplorer({
         </div>
       </div>
 
+      {/* Live screen-reader announcement when filtering features */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {filterQuery.trim()
+          ? `${filtered.length} ${filtered.length === 1 ? 'feature' : 'features'} found for ${filterQuery}`
+          : `${filtered.length} features shown in ${activeTab === 'core' ? 'Daily Worship' : activeTab === 'community' ? 'Community and AI' : 'All'}`}
+      </div>
+
       {/* 4-Column Theme-Matched Circular Medallion Grid (No Outer Container) */}
-      <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-5 sm:gap-x-5 sm:gap-y-6 pt-1">
+      <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-x-1.5 gap-y-3 sm:gap-x-3.5 sm:gap-y-4 pt-0.5">
         {filtered.map((item) => (
           <SanctuaryMedallionButton
             key={item.id}
@@ -367,9 +365,9 @@ function QuickSanctuaryExplorer({
               setFilterQuery('');
               setActiveTab('core');
             }}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-brand-primary/15 border border-brand-primary/25 text-brand-primary text-xs font-bold cursor-pointer hover:bg-brand-primary/25 transition-colors"
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-brand-primary/15 border border-brand-primary/25 text-brand-primary text-xs font-bold cursor-pointer hover:bg-brand-primary/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
           >
-            Show Sanctuary Features
+            Show Daily Worship
           </button>
         </div>
       )}

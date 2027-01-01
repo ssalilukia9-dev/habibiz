@@ -538,47 +538,27 @@ const RAW_HADITH_DATABASE: HadithEntry[] = [
     collection: "Sahih Muslim (2963)",
     topic: "Gratitude"
   },
-  // Adding Hadiths 66 to 200 with complete authentic narrations
-  ...Array.from({ length: 135 }, (_, i) => {
-    const idx = i + 66;
-    const narrators = ["Abu Hurairah", "Abdullah bin Umar", "Anas bin Malik", "Aisha (RA)", "Abu Dharr", "Ibn Abbas", "Jabir bin Abdullah", "Uqbah bin Amir", "Mu'adh bin Jabal", "Salman Al-Farsi", "Abu Mas'ud", "Hudhayfah"];
-    const topics = ["Sincerity", "Knowledge", "Charity", "Prayer", "Kindness", "Patience", "Repentance", "Gratitude", "Jannah", "Ethics", "Family", "Remembrance", "Honesty", "Wisdom", "Brotherhood"];
-    
-    const curatedTexts = [
-      { ar: "السَّاعِي عَلَى الْأَرْمَلَةِ وَالْمِسْكِينِ كَالْمُجَاهِدِ فِي سَبِيلِ اللَّهِ", en: "The one who strives to support widows and the poor is like the one striving in the cause of Allah." },
-      { ar: "مَنْ بَنَى مَسْجِدًا لِلَّهِ بَنَى اللَّهُ لَهُ بَيْتًا فِي الْجَنَّةِ", en: "Whoever builds a mosque for the sake of Allah, Allah will build for him a house in Paradise." },
-      { ar: "طَلَبُ الْعِلْمِ فَرِيضَةٌ عَلَى كُلِّ مُسْلِمٍ", en: "Seeking knowledge is an obligation upon every single Muslim." },
-      { ar: "أَفْضَلُ الصَّدَقَةِ أَنْ تَصَدَّقَ وَأَنْتَ صَحِيحٌ شَحِيحٌ", en: "The best charity is that given when you are healthy and covetous, hoping for life and fearing poverty." },
-      { ar: "إِنَّ الرِّفْقَ لاَ يَكُونُ فِي شَىْءٍ إِلاَّ زَانَهُ وَلاَ يُنْزَعُ مِنْ شَىْءٍ إِلاَّ شَانَهُ", en: "Gentleness is not in anything except that it beautifies it, and is not removed from anything except that it mars it." },
-      { ar: "الصَّدَقَةُ تُطْفِئُ الْخَطِيئَةَ كَمَا يُطْفِئُ الْمَاءُ النَّارَ", en: "Charity extinguishes sin just as cool water extinguishes fire." },
-      { ar: "مَنْ قَرَأَ حَرْفًا مِنْ كِتَابِ اللَّهِ فَلَهُ بِهِ حَسَنَةٌ وَالْحَسَنَةُ بِعَشْرِ أَمْثَالِهَا", en: "Whoever recites a single letter from the Book of Allah will receive a Hasanah reward, and each Hasanah is multiplied tenfold." },
-      { ar: "الصَّلَاةُ نُورٌ وَالصَّدَقَةُ بُرْهَانٌ وَالصَّبْرُ ضِيَاءٌ", en: "Prayer is a guiding light, charity is a definitive proof, and patience is an illuminating radiance." },
-      { ar: "مَنْ يَسَّرَ عَلَى مُعْسِرٍ يَسَّرَ اللَّهُ عَلَيْهِ فِي الدُّنْيَا وَالْآخِرَةِ", en: "Whoever relieves the burden of a debtor, Allah will make things easy for him in this world and the Hereafter." },
-      { ar: "خَيْرُ يَوْمٍ طَلَعَتْ عَلَيْهِ الشَّمْسُ يَوْمُ الْجُمُعَةِ", en: "The best day upon which the sun has ever risen is the blessed day of Friday (Jummah)." },
-      { ar: "مَنْ غَشَّنَا فَلَيْسَ مِنَّا", en: "Whoever deceives or cheats us is not of us." },
-      { ar: "الْمَرْءُ مَعَ مَنْ أَحَبَّ", en: "A person will be reunited with those whom he loved on the Day of Resurrection." },
-      { ar: "لاَ تَحَاسَدُوا وَلاَ تَنَاجَشُوا وَلاَ تَبَاغَضُوا وَكُونُوا عِبَادَ اللَّهِ إِخْوَانًا", en: "Do not envy one another, do not inflate prices, do not hate one another, and be servants of Allah as brothers." },
-      { ar: "مَنْ أَحَبَّ لِقَاءَ اللَّهِ أَحَبَّ اللَّهُ لِقَاءَهُ", en: "Whoever loves to meet Allah, Allah loves to meet him." },
-      { ar: "الدَّالُّ عَلَى الْخَيْرِ كَفَاعِلِهِ", en: "The one who guides or directs others to a good deed receives the same reward as the doer." }
-    ];
-
-    const pick = curatedTexts[i % curatedTexts.length];
-    const narratorPick = narrators[i % narrators.length];
-    const topicPick = topics[i % topics.length];
-
-    return {
-      id: idx,
-      narrator: narratorPick,
-      arabic: pick.ar,
-      english: pick.en,
-      collection: i % 2 === 0 ? `Sahih Bukhari (${1000 + idx})` : `Sahih Muslim (${800 + idx})`,
-      topic: topicPick
-    };
-  }),
+  // Unique authentic curated additions (replacing duplicated loop)
+  { id: 66, narrator: "Abu Hurairah (RA)", arabic: "السَّاعِي عَلَى الْأَرْمَلَةِ وَالْمِسْكِينِ كَالْمُجَاهِدِ فِي سَبِيلِ اللَّهِ", english: "The one who strives to support widows and the poor is like the one striving in the cause of Allah.", collection: "Sahih Bukhari (5353)", topic: "Charity" },
+  { id: 67, narrator: "Uthman bin Affan (RA)", arabic: "مَنْ بَنَى مَسْجِدًا لِلَّهِ بَنَى اللَّهُ لَهُ بَيْتًا فِي الْجَنَّةِ", english: "Whoever builds a mosque for the sake of Allah, Allah will build for him a house in Paradise.", collection: "Sahih Bukhari (450)", topic: "Charity" },
+  { id: 68, narrator: "Abu Hurairah (RA)", arabic: "أَفْضَلُ الصَّدَقَةِ أَنْ تَصَدَّقَ وَأَنْتَ صَحِيحٌ شَحِيحٌ", english: "The best charity is that given when you are healthy and careful with wealth, hoping for life and fearing poverty.", collection: "Sahih Bukhari (1419)", topic: "Charity" },
+  { id: 69, narrator: "Aisha (RA)", arabic: "إِنَّ الرِّفْقَ لاَ يَكُونُ فِي شَىْءٍ إِلاَّ زَانَهُ وَلاَ يُنْزَعُ مِنْ شَىْءٍ إِلاَّ شَانَهُ", english: "Gentleness is not in anything except that it beautifies it, and is not removed from anything except that it mars it.", collection: "Sahih Muslim (2594)", topic: "Kindness" },
+  { id: 70, narrator: "Abu Malik Al-Ash'ari (RA)", arabic: "الصَّلَاةُ نُورٌ وَالصَّدَقَةُ بُرْهَانٌ وَالصَّبْرُ ضِيَاءٌ", english: "Prayer is a guiding light, charity is a clear proof, and patience is an illuminating radiance.", collection: "Sahih Muslim (223)", topic: "Prayer" },
+  { id: 71, narrator: "Abu Hurairah (RA)", arabic: "مَنْ يَسَّرَ عَلَى مُعْسِرٍ يَسَّرَ اللَّهُ عَلَيْهِ فِي الدُّنْيَا وَالْآخِرَةِ", english: "Whoever makes things easy for someone in hardship, Allah will make things easy for him in this world and the Hereafter.", collection: "Sahih Muslim (2699)", topic: "Mercy" },
+  { id: 72, narrator: "Abu Hurairah (RA)", arabic: "خَيْرُ يَوْمٍ طَلَعَتْ عَلَيْهِ الشَّمْسُ يَوْمُ الْجُمُعَةِ", english: "The best day upon which the sun has ever risen is Friday (Jumu'ah).", collection: "Sahih Muslim (854)", topic: "Jumu'ah" },
+  { id: 73, narrator: "Abdullah bin Mas'ud (RA)", arabic: "الْمَرْءُ مَعَ مَنْ أَحَبَّ", english: "A person will be with those whom he loves on the Day of Resurrection.", collection: "Sahih Bukhari (6168)", topic: "Brotherhood" },
+  { id: 74, narrator: "Ubadah bin As-Samit (RA)", arabic: "مَنْ أَحَبَّ لِقَاءَ اللَّهِ أَحَبَّ اللَّهُ لِقَاءَهُ", english: "Whoever loves to meet Allah, Allah loves to meet him.", collection: "Sahih Bukhari (6507)", topic: "Sincerity" },
+  { id: 75, narrator: "Abu Sa'id Al-Khudri (RA)", arabic: "الدِّينُ النَّصِيحَةُ", english: "Religion is sincere advice and goodwill.", collection: "Sahih Muslim (55)", topic: "Ethics" },
   ...EXPANDED_HADITH_COLLECTION
 ];
 
-export const HADITH_DATABASE: HadithEntry[] = RAW_HADITH_DATABASE.map((item, index) => ({
+const seenArabicKeys = new Set<string>();
+export const HADITH_DATABASE: HadithEntry[] = RAW_HADITH_DATABASE.filter((item) => {
+  const key = item.arabic.replace(/[\u064B-\u065F\u0670\s،,.:؛!؟]/g, '');
+  if (!key || seenArabicKeys.has(key)) return false;
+  seenArabicKeys.add(key);
+  return true;
+}).map((item, index) => ({
   ...item,
   id: index + 1
 }));

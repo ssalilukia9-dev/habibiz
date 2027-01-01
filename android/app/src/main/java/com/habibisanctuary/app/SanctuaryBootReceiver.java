@@ -8,6 +8,11 @@ import android.os.Build;
 import android.os.UserManager;
 import android.util.Log;
 
+/**
+ * Restores all scheduled Prayer Adhan alarms, worship reminders, and the offline
+ * multi-day inactivity chain after device reboot, app update, time/timezone change,
+ * or exact-alarm permission toggle. Zero background services started.
+ */
 public class SanctuaryBootReceiver extends BroadcastReceiver {
     private static final String TAG = "SanctuaryBoot";
 
@@ -25,6 +30,7 @@ public class SanctuaryBootReceiver extends BroadcastReceiver {
             Intent.ACTION_MY_PACKAGE_REPLACED.equals(action) ||
             Intent.ACTION_TIME_CHANGED.equals(action) ||
             Intent.ACTION_TIMEZONE_CHANGED.equals(action) ||
+            Intent.ACTION_USER_UNLOCKED.equals(action) ||
             "android.intent.action.QUICKBOOT_POWERON".equals(action) ||
             "com.htc.intent.action.QUICKBOOT_POWERON".equals(action) ||
             isExactAlarmStateChanged
@@ -32,27 +38,27 @@ public class SanctuaryBootReceiver extends BroadcastReceiver {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 UserManager um = (UserManager) context.getSystemService(Context.USER_SERVICE);
                 if (um != null && !um.isUserUnlocked()) {
-                    Log.i(TAG, "Device still locked during " + action + "; waiting for BOOT_COMPLETED after unlock");
+                    Log.i(TAG, "Device still locked during " + action + "; waiting for unlock");
                     return;
                 }
             }
-            Log.i(TAG, "Rescheduling native alarms & push sync after " + action);
+            Log.i(TAG, "Restoring Habibi Sanctuary alarms after " + action);
             try {
-                SanctuaryAlarmReceiver.ensureAllChannels(context);
-                SanctuaryAlarmReceiver.rescheduleSavedAlarms(context);
-                SanctuaryAlarmReceiver.ensureInactivityChainIfMissing(context);
+                SanctuaryNotificationCenter.init(context);
+                if (!SanctuaryOfflinePack.isUserSignedIn(context) && !SanctuaryOfflinePack.hasSavedPrayerTimings(context)) {
+                    Log.i(TAG, "Skipping alarm restore on " + action + " because user is not signed in and no timings are saved yet");
+                    return;
+                }
+                SanctuaryAlarmScheduler.rescheduleAll(context);
+                if (SanctuaryOfflinePack.isUserSignedIn(context)) {
+                    SanctuaryOfflinePack.scheduleOfflinePack(context);
+                    SanctuaryAlarmScheduler.ensureInactivityIfMissing(context);
+                    SanctuaryPushSyncManager.schedulePeriodicJob(context);
+                    SanctuaryPushSyncManager.startPersistentSyncService(context);
+                }
+                SanctuaryNotificationCenter.rescheduleCoreAlarms(context);
             } catch (Exception e) {
-                Log.w(TAG, "Failed rescheduling saved alarms on " + action, e);
-            }
-            try {
-                SanctuaryPushSyncReceiver.scheduleNext(context, 8_000L);
-            } catch (Exception e) {
-                Log.w(TAG, "Failed scheduling push sync on " + action, e);
-            }
-            try {
-                SanctuaryLivePushService.startIfConfigured(context);
-            } catch (Exception e) {
-                Log.w(TAG, "Failed starting live push service on " + action, e);
+                Log.w(TAG, "Failed restoring alarms on " + action, e);
             }
         }
     }

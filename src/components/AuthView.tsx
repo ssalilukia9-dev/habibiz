@@ -30,7 +30,7 @@ import {
   isValidEmailAddress,
 } from '../lib/sanctuaryAuth.ts';
 import { NativeAudioBridge } from '../services/nativeAudioService.ts';
-import { CANONICAL_PUBLIC_WEB_URL, shareService } from '../services/shareService.ts';
+import { CANONICAL_PUBLIC_WEB_URL, copyTextWithDownloadLink, shareService } from '../services/shareService.ts';
 import kaabaDuaThemeBg from '../assets/images/kaaba_dua_theme_bg_1786900551467.jpg';
 
 interface AuthViewProps {
@@ -217,7 +217,7 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
     const shared = await shareService.triggerNativeShare(payload);
     if (!shared) {
       try {
-        await navigator.clipboard.writeText(`${payload.title}\n${payload.text}\n${CANONICAL_PUBLIC_WEB_URL}`);
+        await copyTextWithDownloadLink(`${payload.title}\n${payload.text}`, true);
         setCopiedInvite(true);
         setTimeout(() => setCopiedInvite(false), 2400);
       } catch {}
@@ -325,9 +325,11 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
         {/* Compact Mobile Welcome Header (Single row + 1-line tagline, keeps Sign-In immediately visible on phones) */}
         <div className="lg:hidden rounded-2xl bg-white/95 dark:bg-brand-depth/90 border border-slate-200 dark:border-white/10 px-4 py-3 shadow-lg flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-brand-primary/15 border border-brand-primary/30 flex items-center justify-center shrink-0">
-              <Moon size={18} className="text-brand-primary fill-brand-primary/20 -rotate-12" />
-            </div>
+            <img
+              src="/habibi-emblem.png"
+              alt="Habibi Sanctuary"
+              className="w-10 h-10 object-contain shrink-0 drop-shadow-sm"
+            />
             <div className="min-w-0">
               <h1 className="font-serif text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
                 Habibi Sanctuary
@@ -358,9 +360,11 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
           <div className="space-y-5">
             <div className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-3.5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-brand-primary/15 border border-brand-primary/30 flex items-center justify-center shrink-0">
-                  <Moon size={20} className="text-brand-primary fill-brand-primary/20 -rotate-12" />
-                </div>
+                <img
+                  src="/habibi-emblem.png"
+                  alt="Habibi Sanctuary"
+                  className="w-11 h-11 object-contain shrink-0 drop-shadow-md"
+                />
                 <span className="font-serif text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
                   Habibi Sanctuary
                 </span>

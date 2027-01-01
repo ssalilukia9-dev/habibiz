@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PLAY_STORE_DOWNLOAD_URL, DOWNLOAD_NOW_LABEL, copyTextWithDownloadLink } from '../services/shareService.ts';
 import {
   Heart,
   Sparkles,
@@ -102,21 +103,20 @@ export default function AboutCreatorsView({ onBack, addHasanat }: AboutCreatorsV
   };
 
   const handleShareStory = async () => {
-    const shareText = "Meet Kizza Hamza & Lubowa Sudais — two young Ugandan students from Gombe Secondary School who created Muslim Habibi in partnership with Firdaws Charity Organisation. Built with purpose, faith, and young minds! ✨";
-    const shareUrl = window.location.href;
+    const shareText = `Meet Kizza Hamza & Lubowa Sudais — two young Ugandan students from Gombe Secondary School who created Muslim Habibi in partnership with Firdaws Charity Organisation. Built with purpose, faith, and young minds! ✨\n\n${DOWNLOAD_NOW_LABEL}`;
     if (navigator.share) {
       try {
         await navigator.share({
           title: 'Muslim Habibi - Creators Story',
           text: shareText,
-          url: shareUrl
+          url: PLAY_STORE_DOWNLOAD_URL
         });
         return;
       } catch (err: any) {
         if (err?.name === 'AbortError') return;
       }
     }
-    await handleCopy(`${shareText}\n${shareUrl}`, 'share');
+    await copyTextWithDownloadLink(shareText.replace(`\n\n${DOWNLOAD_NOW_LABEL}`, ''), true);
     setSharedToast(true);
     setTimeout(() => setSharedToast(false), 3000);
   };

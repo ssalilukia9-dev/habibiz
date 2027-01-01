@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { getRamadanStatus, RamadanStatus } from '../services/islamicScheduleService.ts';
 import { VoiceService } from '../services/voiceService.ts';
+import { PLAY_STORE_DOWNLOAD_URL, DOWNLOAD_NOW_LABEL, copyTextWithDownloadLink } from '../services/shareService.ts';
 
 interface RamadanCountdownWidgetProps {
   currentTime?: Date;
@@ -51,13 +52,13 @@ export default function RamadanCountdownWidget({
   }, [currentTime]);
 
   const handleShare = async () => {
-    const text = `🌙 The Blessed Month of Ramadan is arriving in ${status.daysUntilRamadan} days, ${status.hoursUntilRamadan} hours! May Allah allow us to reach Ramadan in faith and good health. Join me in preparing on Muslim Deen Sanctuary!`;
+    const text = `🌙 The Blessed Month of Ramadan is arriving in ${status.daysUntilRamadan} days, ${status.hoursUntilRamadan} hours! May Allah allow us to reach Ramadan in faith and good health. Join me in preparing on Habibi Sanctuary!\n\n${DOWNLOAD_NOW_LABEL}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Ramadan Countdown', text });
+        await navigator.share({ title: 'Ramadan Countdown', text, url: PLAY_STORE_DOWNLOAD_URL });
       } catch {}
     } else {
-      navigator.clipboard.writeText(text);
+      await copyTextWithDownloadLink(text.replace(`\n\n${DOWNLOAD_NOW_LABEL}`, ''), true);
       setCopiedShare(true);
       setTimeout(() => setCopiedShare(false), 2200);
     }

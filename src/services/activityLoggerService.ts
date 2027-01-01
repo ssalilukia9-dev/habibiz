@@ -5,7 +5,7 @@ import {
   query, 
   orderBy, 
   limit, 
-  onSnapshot,
+  getDocs,
   db
 } from '../lib/sanctuaryStore.ts';
 import { auth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
@@ -242,7 +242,7 @@ export class ActivityLoggerService {
   static subscribeToLiveActivity(
     onUpdate: (logs: ActivityLogItem[]) => void
   ): () => void {
-    let unsubFirestore: (() => void) | null = null;
+    let cancelled = false;
 
     // Load initial cached logs
     let localLogs: ActivityLogItem[] = [];
@@ -257,12 +257,8 @@ export class ActivityLoggerService {
       onUpdate(localLogs);
     }
 
-    // Connect to live Firestore collection only when authenticated as admin
+    // Fetch Firestore activity logs once when authenticated as admin
     const attachFirestoreStream = (fbUser: any) => {
-      if (unsubFirestore) {
-        unsubFirestore();
-        unsubFirestore = null;
-      }
       if (!fbUser || !AdminConfigService.isAdminUser(fbUser)) {
         return;
       }
@@ -275,8 +271,9 @@ export class ActivityLoggerService {
             limit(50)
           );
 
-          unsubFirestore = onSnapshot(q, (snapshot) => {
-            if (!snapshot.empty) {
+          getDocs(q)
+            .then((snapshot) => {
+              if (cancelled || snapshot.empty) return;
               const fetchedLogs: ActivityLogItem[] = snapshot.docs.map(doc => {
                 const data = doc.data();
                 return {
@@ -295,10 +292,10 @@ export class ActivityLoggerService {
                 };
               });
               onUpdate(fetchedLogs);
-            }
-          }, (error) => {
-            console.warn("Live activity listener warning (fallback in place):", error);
-          });
+            })
+            .catch((error) => {
+              console.warn("Activity fetch warning (fallback in place):", error);
+            });
         }
       } catch (e) {
         console.warn("Could not initiate Firestore activity stream:", e);
@@ -321,8 +318,8 @@ export class ActivityLoggerService {
     window.addEventListener('sanctuary_activity_logged', handleLocalEvent);
 
     return () => {
+      cancelled = true;
       unsubAuth();
-      if (unsubFirestore) unsubFirestore();
       window.removeEventListener('sanctuary_activity_logged', handleLocalEvent);
     };
   }

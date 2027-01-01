@@ -131,7 +131,7 @@ export default function GlobalQuranPlayerBar({
             title="Expand Quran Player"
           >
             <span className="tabular-nums text-white">
-              {currentTrack.isFullSurahStream ? `S${currentTrack.surahNumber} · Full` : `${currentTrack.surahNumber}:${currentTrack.numberInSurah}`}
+              {`${currentTrack.surahNumber}:${currentTrack.numberInSurah}`}
             </span>
             <span className="text-slate-500">·</span>
             <span className="text-brand-primary max-w-[68px] truncate">{reciterShortName}</span>
@@ -273,7 +273,7 @@ export default function GlobalQuranPlayerBar({
               title="Open Surah"
             >
               <span className="text-[10px] font-black text-brand-primary leading-none tabular-nums">
-                {currentTrack.isFullSurahStream ? `S${currentTrack.surahNumber}` : `${currentTrack.surahNumber}:${currentTrack.numberInSurah}`}
+                {`${currentTrack.surahNumber}:${currentTrack.numberInSurah}`}
               </span>
               <span className="text-[8px] text-slate-300 font-mono leading-none mt-0.5 tabular-nums">
                 {formatTime(currentTime)}

@@ -94,9 +94,33 @@ const NATIVE_SATELLITE_LABELS_TILES = [
   'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
 ];
 
+function isNativeOrLocalOrigin(): boolean {
+  if (Capacitor.isNativePlatform()) return true;
+  if (typeof window === 'undefined') return false;
+  const host = (window.location.hostname || '').toLowerCase();
+  const proto = (window.location.protocol || '').toLowerCase();
+  return (
+    proto === 'capacitor:' ||
+    proto === 'ionic:' ||
+    proto === 'file:' ||
+    (host === 'localhost' && !window.location.port)
+  );
+}
+
 function resolveTileOrigin(): string {
+  // Never route map tiles through a localhost/relative proxy inside compiled APK/AAB builds
+  if (isNativeOrLocalOrigin()) return '';
   const apiBase = getApiBaseUrl();
-  if (apiBase && apiBase.startsWith('http')) return apiBase;
+  if (apiBase && apiBase.startsWith('http')) {
+    try {
+      const parsed = new URL(apiBase);
+      if (parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+        return apiBase;
+      }
+    } catch {
+      return '';
+    }
+  }
   if (typeof window !== 'undefined' && window.location.origin.startsWith('http')) {
     return window.location.origin;
   }
@@ -108,23 +132,28 @@ function createMapLibreStyle(
   useNativeCap = false
 ): maplibregl.StyleSpecification {
   const nativeSpec = NATIVE_TILE_SOURCES[style] || NATIVE_TILE_SOURCES.roadmap;
-  const origin = !useNativeCap ? resolveTileOrigin() : '';
-  const usingProxy = !useNativeCap && Boolean(origin);
+  const forceDirectTiles = useNativeCap || isNativeOrLocalOrigin();
+  const origin = !forceDirectTiles ? resolveTileOrigin() : '';
+  const usingProxy = !forceDirectTiles && Boolean(origin);
   const tiles = usingProxy
     ? [`${origin}/api/proxy/map-tiles/${style}/{z}/{x}/{y}.png?v=4`]
     : nativeSpec.tiles;
   const sourceId = `sanctuary-basemap-${style}`;
   const layerId = `sanctuary-basemap-layer-${style}`;
   const sourceMaxZoom = usingProxy && style === 'satellite' ? 19 : nativeSpec.maxzoom;
-  const darkPaint =
+  const rasterPaint: Record<string, any> =
     style === 'dark'
       ? {
           'raster-brightness-min': 0.04,
           'raster-brightness-max': 0.5,
           'raster-saturation': -0.45,
           'raster-contrast': 0.22,
+          'raster-resampling': 'linear',
         }
-      : undefined;
+      : {
+          'raster-resampling': 'linear',
+          'raster-fade-duration': 150,
+        };
 
   const sources: maplibregl.StyleSpecification['sources'] = {
     [sourceId]: {
@@ -138,16 +167,23 @@ function createMapLibreStyle(
 
   const layers: maplibregl.StyleSpecification['layers'] = [
     {
+      id: 'sanctuary-map-bg',
+      type: 'background',
+      paint: {
+        'background-color': style === 'satellite' || style === 'dark' ? '#0c1824' : '#e5e7eb',
+      },
+    },
+    {
       id: layerId,
       type: 'raster',
       source: sourceId,
       minzoom: 0,
       maxzoom: 22,
-      ...(darkPaint ? { paint: darkPaint } : {}),
+      paint: rasterPaint,
     },
   ];
 
-  // Overlay crisp place/road reference labels directly over native Esri imagery
+  // Overlay crisp place/road reference labels directly over native/direct Esri imagery
   if (style === 'satellite' && !usingProxy) {
     const labelSourceId = 'sanctuary-satellite-labels';
     sources[labelSourceId] = {

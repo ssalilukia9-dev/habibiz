@@ -19,11 +19,12 @@ import {
   Play,
   RotateCcw,
   Languages,
-  Clock
+  Clock,
+  CheckCircle2
 } from 'lucide-react';
 import { HADITH_DATABASE, HadithEntry } from '../data/hadiths.ts';
 import { VoiceService, VoicePlaybackState } from '../services/voiceService.ts';
-import { shareService } from '../services/shareService.ts';
+import { shareService, copyTextWithDownloadLink } from '../services/shareService.ts';
 import { readLaterService } from '../services/readLaterService.ts';
 import { getUserScopedItem, setUserScopedItem } from '../lib/userStorage.ts';
 
@@ -79,9 +80,29 @@ export default function HadithLibraryView({
       return [];
     }
   });
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const dailyHadithKey = `sanctuary_hadith_daily_${todayKey}`;
+  const [dailyReadIds, setDailyReadIds] = useState<number[]>(() => {
+    try {
+      return JSON.parse(getUserScopedItem(dailyHadithKey) || '[]');
+    } catch {
+      return [];
+    }
+  });
   const [readLaterIds, setReadLaterIds] = useState<string[]>(() => {
     return readLaterService.getItems().map(i => i.id);
   });
+
+  const markHadithReadToday = (id: number) => {
+    setDailyReadIds(prev => {
+      if (prev.includes(id)) return prev;
+      const updated = [...prev, id];
+      try {
+        setUserScopedItem(dailyHadithKey, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  };
 
   useEffect(() => {
     const reloadBookmarks = () => {
@@ -118,6 +139,7 @@ export default function HadithLibraryView({
   };
 
   const recognitionRef = useRef<any>(null);
+  const hadithCardRefs = useRef<Record<string, HTMLElement | null>>({});
 
   useEffect(() => {
     const unsub = VoiceService.subscribe(setPlaybackState);
@@ -126,6 +148,19 @@ export default function HadithLibraryView({
       VoiceService.stop();
     };
   }, []);
+
+  // Auto-scroll smoothly to the currently narrated Hadith card
+  useEffect(() => {
+    if (!playbackState.isPlaying || playbackState.activeId === null || playbackState.activeId === undefined) return;
+    const el = hadithCardRefs.current[String(playbackState.activeId)];
+    if (el && typeof el.scrollIntoView === 'function') {
+      try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch {
+        el.scrollIntoView();
+      }
+    }
+  }, [playbackState.isPlaying, playbackState.activeId]);
 
   const setSelectedCollection = (id: string) => {
     setSelectedCollectionState(id);
@@ -175,6 +210,7 @@ export default function HadithLibraryView({
 
   const handleSelectHadith = (h: HadithEntry) => {
     setSelectedHadith(h);
+    markHadithReadToday(h.id);
     const viewedKey = `viewed-hadith-${h.id}`;
     if (!getUserScopedItem(viewedKey)) {
       addHasanat(1);
@@ -182,13 +218,13 @@ export default function HadithLibraryView({
     }
   };
 
-  // Audio Playback Triggers
+  // Audio Playback Triggers (marks daily completion once finished)
   const handlePlayArabic = (h: HadithEntry, e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (playbackState.isPlaying && playbackState.activeId === h.id && playbackState.mode === 'arabic') {
       VoiceService.stop();
     } else {
-      VoiceService.speakArabic(h.arabic, h.id);
+      VoiceService.speakArabic(h.arabic, h.id, () => markHadithReadToday(h.id));
     }
   };
 
@@ -197,7 +233,7 @@ export default function HadithLibraryView({
     if (playbackState.isPlaying && playbackState.activeId === h.id && playbackState.mode === 'english') {
       VoiceService.stop();
     } else {
-      VoiceService.speakEnglish(h.english, h.id);
+      VoiceService.speakEnglish(h.english, h.id, () => markHadithReadToday(h.id));
     }
   };
 
@@ -206,7 +242,7 @@ export default function HadithLibraryView({
     if (playbackState.isPlaying && playbackState.activeId === h.id && playbackState.mode === 'both') {
       VoiceService.stop();
     } else {
-      VoiceService.speakBoth(h.arabic, h.english, h.id);
+      VoiceService.speakBoth(h.arabic, h.english, h.id, () => markHadithReadToday(h.id));
     }
   };
 
@@ -220,7 +256,7 @@ export default function HadithLibraryView({
   const handleCopy = (h: HadithEntry, e?: React.MouseEvent) => {
     e?.stopPropagation();
     const textToCopy = `"${h.arabic}"\n\n"${h.english}"\n\n— Reported by ${h.narrator} (${h.collection})`;
-    navigator.clipboard.writeText(textToCopy);
+    void copyTextWithDownloadLink(textToCopy, true);
     setCopiedId(h.id);
     setTimeout(() => setCopiedId(null), 2500);
   };
@@ -302,21 +338,28 @@ export default function HadithLibraryView({
             className="space-y-6"
           >
             {/* Search & Collection Container */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#071924]/80 to-brand-depth/90 border border-white/10 shadow-xl space-y-4">
+            <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-brand-sidebar/85 via-[#071924]/80 to-brand-depth/90 border border-white/10 shadow-xl space-y-2.5 sm:space-y-3.5">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+                <span className="font-bold text-brand-primary">{HADITH_DATABASE.length} Authentic Hadiths</span>
+                <span className="flex items-center gap-1 text-emerald-400 font-semibold tabular-nums">
+                  <CheckCircle2 size={12} />
+                  {dailyReadIds.length} read today
+                </span>
+              </div>
               <div className="relative w-full group">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={18} />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={16} />
                 <input
                   type="text"
-                  placeholder="Search wisdom by keyword, narrator, or topic..."
+                  placeholder="Search hadith by keyword, narrator, or topic..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-black/30 border border-white/10 rounded-xl py-3 pl-10 pr-24 outline-none focus:border-brand-primary transition-colors text-sm sm:text-base text-app-text placeholder:text-slate-500"
+                  className="w-full bg-black/30 border border-white/10 rounded-xl py-2 sm:py-2.5 pl-9 pr-20 outline-none focus:border-brand-primary transition-colors text-xs sm:text-sm text-app-text placeholder:text-slate-500"
                 />
                 <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
                   <button
                     type="button"
                     onClick={toggleListening}
-                    className={`p-2 rounded-lg transition-colors cursor-pointer ${isListening ? 'text-white bg-red-500' : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'}`}
+                    className={`p-1.5 sm:p-2 rounded-lg transition-colors cursor-pointer ${isListening ? 'text-white bg-red-500' : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'}`}
                     title="Voice Search"
                     aria-label="Voice Search"
                   >
@@ -422,7 +465,10 @@ export default function HadithLibraryView({
                         VoiceService.startContinuousPlay(items, {
                           mode: 'both',
                           intervalMs: 800,
-                          loop: true
+                          loop: true,
+                          onItemChange: (_idx, item) => {
+                            if (typeof item.id === 'number') markHadithReadToday(item.id);
+                          }
                         });
                       }
                     }}
@@ -458,121 +504,128 @@ export default function HadithLibraryView({
               </div>
             </div>
 
-            {/* Hadith Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Compact Hadith Cards Grid (extra trim on mobile) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
               {filteredHadith.map((h) => {
                 const isThisPlaying = playbackState.isPlaying && playbackState.activeId === h.id;
                 const isBookmarked = bookmarkedIds.includes(h.id);
+                const isReadToday = dailyReadIds.includes(h.id);
 
                 return (
                   <article
                     key={h.id}
+                    ref={(el) => {
+                      hadithCardRefs.current[String(h.id)] = el;
+                    }}
                     onClick={() => handleSelectHadith(h)}
-                    className={`p-5 rounded-2xl border text-left cursor-pointer transition-all flex flex-col justify-between gap-3.5 shadow-lg ${
+                    className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border text-left cursor-pointer transition-all flex flex-col justify-between gap-1.5 sm:gap-2 shadow-md scroll-mt-24 ${
                       isThisPlaying
-                        ? 'bg-gradient-to-br from-brand-primary/15 via-brand-sidebar/90 to-brand-depth/95 border-brand-primary/50'
-                        : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-brand-primary/35'
+                        ? 'bg-gradient-to-br from-brand-primary/15 via-brand-sidebar/90 to-brand-depth/95 border-brand-primary/60 ring-2 ring-brand-primary/35'
+                        : isReadToday
+                          ? 'bg-gradient-to-br from-emerald-950/45 via-[#081b28]/80 to-brand-depth/95 border-emerald-500/35'
+                          : 'bg-gradient-to-br from-brand-sidebar/80 via-[#081b28]/75 to-brand-depth/90 border-white/10 hover:border-brand-primary/35'
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-2.5">
-                        <div className="flex items-center gap-2 flex-wrap text-xs">
-                          <span className="text-brand-primary font-bold">
+                      <div className="flex items-center justify-between gap-1.5 mb-1">
+                        <div className="flex items-center gap-1 flex-wrap text-[9px] sm:text-[10px] min-w-0">
+                          {isReadToday && <CheckCircle2 size={11} className="text-emerald-400 shrink-0" />}
+                          <span className="text-brand-primary font-bold truncate">
                             <HighlightText text={h.topic} highlight={searchQuery} />
                           </span>
                           <span className="text-slate-600">·</span>
-                          <span className="text-slate-400 font-medium">{h.collection}</span>
+                          <span className="text-slate-400 font-medium truncate">{h.collection}</span>
                         </div>
 
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
                             onClick={(e) => handleToggleBookmark(h, e)}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            className={`p-0.5 sm:p-1 rounded-lg transition-colors cursor-pointer ${
                               isBookmarked ? 'text-amber-400' : 'text-slate-500 hover:text-slate-200'
                             }`}
                             title={isBookmarked ? 'Remove Bookmark' : 'Bookmark Hadith'}
                             aria-label="Bookmark Hadith"
                           >
-                            <Bookmark size={15} className={isBookmarked ? 'fill-current' : ''} />
+                            <Bookmark size={12} className={isBookmarked ? 'fill-current' : ''} />
                           </button>
 
                           <button
                             type="button"
                             onClick={(e) => handleToggleReadLater(h, e)}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            className={`p-0.5 sm:p-1 rounded-lg transition-colors cursor-pointer ${
                               isHadithInReadLater(h) ? 'text-amber-400' : 'text-slate-500 hover:text-slate-200'
                             }`}
                             title={isHadithInReadLater(h) ? 'In Read Later Queue' : 'Save to Read Later'}
                             aria-label="Read Later Queue"
                           >
-                            <Clock size={15} className={isHadithInReadLater(h) ? 'fill-current' : ''} />
+                            <Clock size={12} className={isHadithInReadLater(h) ? 'fill-current' : ''} />
                           </button>
 
                           <button
                             type="button"
                             onClick={(e) => handleCopy(h, e)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-200 transition-colors cursor-pointer"
+                            className="p-0.5 sm:p-1 rounded-lg text-slate-500 hover:text-slate-200 transition-colors cursor-pointer"
                             title="Copy text"
                             aria-label="Copy Hadith"
                           >
-                            {copiedId === h.id ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
+                            {copiedId === h.id ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
                           </button>
                         </div>
                       </div>
 
-                      <p className="font-arabic text-right text-lg sm:text-xl leading-relaxed text-amber-200/90 font-medium py-1 mb-2 line-clamp-2" dir="rtl">
+                      <p className="font-arabic text-right text-sm sm:text-base leading-relaxed text-amber-200/90 font-medium py-0.5 line-clamp-2" dir="rtl">
                         {h.arabic}
                       </p>
 
-                      <p className="text-slate-300 text-xs sm:text-sm leading-relaxed italic line-clamp-3">
+                      <p className="text-slate-300 text-[11px] sm:text-xs leading-snug italic line-clamp-2 mt-0.5">
                         "<HighlightText text={h.english} highlight={searchQuery} />"
                       </p>
                     </div>
 
                     <div className="pt-1 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 flex-wrap">
+                      <div className="flex items-center gap-1 flex-wrap">
                         <button
                           type="button"
                           onClick={(e) => handlePlayArabic(h, e)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer ${
+                          className={`px-2 py-1 rounded-lg text-[10px] font-medium flex items-center gap-1 transition-colors cursor-pointer ${
                             isThisPlaying && playbackState.mode === 'arabic'
                               ? 'bg-brand-primary text-brand-depth font-bold'
                               : 'bg-white/[0.04] hover:bg-white/10 text-slate-300'
                           }`}
                         >
-                          {isThisPlaying && playbackState.mode === 'arabic' ? <Pause size={11} className="fill-current" /> : <Volume2 size={11} />}
-                          <span>Arabic</span>
+                          {isThisPlaying && playbackState.mode === 'arabic' ? <Pause size={10} className="fill-current" /> : <Volume2 size={10} />}
+                          <span>AR</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={(e) => handlePlayEnglish(h, e)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer ${
+                          className={`px-2 py-1 rounded-lg text-[10px] font-medium flex items-center gap-1 transition-colors cursor-pointer ${
                             isThisPlaying && playbackState.mode === 'english'
                               ? 'bg-amber-400 text-slate-950 font-bold'
                               : 'bg-white/[0.04] hover:bg-white/10 text-slate-300'
                           }`}
                         >
-                          {isThisPlaying && playbackState.mode === 'english' ? <Pause size={11} className="fill-current" /> : <Play size={11} />}
-                          <span>English</span>
+                          {isThisPlaying && playbackState.mode === 'english' ? <Pause size={10} className="fill-current" /> : <Play size={10} />}
+                          <span>EN</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={(e) => handlePlayBoth(h, e)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium items-center gap-1 transition-colors hidden sm:flex cursor-pointer ${
+                          className={`px-2 py-1 rounded-lg text-[10px] font-medium items-center gap-1 transition-colors hidden sm:flex cursor-pointer ${
                             isThisPlaying && playbackState.mode === 'both'
                               ? 'bg-emerald-500 text-slate-950 font-bold'
                               : 'bg-white/[0.04] hover:bg-white/10 text-slate-400'
                           }`}
                         >
-                          <Languages size={11} />
+                          <Languages size={10} />
                           <span>Full</span>
                         </button>
                       </div>
 
-                      <span className="text-[11px] font-medium text-slate-400 truncate max-w-[140px] text-right">
+                      <span className="text-[10px] font-medium text-slate-400 truncate max-w-[110px] text-right">
                         <HighlightText text={h.narrator} highlight={searchQuery} />
                       </span>
                     </div>

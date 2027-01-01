@@ -44,6 +44,8 @@ export default defineConfig(() => {
     },
     esbuild: {
       target: 'es2020',
+      legalComments: 'none' as const,
+      drop: isCapacitorBuild ? ['debugger' as const] : [],
     },
     optimizeDeps: {
       entries: ['index.html'],
@@ -76,16 +78,19 @@ export default defineConfig(() => {
     },
     build: {
       target: 'es2020',
+      sourcemap: false,
       chunkSizeWarningLimit: 900,
       rollupOptions: {
         output: {
           manualChunks: {
             'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-            'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore', 'firebase/storage'],
+            'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore'],
             'vendor-motion': ['motion'],
             'vendor-icons': ['lucide-react'],
             'vendor-maps': ['maplibre-gl', '@capawesome/capacitor-maplibre'],
             'vendor-charts': ['d3'],
+            'vendor-utils': ['moment-hijri', 'adhan', 'localforage'],
+            'vendor-markdown': ['react-markdown', 'remark-gfm'],
             'vendor-capacitor': ['@capacitor/core', '@capacitor/local-notifications'],
           },
         },

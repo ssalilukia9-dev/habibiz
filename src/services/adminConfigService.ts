@@ -1,4 +1,4 @@
-import { db, doc, getDoc, setDoc, onSnapshot, serverTimestamp } from '../lib/sanctuaryStore.ts';
+import { db, doc, getDoc, setDoc, serverTimestamp } from '../lib/sanctuaryStore.ts';
 import { auth as firebaseAuth, onAuthStateChanged } from '../lib/sanctuaryAuth.ts';
 
 export interface AdminConfig {
@@ -79,35 +79,36 @@ class AdminConfigServiceClass {
       console.warn("Failed to parse cached admin config", e);
     }
 
-    // Subscribe to Firestore 'admin_config/security_settings' only after Firebase Auth sign-in
-    onAuthStateChanged(firebaseAuth, (fbUser) => {
-      if (this.unsubscribeFirestore) {
-        this.unsubscribeFirestore();
-        this.unsubscribeFirestore = null;
-      }
+    // Fetch Firestore 'admin_config/security_settings' once every 5 minutes after Auth sign-in
+    onAuthStateChanged(firebaseAuth, async (fbUser) => {
       if (!fbUser) return;
+      const tsKey = 'sanctuary_admin_config_ts_v1';
+      try {
+        const ts = Number(localStorage.getItem(tsKey) || 0);
+        if (ts > 0 && Date.now() - ts < 5 * 60 * 1000) return;
+      } catch {}
 
       try {
         const configRef = doc(db, 'admin_config', 'security_settings');
-        this.unsubscribeFirestore = onSnapshot(configRef, (docSnap) => {
-          if (docSnap.exists()) {
-            const data = docSnap.data() as Partial<AdminConfig>;
-            this.currentConfig = {
-              ...DEFAULT_ADMIN_CONFIG,
-              ...data,
-              allowedAdminEmails: Array.from(new Set([...(data.allowedAdminEmails || []), ...DEFAULT_ADMIN_CONFIG.allowedAdminEmails])),
-              allowedAdminUids: Array.from(new Set([...(data.allowedAdminUids || []), ...DEFAULT_ADMIN_CONFIG.allowedAdminUids]))
-            };
-            localStorage.setItem('sanctuary_admin_config_cache', JSON.stringify(this.currentConfig));
-            this.notifyListeners();
-          } else if (this.isSuperAdmin(fbUser)) {
-            this.bootstrapDefaultConfig().catch(e => console.warn("Firestore bootstrap skipped:", e));
-          }
-        }, (err) => {
-          console.warn("Admin config real-time listener fell back to cached baseline:", err);
-        });
+        const docSnap = await getDoc(configRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data() as Partial<AdminConfig>;
+          this.currentConfig = {
+            ...DEFAULT_ADMIN_CONFIG,
+            ...data,
+            allowedAdminEmails: Array.from(new Set([...(data.allowedAdminEmails || []), ...DEFAULT_ADMIN_CONFIG.allowedAdminEmails])),
+            allowedAdminUids: Array.from(new Set([...(data.allowedAdminUids || []), ...DEFAULT_ADMIN_CONFIG.allowedAdminUids]))
+          };
+          localStorage.setItem('sanctuary_admin_config_cache', JSON.stringify(this.currentConfig));
+          try {
+            localStorage.setItem(tsKey, String(Date.now()));
+          } catch {}
+          this.notifyListeners();
+        } else if (this.isSuperAdmin(fbUser)) {
+          this.bootstrapDefaultConfig().catch(e => console.warn("Firestore bootstrap skipped:", e));
+        }
       } catch (err) {
-        console.warn("Firestore admin config initialization warning:", err);
+        console.warn("Admin config cache fetch fell back to local baseline:", err);
       }
     });
   }

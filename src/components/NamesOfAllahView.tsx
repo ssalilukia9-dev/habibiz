@@ -1,3 +1,4 @@
+import { copyTextWithDownloadLink } from '../services/shareService.ts';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -48,6 +49,12 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
   const [playingSingleId, setPlayingSingleId] = useState<number | null>(null);
   const cardRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const singleAudioRef = useRef<HTMLAudioElement | null>(null);
+  const singlePlaySeqRef = useRef<number>(0);
+  const lastYtActiveRef = useRef<{ id: number; time: number; wasPlaying: boolean }>({
+    id: 1,
+    time: 0,
+    wasPlaying: false,
+  });
 
   const [learnedMap, setLearnedMap] = useState<Record<number, boolean>>(() => {
     try {
@@ -56,6 +63,16 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
       return {};
     }
   });
+
+  const markAsLearned = (id: number) => {
+    if (!Number.isInteger(id) || id < 1 || id > 99) return;
+    setLearnedMap((prev) => {
+      if (prev[id]) return prev;
+      const next = { ...prev, [id]: true };
+      setUserScopedItem('sanctuary_learned_names', JSON.stringify(next));
+      return next;
+    });
+  };
 
   useEffect(() => {
     const reload = () => {
@@ -72,6 +89,29 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
   // Subscribe to YouTube Continuous 99 Names Recitation
   useEffect(() => {
     const unsub = YoutubeNamesService.subscribe((state) => {
+      const prev = lastYtActiveRef.current;
+
+      // Auto-check each name as continuous recitation naturally progresses through it
+      if (prev.wasPlaying && state.isPlaying && state.currentTime >= prev.time) {
+        const delta = state.activeNameId - prev.id;
+        if (delta > 0 && delta <= 2) {
+          for (let id = prev.id; id < state.activeNameId; id++) {
+            markAsLearned(id);
+          }
+        }
+      } else if (prev.wasPlaying && !state.isPlaying && !state.isPaused && state.activeNameId === 99) {
+        if (prev.id >= 98) {
+          markAsLearned(prev.id);
+        }
+        markAsLearned(99);
+      }
+
+      lastYtActiveRef.current = {
+        id: state.activeNameId,
+        time: state.currentTime,
+        wasPlaying: state.isPlaying,
+      };
+
       setYtState(state);
       // Auto-scroll to active card when continuous recitation is playing
       if (state.isPlaying && cardRefs.current[state.activeNameId]) {
@@ -84,6 +124,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
 
     return () => {
       unsub();
+      singlePlaySeqRef.current += 1;
       if (singleAudioRef.current) {
         singleAudioRef.current.pause();
         singleAudioRef.current = null;
@@ -109,6 +150,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
 
     // 1. If currently playing this single name, stop it
     if (playingSingleId === n.id) {
+      singlePlaySeqRef.current += 1;
       if (singleAudioRef.current) {
         singleAudioRef.current.pause();
         singleAudioRef.current = null;
@@ -125,6 +167,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
     }
 
     // 3. Stop any existing single audio instance
+    const seq = ++singlePlaySeqRef.current;
     if (singleAudioRef.current) {
       singleAudioRef.current.pause();
       singleAudioRef.current = null;
@@ -134,11 +177,18 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
 
     setPlayingSingleId(n.id);
 
+    const handleComplete = () => {
+      if (seq !== singlePlaySeqRef.current) return;
+      setPlayingSingleId(null);
+      markAsLearned(n.id);
+    };
+
     const speakFallback = () => {
+      if (seq !== singlePlaySeqRef.current) return;
       VoiceService.speakArabic(
         n.arabic || n.transliteration,
         `allah-name-${n.id}`,
-        () => setPlayingSingleId(null)
+        handleComplete
       );
     };
 
@@ -146,10 +196,11 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
     const backupUrl = getNameOfAllahAudioUrl(n.id);
 
     const tryNativeThenTts = () => {
+      if (seq !== singlePlaySeqRef.current) return;
       if (NativeAudioBridge.isAndroidNative()) {
         const started = NativeAudioBridge.playUrlNative(primaryUrl, {
           volume: 1.0,
-          onEnd: () => setPlayingSingleId(null),
+          onEnd: handleComplete,
           onError: speakFallback,
         });
         if (started) return;
@@ -162,16 +213,15 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
     audio.preload = 'auto';
     singleAudioRef.current = audio;
 
-    audio.onended = () => {
-      setPlayingSingleId(null);
-    };
+    audio.onended = handleComplete;
 
     audio.onerror = () => {
+      if (seq !== singlePlaySeqRef.current) return;
       const backupAudio = new Audio(backupUrl);
       backupAudio.setAttribute('playsinline', 'true');
       singleAudioRef.current = backupAudio;
 
-      backupAudio.onended = () => setPlayingSingleId(null);
+      backupAudio.onended = handleComplete;
       backupAudio.onerror = tryNativeThenTts;
 
       backupAudio.play().catch(tryNativeThenTts);
@@ -187,6 +237,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
    */
   const handleToggleGlobalPlay = () => {
     // Stop any single audio note
+    singlePlaySeqRef.current += 1;
     if (singleAudioRef.current) {
       singleAudioRef.current.pause();
       singleAudioRef.current = null;
@@ -203,7 +254,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
 
   const handleCopyName = (n: NameOfAllah, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    navigator.clipboard.writeText(`${n.id}. ${n.arabic} - ${n.transliteration} (${n.english}): ${n.meaning}`);
+    void copyTextWithDownloadLink(`${n.id}. ${n.arabic} - ${n.transliteration} (${n.english}): ${n.meaning}`, true);
     setCopiedId(n.id);
     setTimeout(() => setCopiedId(null), 2000);
   };
@@ -241,51 +292,51 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300 pb-28">
+    <div className="space-y-5 sm:space-y-8 animate-in fade-in duration-300 pb-28">
       
       {/* Header & Memorization Progress Container */}
-      <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-brand-sidebar/85 via-[#081c28]/80 to-brand-depth/95 border border-white/10 shadow-2xl">
-        <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2 text-brand-primary text-xs font-black uppercase tracking-[0.25em]">
-              <Sparkles size={14} />
-              <span>Divine Attributes · Asmā' Allāh al-Ḥusnā (أسماء الله الحسنى)</span>
+      <div className="p-4 sm:p-6 rounded-2xl bg-white/[0.03] border border-white/10">
+        <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-4 sm:gap-6">
+          <div className="space-y-1.5 sm:space-y-2 max-w-2xl">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-slate-400 text-[10px] sm:text-xs font-semibold uppercase tracking-[0.16em]">
+              <Sparkles size={13} />
+              <span>Asmā' Allāh al-Ḥusnā · أسماء الله الحسنى</span>
             </div>
-            <h2 className="text-3xl md:text-5xl font-black text-white italic tracking-tight">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight">
               The 99 Names of Allah
             </h2>
             <p className="text-xs md:text-sm text-slate-300 font-light leading-relaxed">
-              "To Allah belong the Most Beautiful Names, so call on Him by them." (Surah Al-A'raf 7:180). Press any name to hear its individual pronunciation, or tap <strong>Play 99 Names Audio</strong> for continuous synchronized recitation.
+              "To Allah belong the Most Beautiful Names, so call on Him by them." (Surah Al-A'raf 7:180). Tap any name to hear it, or play the continuous recitation — each name checks off automatically once recited.
             </p>
 
-            <div className="pt-2 flex flex-wrap items-center gap-4 text-[11px]">
+            <div className="pt-1.5 flex flex-wrap items-center gap-3 text-[11px]">
               <a 
                 href={`https://www.youtube.com/watch?v=${YOUTUBE_NAMES_VIDEO_ID}`}
                 target="_blank" 
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-red-400 hover:text-red-300 font-black uppercase tracking-wider transition-all"
+                className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white font-semibold transition-colors"
               >
                 <Music2 size={12} />
                 <span>Original Recitation Audio</span>
                 <ExternalLink size={10} />
               </a>
               <span className="text-white/20">·</span>
-              <span className="inline-flex items-center gap-1.5 text-amber-300 font-bold tabular-nums">
+              <span className="inline-flex items-center gap-1.5 text-slate-400 font-medium tabular-nums">
                 <Radio size={12} />
-                <span>Speed Sync Active: {speed}x</span>
+                <span>Speed Sync: {speed}x</span>
               </span>
             </div>
           </div>
 
           {/* Progress Strip */}
-          <div className="min-w-[240px] space-y-2 border-l border-white/10 md:pl-6">
+          <div className="min-w-[220px] space-y-2 border-l border-white/10 md:pl-6">
             <div className="flex items-center justify-between text-xs tabular-nums">
-              <span className="font-bold text-slate-400">Names Learned</span>
-              <span className="font-mono font-black text-brand-primary text-sm">{learnedCount} / 99</span>
+              <span className="font-medium text-slate-400">Names Learned</span>
+              <span className="font-mono font-semibold text-white text-sm">{learnedCount} / 99</span>
             </div>
-            <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+            <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
               <motion.div 
-                className="h-full bg-gradient-to-r from-brand-primary to-emerald-400 rounded-full"
+                className="h-full bg-brand-primary rounded-full"
                 animate={{ width: `${progressPercent}%` }}
                 transition={{ duration: 0.4 }}
               />
@@ -551,7 +602,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
           </button>
         </div>
       ) : (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
         {filteredNames.map((n) => {
           const isLearned = !!learnedMap[n.id];
           const isCurrentActiveInGlobal = ytState.activeNameId === n.id;
@@ -563,7 +614,7 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
               key={n.id}
               ref={(el) => { cardRefs.current[n.id] = el; }}
               onClick={(e) => handlePlaySingleName(n, e)}
-              className={`p-5 rounded-2xl border transition-all duration-300 flex flex-col justify-between group cursor-pointer shadow-lg ${
+              className={`p-3 sm:p-5 rounded-xl sm:rounded-2xl border transition-all duration-300 flex flex-col justify-between group cursor-pointer shadow-md sm:shadow-lg min-w-0 ${
                 isGlobalPlayingThis
                   ? 'border-amber-400 bg-gradient-to-br from-amber-500/15 via-brand-sidebar/90 to-brand-depth/95 shadow-amber-500/15'
                   : isSinglePlayingThis
@@ -576,9 +627,9 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
               }`}
             >
               {/* Top Row: Number, Active Indicator, Actions */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 tabular-nums">
-                  <span className={`font-mono font-black text-sm ${
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex items-center gap-1 sm:gap-2.5 tabular-nums min-w-0">
+                  <span className={`font-mono font-black text-[11px] sm:text-sm ${
                     isGlobalPlayingThis
                       ? 'text-amber-300'
                       : isSinglePlayingThis
@@ -589,44 +640,46 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                   </span>
 
                   {isGlobalPlayingThis && (
-                    <span className="text-amber-300 text-[10px] font-black uppercase tracking-wider">
+                    <span className="hidden sm:inline text-amber-300 text-[10px] font-black uppercase tracking-wider truncate">
                       · Reciting ({speed}x)
                     </span>
                   )}
 
                   {isSinglePlayingThis && (
-                    <span className="text-emerald-300 text-[10px] font-black uppercase tracking-wider">
+                    <span className="hidden sm:inline text-emerald-300 text-[10px] font-black uppercase tracking-wider truncate">
                       · Speaking Voice
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                   <button
                     onClick={(e) => handleCopyName(n, e)}
-                    className="p-2 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                    className="p-1 sm:p-2 text-slate-400 hover:text-white transition-colors cursor-pointer"
                     title="Copy Name"
+                    aria-label={`Copy ${n.transliteration}`}
                   >
-                    {copiedId === n.id ? <Check size={14} className="text-emerald-400" /> : <Share2 size={14} />}
+                    {copiedId === n.id ? <Check size={13} className="text-emerald-400" /> : <Share2 size={13} />}
                   </button>
 
                   <button
                     onClick={() => toggleLearned(n.id)}
-                    className={`p-2 transition-colors cursor-pointer ${
+                    className={`p-1 sm:p-2 transition-colors cursor-pointer ${
                       isLearned
                         ? 'text-emerald-400'
                         : 'text-slate-400 hover:text-white'
                     }`}
                     title={isLearned ? 'Mark as Not Learned' : 'Mark as Learned'}
+                    aria-label={isLearned ? `Unmark ${n.transliteration} as learned` : `Mark ${n.transliteration} as learned`}
                   >
-                    <CheckCircle2 size={15} />
+                    <CheckCircle2 size={14} />
                   </button>
                 </div>
               </div>
 
               {/* Center: Arabic Calligraphy */}
-              <div className="py-5 text-center space-y-2">
-                <p className={`arabic-text text-4xl sm:text-5xl font-arabic font-bold transition-all ${
+              <div className="py-2 sm:py-5 text-center space-y-1 sm:space-y-2">
+                <p className={`arabic-text text-2xl sm:text-4xl lg:text-5xl font-arabic font-bold leading-snug transition-all ${
                   isGlobalPlayingThis
                     ? 'text-amber-300'
                     : isSinglePlayingThis
@@ -636,30 +689,30 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                   {n.arabic}
                 </p>
 
-                <div className="space-y-1">
-                  <h3 className="text-lg font-black text-white tracking-tight group-hover:text-brand-primary transition-colors">
+                <div className="space-y-0.5 sm:space-y-1">
+                  <h3 className="text-xs sm:text-lg font-black text-white tracking-tight truncate group-hover:text-brand-primary transition-colors">
                     {n.transliteration}
                   </h3>
-                  <p className="text-xs font-bold text-amber-400/90 uppercase tracking-wider">
+                  <p className="text-[9.5px] sm:text-xs font-bold text-amber-400/90 uppercase tracking-wide truncate">
                     {n.english}
                   </p>
                 </div>
               </div>
 
               {/* Bottom: Meaning & Play Button */}
-              <div className="space-y-3 pt-2">
-                <p className="text-xs text-slate-300 font-normal leading-relaxed line-clamp-2">
+              <div className="space-y-1.5 sm:space-y-3 pt-1 sm:pt-2 border-t border-white/5">
+                <p className="text-[10px] sm:text-xs text-slate-300 font-normal leading-snug sm:leading-relaxed line-clamp-2">
                   {n.meaning}
                 </p>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    {isLearned ? 'Learned ✓' : 'Tap to hear voice'}
+                <div className="flex items-center justify-between gap-1 pt-0.5">
+                  <span className="text-[9px] sm:text-[10px] text-slate-400 font-mono truncate">
+                    {isLearned ? 'Learned ✓' : 'Tap to hear'}
                   </span>
 
                   <button
                     onClick={(e) => handlePlaySingleName(n, e)}
-                    className={`py-1.5 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`py-0.5 sm:py-1.5 text-[10px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
                       isSinglePlayingThis
                         ? 'text-emerald-300'
                         : isGlobalPlayingThis
@@ -670,18 +723,19 @@ export default function NamesOfAllahView({ searchQuery = '' }: { searchQuery: st
                   >
                     {isSinglePlayingThis ? (
                       <>
-                        <Pause size={12} className="fill-current" />
-                        <span>Speaking</span>
+                        <Pause size={11} className="fill-current" />
+                        <span className="hidden sm:inline">Speaking</span>
                       </>
                     ) : isGlobalPlayingThis ? (
                       <>
-                        <Volume2 size={12} />
-                        <span>Reciting</span>
+                        <Volume2 size={11} />
+                        <span className="hidden sm:inline">Reciting</span>
                       </>
                     ) : (
                       <>
-                        <Play size={12} className="fill-current" />
-                        <span>Play Voice</span>
+                        <Play size={11} className="fill-current" />
+                        <span className="sm:hidden">Play</span>
+                        <span className="hidden sm:inline">Play Voice</span>
                       </>
                     )}
                   </button>

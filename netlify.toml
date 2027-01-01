@@ -27,6 +27,24 @@
   force = true
 
 [[redirects]]
+  from = "/api/payments/*"
+  to = "/.netlify/functions/paytrust"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/ai/chat"
+  to = "/.netlify/functions/chat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/tts"
+  to = "/.netlify/functions/tts"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/*"
   to = "https://ais-pre-76pavphwwrsnvxct7fkfit-271069005357.europe-west3.run.app/api/:splat"
   status = 200

@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <link rel="manifest" href="./manifest.json" />
-    <meta name="theme-color" content="#06121C" />
-    <meta name="color-scheme" content="dark" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#f1f6f1" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Habibi Sanctuary" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,36 +20,60 @@
     <link rel="dns-prefetch" href="https://cdn.islamic.network" />
     <link rel="dns-prefetch" href="https://api.alquran.cloud" />
     <link rel="dns-prefetch" href="https://everyayah.com" />
-    <link rel="icon" type="image/svg+xml" href="/habibi-logo.svg" />
-    <link rel="icon" type="image/png" href="/habibi-logo.png" />
-    <link rel="apple-touch-icon" href="/habibi-logo.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preload" as="image" href="/habibi-logo.png" fetchpriority="high" />
     <title>Habibi Sanctuary</title>
     <meta name="description" content="A production-grade Digital Spiritual Haven with Quran Engine, Hasanat gamification, Hadith library, AI Companion, and offline-first persistence. Powered by Aloha Group of Companies &amp; Firdaws Charity Organization." />
     <meta property="og:title" content="Habibi Sanctuary" />
     <meta property="og:description" content="A production-grade Digital Spiritual Haven with Quran Engine, Hasanat gamification, Hadith library, AI Companion, and offline-first persistence. Powered by Aloha Group of Companies &amp; Firdaws Charity Organization." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/habibi-logo.png" />
+    <meta property="og:image" content="/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Habibi Sanctuary" />
+    <meta name="twitter:description" content="A production-grade Digital Spiritual Haven with Quran Engine, Hasanat gamification, Hadith library, AI Companion, and offline-first persistence." />
+    <meta name="twitter:image" content="/og-image.png" />
     <script>
       (function () {
         try {
+          var migrated = localStorage.getItem('sanctuary-light-default-v1');
+          if (!migrated) {
+            localStorage.setItem('sanctuary-color-mode', 'light');
+            localStorage.setItem('app-theme', 'emerald');
+            localStorage.setItem('sanctuary-light-default-v1', '1');
+          }
           var savedMode = localStorage.getItem('sanctuary-color-mode');
-          var activeTheme = localStorage.getItem('app-theme') || 'aloha';
-          var mode = (savedMode === 'light' || savedMode === 'dark')
-            ? savedMode
-            : (activeTheme === 'light_cool' || activeTheme === 'light_dawn' ? 'light' : 'dark');
+          var activeTheme = localStorage.getItem('app-theme') || 'emerald';
+          var mode = (savedMode === 'light' || savedMode === 'dark') ? savedMode : 'light';
           var root = document.documentElement;
+          if (
+            Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+            Boolean(window.AndroidAudioBridge) ||
+            (window.location && String(window.location.href).indexOf('capacitor://') === 0)
+          ) {
+            root.classList.add('native-app');
+          }
           root.classList.remove('light', 'dark');
           root.classList.add(mode);
+          root.setAttribute('data-theme', activeTheme);
           root.setAttribute('data-color-mode', mode);
           root.style.colorScheme = mode;
           if (mode === 'light') {
-            root.style.setProperty('--color-brand-primary', '#047857');
-            root.style.setProperty('--color-brand-secondary', '#0f172a');
-            root.style.setProperty('--color-brand-accent', '#10b981');
-            root.style.setProperty('--color-brand-depth', '#f8fafc');
-            root.style.setProperty('--color-brand-sidebar', '#f1f5f9');
-            root.style.setProperty('--color-app-text', '#0f172a');
-            root.style.setProperty('--color-on-primary', '#f8fafc');
+            root.style.setProperty('--color-brand-primary', '#046c4e');
+            root.style.setProperty('--color-brand-secondary', '#122019');
+            root.style.setProperty('--color-brand-accent', '#15803d');
+            root.style.setProperty('--color-brand-depth', '#f1f6f1');
+            root.style.setProperty('--color-brand-sidebar', '#e2ece3');
+            root.style.setProperty('--color-brand-border', 'rgba(18, 32, 25, 0.11)');
+            root.style.setProperty('--color-app-text', '#122019');
+            root.style.setProperty('--color-app-text-muted', '#34493f');
+            root.style.setProperty('--color-app-text-dim', '#4d6257');
+            root.style.setProperty('--color-on-primary', '#ffffff');
+            root.style.setProperty('--light-surface', '#fbfdfb');
+            root.style.setProperty('--light-surface-muted', '#e6efe7');
+            root.style.setProperty('--light-gold', '#7a5c12');
           }
         } catch (e) {}
       })();
@@ -72,7 +96,7 @@
       }, true);
     </script>
   </head>
-  <body class="bg-[#f8fafc] dark:bg-[#0b1a28] text-[#0f172a] dark:text-[#bae6fd] select-none">
+  <body class="bg-[#f1f6f1] dark:bg-[#041913] text-[#122019] dark:text-[#bae6fd] select-none">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,4 +1,4 @@
-import { doc, getDoc, updateDoc, serverTimestamp, setDoc, db } from '../lib/sanctuaryStore.ts';
+import { doc, getDoc, updateDoc, setDoc, arrayUnion, db } from '../lib/sanctuaryStore.ts';
 import {
   getUserScopedItem,
   removeUserScopedItem,
@@ -147,18 +147,10 @@ const SYSTEM_PROMO_CODES: Record<string, { tier: string; days: number; desc: str
 
 class TrialService {
   /**
-   * The automatic 3-day free Premium trial is granted exclusively on compiled
-   * native Android APK / AAB builds (never in web browsers or static hosting).
+   * All new users earn strictly 3 days of free Premium access across Web and Android APK/AAB.
    */
   public isFreeTrialEligiblePlatform(): boolean {
-    if (typeof window === 'undefined') return false;
-    if (NativeAudioBridge.isAndroidNative()) return true;
-    const cap = (window as any).Capacitor;
-    if (typeof cap?.isNativePlatform === 'function' && cap.isNativePlatform()) {
-      const platform = typeof cap?.getPlatform === 'function' ? String(cap.getPlatform()).toLowerCase() : '';
-      return platform === 'android';
-    }
-    return false;
+    return true;
   }
 
   /**
@@ -166,24 +158,37 @@ class TrialService {
    */
   public getTrialStartTime(currentUser?: any): number {
     const uid = resolveStorageUid(currentUser);
+    const firestoreTrialMs = parseTimestampMs(currentUser?.trialStartedAt);
     const accountCreatedMs =
       parseTimestampMs(currentUser?.createdAt) ??
       parseTimestampMs(currentUser?.metadata?.creationTime);
+
+    // Always prefer the earliest authoritative timestamp so sign-out/in can never reset the 3-day trial
+    const remoteMs =
+      firestoreTrialMs !== null && accountCreatedMs !== null
+        ? Math.min(firestoreTrialMs, accountCreatedMs)
+        : (firestoreTrialMs ?? accountCreatedMs);
+
     try {
-      if (accountCreatedMs !== null && accountCreatedMs > 0) {
-        if (uid) setUserScopedItem(STORAGE_TRIAL_START_KEY, String(accountCreatedMs), uid);
-        return accountCreatedMs;
-      }
       const userStored = getUserScopedItem(STORAGE_TRIAL_START_KEY, uid);
-      if (userStored) {
-        const parsed = parseInt(userStored, 10);
-        if (!isNaN(parsed) && parsed > 0) return parsed;
+      const localMs = userStored ? parseInt(userStored, 10) : NaN;
+      const validLocalMs = !isNaN(localMs) && localMs > 0 ? localMs : null;
+
+      if (remoteMs !== null && remoteMs > 0) {
+        const resolved = validLocalMs !== null ? Math.min(remoteMs, validLocalMs) : remoteMs;
+        if (uid) setUserScopedItem(STORAGE_TRIAL_START_KEY, String(resolved), uid);
+        return resolved;
       }
+
+      if (validLocalMs !== null) {
+        return validLocalMs;
+      }
+
       const now = Date.now();
-      setUserScopedItem(STORAGE_TRIAL_START_KEY, now.toString(), uid);
+      if (uid) setUserScopedItem(STORAGE_TRIAL_START_KEY, now.toString(), uid);
       return now;
     } catch {
-      return accountCreatedMs ?? Date.now();
+      return remoteMs ?? Date.now();
     }
   }
 
@@ -244,6 +249,8 @@ class TrialService {
     const userExpiresMs = parseTimestampMs(currentUser?.premiumExpiresAt);
 
     let hasPendingConfirmedSync = false;
+    let confirmedSyncExpMs: number | null = null;
+    let confirmedSyncTier: string | null = null;
     try {
       const rawSync = currentUid ? getUserScopedItem(CONFIRMED_PAYMENT_SYNC_KEY, currentUid) : null;
       if (rawSync) {
@@ -251,7 +258,18 @@ class TrialService {
         const syncExp = parseTimestampMs(parsedSync?.expiresAt);
         const syncMatchesUser = Boolean(parsedSync?.uid && currentUid && parsedSync.uid === currentUid);
         if (syncMatchesUser && syncExp !== null && syncExp > now) {
-          hasPendingConfirmedSync = true;
+          // Once Firestore matches or exceeds the synced expiration, clear the pending guard
+          if (currentUser?.isPremium === true && userExpiresMs !== null && userExpiresMs >= syncExp - 60_000) {
+            removeUserScopedItem(CONFIRMED_PAYMENT_SYNC_KEY, currentUid);
+          } else {
+            hasPendingConfirmedSync = true;
+            confirmedSyncExpMs = syncExp;
+            if (typeof parsedSync?.tier === 'string' && parsedSync.tier) {
+              confirmedSyncTier = parsedSync.tier;
+            }
+          }
+        } else if (syncExp !== null && syncExp <= now) {
+          removeUserScopedItem(CONFIRMED_PAYMENT_SYNC_KEY, currentUid);
         }
       }
     } catch {
@@ -270,9 +288,11 @@ class TrialService {
 
     let isPremium = explicitlyLockedServerSide
       ? false
-      : isLocalPremium || (currentUser && currentUser.isPremium === true);
+      : hasPendingConfirmedSync || isLocalPremium || (currentUser && currentUser.isPremium === true);
     let tier = explicitlyLockedServerSide
       ? 'free'
+      : hasPendingConfirmedSync
+      ? (confirmedSyncTier || localTier || currentUser?.subscriptionTier || 'standard_monthly')
       : (currentUser && currentUser.subscriptionTier) || localTier || 'free';
 
     if ((explicitlyLockedServerSide || belongsToOtherAccount) && getUserScopedItem(STORAGE_PREMIUM_KEY, currentUid) === 'true') {
@@ -333,21 +353,25 @@ class TrialService {
     const userActivatedMs = parseTimestampMs(currentUser?.premiumActivatedAt);
     const resolvedStartedMs = userActivatedMs ?? storedStartedMs;
 
-    // Prefer explicit expiry timestamp; fallback to activation timestamp + plan duration for date-bound plans
-    let premiumExpiresAtMs: number | null = userExpiresMs ?? localExpiresMs;
+    // Prefer explicit expiry timestamp; never let a stale older expiry overwrite a freshly activated code/payment
+    let premiumExpiresAtMs: number | null = hasPendingConfirmedSync && confirmedSyncExpMs !== null
+      ? Math.max(confirmedSyncExpMs, userExpiresMs ?? 0, localExpiresMs ?? 0)
+      : (userExpiresMs ?? localExpiresMs);
     if (premiumExpiresAtMs === null && isPremium && !isLifetimeTier && resolvedStartedMs !== null) {
       premiumExpiresAtMs = resolvedStartedMs + totalMs;
     }
 
     let subscriptionExpired = false;
-    try {
-      subscriptionExpired = getUserScopedItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, currentUid) === 'true';
-    } catch {
-      subscriptionExpired = false;
-    }
+    if (!hasPendingConfirmedSync) {
+      try {
+        subscriptionExpired = getUserScopedItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, currentUid) === 'true';
+      } catch {
+        subscriptionExpired = false;
+      }
 
-    if (currentUser?.subscriptionExpired === true) {
-      subscriptionExpired = true;
+      if (currentUser?.subscriptionExpired === true) {
+        subscriptionExpired = true;
+      }
     }
 
     // Strict expiration lock: once the given plan period has elapsed, lock immediately
@@ -427,28 +451,7 @@ class TrialService {
       };
     }
 
-    // Web/browser builds do not receive the automatic 3-day free trial; only native Android APK/AAB builds do.
-    if (!this.isFreeTrialEligiblePlatform()) {
-      return {
-        isPremium: false,
-        isTrialActive: false,
-        isTrialExpired: true,
-        subscriptionExpired,
-        trialStartMs,
-        trialExpiresAtMs: trialStartMs,
-        premiumExpiresAtMs,
-        totalDays: 0,
-        percentUsed: 100,
-        isHalfUsed: false,
-        isExpiringSoon: false,
-        lifecyclePhase: 'expired',
-        daysRemaining: 0,
-        hoursRemaining: 0,
-        minutesRemaining: 0,
-        tier: 'free'
-      };
-    }
-
+    // Strictly 3-day free Premium trial for all new users from account creation
     const diffMs = trialExpiresAtMs - now;
     const isTrialActive = !subscriptionExpired && diffMs > 0;
     const isTrialExpired = subscriptionExpired || diffMs <= 0;
@@ -489,6 +492,30 @@ class TrialService {
       minutesRemaining,
       tier: isTrialExpired ? 'free' : 'free_trial'
     };
+  }
+
+  /**
+   * Returns true ONLY when the user has an active, non-expired PAID / unlocked Premium plan.
+   * Strictly returns false during free trials (3-day new-user trial, 7-day Kids trial, 7-day Seller trial).
+   */
+  public isPaidPremiumPlan(currentUser?: any): boolean {
+    const status = this.getStatus(currentUser);
+    if (!status.isPremium || status.isTrialActive || status.subscriptionExpired) {
+      return false;
+    }
+    const lowerTier = String(status.tier || '').toLowerCase().trim();
+    if (
+      !lowerTier ||
+      lowerTier === 'free' ||
+      lowerTier === 'free_trial' ||
+      lowerTier === 'trial' ||
+      lowerTier === 'seller_trial' ||
+      lowerTier === 'kids_trial' ||
+      lowerTier === 'habibi_king_expired'
+    ) {
+      return false;
+    }
+    return true;
   }
 
   /**
@@ -568,24 +595,11 @@ class TrialService {
           remainingLabel: '0d left'
         };
       }
-      if (!this.isFreeTrialEligiblePlatform()) {
-        return {
-          phase: 'expired',
-          badge: 'Free Plan',
-          headline: 'Unlock Sanctuary Premium',
-          message: 'Upgrade ($3.00 or $21.00 USD) to unlock Aliyah AI, Khatam Journey, Hifz Studio, and VIP streams — or install the Android app for a 3-day free trial.',
-          shortPillText: 'Free Plan • Upgrade',
-          ctaLabel: 'Upgrade',
-          tone: 'amber',
-          percentUsed: 100,
-          remainingLabel: 'Free'
-        };
-      }
       return {
         phase: 'expired',
         badge: 'Pay Premium',
         headline: 'Pay Premium to Unlock All Sanctuary Features',
-        message: 'Your 3-day Android free trial is finished. Pay Premium now ($1.00, $3.00, or $21.00 USD) to restore Aliyah AI, Khatam Journey, Hifz Studio, and VIP streams.',
+        message: 'Your 3-day free trial has ended. Pay Premium now ($3.00 or $21.00 USD) or redeem a valid pass to restore Aliyah AI, Khatam Journey, Hifz Studio, and VIP streams.',
         shortPillText: 'Pay Premium • Trial Ended',
         ctaLabel: 'Pay Premium',
         tone: 'rose',
@@ -674,24 +688,10 @@ class TrialService {
     if (gatePassService.isValidCodeFormat(code) || code.startsWith('MH-VIP') || code.startsWith('MHVIP')) {
       const result = await gatePassService.redeemGatePass(code, currentUser);
       const days = result.daysGranted ?? 30;
-      const tier = days > 365 ? 'lifetime' : days >= 365 ? 'vip_yearly' : 'standard_monthly';
+      const isMaster = gatePassService.isMasterCode(code) || days > 365;
+      const tier = isMaster ? 'lifetime' : days >= 365 ? 'vip_yearly' : 'standard_monthly';
       if (result.success) {
-        this.applyPremium(tier, days, undefined, targetUid);
-        if (currentUser && currentUser.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
-          try {
-            const userRef = doc(db, 'users', currentUser.uid);
-            await updateDoc(userRef, {
-              isPremium: true,
-              subscriptionExpired: false,
-              subscriptionTier: tier,
-              premiumActivatedAt: serverTimestamp(),
-              premiumExpiresAt: new Date(Date.now() + days * 86400000).toISOString(),
-              gatePassUsed: code
-            });
-          } catch (err) {
-            console.warn("Firestore gate pass sync warning:", err);
-          }
-        }
+        this.applyPremium(tier, days, undefined, targetUid, code);
       }
       return {
         success: result.success,
@@ -717,41 +717,121 @@ class TrialService {
       };
     }
 
-    // Check if THIS account already redeemed this promo code
+    // Check if THIS account already redeemed this promo code (both locally AND strictly on Firestore users/{uid})
+    const isRemoteAuthUser = Boolean(
+      currentUser &&
+      currentUser.uid &&
+      !currentUser.uid.startsWith('local_') &&
+      !currentUser.uid.startsWith('guest_')
+    );
+
+    const knownRedeemedSet = new Set<string>();
     try {
-      const redeemedList = JSON.parse(getUserScopedItem(STORAGE_PROMO_REDEEMED_KEY, targetUid) || '[]');
-      if (redeemedList.includes(code)) {
-        return {
-          success: false,
-          message: `Code "${code}" has already been redeemed on this account.`
-        };
+      const localList = JSON.parse(getUserScopedItem(STORAGE_PROMO_REDEEMED_KEY, targetUid) || '[]');
+      if (Array.isArray(localList)) {
+        for (const item of localList) knownRedeemedSet.add(String(item).toUpperCase().trim());
       }
-      redeemedList.push(code);
-      setUserScopedItem(STORAGE_PROMO_REDEEMED_KEY, JSON.stringify(redeemedList), targetUid);
     } catch {}
-
-    // Apply Premium strictly to this account UID
-    this.applyPremium(promo.tier, promo.days, undefined, targetUid);
-
-    // Sync to Firestore if user is authenticated
-    if (currentUser && currentUser.uid && !currentUser.uid.startsWith('local_') && !currentUser.uid.startsWith('guest_')) {
-      try {
-        const userRef = doc(db, 'users', currentUser.uid);
-        await updateDoc(userRef, {
-          isPremium: true,
-          subscriptionTier: promo.tier,
-          premiumActivatedAt: serverTimestamp(),
-          premiumExpiresAt: new Date(Date.now() + promo.days * 86400000).toISOString(),
-          promoCodeUsed: code
-        });
-      } catch (err) {
-        console.warn("Firestore promo sync warning:", err);
+    if (currentUser?.promoCodeUsed) {
+      knownRedeemedSet.add(String(currentUser.promoCodeUsed).toUpperCase().trim());
+    }
+    if (Array.isArray(currentUser?.promoCodesRedeemed)) {
+      for (const item of currentUser.promoCodesRedeemed) {
+        knownRedeemedSet.add(String(item).toUpperCase().trim());
+      }
+    }
+    if (Array.isArray(currentUser?.redeemedPasses)) {
+      for (const item of currentUser.redeemedPasses) {
+        knownRedeemedSet.add(String(item).toUpperCase().trim());
       }
     }
 
+    if (isRemoteAuthUser) {
+      try {
+        const userSnap = await getDoc(doc(db, 'users', currentUser.uid));
+        if (userSnap.exists()) {
+          const userData = userSnap.data() as Record<string, any>;
+          if (userData.promoCodeUsed) {
+            knownRedeemedSet.add(String(userData.promoCodeUsed).toUpperCase().trim());
+          }
+          if (Array.isArray(userData.promoCodesRedeemed)) {
+            for (const item of userData.promoCodesRedeemed) {
+              knownRedeemedSet.add(String(item).toUpperCase().trim());
+            }
+          }
+          if (Array.isArray(userData.redeemedPasses)) {
+            for (const item of userData.redeemedPasses) {
+              knownRedeemedSet.add(String(item).toUpperCase().trim());
+            }
+          }
+        }
+      } catch (readErr) {
+        console.warn('Firestore promo history check warning:', readErr);
+      }
+    }
+
+    if (knownRedeemedSet.has(code)) {
+      try {
+        setUserScopedItem(STORAGE_PROMO_REDEEMED_KEY, JSON.stringify(Array.from(knownRedeemedSet)), targetUid);
+      } catch {}
+      return {
+        success: false,
+        message: `Code "${code}" has already been redeemed on this account and cannot be used again.`
+      };
+    }
+
+    knownRedeemedSet.add(code);
+    try {
+      setUserScopedItem(STORAGE_PROMO_REDEEMED_KEY, JSON.stringify(Array.from(knownRedeemedSet)), targetUid);
+    } catch {}
+
+    // Apply Premium strictly to this account UID for the EXACT allocated duration (e.g., 30 days / 1 month)
+    const nowMs = Date.now();
+    const activatedIso = new Date(nowMs).toISOString();
+    const expiresIso = promo.tier === 'lifetime'
+      ? '2099-12-31T23:59:59.999Z'
+      : new Date(nowMs + promo.days * 86400000).toISOString();
+
+    // Persist directly to Firestore so promo remains strictly linked to this account even when signed out
+    if (isRemoteAuthUser) {
+      const promoFields = {
+        isPremium: true,
+        subscriptionExpired: false,
+        subscriptionTier: promo.tier,
+        unlimitedVip: promo.tier === 'lifetime',
+        premiumActivatedAt: activatedIso,
+        premiumExpiresAt: expiresIso,
+        promoCodeUsed: code,
+        promoCodesRedeemed: arrayUnion(code),
+        redeemedPasses: arrayUnion(code)
+      };
+      try {
+        const userRef = doc(db, 'users', currentUser.uid);
+        await updateDoc(userRef, promoFields);
+      } catch (err: any) {
+        if (err?.code === 'not-found') {
+          try {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+              uid: currentUser.uid,
+              displayName: currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Sanctuary Member'),
+              ...promoFields,
+              promoCodesRedeemed: [code],
+              redeemedPasses: [code]
+            }, { merge: true });
+          } catch (setErr) {
+            console.warn("Firestore promo setDoc warning:", setErr);
+          }
+        } else {
+          console.warn("Firestore promo sync warning:", err);
+        }
+      }
+    }
+
+    this.applyPremium(promo.tier, promo.days, undefined, targetUid, code);
+
     return {
       success: true,
-      message: `🎉 Masha'Allah! Code "${code}" successfully verified! ${promo.desc} unlocked.`,
+      message: `Masha'Allah! Code "${code}" verified and linked to your account for strictly ${promo.days} days (${promo.desc}).`,
       tierGranted: promo.tier,
       daysGranted: promo.days
     };
@@ -760,18 +840,28 @@ class TrialService {
   /**
    * Applies premium status locally (strictly scoped by UID) and dispatches UI event
    */
-  public applyPremium(tier: string = 'standard_monthly', days: number = 30, paidAmount?: number, uid?: string): void {
+  public applyPremium(tier: string = 'standard_monthly', days: number = 30, paidAmount?: number, uid?: string, code?: string): void {
     const resolvedUid = resolveStorageUid(uid);
     if (!resolvedUid) return;
     const now = Date.now();
     const startedIso = new Date(now).toISOString();
-    const expiresDate = new Date(now + days * 86400000).toISOString();
+    const isLifetime = tier === 'lifetime' || days > 3650;
+    const expiresDate = isLifetime
+      ? '2099-12-31T23:59:59.999Z'
+      : new Date(now + days * 86400000).toISOString();
     removeUserScopedItem(STORAGE_SUBSCRIPTION_EXPIRED_KEY, resolvedUid);
     setUserScopedItem(STORAGE_PREMIUM_KEY, 'true', resolvedUid);
     setUserScopedItem(STORAGE_PREMIUM_UID_KEY, resolvedUid, resolvedUid);
     setUserScopedItem(STORAGE_PREMIUM_TIER_KEY, tier, resolvedUid);
     setUserScopedItem(STORAGE_PREMIUM_EXPIRES_KEY, expiresDate, resolvedUid);
     setUserScopedItem(STORAGE_PREMIUM_STARTED_KEY, now.toString(), resolvedUid);
+    setUserScopedItem(CONFIRMED_PAYMENT_SYNC_KEY, JSON.stringify({
+      uid: resolvedUid,
+      tier,
+      days,
+      expiresAt: expiresDate,
+      ...(code ? { code } : {}),
+    }), resolvedUid);
     if (typeof paidAmount === 'number' && Number.isFinite(paidAmount) && paidAmount > 0) {
       setUserScopedItem(STORAGE_PAID_AMOUNT_KEY, String(paidAmount), resolvedUid);
     } else {
@@ -787,7 +877,8 @@ class TrialService {
         subscriptionTier: tier,
         paidAmount,
         premiumActivatedAt: startedIso,
-        premiumExpiresAt: expiresDate
+        premiumExpiresAt: expiresDate,
+        ...(code ? { promoCodeUsed: code } : {})
       }
     }));
 

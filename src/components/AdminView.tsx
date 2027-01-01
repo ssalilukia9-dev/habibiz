@@ -125,6 +125,12 @@ import ConfirmDialog, { ConfirmDialogVariant } from './ConfirmDialog.tsx';
 import AdminBanModal from './admin/AdminBanModal.tsx';
 import AdminModerationPanel from './admin/AdminModerationPanel.tsx';
 import AdminPaytrustPanel from './admin/AdminPaytrustPanel.tsx';
+import FivePillarsVideosAdminSection from './admin/FivePillarsVideosAdminSection.tsx';
+import SplashScreenAdminSection from './admin/SplashScreenAdminSection.tsx';
+import AdminDeleteAnythingSection from './admin/AdminDeleteAnythingSection.tsx';
+import HabibiKidsAdminPanel from './admin/HabibiKidsAdminPanel.tsx';
+import AdminMarketCampaignsPanel from './admin/AdminMarketCampaignsPanel.tsx';
+import SanctuaryOSCore from './SanctuaryOSCore.tsx';
 import { SanctuaryUser, AdminTabId, BanActionPayload } from './admin/adminTypes.ts';
 
 export type { SanctuaryUser };
@@ -2398,11 +2404,36 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
         directAlertAt: serverTimestamp()
       });
 
+      const alertText = directAlertText.trim();
+      const adminTitle = `Message from ${currentUser?.displayName || 'Sanctuary Admin'}`;
+
+      // Persist in-app notification doc so the user sees it in the Notifications tab on next open
+      await addDoc(collection(db, 'notifications'), {
+        recipientId: alertTargetUser.uid,
+        senderId: currentUser?.uid || 'admin',
+        title: adminTitle,
+        body: alertText.slice(0, 400),
+        type: 'announcement',
+        actionUrl: '/#/notifications',
+        read: false,
+        createdAt: serverTimestamp(),
+      }).catch(() => {});
+
+      // Deliver lock-screen / closed-app push (Web Push + Android background queue)
+      void notificationService.dispatchAdminPush({
+        recipientIds: [alertTargetUser.uid],
+        title: adminTitle,
+        body: alertText,
+        type: 'announcement',
+        actionUrl: '/#/notifications',
+        tag: `admin-direct-${alertTargetUser.uid}-${Date.now()}`,
+      });
+
       window.dispatchEvent(new CustomEvent('sanctuary_direct_alert', {
-        detail: { uid: alertTargetUser.uid, message: directAlertText.trim() }
+        detail: { uid: alertTargetUser.uid, message: alertText }
       }));
 
-      logActivity('admin', `Sent direct alert to ${alertTargetUser.displayName}: "${directAlertText.trim()}"`, 'Admin', 'ALERT');
+      logActivity('admin', `Sent direct alert to ${alertTargetUser.displayName}: "${alertText}"`, 'Admin', 'ALERT');
       showActionFeedback(`Direct Alert dispatched to ${alertTargetUser.displayName}'s device!`);
       setAlertTargetUser(null);
       setDirectAlertText('');
@@ -2639,26 +2670,38 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
     if (!broadcastTitle.trim() || !broadcastMessage.trim()) return;
 
     try {
+      const cleanTitle = broadcastTitle.trim();
+      const cleanMessage = broadcastMessage.trim();
       const broadcastDoc = doc(collection(db, 'announcements'));
       await setDoc(broadcastDoc, {
-        title: broadcastTitle.trim(),
-        message: broadcastMessage.trim(),
+        title: cleanTitle,
+        message: cleanMessage,
         type: broadcastType,
         sender: currentUser?.displayName || 'Super Admin',
         createdAt: serverTimestamp()
       });
 
-      // Dispatch browser notification
+      // Deliver lock-screen / closed-app push to ALL users (Web Push + Android background queue)
+      void notificationService.dispatchAdminPush({
+        recipientIds: 'ALL',
+        title: cleanTitle,
+        body: cleanMessage,
+        type: broadcastType === 'prayer' ? 'prayer' : 'announcement',
+        actionUrl: '/#/notifications',
+        tag: `admin-broadcast-${broadcastDoc.id}`,
+      });
+
+      // Dispatch local browser notification for current admin session
       notificationService.notify(
-        broadcastTitle.trim(),
-        broadcastMessage.trim(),
+        cleanTitle,
+        cleanMessage,
         broadcastType,
-        '/home'
+        '/#/notifications'
       );
 
-      logActivity('broadcast', `Dispatched Global Broadcast: "${broadcastTitle.trim()}"`, 'Admin', 'BROADCAST');
+      logActivity('broadcast', `Dispatched Global Broadcast: "${cleanTitle}"`, 'Admin', 'BROADCAST');
       setBroadcastSuccess(true);
-      showActionFeedback('Global Broadcast delivered to all active pilgrims!');
+      showActionFeedback('Global Broadcast delivered to all users (including closed apps)!');
       setBroadcastTitle('');
       setBroadcastMessage('');
       setTimeout(() => setBroadcastSuccess(false), 4000);
@@ -2895,8 +2938,11 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       label: 'Content Studios',
       items: [
         { id: 'market_and_wisdom', label: 'Market & Wisdom Hub', icon: Sparkles },
-        { id: 'khatam_videos', label: 'Khatam Videos', icon: Video, badge: khatamVideos.length, badgeTone: 'neutral' },
+        { id: 'habibi_kids', label: 'Habibi Kids Studio', icon: GraduationCap },
+        { id: 'khatam_videos', label: 'Kids Videos (Legacy)', icon: Video, badge: khatamVideos.length, badgeTone: 'neutral' },
         { id: 'haramain_videos', label: 'Haramain 4K', icon: Film, badge: haramainVideos.length, badgeTone: 'neutral' },
+        { id: 'five_pillars_videos', label: 'Five Pillars Videos', icon: PlayCircle },
+        { id: 'splash_screen', label: 'Splash Screen', icon: ImageIcon },
         { id: 'islamic_wisdom', label: 'Islamic Wisdom', icon: GraduationCap, badge: teachings.length, badgeTone: 'neutral' },
         { id: 'firdaus_charity', label: 'Firdaus Charity', icon: HeartHandshake },
       ],
@@ -2911,8 +2957,10 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
           badge: pendingPaytrustCount > 0 ? pendingPaytrustCount : undefined,
           badgeTone: pendingPaytrustCount > 0 ? 'amber' : 'neutral',
         },
+        { id: 'delete_manager', label: 'Delete Anything', icon: Trash2 },
         { id: 'database', label: 'Cloud Firestore', icon: Database },
         { id: 'security', label: 'Security & VIP Passes', icon: Key },
+        { id: 'diagnostics', label: 'App Info & Diagnostics', icon: Cpu },
       ],
     },
   ];
@@ -4919,6 +4967,16 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
         </div>
       )}
 
+      {/* TAB: ADVANCED APP INFO & DIAGNOSTICS (ADMIN ONLY) */}
+      {activeTab === 'diagnostics' && (
+        <div className="space-y-4">
+          <SanctuaryOSCore
+            currentUser={currentUser}
+            onBack={() => setActiveTab('security')}
+          />
+        </div>
+      )}
+
       {/* TAB: FIRDAUS CHARITY ORGANISATION COMMAND PANEL */}
       {activeTab === 'firdaus_charity' && (
         <AdminFirdausCharityPanel
@@ -5679,10 +5737,10 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                 </span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white italic tracking-tight">
-                YouTube Video Manager & Publisher
+                Kids Section Video Manager &amp; Publisher
               </h2>
               <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-                Paste any YouTube URL (standard watch, youtu.be, Shorts, or playlists) to instantly save it to your Sanctuary Firestore database. Videos are broadcast across the Khatam Journey and Sacred Media player with 1-click delete management.
+                Paste any YouTube URL (standard watch, youtu.be, Shorts, or playlists) to instantly save it to your Sanctuary Firestore database. Videos are published straight to the Kids Section with 1-click edit, feature, and delete management.
               </p>
             </div>
 
@@ -6542,6 +6600,9 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
             </div>
           </div>
 
+          {/* Storefront Campaign Requests, Auto/Manual Toggle & FIFO Queue */}
+          <AdminMarketCampaignsPanel onNotify={(msg) => showActionFeedback(msg)} />
+
           {/* Red Alert Banner for Flagged Items */}
           {adminListings.filter(l => l.isFlagged).length > 0 && (
             <div className="py-4 border-b border-rose-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -6795,6 +6856,38 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
       )}
 
       {/* TAB: ISLAMIC WISDOM & TEACHINGS (PICTURES) MANAGEMENT */}
+      {/* TAB: FIVE PILLARS MASTER GUIDE VIDEOS */}
+      {activeTab === 'five_pillars_videos' && (
+        <FivePillarsVideosAdminSection
+          adminEmail={currentUser?.email}
+          onNotice={(msg) => setActionNotice(msg)}
+        />
+      )}
+
+      {/* TAB: SPLASH SCREEN & SPONSORS */}
+      {activeTab === 'splash_screen' && (
+        <SplashScreenAdminSection
+          adminEmail={currentUser?.email}
+          onNotice={(msg) => setActionNotice(msg)}
+        />
+      )}
+
+      {/* TAB: HABIBI KIDS STUDIO */}
+      {activeTab === 'habibi_kids' && (
+        <HabibiKidsAdminPanel
+          currentUser={currentUser}
+          onNotice={(msg) => setActionNotice(msg)}
+        />
+      )}
+
+      {/* TAB: UNIVERSAL DELETE ANYTHING MANAGER */}
+      {activeTab === 'delete_manager' && (
+        <AdminDeleteAnythingSection
+          adminEmail={currentUser?.email}
+          onNotice={(msg) => setActionNotice(msg)}
+        />
+      )}
+
       {activeTab === 'islamic_wisdom' && (
         <div className="space-y-8">
           {/* Header Banner */}
@@ -8261,7 +8354,7 @@ export default function AdminView({ currentUser, addHasanat }: AdminViewProps) {
                   {pendingDeleteModal.type === 'market_item'
                     ? "This flagged marketplace listing will be permanently purged from the Sanctuary Firestore database and removed from all pilgrims' feeds."
                     : pendingDeleteModal.type === 'khatam_video'
-                    ? "This YouTube video will be permanently removed from the Khatam Journey sanctuary and will no longer be visible to seekers."
+                    ? "This video will be permanently removed from the Kids Section and will no longer be visible to families."
                     : pendingDeleteModal.type === 'haramain_video'
                     ? "This Haramain 4K Live broadcast card will be permanently removed from the Haramain 4K Live showcase for all seekers."
                     : "This Islamic wisdom card will be permanently deleted from the global ilm repository and will no longer be visible to seekers."}

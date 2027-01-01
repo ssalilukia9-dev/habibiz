@@ -108,7 +108,8 @@ service cloud.firestore {
           'hasanat', 'streak', 'versesRead', 'duaCount', 'bookmarks',
           'level', 'rank', 'isPremium', 'subscriptionTier', 'subscriptionExpired',
           'premiumActivatedAt', 'premiumExpiresAt', 'unlimitedVip',
-          'masterCodeUsed', 'gatePassUsed', 'promoCodeUsed', 'redeemedPasses',
+          'masterCodeUsed', 'gatePassUsed', 'promoCodeUsed', 'promoCodesRedeemed', 'redeemedPasses',
+          'trialStartedAt', 'kidsTrialStartedAt', 'kidsTrialEndsAt',
           'isHabibiKing', 'onboardingCompleted', 'tourCompleted',
           'coins', 'unlockedShopItems', 'equippedTitle', 'isOnline', 'location',
           'isBanned', 'banReason', 'bannedAt', 'bannedBy', 'suspendedUntil',
@@ -134,6 +135,10 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'masterCodeUsed', 64) &&
         isOptionalBoundedString(data, 'gatePassUsed', 64) &&
         isOptionalBoundedString(data, 'promoCodeUsed', 64) &&
+        isOptionalStringList(data, 'promoCodesRedeemed', 50) &&
+        isOptionalBoundedString(data, 'trialStartedAt', 64) &&
+        isOptionalBoundedString(data, 'kidsTrialStartedAt', 64) &&
+        isOptionalBoundedString(data, 'kidsTrialEndsAt', 64) &&
         isOptionalBool(data, 'isHabibiKing') &&
         isOptionalBool(data, 'onboardingCompleted') &&
         isOptionalBool(data, 'tourCompleted') &&
@@ -149,50 +154,6 @@ service cloud.firestore {
         isOptionalNullableBoundedString(data, 'adminNotes', 2000) &&
         (!('bookmarks' in data) || (data.bookmarks is list && data.bookmarks.size() <= 300)) &&
         isOptionalStringList(data, 'redeemedPasses', 50);
-    }
-
-    function isValidUserProfileUpdate(data, prev) {
-      let affected = data.diff(prev).affectedKeys();
-      return data is map &&
-        prev is map &&
-        (!('uid' in data) || isValidId(data.uid)) &&
-        (!('uid' in prev) || ('uid' in data && data.uid == prev.uid)) &&
-        (!affected.hasAny(['email']) || !('email' in data)) &&
-        (!affected.hasAny(['phone']) || !('phone' in data)) &&
-        (!affected.hasAny(['address']) || !('address' in data)) &&
-        (!affected.hasAny(['displayName']) || isBoundedString(data.displayName, 1, 120)) &&
-        (!('photoURL' in affected) || isOptionalBoundedString(data, 'photoURL', 300000)) &&
-        (!('bio' in affected) || isOptionalBoundedString(data, 'bio', 600)) &&
-        (!('role' in affected) || !('role' in data) || data.role in ['user', 'moderator', 'admin', 'superadmin']) &&
-        (!('status' in affected) || !('status' in data) || data.status in ['active', 'suspended', 'banned']) &&
-        (!('hasanat' in affected) || isOptionalNumber(data, 'hasanat')) &&
-        (!('streak' in affected) || isOptionalNumber(data, 'streak')) &&
-        (!('versesRead' in affected) || isOptionalNumber(data, 'versesRead')) &&
-        (!('duaCount' in affected) || isOptionalNumber(data, 'duaCount')) &&
-        (!('level' in affected) || isOptionalNumber(data, 'level')) &&
-        (!('rank' in affected) || isOptionalBoundedString(data, 'rank', 80)) &&
-        (!('isPremium' in affected) || isOptionalBool(data, 'isPremium')) &&
-        (!('subscriptionTier' in affected) || isOptionalBoundedString(data, 'subscriptionTier', 64)) &&
-        (!('subscriptionExpired' in affected) || isOptionalBool(data, 'subscriptionExpired')) &&
-        (!('unlimitedVip' in affected) || isOptionalBool(data, 'unlimitedVip')) &&
-        (!('masterCodeUsed' in affected) || isOptionalBoundedString(data, 'masterCodeUsed', 64)) &&
-        (!('gatePassUsed' in affected) || isOptionalBoundedString(data, 'gatePassUsed', 64)) &&
-        (!('promoCodeUsed' in affected) || isOptionalBoundedString(data, 'promoCodeUsed', 64)) &&
-        (!('isHabibiKing' in affected) || isOptionalBool(data, 'isHabibiKing')) &&
-        (!('onboardingCompleted' in affected) || isOptionalBool(data, 'onboardingCompleted')) &&
-        (!('tourCompleted' in affected) || isOptionalBool(data, 'tourCompleted')) &&
-        (!('coins' in affected) || isOptionalNumber(data, 'coins')) &&
-        (!('unlockedShopItems' in affected) || isOptionalStringList(data, 'unlockedShopItems', 200)) &&
-        (!('equippedTitle' in affected) || isOptionalBoundedString(data, 'equippedTitle', 120)) &&
-        (!('isOnline' in affected) || isOptionalBool(data, 'isOnline')) &&
-        (!('location' in affected) || isOptionalBoundedString(data, 'location', 160)) &&
-        (!('isBanned' in affected) || isOptionalBool(data, 'isBanned')) &&
-        (!('banReason' in affected) || isOptionalNullableBoundedString(data, 'banReason', 1000)) &&
-        (!('bannedBy' in affected) || isOptionalNullableBoundedString(data, 'bannedBy', 128)) &&
-        (!('directAlert' in affected) || isOptionalNullableBoundedString(data, 'directAlert', 1000)) &&
-        (!('adminNotes' in affected) || isOptionalNullableBoundedString(data, 'adminNotes', 2000)) &&
-        (!('bookmarks' in affected) || !('bookmarks' in data) || (data.bookmarks is list && data.bookmarks.size() <= 300)) &&
-        (!('redeemedPasses' in affected) || isOptionalStringList(data, 'redeemedPasses', 50));
     }
 
     function isValidUserPrivateInfo(data) {
@@ -230,6 +191,52 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'name', 120) &&
         isOptionalNumber(data, 'ayahCount') &&
         isOptionalBool(data, 'offlineReady');
+    }
+
+    function isValidUserDevice(data) {
+      return data is map &&
+        data.keys().hasAll(['deviceId', 'platform']) &&
+        data.keys().hasOnly([
+          'deviceId', 'platform', 'fcmToken', 'fcmConfigured',
+          'timezoneOffsetMin', 'city', 'prayersEnabled', 'prayerMethod',
+          'notificationsEnabled', 'exactAlarmsGranted', 'fullScreenIntentGranted',
+          'batteryIgnored', 'savedAlarmsCount', 'appVersion', 'updatedAt'
+        ]) &&
+        isBoundedString(data.deviceId, 4, 128) &&
+        data.platform in ['android', 'ios', 'web'] &&
+        isOptionalNullableBoundedString(data, 'fcmToken', 512) &&
+        isOptionalBool(data, 'fcmConfigured') &&
+        isOptionalNumber(data, 'timezoneOffsetMin') &&
+        isOptionalBoundedString(data, 'city', 120) &&
+        isOptionalBool(data, 'prayersEnabled') &&
+        isOptionalBoundedString(data, 'prayerMethod', 64) &&
+        isOptionalBool(data, 'notificationsEnabled') &&
+        isOptionalBool(data, 'exactAlarmsGranted') &&
+        isOptionalBool(data, 'fullScreenIntentGranted') &&
+        isOptionalBool(data, 'batteryIgnored') &&
+        isOptionalNumber(data, 'savedAlarmsCount') &&
+        isOptionalBoundedString(data, 'appVersion', 32);
+    }
+
+    function isValidUserPurchase(data) {
+      return data is map &&
+        data.keys().hasAll([
+          'productId', 'orderId', 'purchaseToken', 'kind', 'platform', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'productId', 'orderId', 'purchaseToken', 'kind', 'platform', 'status',
+          'coinsGranted', 'daysGranted', 'amountLabel', 'createdAt'
+        ]) &&
+        isBoundedString(data.productId, 2, 128) &&
+        isBoundedString(data.orderId, 1, 180) &&
+        isBoundedString(data.purchaseToken, 1, 512) &&
+        data.kind in ['pass', 'coins'] &&
+        data.platform == 'android_play_billing' &&
+        data.status in ['purchased', 'restored'] &&
+        isOptionalNumber(data, 'coinsGranted') &&
+        isOptionalNumber(data, 'daysGranted') &&
+        isOptionalBoundedString(data, 'amountLabel', 64) &&
+        isBoundedString(data.createdAt, 1, 64);
     }
 
     function isValidGratitudeEntry(data) {
@@ -372,6 +379,11 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'followingName', 120);
     }
 
+    function isMandatoryFollowDoc(data) {
+      return exists(/databases/$(database)/documents/admin_config/mandatory_follow) &&
+        data.followingId == get(/databases/$(database)/documents/admin_config/mandatory_follow).data.uid;
+    }
+
     function isValidNotification(data) {
       return data is map &&
         data.keys().size() <= 25 &&
@@ -413,27 +425,222 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'cityLocation', 160) &&
         isOptionalBoundedString(data, 'downloadUrl', 1000) &&
         isOptionalBoundedString(data, 'downloadFormat', 64) &&
+        (!('status' in data) || data.status in ['active', 'hidden', 'draft']) &&
         (!('reviews' in data) || (data.reviews is list && data.reviews.size() <= 500));
     }
 
     function isValidSellerProfile(data) {
       return data is map &&
         data.keys().hasAll(['userId']) &&
-        data.keys().size() <= 20 &&
+        data.keys().size() <= 32 &&
         isValidId(data.userId) &&
         isOptionalBoundedString(data, 'storeName', 160) &&
         isOptionalBoundedString(data, 'description', 1000) &&
-        isOptionalBoundedString(data, 'whatsappNumber', 40);
+        isOptionalBoundedString(data, 'whatsappNumber', 40) &&
+        isOptionalNumber(data, 'rating') &&
+        isOptionalNumber(data, 'reviewsCount') &&
+        isOptionalBool(data, 'halalPledgeAccepted') &&
+        isOptionalBoundedString(data, 'halalPledgeAcceptedAt', 64) &&
+        isOptionalBool(data, 'termsOfSaleAccepted') &&
+        isOptionalBoundedString(data, 'termsOfSaleAcceptedAt', 64) &&
+        isOptionalBoundedString(data, 'termsOfSaleVersion', 32) &&
+        isOptionalBoundedString(data, 'verificationStatus', 32);
+    }
+
+    function isValidSellerCompliance(data) {
+      return data is map &&
+        data.keys().hasAll(['userId']) &&
+        data.keys().hasOnly([
+          'userId', 'legalFullName', 'governmentIdType', 'governmentIdLast4',
+          'businessRegistration', 'taxId', 'emergencyPhone', 'complianceStatus',
+          'submittedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        isOptionalBoundedString(data, 'legalFullName', 160) &&
+        isOptionalBoundedString(data, 'governmentIdType', 80) &&
+        isOptionalBoundedString(data, 'governmentIdLast4', 8) &&
+        isOptionalBoundedString(data, 'businessRegistration', 120) &&
+        isOptionalBoundedString(data, 'taxId', 120) &&
+        isOptionalBoundedString(data, 'emergencyPhone', 40) &&
+        (!('complianceStatus' in data) || data.complianceStatus in ['pending', 'verified', 'action_required']) &&
+        isOptionalBoundedString(data, 'submittedAt', 64);
+    }
+
+    function isValidSellerCampaign(data) {
+      return data is map &&
+        data.keys().hasAll(['sellerId', 'title', 'channel', 'status']) &&
+        data.keys().hasOnly([
+          'sellerId', 'title', 'channel', 'campaignType', 'bundleTemplate',
+          'discountPercent', 'charityPledgePct', 'linkedListingIds',
+          'clicks', 'shares', 'message', 'budgetUsd',
+          'status', 'startDate', 'endDate', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.sellerId) &&
+        isBoundedString(data.title, 1, 140) &&
+        data.channel in ['In-App Spotlight', 'WhatsApp Broadcast', 'NoorTalk Post', 'Email & Push'] &&
+        (!('campaignType' in data) || data.campaignType in ['standard', 'bundle', 'whatsapp_card', 'barakah_charity']) &&
+        isOptionalBoundedString(data, 'bundleTemplate', 40) &&
+        isOptionalNumber(data, 'discountPercent') &&
+        isOptionalNumber(data, 'charityPledgePct') &&
+        isOptionalStringList(data, 'linkedListingIds', 10) &&
+        isOptionalNumber(data, 'clicks') &&
+        isOptionalNumber(data, 'shares') &&
+        isOptionalBoundedString(data, 'message', 500) &&
+        isOptionalNumber(data, 'budgetUsd') &&
+        data.status in ['active', 'paused', 'ended'] &&
+        isOptionalBoundedString(data, 'startDate', 32) &&
+        isOptionalBoundedString(data, 'endDate', 32);
+    }
+
+    function isValidMarketPlacement(data) {
+      return data is map &&
+        data.keys().hasAll(['slotId', 'sellerId', 'storeName', 'title', 'status', 'durationDays', 'totalPriceUsd']) &&
+        data.keys().hasOnly([
+          'slotId', 'sellerId', 'storeName', 'title', 'message', 'imageUrl',
+          'listingId', 'productPriceUsd', 'productCoinPrice', 'discountPercent',
+          'charityPledgePct', 'ctaLabel', 'durationDays', 'totalPriceUsd',
+          'totalPriceCoins', 'paymentMethod', 'paymentReference', 'status',
+          'clicks', 'startDate', 'endDate', 'submittedAtMs', 'scheduledStartMs',
+          'scheduledEndMs', 'queuePosition', 'isFreePremiumCampaign',
+          'approvalModeAtSubmit', 'createdAt', 'updatedAt'
+        ]) &&
+        data.slotId in ['hero_featured', 'seller_spotlight'] &&
+        isValidId(data.sellerId) &&
+        isBoundedString(data.storeName, 1, 120) &&
+        isBoundedString(data.title, 1, 120) &&
+        isOptionalBoundedString(data, 'message', 320) &&
+        isOptionalBoundedString(data, 'imageUrl', 350000) &&
+        isOptionalBoundedString(data, 'listingId', 128) &&
+        isOptionalNumber(data, 'productPriceUsd') &&
+        isOptionalNumber(data, 'productCoinPrice') &&
+        isOptionalNumber(data, 'discountPercent') &&
+        isOptionalNumber(data, 'charityPledgePct') &&
+        isOptionalBoundedString(data, 'ctaLabel', 32) &&
+        data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 7 &&
+        (data.totalPriceUsd is int || data.totalPriceUsd is float) &&
+        data.totalPriceUsd >= 0 && data.totalPriceUsd <= 10000 &&
+        isOptionalNumber(data, 'totalPriceCoins') &&
+        (!('paymentMethod' in data) || data.paymentMethod in ['premium_free', 'coins', 'paytrust', 'mobile_money', 'bank_transfer']) &&
+        isOptionalBoundedString(data, 'paymentReference', 120) &&
+        data.status in ['pending', 'queued', 'active', 'paused', 'ended', 'rejected'] &&
+        isOptionalNumber(data, 'clicks') &&
+        isOptionalBoundedString(data, 'startDate', 32) &&
+        isOptionalBoundedString(data, 'endDate', 32) &&
+        isOptionalNumber(data, 'submittedAtMs') &&
+        isOptionalNumber(data, 'scheduledStartMs') &&
+        isOptionalNumber(data, 'scheduledEndMs') &&
+        isOptionalNumber(data, 'queuePosition') &&
+        (!('isFreePremiumCampaign' in data) || data.isFreePremiumCampaign is bool) &&
+        (!('approvalModeAtSubmit' in data) || data.approvalModeAtSubmit in ['auto', 'manual']);
+    }
+
+    function isValidMarketPlacementPricing(data) {
+      return data is map && (
+        (
+          data.keys().hasAll(['slotId', 'slotName', 'tiers']) &&
+          data.keys().hasOnly(['slotId', 'slotName', 'tagline', 'tiers', 'updatedAt']) &&
+          data.slotId in ['hero_featured', 'seller_spotlight'] &&
+          isBoundedString(data.slotName, 1, 120) &&
+          isOptionalBoundedString(data, 'tagline', 320) &&
+          data.tiers is list && data.tiers.size() <= 7
+        ) || (
+          data.keys().hasAll(['slotId', 'approvalMode', 'maxDurationDays']) &&
+          data.keys().hasOnly(['slotId', 'approvalMode', 'maxDurationDays', 'freeForPaidPremiumOnly', 'updatedAt']) &&
+          data.slotId == 'campaign_settings' &&
+          data.approvalMode in ['auto', 'manual'] &&
+          data.maxDurationDays is int && data.maxDurationDays >= 1 && data.maxDurationDays <= 7 &&
+          (!('freeForPaidPremiumOnly' in data) || data.freeForPaidPremiumOnly is bool)
+        )
+      );
+    }
+
+    function isPaidPremiumUserDoc(uid) {
+      let userData = get(/databases/$(database)/documents/users/$(uid)).data;
+      return exists(/databases/$(database)/documents/users/$(uid)) &&
+        userData.isPremium == true &&
+        (!('subscriptionExpired' in userData) || userData.subscriptionExpired != true) &&
+        (!('subscriptionTier' in userData) || !(userData.subscriptionTier in ['free', 'free_trial', 'trial', 'seller_trial', 'kids_trial', 'habibi_king_expired']));
+    }
+
+    function isValidSellerDiscount(data) {
+      return data is map &&
+        data.keys().hasAll(['sellerId', 'code', 'type', 'value', 'active']) &&
+        data.keys().hasOnly([
+          'sellerId', 'code', 'type', 'value', 'minOrderUsd',
+          'maxUses', 'usedCount', 'active', 'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.sellerId) &&
+        isBoundedString(data.code, 1, 32) &&
+        data.type in ['percent', 'fixed'] &&
+        (data.value is int || data.value is float) &&
+        data.value > 0 &&
+        isOptionalNumber(data, 'minOrderUsd') &&
+        isOptionalNumber(data, 'maxUses') &&
+        isOptionalNumber(data, 'usedCount') &&
+        data.active is bool &&
+        isOptionalBoundedString(data, 'expiresAt', 32);
+    }
+
+    function isValidSellerReview(data) {
+      return data is map &&
+        data.keys().hasAll(['orderId', 'sellerId', 'buyerId', 'rating', 'comment']) &&
+        data.keys().hasOnly(['orderId', 'sellerId', 'buyerId', 'buyerName', 'rating', 'comment', 'itemTitles', 'createdAt']) &&
+        isValidId(data.orderId) &&
+        isValidId(data.sellerId) &&
+        isValidId(data.buyerId) &&
+        isOptionalBoundedString(data, 'buyerName', 120) &&
+        (data.rating is int || data.rating is float) &&
+        data.rating >= 1 && data.rating <= 5 &&
+        isBoundedString(data.comment, 3, 1000) &&
+        isOptionalStringList(data, 'itemTitles', 15);
+    }
+
+    function isValidSellerPayout(data) {
+      return data is map &&
+        data.keys().hasAll(['userId']) &&
+        data.keys().hasOnly(['userId', 'paymentLink', 'mobileMoneyProvider', 'mobileMoneyNumber', 'otherPaymentDetails', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        isOptionalBoundedString(data, 'paymentLink', 500) &&
+        isOptionalBoundedString(data, 'mobileMoneyProvider', 80) &&
+        isOptionalBoundedString(data, 'mobileMoneyNumber', 60) &&
+        isOptionalBoundedString(data, 'otherPaymentDetails', 600);
+    }
+
+    function isValidOrderSettlement(data) {
+      return data is map &&
+        data.keys().hasAll(['sellerId']) &&
+        data.keys().hasOnly(['sellerId', 'paymentLink', 'mobileMoneyProvider', 'mobileMoneyNumber', 'otherPaymentDetails', 'updatedAt']) &&
+        isValidId(data.sellerId) &&
+        isOptionalBoundedString(data, 'paymentLink', 500) &&
+        isOptionalBoundedString(data, 'mobileMoneyProvider', 80) &&
+        isOptionalBoundedString(data, 'mobileMoneyNumber', 60) &&
+        isOptionalBoundedString(data, 'otherPaymentDetails', 600);
     }
 
     function isValidMarketplaceOrder(data) {
       return data is map &&
         data.keys().hasAll(['buyerId', 'status']) &&
-        data.keys().size() <= 25 &&
+        data.keys().size() <= 40 &&
         isValidId(data.buyerId) &&
-        data.status in ['confirmed', 'processing', 'shipped', 'completed', 'cancelled'] &&
+        data.status in ['confirmed', 'processing', 'shipped', 'ready_to_pay', 'payment_sent', 'completed', 'cancelled'] &&
         isOptionalNumber(data, 'totalUsd') &&
         isOptionalNumber(data, 'totalCoins') &&
+        isOptionalBool(data, 'hasPhysicalItems') &&
+        isOptionalBool(data, 'buyerConfirmedReceived') &&
+        isOptionalBool(data, 'sellerConfirmedDelivered') &&
+        isOptionalBool(data, 'buyerMarkedPaid') &&
+        isOptionalBool(data, 'buyerReviewed') &&
+        isOptionalNumber(data, 'buyerRating') &&
+        isOptionalBoundedString(data, 'buyerReviewComment', 1000) &&
+        isOptionalBoundedString(data, 'buyerReviewedAt', 64) &&
+        isOptionalBoundedString(data, 'trackingNumber', 120) &&
+        isOptionalBoundedString(data, 'carrier', 100) &&
+        isOptionalBoundedString(data, 'estimatedDelivery', 100) &&
+        isOptionalBoundedString(data, 'buyerConfirmedAt', 64) &&
+        isOptionalBoundedString(data, 'sellerConfirmedAt', 64) &&
+        isOptionalBoundedString(data, 'buyerPaidAt', 64) &&
+        isOptionalBoundedString(data, 'paymentReference', 120) &&
+        isOptionalBoundedString(data, 'paymentMessage', 600) &&
         isOptionalStringList(data, 'sellerIds', 50) &&
         (!('items' in data) || (data.items is list && data.items.size() <= 100));
     }
@@ -552,6 +759,164 @@ service cloud.firestore {
         (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 20));
     }
 
+    function isValidKidsDifficulty(val) {
+      return val in ['beginner', 'easy', 'intermediate', 'advanced'];
+    }
+
+    function isValidKidsGame(data) {
+      return data is map &&
+        data.keys().hasAll(['title', 'type', 'difficulty', 'isPublished']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'type', 'difficulty', 'ageRange',
+          'category', 'questions', 'starsReward', 'badgeLabel', 'thumbnailUrl',
+          'isPublished', 'order', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.title, 1, 160) &&
+        isOptionalBoundedString(data, 'id', 128) &&
+        isOptionalBoundedString(data, 'description', 800) &&
+        data.type in ['quiz', 'puzzle', 'matching', 'memory'] &&
+        isValidKidsDifficulty(data.difficulty) &&
+        data.isPublished is bool &&
+        isOptionalBoundedString(data, 'ageRange', 40) &&
+        isOptionalBoundedString(data, 'category', 80) &&
+        (!('questions' in data) || (data.questions is list && data.questions.size() <= 40)) &&
+        isOptionalNumber(data, 'starsReward') &&
+        isOptionalBoundedString(data, 'badgeLabel', 80) &&
+        isOptionalBoundedString(data, 'thumbnailUrl', 1500) &&
+        isOptionalNumber(data, 'order') &&
+        isOptionalBoundedString(data, 'createdBy', 128);
+    }
+
+    function isValidKidsArabicLesson(data) {
+      return data is map &&
+        data.keys().hasAll(['letter', 'name', 'isPublished']) &&
+        data.keys().hasOnly([
+          'id', 'letter', 'name', 'transliteration', 'soundGuide', 'vowelForms',
+          'exampleWord', 'exampleTransliteration', 'exampleMeaning',
+          'audioUrl', 'illustrationUrl', 'category', 'difficulty',
+          'starsReward', 'order', 'isPublished', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.letter, 1, 16) &&
+        isBoundedString(data.name, 1, 80) &&
+        data.isPublished is bool &&
+        isOptionalBoundedString(data, 'id', 128) &&
+        isOptionalBoundedString(data, 'transliteration', 80) &&
+        isOptionalBoundedString(data, 'soundGuide', 400) &&
+        (!('vowelForms' in data) || (data.vowelForms is list && data.vowelForms.size() <= 10)) &&
+        isOptionalBoundedString(data, 'exampleWord', 80) &&
+        isOptionalBoundedString(data, 'exampleTransliteration', 120) &&
+        isOptionalBoundedString(data, 'exampleMeaning', 160) &&
+        isOptionalBoundedString(data, 'audioUrl', 1500) &&
+        isOptionalBoundedString(data, 'illustrationUrl', 1500) &&
+        isOptionalBoundedString(data, 'category', 60) &&
+        (!('difficulty' in data) || isValidKidsDifficulty(data.difficulty)) &&
+        isOptionalNumber(data, 'starsReward') &&
+        isOptionalNumber(data, 'order');
+    }
+
+    function isValidKidsQuranItem(data) {
+      return data is map &&
+        data.keys().hasAll(['title', 'isPublished']) &&
+        data.keys().hasOnly([
+          'id', 'surahNumber', 'title', 'arabicTitle', 'ayahRange', 'verses',
+          'translation', 'audioUrl', 'reciter', 'difficulty', 'memorisationTip',
+          'starsReward', 'thumbnailUrl', 'order', 'isPublished', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.title, 1, 160) &&
+        data.isPublished is bool &&
+        isOptionalBoundedString(data, 'id', 128) &&
+        isOptionalNumber(data, 'surahNumber') &&
+        isOptionalBoundedString(data, 'arabicTitle', 160) &&
+        isOptionalBoundedString(data, 'ayahRange', 60) &&
+        (!('verses' in data) || (data.verses is list && data.verses.size() <= 30)) &&
+        isOptionalBoundedString(data, 'translation', 4000) &&
+        isOptionalBoundedString(data, 'audioUrl', 1500) &&
+        isOptionalBoundedString(data, 'reciter', 120) &&
+        (!('difficulty' in data) || isValidKidsDifficulty(data.difficulty)) &&
+        isOptionalBoundedString(data, 'memorisationTip', 600) &&
+        isOptionalNumber(data, 'starsReward') &&
+        isOptionalBoundedString(data, 'thumbnailUrl', 1500) &&
+        isOptionalNumber(data, 'order');
+    }
+
+    function isValidKidsSalahStep(data) {
+      return data is map &&
+        data.keys().hasAll(['group', 'stepNumber', 'title', 'isPublished']) &&
+        data.keys().hasOnly([
+          'id', 'group', 'prayerType', 'stepNumber', 'title', 'arabicText',
+          'transliteration', 'meaning', 'instruction', 'illustrationUrl',
+          'audioUrl', 'starsReward', 'isPublished', 'createdAt', 'updatedAt'
+        ]) &&
+        data.group in ['wudu', 'salah', 'postures'] &&
+        data.stepNumber is number &&
+        isBoundedString(data.title, 1, 160) &&
+        data.isPublished is bool &&
+        isOptionalBoundedString(data, 'id', 128) &&
+        isOptionalBoundedString(data, 'prayerType', 60) &&
+        isOptionalBoundedString(data, 'arabicText', 1000) &&
+        isOptionalBoundedString(data, 'transliteration', 1000) &&
+        isOptionalBoundedString(data, 'meaning', 1000) &&
+        isOptionalBoundedString(data, 'instruction', 1200) &&
+        isOptionalBoundedString(data, 'illustrationUrl', 1500) &&
+        isOptionalBoundedString(data, 'audioUrl', 1500) &&
+        isOptionalNumber(data, 'starsReward');
+    }
+
+    function isValidKidsNasheed(data) {
+      return data is map &&
+        data.keys().hasAll(['title', 'category', 'audioUrl', 'isPublished']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'artist', 'category', 'playlist', 'duration', 'ageRange',
+          'audioUrl', 'coverUrl', 'description', 'lyrics', 'likes', 'likesCount',
+          'likedBy', 'order', 'isPublished', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.title, 1, 180) &&
+        data.category in ['nasheed', 'quran_recitation', 'bedtime_story', 'islamic_audio'] &&
+        isBoundedString(data.audioUrl, 1, 1500) &&
+        data.isPublished is bool &&
+        isOptionalBoundedString(data, 'id', 128) &&
+        isOptionalBoundedString(data, 'artist', 120) &&
+        isOptionalBoundedString(data, 'playlist', 100) &&
+        isOptionalBoundedString(data, 'duration', 40) &&
+        isOptionalBoundedString(data, 'ageRange', 40) &&
+        isOptionalBoundedString(data, 'coverUrl', 1500) &&
+        isOptionalBoundedString(data, 'description', 1200) &&
+        isOptionalBoundedString(data, 'lyrics', 6000) &&
+        isOptionalNumber(data, 'likes') &&
+        isOptionalNumber(data, 'likesCount') &&
+        isOptionalStringList(data, 'likedBy', 5000) &&
+        isOptionalNumber(data, 'order');
+    }
+
+    function isValidKidsVideo(data) {
+      return data is map &&
+        data.keys().hasAll(['title', 'videoUrl', 'isPublished']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'speaker', 'category', 'videoUrl',
+          'youtubeId', 'thumbnailUrl', 'duration', 'ageRange', 'likes',
+          'likesCount', 'likedBy', 'commentsCount', 'views', 'featured',
+          'order', 'isPublished', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.title, 1, 200) &&
+        isBoundedString(data.videoUrl, 1, 1500) &&
+        data.isPublished is bool &&
+        isOptionalBoundedString(data, 'id', 128) &&
+        isOptionalBoundedString(data, 'description', 2000) &&
+        isOptionalBoundedString(data, 'speaker', 120) &&
+        isOptionalBoundedString(data, 'category', 80) &&
+        isOptionalBoundedString(data, 'youtubeId', 64) &&
+        isOptionalBoundedString(data, 'thumbnailUrl', 1500) &&
+        isOptionalBoundedString(data, 'duration', 40) &&
+        isOptionalBoundedString(data, 'ageRange', 40) &&
+        isOptionalNumber(data, 'likes') &&
+        isOptionalNumber(data, 'likesCount') &&
+        isOptionalStringList(data, 'likedBy', 5000) &&
+        isOptionalNumber(data, 'commentsCount') &&
+        isOptionalNumber(data, 'views') &&
+        isOptionalBool(data, 'featured') &&
+        isOptionalNumber(data, 'order');
+    }
+
     // =========================================================================
     // STARTUP CONNECTION CHECK DOC (No PII, single doc read)
     // =========================================================================
@@ -597,7 +962,8 @@ service cloud.firestore {
 
       allow update: if isSignedIn() &&
         isValidId(userId) &&
-        isValidUserProfileUpdate(incoming(), existing()) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
         (
           isAdmin() ||
           (
@@ -607,10 +973,10 @@ service cloud.firestore {
               'versesRead', 'duaCount', 'bookmarks', 'level', 'rank',
               'isPremium', 'subscriptionTier', 'subscriptionExpired',
               'premiumActivatedAt', 'premiumExpiresAt', 'unlimitedVip',
-              'masterCodeUsed', 'gatePassUsed', 'promoCodeUsed', 'redeemedPasses',
+              'masterCodeUsed', 'gatePassUsed', 'promoCodeUsed', 'promoCodesRedeemed', 'redeemedPasses',
+              'trialStartedAt', 'kidsTrialStartedAt', 'kidsTrialEndsAt',
               'coins', 'unlockedShopItems', 'equippedTitle', 'isOnline', 'location',
-              'onboardingCompleted', 'tourCompleted', 'lastSeen', 'updatedAt',
-              'email', 'phone', 'address'
+              'onboardingCompleted', 'tourCompleted', 'lastSeen', 'updatedAt'
             ])
           )
         );
@@ -672,6 +1038,26 @@ service cloud.firestore {
           incoming().userId == existing().userId &&
           incoming().diff(existing()).affectedKeys().hasOnly(['text', 'category', 'mood', 'dateStr']);
         allow delete: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /devices/{deviceId} {
+        allow get: if isValidId(userId) && isValidId(deviceId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(deviceId) &&
+          (isOwner(userId) || isAdmin()) && isValidUserDevice(incoming());
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(deviceId) &&
+          (isOwner(userId) || isAdmin()) && isValidUserDevice(incoming()) &&
+          incoming().deviceId == existing().deviceId;
+        allow delete: if isValidId(userId) && isValidId(deviceId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /purchases/{purchaseId} {
+        allow get: if isValidId(userId) && isValidId(purchaseId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(purchaseId) &&
+          (isOwner(userId) || isAdmin()) && isValidUserPurchase(incoming());
+        allow update: if isAdmin();
+        allow delete: if isAdmin();
       }
     }
 
@@ -901,7 +1287,7 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow create: if isNotBanned() && isValidId(followId) && isValidFollow(incoming()) && incoming().followerId == request.auth.uid;
       allow update: if false;
-      allow delete: if isValidId(followId) && (existing().followerId == request.auth.uid || isAdmin());
+      allow delete: if isValidId(followId) && (isAdmin() || (existing().followerId == request.auth.uid && !isMandatoryFollowDoc(existing())));
     }
 
     match /user_follows/{followId} {
@@ -909,7 +1295,7 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow create: if isNotBanned() && isValidId(followId) && isValidFollow(incoming()) && incoming().followerId == request.auth.uid;
       allow update: if false;
-      allow delete: if isValidId(followId) && (existing().followerId == request.auth.uid || isAdmin());
+      allow delete: if isValidId(followId) && (isAdmin() || (existing().followerId == request.auth.uid && !isMandatoryFollowDoc(existing())));
     }
 
     match /notifications/{notificationId} {
@@ -982,7 +1368,8 @@ service cloud.firestore {
         (existing().sellerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'description', 'price', 'coinPrice', 'stockCount', 'category',
           'aisle', 'brand', 'condition', 'cityLocation', 'unitLabel', 'halalCertified',
-          'isDigital', 'downloadUrl', 'downloadFormat', 'images', 'imageUrl', 'updatedAt', 'lastEditedBy'
+          'isDigital', 'downloadUrl', 'downloadFormat', 'images', 'imageUrl', 'status',
+          'updatedAt', 'lastEditedBy'
         ])) ||
         incoming().diff(existing()).affectedKeys().hasOnly(['views', 'stockCount', 'reviews', 'rating', 'isFlagged', 'flagReason', 'flaggedBy', 'flaggedAt'])
       );
@@ -994,9 +1381,114 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow create: if isNotBanned() && isValidId(sellerId) && isValidSellerProfile(incoming()) &&
         (incoming().userId == request.auth.uid || isAdmin());
-      allow update: if isNotBanned() && isValidId(sellerId) && isValidSellerProfile(incoming()) &&
-        (existing().userId == request.auth.uid || isAdmin());
+      allow update: if isNotBanned() && isValidId(sellerId) && isValidSellerProfile(incoming()) && (
+        existing().userId == request.auth.uid ||
+        isAdmin() ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'reviewsCount'])
+      );
       allow delete: if isValidId(sellerId) && (existing().userId == request.auth.uid || isAdmin());
+
+      // Private payout and compliance records isolated from public storefront
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(sellerId) && isValidId(docId) && (isOwner(sellerId) || isAdmin());
+        allow list: if isAdmin();
+        allow create: if isNotBanned() && isValidId(sellerId) && isValidId(docId) &&
+          (isOwner(sellerId) && incoming().userId == request.auth.uid || isAdmin()) && (
+            (docId == 'payout' && isValidSellerPayout(incoming())) ||
+            (docId == 'compliance' && isValidSellerCompliance(incoming()))
+          );
+        allow update: if isNotBanned() && isValidId(sellerId) && isValidId(docId) &&
+          (isOwner(sellerId) && incoming().userId == request.auth.uid || isAdmin()) && (
+            (docId == 'payout' && isValidSellerPayout(incoming())) ||
+            (docId == 'compliance' && isValidSellerCompliance(incoming()))
+          );
+        allow delete: if isValidId(sellerId) && isValidId(docId) && (isOwner(sellerId) || isAdmin());
+      }
+
+      // Seller promotional campaigns (owner/admin only)
+      match /campaigns/{campaignId} {
+        allow get, list: if isSignedIn() && isValidId(sellerId) && (isOwner(sellerId) || isAdmin());
+        allow create: if isNotBanned() && isValidId(sellerId) && isValidId(campaignId) &&
+          isValidSellerCampaign(incoming()) &&
+          ((isOwner(sellerId) && incoming().sellerId == request.auth.uid) || isAdmin());
+        allow update: if isNotBanned() && isValidId(sellerId) && isValidId(campaignId) &&
+          isValidSellerCampaign(incoming()) &&
+          ((isOwner(sellerId) && incoming().sellerId == request.auth.uid) || isAdmin());
+        allow delete: if isValidId(sellerId) && isValidId(campaignId) && (isOwner(sellerId) || isAdmin());
+      }
+
+      // Seller discount codes (owner/admin only)
+      match /discounts/{discountId} {
+        allow get, list: if isSignedIn() && isValidId(sellerId) && (isOwner(sellerId) || isAdmin());
+        allow create: if isNotBanned() && isValidId(sellerId) && isValidId(discountId) &&
+          isValidSellerDiscount(incoming()) &&
+          ((isOwner(sellerId) && incoming().sellerId == request.auth.uid) || isAdmin());
+        allow update: if isNotBanned() && isValidId(sellerId) && isValidId(discountId) &&
+          isValidSellerDiscount(incoming()) &&
+          ((isOwner(sellerId) && incoming().sellerId == request.auth.uid) || isAdmin());
+        allow delete: if isValidId(sellerId) && isValidId(discountId) && (isOwner(sellerId) || isAdmin());
+      }
+
+      // Verified buyer reviews unlocked only after the buyer confirms receiving their order
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() && isValidId(sellerId) && isValidId(reviewId);
+        allow list: if isSignedIn();
+        allow create: if isNotBanned() &&
+          isValidId(sellerId) &&
+          isValidId(reviewId) &&
+          isValidSellerReview(incoming()) &&
+          incoming().sellerId == sellerId &&
+          incoming().buyerId == request.auth.uid &&
+          exists(/databases/$(database)/documents/marketplace_orders/$(incoming().orderId)) &&
+          get(/databases/$(database)/documents/marketplace_orders/$(incoming().orderId)).data.buyerId == request.auth.uid &&
+          get(/databases/$(database)/documents/marketplace_orders/$(incoming().orderId)).data.buyerConfirmedReceived == true;
+        allow update, delete: if isValidId(sellerId) && isValidId(reviewId) && isAdmin();
+      }
+    }
+
+    // =========================================================================
+    // FEATURED MARKETPLACE CAMPAIGN BANNERS (HERO & SELLER SPOTLIGHT)
+    // =========================================================================
+    match /market_placement_pricing/{slotId} {
+      allow get: if isSignedIn() && isValidId(slotId);
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(slotId) && isValidMarketPlacementPricing(incoming()) && isAdmin();
+      allow delete: if isValidId(slotId) && isAdmin();
+    }
+
+    match /market_placements/{placementId} {
+      allow get: if isSignedIn() && isValidId(placementId) &&
+        (existing().status in ['active', 'queued'] || existing().sellerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (existing().status in ['active', 'queued'] || existing().sellerId == request.auth.uid || isAdmin());
+      allow create: if isNotBanned() && isValidId(placementId) &&
+        isValidMarketPlacement(incoming()) && (
+          isAdmin() || (
+            incoming().sellerId == request.auth.uid &&
+            (
+              incoming().paymentMethod != 'premium_free' ||
+              isPaidPremiumUserDoc(request.auth.uid)
+            ) &&
+            (
+              incoming().status == 'pending' || (
+                incoming().status in ['active', 'queued'] &&
+                exists(/databases/$(database)/documents/market_placement_pricing/campaign_settings) &&
+                get(/databases/$(database)/documents/market_placement_pricing/campaign_settings).data.approvalMode == 'auto'
+              )
+            )
+          )
+        );
+      allow update: if isNotBanned() && isValidId(placementId) &&
+        isValidMarketPlacement(incoming()) &&
+        incoming().sellerId == existing().sellerId && (
+          isAdmin() || (
+            existing().sellerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'queuePosition', 'updatedAt']) &&
+            incoming().status in ['paused', 'ended']
+          ) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['clicks'])
+        );
+      allow delete: if isValidId(placementId) && (existing().sellerId == request.auth.uid || isAdmin());
     }
 
     match /marketplace_orders/{orderId} {
@@ -1015,10 +1507,58 @@ service cloud.firestore {
           !(existing().status in ['completed', 'cancelled']) &&
           'sellerIds' in existing() &&
           request.auth.uid in existing().sellerIds &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+          incoming().buyerId == existing().buyerId &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'trackingNumber', 'carrier', 'estimatedDelivery',
+            'sellerConfirmedDelivered', 'sellerConfirmedAt', 'updatedAt'
+          ])
+        ) ||
+        (
+          !(existing().status in ['completed', 'cancelled']) &&
+          existing().buyerId == request.auth.uid &&
+          incoming().buyerId == existing().buyerId &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'buyerConfirmedReceived', 'buyerConfirmedAt',
+            'buyerMarkedPaid', 'buyerPaidAt', 'paymentReference', 'paymentMessage',
+            'buyerReviewed', 'buyerRating', 'buyerReviewComment', 'buyerReviewedAt', 'updatedAt'
+          ])
+        ) ||
+        (
+          existing().buyerId == request.auth.uid &&
+          existing().buyerConfirmedReceived == true &&
+          incoming().buyerId == existing().buyerId &&
+          incoming().status == existing().status &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'buyerReviewed', 'buyerRating', 'buyerReviewComment', 'buyerReviewedAt', 'updatedAt'
+          ])
         )
       );
       allow delete: if isValidId(orderId) && isAdmin();
+
+      // Payment release subcollection: buyer can read ONLY once both sides confirmed delivery
+      match /settlement/{docId} {
+        allow get: if isSignedIn() && isValidId(orderId) && isValidId(docId) && (
+          isAdmin() ||
+          ('sellerIds' in get(/databases/$(database)/documents/marketplace_orders/$(orderId)).data &&
+            request.auth.uid in get(/databases/$(database)/documents/marketplace_orders/$(orderId)).data.sellerIds) ||
+          (
+            get(/databases/$(database)/documents/marketplace_orders/$(orderId)).data.buyerId == request.auth.uid &&
+            get(/databases/$(database)/documents/marketplace_orders/$(orderId)).data.buyerConfirmedReceived == true &&
+            get(/databases/$(database)/documents/marketplace_orders/$(orderId)).data.sellerConfirmedDelivered == true
+          )
+        );
+        allow list: if isAdmin();
+        allow create, update: if isSignedIn() && isValidId(orderId) && isValidId(docId) &&
+          isValidOrderSettlement(incoming()) && (
+            isAdmin() ||
+            (
+              'sellerIds' in get(/databases/$(database)/documents/marketplace_orders/$(orderId)).data &&
+              request.auth.uid in get(/databases/$(database)/documents/marketplace_orders/$(orderId)).data.sellerIds &&
+              incoming().sellerId == request.auth.uid
+            )
+          );
+        allow delete: if isValidId(orderId) && isValidId(docId) && isAdmin();
+      }
     }
 
     // =========================================================================
@@ -1221,6 +1761,91 @@ service cloud.firestore {
           (exists(/databases/$(database)/documents/ai_conversations/$(convId)) &&
            get(/databases/$(database)/documents/ai_conversations/$(convId)).data.userId == request.auth.uid)
         );
+      }
+    }
+
+    // =========================================================================
+    // HABIBI KIDS (100% ADMIN-MANAGED, PUBLISHED-ONLY FOR REGULAR USERS)
+    // =========================================================================
+    match /kids_games/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId) && (existing().isPublished == true || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublished == true || isAdmin());
+      allow create: if isValidId(gameId) && isAdmin() && isValidKidsGame(incoming());
+      allow update: if isValidId(gameId) && isValidKidsGame(incoming()) && isAdmin();
+      allow delete: if isValidId(gameId) && isAdmin();
+    }
+
+    match /kids_arabic_lessons/{lessonId} {
+      allow get: if isSignedIn() && isValidId(lessonId) && (existing().isPublished == true || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublished == true || isAdmin());
+      allow create: if isValidId(lessonId) && isAdmin() && isValidKidsArabicLesson(incoming());
+      allow update: if isValidId(lessonId) && isValidKidsArabicLesson(incoming()) && isAdmin();
+      allow delete: if isValidId(lessonId) && isAdmin();
+    }
+
+    match /kids_quran_items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (existing().isPublished == true || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublished == true || isAdmin());
+      allow create: if isValidId(itemId) && isAdmin() && isValidKidsQuranItem(incoming());
+      allow update: if isValidId(itemId) && isValidKidsQuranItem(incoming()) && isAdmin();
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    match /kids_salah_steps/{stepId} {
+      allow get: if isSignedIn() && isValidId(stepId) && (existing().isPublished == true || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublished == true || isAdmin());
+      allow create: if isValidId(stepId) && isAdmin() && isValidKidsSalahStep(incoming());
+      allow update: if isValidId(stepId) && isValidKidsSalahStep(incoming()) && isAdmin();
+      allow delete: if isValidId(stepId) && isAdmin();
+    }
+
+    match /kids_nasheeds/{nasheedId} {
+      allow get: if isSignedIn() && isValidId(nasheedId) && (existing().isPublished == true || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublished == true || isAdmin());
+      allow create: if isValidId(nasheedId) && isAdmin() && isValidKidsNasheed(incoming());
+      allow update: if isSignedIn() && isValidId(nasheedId) && isValidKidsNasheed(incoming()) && (
+        isAdmin() ||
+        (existing().isPublished == true &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['likes', 'likesCount', 'likedBy', 'updatedAt']))
+      );
+      allow delete: if isValidId(nasheedId) && isAdmin();
+    }
+
+    match /kids_videos/{videoId} {
+      allow get: if isSignedIn() && isValidId(videoId) && (existing().isPublished == true || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublished == true || isAdmin());
+      allow create: if isValidId(videoId) && isAdmin() && isValidKidsVideo(incoming());
+      allow update: if isSignedIn() && isValidId(videoId) && isValidKidsVideo(incoming()) && (
+        isAdmin() ||
+        (existing().isPublished == true &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'likes', 'likesCount', 'likedBy', 'commentsCount', 'views', 'updatedAt'
+          ]))
+      );
+      allow delete: if isValidId(videoId) && isAdmin();
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(videoId) && isValidId(commentId) && (
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/kids_videos/$(videoId)) &&
+           get(/databases/$(database)/documents/kids_videos/$(videoId)).data.isPublished == true)
+        );
+        allow list: if isSignedIn() && (
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/kids_videos/$(videoId)) &&
+           get(/databases/$(database)/documents/kids_videos/$(videoId)).data.isPublished == true)
+        );
+        allow create: if isNotBanned() && isValidId(videoId) && isValidId(commentId) &&
+          isValidComment(incoming()) && incoming().userId == request.auth.uid &&
+          exists(/databases/$(database)/documents/kids_videos/$(videoId)) &&
+          get(/databases/$(database)/documents/kids_videos/$(videoId)).data.isPublished == true;
+        allow update: if isNotBanned() && isValidId(videoId) && isValidId(commentId) &&
+          isValidComment(incoming()) && incoming().userId == existing().userId && (
+            isAdmin() ||
+            (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['text'])) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['likes', 'likesCount', 'likedBy'])
+          );
+        allow delete: if isValidId(videoId) && isValidId(commentId) && (existing().userId == request.auth.uid || isAdmin());
       }
     }
   }

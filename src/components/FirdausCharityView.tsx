@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
+  Bell,
+  BellOff,
   Building2,
   Check,
   CheckCircle2,
@@ -18,9 +21,12 @@ import {
   Phone,
   Printer,
   Settings,
+  Share2,
   ShieldCheck,
   Smartphone,
 } from 'lucide-react';
+import { shareService } from '../services/shareService.ts';
+import { notificationService } from '../services/notificationService.ts';
 import FirdawsLogo from './FirdawsLogo';
 import { FIRDAUS_DEFAULT_MEDIA, resolveFirdausCampaignImage } from './firdausMedia';
 import { getStoredCoins } from './CoinShopModal';
@@ -37,6 +43,7 @@ import {
   FirdausCharityCampaign,
   FirdausCharityConfig,
   FirdausCharityDonation,
+  FirdausConfirmedGift,
   FirdausFieldUpdate,
   firdausCharityService,
 } from '../services/firdausCharityService';
@@ -133,10 +140,24 @@ export default function FirdausCharityView({
     firdausCharityService.getCachedCampaigns()
   );
   const [updates, setUpdates] = useState<FirdausFieldUpdate[]>(() => firdausCharityService.getCachedUpdates());
+  const [confirmedGifts, setConfirmedGifts] = useState<FirdausConfirmedGift[]>(() =>
+    firdausCharityService.getCachedConfirmedGifts()
+  );
   const [firestoreDonations, setFirestoreDonations] = useState<FirdausCharityDonation[]>([]);
   const [serverDonations, setServerDonations] = useState<FirdausCharityDonation[]>([]);
   const [canManagePortal, setCanManagePortal] = useState(false);
+  const drivesSectionRef = useRef<HTMLElement | null>(null);
+  const impactSectionRef = useRef<HTMLElement | null>(null);
 
+  const [activeTab, setActiveTab] = useState<'overview' | 'drives' | 'donate' | 'updates' | 'community'>('overview');
+  const [dailyReminderOn, setDailyReminderOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('habibi_firdaus_daily_reminder') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const topScrollRef = useRef<HTMLDivElement | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | CampaignCategory>('all');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
@@ -173,26 +194,42 @@ export default function FirdausCharityView({
     const unsubCfg = firdausCharityService.subscribeConfig(setConfig);
     const unsubCamp = firdausCharityService.subscribeCampaigns(setCampaigns);
     const unsubDon = firdausCharityService.subscribeDonations(currentUser?.uid, false, setFirestoreDonations);
+    const pullLiveSnapshot = () => {
+      void firdausCharityService.fetchPublicFromServer().then((snap) => {
+        if (!snap) return;
+        setConfig(snap.config);
+        setCampaigns(snap.campaigns);
+        setUpdates(snap.updates);
+        setConfirmedGifts(snap.recentConfirmedGifts || []);
+      });
+    };
     const refreshExtras = () => {
       setCoinBalance(getStoredCoins(currentUser));
       setUpdates(firdausCharityService.getCachedUpdates());
+      setConfirmedGifts(firdausCharityService.getCachedConfirmedGifts());
     };
-    void firdausCharityService.fetchPublicFromServer().then((snap) => {
-      if (snap?.updates) setUpdates(snap.updates);
-    });
+    pullLiveSnapshot();
     void firdausCharityService.fetchMyDonations().then(setServerDonations);
     void firdausCharityService.checkManagerAccess().then((status) => {
       const localAdmin = currentUser?.role === 'admin' || currentUser?.isAdmin === true;
       setCanManagePortal(Boolean(localAdmin || status.canAccessDirectly));
     });
+    const onFocus = () => {
+      pullLiveSnapshot();
+      void firdausCharityService.fetchMyDonations().then(setServerDonations);
+    };
+    const intervalId = window.setInterval(pullLiveSnapshot, 25000);
     window.addEventListener('sanctuary_firdaus_updated', refreshExtras);
     window.addEventListener('sanctuary_coins_updated', refreshExtras);
+    window.addEventListener('focus', onFocus);
     return () => {
+      window.clearInterval(intervalId);
       unsubCfg();
       unsubCamp();
       unsubDon();
       window.removeEventListener('sanctuary_firdaus_updated', refreshExtras);
       window.removeEventListener('sanctuary_coins_updated', refreshExtras);
+      window.removeEventListener('focus', onFocus);
     };
   }, [currentUser]);
 
@@ -294,8 +331,41 @@ export default function FirdausCharityView({
 
   const overallPct = Math.min(100, Math.round(((config.totalRaisedUsd || 0) / Math.max(1, config.totalGoalUsd || 1)) * 100));
 
+  const switchTab = (tab: 'overview' | 'drives' | 'donate' | 'updates' | 'community') => {
+    setActiveTab(tab);
+    window.requestAnimationFrame(() => {
+      topScrollRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const toggleDailyReminder = () => {
+    const next = !dailyReminderOn;
+    setDailyReminderOn(next);
+    try {
+      localStorage.setItem('habibi_firdaus_daily_reminder', next ? 'true' : 'false');
+    } catch {}
+    if (typeof (notificationService as any).scheduleDailyFirdausReminders === 'function') {
+      void (notificationService as any).scheduleDailyFirdausReminders(next);
+    }
+  };
+
+  const handleShareHub = (camp?: FirdausCharityCampaign) => {
+    shareService.open({
+      title: camp ? `${camp.title} · Firdaus Charity` : config.groupTitle,
+      badge: camp ? (FIRDAUS_CATEGORY_META[camp.category]?.label || 'Humanitarian Drive') : 'Firdaus Charity Hub',
+      text: camp
+        ? `${camp.summary}\nGoal: $${Number(camp.goalUsd || 0).toLocaleString()} · Raised: $${Number(camp.raisedUsd || 0).toLocaleString()}`
+        : `${config.tagline}\n${config.description}`,
+      source: 'Firdaus Charity Organisation',
+      author: 'Habibi Sanctuary',
+    });
+  };
+
   const scrollToGivePanel = () => {
-    givePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveTab('donate');
+    window.requestAnimationFrame(() => {
+      givePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
 
   const handleSelectCurrency = (next: DonationCurrency) => {
@@ -406,176 +476,380 @@ export default function FirdausCharityView({
   const hasBankDetails = Boolean(config.bankName?.trim() || config.bankAccountNumber?.trim());
 
   return (
-    <div className={`w-full bg-[#06131a] text-slate-100 ${embedded ? '' : 'min-h-screen pb-24'}`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-5 sm:pt-8 space-y-10 sm:space-y-14">
-        {/* Top Utility Bar */}
-        {(!embedded || canManagePortal) && (
-          <div className="flex items-center justify-between gap-3">
-            {onBack && !embedded ? (
-              <button
-                type="button"
-                onClick={onBack}
-                className="min-h-[38px] px-3 rounded-lg border border-white/15 text-xs font-semibold text-slate-200 hover:bg-white/5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <ArrowLeft size={14} />
-                <span>Back</span>
-              </button>
-            ) : (
-              <div />
-            )}
-
-            {canManagePortal && (
-              <button
-                type="button"
-                onClick={() => navigate('/firdaus-manage')}
-                className="min-h-[38px] px-3.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-300 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Settings size={13} />
-                <span>Manage Firdaus</span>
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Editorial Hero Split */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-8 lg:gap-12">
-          <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
-            <div className="flex items-center gap-3.5">
+    <div
+      ref={topScrollRef}
+      data-keep-dark="true"
+      className="w-full min-h-screen bg-gradient-to-b from-[#081d26] via-[#06131a] to-[#050e14] text-slate-100 pb-24"
+    >
+      <div className="w-full">
+        {/* Clean Open Sticky Header Bar */}
+        <header className="sticky top-0 z-30 bg-[#06151d]/95 backdrop-blur-md px-4 sm:px-7 lg:px-10 pt-3.5 sm:pt-4 border-b border-white/10">
+          <div className="flex items-center justify-between gap-3 pb-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {onBack && !embedded && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  aria-label="Go back"
+                  className="min-h-[38px] min-w-[38px] rounded-xl border border-white/15 text-slate-200 hover:bg-white/10 inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                >
+                  <ArrowLeft size={15} />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleSecretLogoTap}
-                aria-label="Firdaus Charity Organisation emblem"
+                aria-label="Firdaus Charity Hub emblem"
                 className="shrink-0 focus:outline-none cursor-default"
               >
-                <FirdawsLogo variant="icon" size="md" dark />
+                <FirdawsLogo variant="icon" size="sm" dark />
               </button>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-400">
-                {config.isVerified ? 'Verified Humanitarian Partner' : 'Humanitarian Partner'}
-                {config.tagline ? (
-                  <>
-                    <span className="text-white/30 mx-2">·</span>
-                    <span className="text-[#d4af37]">{config.tagline}</span>
-                  </>
-                ) : null}
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-serif text-base sm:text-lg font-semibold text-white truncate">
+                    Firdaus Charity Hub
+                  </span>
+                  <ShieldCheck size={13} className="hidden sm:inline text-emerald-400 shrink-0" />
+                </div>
+                <p className="text-[11px] text-slate-400 truncate">
+                  Verified relief drives · Live confirmed gifts
+                </p>
+              </div>
             </div>
 
-            <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.35rem] font-semibold text-white leading-[1.08] tracking-tight [text-wrap:balance]">
-              {config.groupTitle}
-            </h1>
-
-            <p className="text-base text-slate-300 leading-relaxed max-w-xl">
-              {config.description}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={scrollToGivePanel}
-                className="min-h-[46px] px-6 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+                onClick={toggleDailyReminder}
+                title={dailyReminderOn ? 'Daily reminder is ON' : 'Enable daily reminder'}
+                aria-label={dailyReminderOn ? 'Turn off daily Firdaus reminder' : 'Turn on daily Firdaus reminder'}
+                className={`min-h-[36px] px-2.5 sm:px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  dailyReminderOn
+                    ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300'
+                    : 'border-white/15 text-slate-400 hover:text-white'
+                }`}
               >
-                <span>Donate Now</span>
-                <ArrowDown size={15} />
+                {dailyReminderOn ? <Bell size={13} /> : <BellOff size={13} />}
+                <span className="hidden md:inline">{dailyReminderOn ? 'Daily Alert On' : 'Alert Off'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleShareHub()}
+                aria-label="Share Firdaus Charity Hub"
+                className="min-h-[36px] px-2.5 sm:px-3 rounded-xl border border-white/15 text-slate-200 hover:bg-white/10 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Share2 size={13} />
+                <span className="hidden sm:inline">Share</span>
+              </button>
+              {canManagePortal && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/firdaus-manage')}
+                  className="min-h-[36px] px-3 rounded-xl border border-amber-400/35 bg-amber-400/10 hover:bg-amber-400/20 text-xs font-semibold text-amber-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <Settings size={13} />
+                  <span className="hidden sm:inline">Manage</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Easy Underline Tab Navigation */}
+          <nav
+            aria-label="Firdaus Hub sections"
+            className="flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar -mb-px"
+          >
+            {(
+              [
+                { id: 'overview', label: 'Overview' },
+                { id: 'drives', label: `Drives (${activeCampaigns.length})` },
+                { id: 'donate', label: 'Donate' },
+                { id: 'updates', label: `Updates (${updates.length})` },
+                { id: 'community', label: 'Community & Chat' },
+              ] as Array<{ id: typeof activeTab; label: string }>
+            ).map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => switchTab(tab.id)}
+                  className={`pb-3 text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'border-emerald-400 text-white'
+                      : 'border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        </header>
+
+        <div className="px-4 sm:px-7 lg:px-10 py-6 sm:py-9 space-y-10 sm:space-y-12">
+
+        {/* OVERVIEW TAB */}
+        {activeTab === 'overview' && (
+          <div className="space-y-10 sm:space-y-12">
+            {/* Editorial Hero Split */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-8 lg:gap-12">
+              <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
+                <div className="flex items-center gap-3.5">
+                  <button
+                    type="button"
+                    onClick={handleSecretLogoTap}
+                    aria-label="Firdaus Charity Organisation emblem"
+                    className="shrink-0 focus:outline-none cursor-default"
+                  >
+                    <FirdawsLogo variant="icon" size="md" dark />
+                  </button>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-400">
+                    {config.isVerified ? 'Verified Partner' : 'Humanitarian Partner'}
+                    {config.tagline ? (
+                      <>
+                        <span className="text-white/30 mx-2">·</span>
+                        <span className="text-[#d4af37]">{config.tagline}</span>
+                      </>
+                    ) : null}
+                  </p>
+                </div>
+
+                <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.3rem] font-semibold text-white leading-[1.08] tracking-tight [text-wrap:balance]">
+                  {config.groupTitle}
+                </h1>
+
+                <p className="text-base text-slate-300 leading-relaxed max-w-xl">
+                  {config.description}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={scrollToGivePanel}
+                    className="min-h-[46px] px-6 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    <span>Donate Now</span>
+                    <ArrowDown size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => switchTab('drives')}
+                    className="min-h-[46px] px-5 rounded-lg border border-white/20 hover:bg-white/5 text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    <span>Browse Drives</span>
+                    <ArrowRight size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenChat}
+                    className="min-h-[46px] px-5 rounded-lg border border-white/15 hover:bg-white/5 text-slate-200 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    <MessageCircle size={15} />
+                    <span>Group Chat</span>
+                  </button>
+                </div>
+
+                {config.chatLocked && (
+                  <p className="text-xs text-amber-300/90 inline-flex items-center gap-1.5">
+                    <Lock size={12} />
+                    <span>Group chat is currently in official broadcast mode.</span>
+                  </p>
+                )}
+              </div>
+
+              <div className="lg:col-span-6 relative rounded-2xl overflow-hidden bg-[#091b24] border border-white/10 min-h-[260px] sm:min-h-[340px] lg:min-h-[420px]">
+                {heroImgFailed ? (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-slate-400">
+                    <HeartHandshake size={40} className="text-emerald-400/70 mb-3" />
+                    <p className="font-serif text-lg text-white">{config.groupTitle}</p>
+                  </div>
+                ) : (
+                  <>
+                    <img
+                      src={FIRDAUS_DEFAULT_MEDIA.heroWater}
+                      alt="Solar-powered clean water borehole serving a rural community"
+                      referrerPolicy="no-referrer"
+                      onError={() => setHeroImgFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#06131a]/85 via-[#06131a]/15 to-transparent" />
+                    <figcaption className="absolute bottom-4 left-5 right-5 text-xs font-serif italic text-slate-200/90">
+                      Solar-powered clean water station delivering safe daily drinking water across Eastern Uganda.
+                    </figcaption>
+                  </>
+                )}
+              </div>
+            </section>
+
+            {/* 4-Column Real-Time Confirmed Metrics Strip */}
+            <section
+              ref={impactSectionRef}
+              className="border-y border-white/10 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-white/10"
+            >
+              <div className="p-5 space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Confirmed Raised</p>
+                <p className="text-2xl sm:text-3xl font-serif font-semibold text-white tabular-nums">
+                  ${Number(config.totalRaisedUsd || 0).toLocaleString()}
+                </p>
+                <div className="space-y-1 max-w-[200px]">
+                  <div className="h-1 bg-white/10 rounded-full overflow-hidden">
+                    <div className="h-full bg-emerald-400 transition-[width] duration-500" style={{ width: `${overallPct}%` }} />
+                  </div>
+                  <p className="text-[11px] text-slate-400 tabular-nums">
+                    {overallPct}% of ${Number(config.totalGoalUsd || 0).toLocaleString()} goal
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-5 space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Confirmed Gifts</p>
+                <p className="text-2xl sm:text-3xl font-serif font-semibold text-white tabular-nums">
+                  {Number(config.verifiedDonationsCount || 0).toLocaleString()}
+                </p>
+                <p className="text-[11px] text-slate-400 tabular-nums">
+                  {Number(config.verifiedDonorsCount || 0).toLocaleString()} verified supporters
+                </p>
+              </div>
+
+              <div className="p-5 space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Noor Coins Given</p>
+                <p className="text-2xl sm:text-3xl font-serif font-semibold text-[#d4af37] tabular-nums">
+                  {Number(config.totalCoinsDonated || 0).toLocaleString()}
+                </p>
+                <p className="text-[11px] text-slate-400">Verified in-app gifts</p>
+              </div>
+
+              <div className="p-5 space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Active Drives</p>
+                <p className="text-2xl sm:text-3xl font-serif font-semibold text-emerald-400 tabular-nums">
+                  {activeCampaigns.length}
+                </p>
+                <p className="text-[11px] text-slate-400">Open for direct support</p>
+              </div>
+            </section>
+
+            {/* Pinned Official Announcement */}
+            {config.bannerAnnouncement?.trim() && (
+              <div className="py-3.5 border-y border-[#d4af37]/30 flex items-start gap-3">
+                <Megaphone size={16} className="text-[#d4af37] shrink-0 mt-0.5" />
+                <p className="text-sm text-slate-200 leading-relaxed">{config.bannerAnnouncement}</p>
+              </div>
+            )}
+
+            {/* Quick Priority Drives Preview */}
+            <section className="space-y-5">
+              <div className="flex items-end justify-between gap-4 border-b border-white/10 pb-3.5">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-400">Featured Appeals</p>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-white mt-0.5">Priority Causes</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchTab('drives')}
+                  className="text-xs font-semibold text-emerald-300 hover:text-emerald-200 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <span>View all drives</span>
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {activeCampaigns.slice(0, 3).map((camp) => {
+                  const pct = Math.min(100, Math.round(((camp.raisedUsd || 0) / Math.max(1, camp.goalUsd)) * 100));
+                  const imgSrc = resolveFirdausCampaignImage(camp.imageUrl, camp.category, camp.id);
+                  return (
+                    <article key={camp.id} className="space-y-3 flex flex-col">
+                      <div className="aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#091b24] border border-white/10">
+                        <img
+                          src={imgSrc}
+                          alt={camp.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        <span className="text-emerald-400 font-semibold">{FIRDAUS_CATEGORY_META[camp.category]?.label || camp.category}</span>
+                        {camp.location ? ` · ${camp.location}` : ''}
+                      </p>
+                      <h3 className="font-serif text-lg font-semibold text-white leading-snug">{camp.title}</h3>
+                      <div className="mt-auto space-y-2 pt-1">
+                        <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-400" style={{ width: `${pct}%` }} />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="tabular-nums text-slate-300">
+                            ${Number(camp.raisedUsd || 0).toLocaleString()} / ${Number(camp.goalUsd || 0).toLocaleString()}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCauseId(camp.id);
+                              setReceipt(null);
+                              scrollToGivePanel();
+                            }}
+                            className="text-emerald-300 hover:text-emerald-200 font-semibold cursor-pointer"
+                          >
+                            Give now
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Quick Navigation Strip */}
+            <section className="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-white/10 pt-8">
+              <button
+                type="button"
+                onClick={() => switchTab('updates')}
+                className="text-left space-y-1.5 group cursor-pointer"
+              >
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#d4af37]">Accountability</p>
+                <h3 className="font-serif text-xl text-white group-hover:text-emerald-300 transition-colors inline-flex items-center gap-2">
+                  <span>Field Updates &amp; Gifts</span>
+                  <ArrowRight size={15} />
+                </h3>
+                <p className="text-xs text-slate-400 leading-relaxed">Read verified reports, see where every dollar goes (88% direct relief), and check live confirmed gifts.</p>
               </button>
 
               <button
                 type="button"
                 onClick={handleOpenChat}
-                className="min-h-[46px] px-5 rounded-lg border border-white/20 hover:bg-white/5 text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+                className="text-left space-y-1.5 group cursor-pointer"
               >
-                <MessageCircle size={15} />
-                <span>Open Group Chat</span>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-400">Live Room</p>
+                <h3 className="font-serif text-xl text-white group-hover:text-emerald-300 transition-colors inline-flex items-center gap-2">
+                  <span>Firdaus Charity Chat</span>
+                  <ArrowRight size={15} />
+                </h3>
+                <p className="text-xs text-slate-400 leading-relaxed">Join the official community group chat with real-time alerts for new announcements and messages.</p>
               </button>
-            </div>
 
-            {config.chatLocked && (
-              <p className="text-xs text-amber-300/90 inline-flex items-center gap-1.5">
-                <Lock size={12} />
-                <span>Group chat is currently in official broadcast mode.</span>
-              </p>
-            )}
-          </div>
-
-          <div className="lg:col-span-6 relative rounded-2xl overflow-hidden bg-[#091b24] border border-white/10 min-h-[260px] sm:min-h-[340px] lg:min-h-[420px]">
-            {heroImgFailed ? (
-              <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-slate-400">
-                <HeartHandshake size={40} className="text-emerald-400/70 mb-3" />
-                <p className="font-serif text-lg text-white">{config.groupTitle}</p>
-              </div>
-            ) : (
-              <>
-                <img
-                  src={FIRDAUS_DEFAULT_MEDIA.heroWater}
-                  alt="Solar-powered clean water borehole serving a rural community"
-                  referrerPolicy="no-referrer"
-                  onError={() => setHeroImgFailed(true)}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#06131a]/85 via-[#06131a]/15 to-transparent" />
-                <figcaption className="absolute bottom-4 left-5 right-5 text-xs font-serif italic text-slate-200/90">
-                  Solar-powered clean water station delivering safe daily drinking water across Eastern Uganda.
-                </figcaption>
-              </>
-            )}
-          </div>
-        </section>
-
-        {/* 4-Column Hairline Metrics Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 border-y border-white/10 divide-y lg:divide-y-0 lg:divide-x divide-white/10">
-          <div className="py-5 pr-5 space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Verified Relief Raised</p>
-            <p className="text-2xl sm:text-3xl font-serif font-semibold text-white tabular-nums">
-              ${Number(config.totalRaisedUsd || 0).toLocaleString()}
-            </p>
-            <div className="space-y-1 max-w-[200px]">
-              <div className="h-1 bg-white/10 rounded-full overflow-hidden">
-                <div className="h-full bg-emerald-400" style={{ width: `${overallPct}%` }} />
-              </div>
-              <p className="text-[11px] text-slate-400 tabular-nums">
-                {overallPct}% of ${Number(config.totalGoalUsd || 0).toLocaleString()} annual goal
-              </p>
-            </div>
-          </div>
-
-          <div className="py-5 pl-5 lg:px-7 space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Lives Impacted</p>
-            <p className="text-2xl sm:text-3xl font-serif font-semibold text-white tabular-nums">
-              {Number(config.beneficiariesCount || 0).toLocaleString()}+
-            </p>
-            <p className="text-[11px] text-slate-400">Households, orphans &amp; students</p>
-          </div>
-
-          <div className="py-5 pr-5 lg:px-7 space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Noor Coins Given</p>
-            <p className="text-2xl sm:text-3xl font-serif font-semibold text-[#d4af37] tabular-nums">
-              {Number(config.totalCoinsDonated || 0).toLocaleString()}
-            </p>
-            <p className="text-[11px] text-slate-400">In-app community contributions</p>
-          </div>
-
-          <div className="py-5 pl-5 lg:pl-7 space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Active Drives</p>
-            <p className="text-2xl sm:text-3xl font-serif font-semibold text-emerald-400 tabular-nums">
-              {activeCampaigns.length}
-            </p>
-            <p className="text-[11px] text-slate-400">Open for direct support</p>
-          </div>
-        </section>
-
-        {/* Pinned Official Announcement */}
-        {config.bannerAnnouncement?.trim() && (
-          <div className="py-4 px-5 border-y border-[#d4af37]/25 bg-[#d4af37]/[0.05] flex items-start gap-3">
-            <Megaphone size={16} className="text-[#d4af37] shrink-0 mt-0.5" />
-            <p className="text-sm text-slate-200 leading-relaxed">{config.bannerAnnouncement}</p>
+              <button
+                type="button"
+                onClick={toggleDailyReminder}
+                className="text-left space-y-1.5 group cursor-pointer"
+              >
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Daily Check-In</p>
+                <h3 className="font-serif text-xl text-white group-hover:text-emerald-300 transition-colors inline-flex items-center gap-2">
+                  <span>{dailyReminderOn ? 'Daily Reminder: On' : 'Daily Reminder: Off'}</span>
+                  {dailyReminderOn ? <Bell size={15} className="text-emerald-400" /> : <BellOff size={15} />}
+                </h3>
+                <p className="text-xs text-slate-400 leading-relaxed">Receive a gentle daily reminder to check active Firdaus causes and updates.</p>
+              </button>
+            </section>
           </div>
         )}
 
-        {/* Asymmetric Main Split: Drives & Accountability Left, Donation Console Right */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* LEFT COLUMN */}
-          <div className="lg:col-span-7 space-y-14 min-w-0">
-            {/* Active Humanitarian Drives */}
-            <section className="space-y-6">
+        {/* DRIVES TAB */}
+        {activeTab === 'drives' && (
+          <div className="space-y-8">
+            <section ref={drivesSectionRef} className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-4">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-400">
@@ -622,7 +896,7 @@ export default function FirdausCharityView({
                   No drives are currently published in this category. You may still give to the General Relief Fund.
                 </p>
               ) : (
-                <div className="space-y-10">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10">
                   {filteredCampaigns.map((camp) => {
                     const pct = Math.min(100, Math.round(((camp.raisedUsd || 0) / Math.max(1, camp.goalUsd)) * 100));
                     const isSelected = selectedCauseId === camp.id;
@@ -631,7 +905,7 @@ export default function FirdausCharityView({
                     return (
                       <article
                         key={camp.id}
-                        className="pb-10 border-b border-white/10 space-y-4 last:border-b-0 last:pb-0"
+                        className="pb-8 border-b border-white/10 space-y-4 flex flex-col"
                       >
                         <div className="aspect-[16/9] w-full rounded-xl overflow-hidden bg-[#091b24] border border-white/10">
                           {failedImages[camp.id] ? (
@@ -649,8 +923,8 @@ export default function FirdausCharityView({
                           )}
                         </div>
 
-                        <div className="space-y-2.5">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                        <div className="space-y-2.5 flex-1">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
                             <span className="text-emerald-400">
                               {FIRDAUS_CATEGORY_META[camp.category]?.label || camp.category}
                             </span>
@@ -692,30 +966,39 @@ export default function FirdausCharityView({
                           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
                             <p className="tabular-nums text-slate-300">
                               <span className="text-white font-semibold">${Number(camp.raisedUsd || 0).toLocaleString()}</span>
-                              <span className="text-slate-400"> raised of ${Number(camp.goalUsd || 0).toLocaleString()}</span>
+                              <span className="text-slate-400"> of ${Number(camp.goalUsd || 0).toLocaleString()}</span>
                               <span className="text-white/25 mx-1.5">·</span>
                               <span className="text-emerald-400 font-semibold">{pct}%</span>
-                              <span className="text-white/25 mx-1.5">·</span>
-                              <span className="text-slate-400">{Number(camp.donorsCount || 0).toLocaleString()} supporters</span>
                             </p>
 
-                            {!isCompleted && (
+                            <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedCauseId(camp.id);
-                                  setReceipt(null);
-                                  scrollToGivePanel();
-                                }}
-                                className={`min-h-[36px] px-4 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                                  isSelected
-                                    ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300'
-                                    : 'bg-white/10 hover:bg-white/15 text-white'
-                                }`}
+                                onClick={() => handleShareHub(camp)}
+                                aria-label={`Share ${camp.title}`}
+                                className="min-h-[36px] px-3 rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer transition-colors"
                               >
-                                {isSelected ? 'Selected for Gift' : 'Support This Drive'}
+                                <Share2 size={12} />
+                                <span>Share</span>
                               </button>
-                            )}
+                              {!isCompleted && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedCauseId(camp.id);
+                                    setReceipt(null);
+                                    scrollToGivePanel();
+                                  }}
+                                  className={`min-h-[36px] px-4 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                                    isSelected
+                                      ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300'
+                                      : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                                  }`}
+                                >
+                                  {isSelected ? 'Selected' : 'Support Drive'}
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </article>
@@ -724,6 +1007,13 @@ export default function FirdausCharityView({
                 </div>
               )}
             </section>
+          </div>
+        )}
+
+        {/* UPDATES & TRANSPARENCY TAB */}
+        {activeTab === 'updates' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            <div className="lg:col-span-7 space-y-12 min-w-0">
 
             {/* Stewardship & Transparency */}
             <section className="space-y-6">
@@ -791,12 +1081,86 @@ export default function FirdausCharityView({
                 </div>
               )}
             </section>
-          </div>
+            </div>
+            <aside className="lg:col-span-5 lg:pl-8 lg:border-l lg:border-white/10 space-y-8">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-400">
+                    Live Confirmed Gifts
+                  </p>
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                    Verified Only
+                  </span>
+                </div>
+                {confirmedGifts.length === 0 ? (
+                  <p className="text-xs text-slate-400 leading-relaxed py-2">
+                    Totals update in real time as soon as a contribution is confirmed by Firdaus Charity or sent via Noor Coins.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-white/10 border-b border-white/10">
+                    {confirmedGifts.slice(0, 8).map((gift) => (
+                      <div key={gift.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-white font-medium truncate">{gift.donorName}</p>
+                          <p className="text-[11px] text-slate-400 truncate">
+                            {gift.campaignTitle} · {formatDateShort(gift.confirmedAt)}
+                          </p>
+                        </div>
+                        <p className="text-emerald-300 font-mono font-semibold tabular-nums shrink-0">
+                          {gift.coinsAmount > 0
+                            ? `${gift.coinsAmount.toLocaleString()} Coins`
+                            : `$${Number(gift.amountUsd || 0).toFixed(2)}`}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-          {/* RIGHT COLUMN: STICKY DONATION CONSOLE */}
-          <aside ref={givePanelRef} id="firdaus-give-panel" className="lg:col-span-5 lg:sticky lg:top-6 space-y-8 scroll-mt-6">
+              {recentContributions.length > 0 && (
+                <div className="pt-5 border-t border-white/10 space-y-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                    Your Recent Contributions
+                  </p>
+                  <div className="divide-y divide-white/10 border-b border-white/10">
+                    {recentContributions.map((d) => (
+                      <div key={d.id} className="py-3 flex items-start justify-between gap-3 text-xs">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-white font-medium truncate">{d.campaignTitle}</p>
+                          <p className="text-[11px] text-slate-400 font-mono">
+                            {d.referenceCode || d.id.slice(0, 12)} · {formatDateShort(d.createdAt)}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-white font-mono font-semibold tabular-nums">
+                            {d.coinsAmount > 0 ? `${d.coinsAmount.toLocaleString()} Coins` : `$${Number(d.amountUsd || 0).toFixed(2)}`}
+                          </p>
+                          <p
+                            className={`text-[10px] uppercase tracking-wider font-semibold ${
+                              d.status === 'verified'
+                                ? 'text-emerald-400'
+                                : d.status === 'rejected'
+                                  ? 'text-rose-400'
+                                  : 'text-amber-300'
+                            }`}
+                          >
+                            {d.status === 'verified' ? 'Verified' : d.status === 'rejected' ? 'Declined' : 'Pending'}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </aside>
+          </div>
+        )}
+
+        {/* DONATE TAB */}
+        {activeTab === 'donate' && (
+          <div ref={givePanelRef} id="firdaus-give-panel" className="max-w-2xl mx-auto space-y-8 scroll-mt-24">
             {receipt ? (
-              <div className="p-6 sm:p-7 rounded-2xl bg-[#091b24] border border-emerald-500/35 space-y-5">
+              <div className="pt-2 space-y-5">
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-400">
                     <CheckCircle2 size={16} />
@@ -912,7 +1276,7 @@ export default function FirdausCharityView({
             ) : (
               <form
                 onSubmit={handleSubmitDonation}
-                className="p-6 sm:p-7 rounded-2xl bg-[#091b24] border border-white/10 space-y-5"
+                className="pt-2 space-y-5"
               >
                 <div className="border-b border-white/10 pb-4 flex items-center justify-between gap-3">
                   <div>
@@ -1357,87 +1721,114 @@ export default function FirdausCharityView({
               </form>
             )}
 
-            {/* Direct Donor Support */}
-            <div className="pt-5 border-t border-white/10 space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                Direct Donor Support
-              </p>
-              <div className="space-y-2 text-xs text-slate-300">
-                {config.contactEmail && (
-                  <a
-                    href={`mailto:${config.contactEmail}`}
-                    className="flex items-center gap-2 hover:text-emerald-300 transition-colors"
-                  >
-                    <Mail size={14} className="text-emerald-400 shrink-0" />
-                    <span className="truncate">{config.contactEmail}</span>
-                  </a>
-                )}
-                {config.contactPhone && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2">
-                      <Phone size={14} className="text-emerald-400 shrink-0" />
-                      <span className="font-mono">{config.contactPhone}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyValue('support_phone', config.contactPhone)}
-                      className="text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      {copiedKey === 'support_phone' ? 'Copied' : 'Copy'}
-                    </button>
-                  </div>
-                )}
-                {whatsappHref && (
-                  <a
-                    href={whatsappHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-emerald-300 hover:underline pt-1"
-                  >
-                    <span>Message Firdaus on WhatsApp</span>
-                    <ExternalLink size={12} />
-                  </a>
-                )}
-              </div>
             </div>
+        )}
 
-            {/* Recent Personal Contributions */}
-            {recentContributions.length > 0 && (
-              <div className="pt-5 border-t border-white/10 space-y-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                  Your Recent Contributions
+        {/* COMMUNITY & CHAT TAB */}
+        {activeTab === 'community' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            <section className="lg:col-span-7 space-y-6">
+              <div className="border-b border-white/10 pb-4 space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-400">
+                  Official Community Room
                 </p>
-                <div className="divide-y divide-white/10 border-b border-white/10">
-                  {recentContributions.map((d) => (
-                    <div key={d.id} className="py-3 flex items-start justify-between gap-3 text-xs">
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="text-white font-medium truncate">{d.campaignTitle}</p>
-                        <p className="text-[11px] text-slate-400 font-mono">
-                          {d.referenceCode || d.id.slice(0, 12)} · {formatDateShort(d.createdAt)}
-                        </p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-white font-mono font-semibold tabular-nums">
-                          {d.coinsAmount > 0 ? `${d.coinsAmount.toLocaleString()} Coins` : `$${Number(d.amountUsd || 0).toFixed(2)}`}
-                        </p>
-                        <p
-                          className={`text-[10px] uppercase tracking-wider font-semibold ${
-                            d.status === 'verified'
-                              ? 'text-emerald-400'
-                              : d.status === 'rejected'
-                                ? 'text-rose-400'
-                                : 'text-amber-300'
-                          }`}
-                        >
-                          {d.status === 'verified' ? 'Verified' : d.status === 'rejected' ? 'Declined' : 'Pending'}
-                        </p>
-                      </div>
+                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-white">
+                  Firdaus Charity Group Chat
+                </h2>
+              </div>
+              <p className="text-sm text-slate-300 leading-relaxed max-w-xl">
+                Connect directly with fellow supporters and the Firdaus Charity team. All Sanctuary members receive notifications when new announcements or group messages arrive.
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleOpenChat}
+                  className="min-h-[46px] px-6 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <MessageCircle size={16} />
+                  <span>Open Group Chat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleDailyReminder}
+                  className={`min-h-[46px] px-5 rounded-lg border text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                    dailyReminderOn
+                      ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200'
+                      : 'border-white/20 text-slate-200 hover:bg-white/5'
+                  }`}
+                >
+                  {dailyReminderOn ? <Bell size={15} /> : <BellOff size={15} />}
+                  <span>{dailyReminderOn ? 'Daily Check-In Reminder: On' : 'Enable Daily Check-In Reminder'}</span>
+                </button>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed max-w-xl">
+                Daily reminders gently nudge you once a day to check new Firdaus relief updates and causes.
+              </p>
+            </section>
+
+            <aside className="lg:col-span-5 lg:pl-8 lg:border-l lg:border-white/10 space-y-6">
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                  Direct Donor Support
+                </p>
+                <div className="space-y-2.5 text-sm text-slate-300">
+                  {config.contactEmail && (
+                    <a
+                      href={`mailto:${config.contactEmail}`}
+                      className="flex items-center gap-2.5 hover:text-emerald-300 transition-colors"
+                    >
+                      <Mail size={15} className="text-emerald-400 shrink-0" />
+                      <span className="truncate">{config.contactEmail}</span>
+                    </a>
+                  )}
+                  {config.contactPhone && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2.5">
+                        <Phone size={15} className="text-emerald-400 shrink-0" />
+                        <span className="font-mono">{config.contactPhone}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyValue('support_phone', config.contactPhone)}
+                        className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        {copiedKey === 'support_phone' ? 'Copied' : 'Copy'}
+                      </button>
                     </div>
-                  ))}
+                  )}
+                  {whatsappHref && (
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-emerald-300 hover:underline pt-1"
+                    >
+                      <span>Message Firdaus on WhatsApp</span>
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
                 </div>
               </div>
-            )}
-          </aside>
+
+              <div className="pt-5 border-t border-white/10 space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                  Spread the Barakah
+                </p>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Share Firdaus Charity Hub with family and friends — every share includes the Download link for Habibi Sanctuary.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleShareHub()}
+                  className="min-h-[42px] px-4 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold text-white inline-flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Share2 size={14} />
+                  <span>Share Firdaus Hub</span>
+                </button>
+              </div>
+            </aside>
+          </div>
+        )}
         </div>
       </div>
     </div>

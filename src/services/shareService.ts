@@ -14,23 +14,64 @@ export interface ShareablePayload {
 
 type ShareListener = (payload: ShareablePayload | null) => void;
 
-export const CANONICAL_PUBLIC_WEB_URL = 'https://muslimhabibi.com';
+export const PLAY_STORE_DOWNLOAD_URL =
+  'https://play.google.com/store/apps/details?id=com.habibisanctuary.app';
 
-export function getPublicShareUrl(rawUrl?: string): string {
-  const candidate = rawUrl || (typeof window !== 'undefined' ? window.location.href : CANONICAL_PUBLIC_WEB_URL);
-  if (!candidate) return CANONICAL_PUBLIC_WEB_URL;
+export const CANONICAL_PUBLIC_WEB_URL = PLAY_STORE_DOWNLOAD_URL;
+
+export const DOWNLOAD_NOW_LABEL = 'Download';
+
+export function formatDownloadNowLine(): string {
+  return `${DOWNLOAD_NOW_LABEL}: ${PLAY_STORE_DOWNLOAD_URL}`;
+}
+
+export function getDownloadNowHtml(): string {
+  return `<a href="${PLAY_STORE_DOWNLOAD_URL}">${DOWNLOAD_NOW_LABEL}</a>`;
+}
+
+export function getPublicShareUrl(_rawUrl?: string): string {
+  return PLAY_STORE_DOWNLOAD_URL;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export async function copyTextWithDownloadLink(plainText: string, includeLink = true): Promise<boolean> {
+  const safePlain = includeLink
+    ? `${plainText.trim()}\n\n${DOWNLOAD_NOW_LABEL}: ${PLAY_STORE_DOWNLOAD_URL}`
+    : plainText.trim();
+
   try {
-    const parsed = new URL(candidate, CANONICAL_PUBLIC_WEB_URL);
-    const isLocalOrigin =
-      parsed.protocol === 'capacitor:' ||
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1';
-    if (isLocalOrigin) {
-      return `${CANONICAL_PUBLIC_WEB_URL}${parsed.hash || ''}`;
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      'write' in navigator.clipboard &&
+      typeof ClipboardItem !== 'undefined' &&
+      includeLink
+    ) {
+      const htmlContent = `${escapeHtml(plainText.trim()).replace(/\n/g, '<br>')}<br><br>${getDownloadNowHtml()}`;
+      const item = new ClipboardItem({
+        'text/plain': new Blob([safePlain], { type: 'text/plain' }),
+        'text/html': new Blob([htmlContent], { type: 'text/html' }),
+      });
+      await navigator.clipboard.write([item]);
+      return true;
     }
-    return parsed.toString();
   } catch {
-    return CANONICAL_PUBLIC_WEB_URL;
+    // Fall back to plain-text clipboard write below
+  }
+
+  try {
+    await navigator.clipboard.writeText(safePlain);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -53,7 +94,7 @@ class ShareManager {
   open(payload: ShareablePayload) {
     const cleanPayload: ShareablePayload = {
       ...payload,
-      url: getPublicShareUrl(payload.url)
+      url: PLAY_STORE_DOWNLOAD_URL
     };
     this.activePayload = cleanPayload;
     this.notify();
@@ -70,59 +111,54 @@ class ShareManager {
 
   // Generate platform-specific share URLs
   getWhatsAppUrl(payload: ShareablePayload): string {
-    const shareUrl = getPublicShareUrl(payload.url);
     const lines = [
       `*${payload.title}*`,
       payload.arabic ? `\n"${payload.arabic}"\n` : '',
       payload.text,
       payload.source ? `\n— _${payload.source}_` : (payload.author ? `\n— _${payload.author}_` : ''),
-      shareUrl ? `\n\n${shareUrl}` : ''
+      `\n\n*${DOWNLOAD_NOW_LABEL}:* ${PLAY_STORE_DOWNLOAD_URL}`
     ].filter(Boolean).join('\n');
     return `https://api.whatsapp.com/send?text=${encodeURIComponent(lines.trim())}`;
   }
 
   getTelegramUrl(payload: ShareablePayload): string {
-    const shareUrl = getPublicShareUrl(payload.url);
     const text = [
       payload.title,
       payload.arabic ? `\n${payload.arabic}\n` : '',
       payload.text,
-      payload.source ? `— ${payload.source}` : (payload.author ? `— ${payload.author}` : '')
+      payload.source ? `— ${payload.source}` : (payload.author ? `— ${payload.author}` : ''),
+      `\n${DOWNLOAD_NOW_LABEL}`
     ].filter(Boolean).join('\n');
-    return `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(text)}`;
+    return `https://t.me/share/url?url=${encodeURIComponent(PLAY_STORE_DOWNLOAD_URL)}&text=${encodeURIComponent(text)}`;
   }
 
   getTwitterUrl(payload: ShareablePayload): string {
-    const shareUrl = getPublicShareUrl(payload.url);
     const text = [
       payload.arabic ? `${payload.arabic}\n` : '',
-      payload.text.length > 180 ? `${payload.text.slice(0, 175)}...` : payload.text,
-      payload.source ? `— ${payload.source}` : ''
+      payload.text.length > 160 ? `${payload.text.slice(0, 155)}...` : payload.text,
+      payload.source ? `— ${payload.source}` : '',
+      `\n${DOWNLOAD_NOW_LABEL}`
     ].filter(Boolean).join(' ');
-    return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
+    return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(PLAY_STORE_DOWNLOAD_URL)}`;
   }
 
   getFacebookUrl(payload: ShareablePayload): string {
-    const shareUrl = getPublicShareUrl(payload.url);
-    return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(payload.text)}`;
+    return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(PLAY_STORE_DOWNLOAD_URL)}&quote=${encodeURIComponent(`${payload.text}\n\n${DOWNLOAD_NOW_LABEL}`)}`;
   }
 
-  getLinkedInUrl(payload: ShareablePayload): string {
-    const shareUrl = getPublicShareUrl(payload.url);
-    return `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
+  getLinkedInUrl(_payload: ShareablePayload): string {
+    return `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(PLAY_STORE_DOWNLOAD_URL)}`;
   }
 
   getEmailUrl(payload: ShareablePayload): string {
-    const shareUrl = getPublicShareUrl(payload.url);
     const subject = encodeURIComponent(`Habibi Sanctuary: ${payload.title}`);
     const body = encodeURIComponent(
-      `${payload.title}\n\n${payload.arabic ? payload.arabic + '\n\n' : ''}${payload.text}\n\n${payload.source || payload.author || ''}\n\nShared via Habibi Sanctuary:\n${shareUrl}`
+      `${payload.title}\n\n${payload.arabic ? payload.arabic + '\n\n' : ''}${payload.text}\n\n${payload.source || payload.author || ''}\n\n${DOWNLOAD_NOW_LABEL}: ${PLAY_STORE_DOWNLOAD_URL}`
     );
     return `mailto:?subject=${subject}&body=${body}`;
   }
 
   async triggerNativeShare(payload: ShareablePayload): Promise<boolean> {
-    const shareUrl = getPublicShareUrl(payload.url);
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
@@ -130,9 +166,10 @@ class ShareManager {
           text: [
             payload.arabic ? `${payload.arabic}\n` : '',
             payload.text,
-            payload.source ? `\n— ${payload.source}` : ''
+            payload.source ? `\n— ${payload.source}` : '',
+            `\n\n${DOWNLOAD_NOW_LABEL}`
           ].filter(Boolean).join(' '),
-          url: shareUrl
+          url: PLAY_STORE_DOWNLOAD_URL
         });
         return true;
       } catch (e: any) {

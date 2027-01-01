@@ -33,7 +33,7 @@ import {
   WisdomComment,
   DEFAULT_ISLAMIC_TEACHINGS 
 } from '../services/islamicWisdomService.ts';
-import { shareService } from '../services/shareService.ts';
+import { shareService, copyTextWithDownloadLink } from '../services/shareService.ts';
 import { AdminConfigService } from '../services/adminConfigService.ts';
 import quranMushafBg from '../assets/images/resource_quran_mushaf_1795771954829.jpg';
 import { getUserScopedItem, resolveStorageUid, setUserScopedItem } from '../lib/userStorage.ts';
@@ -190,7 +190,7 @@ export default function IslamicWisdomView({
 
   const handleCopyTeaching = (item: IslamicTeachingItem) => {
     const text = `📖 "${item.title}"\n\n${item.arabicText ? item.arabicText + '\n\n' : ''}${item.content}\n\n— Source: ${item.scholarOrSource || 'Sacred Tradition'}\nShared via Sanctuary Islamic Wisdom`;
-    navigator.clipboard.writeText(text);
+    void copyTextWithDownloadLink(text, true);
     setCopiedId(item.id);
     showToast('Teaching copied to clipboard!');
     setTimeout(() => setCopiedId(null), 2500);

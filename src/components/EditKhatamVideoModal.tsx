@@ -194,7 +194,7 @@ export default function EditKhatamVideoModal({
                   )}
                 </div>
                 <h3 className="text-lg sm:text-xl font-black text-white italic tracking-tight">
-                  Edit Khatam Video & Notify Users
+                  Edit Kids Video & Notify Families
                 </h3>
               </div>
             </div>
@@ -444,7 +444,7 @@ export default function EditKhatamVideoModal({
                 <Star size={16} className={featured ? 'text-amber-400 fill-amber-400' : 'text-slate-400'} />
                 <div>
                   <p className="text-xs font-bold text-white">Pin as Featured Video</p>
-                  <p className="text-[10px] text-slate-400">Highlights this video at the top of the Khatam Journey sanctuary</p>
+                  <p className="text-[10px] text-slate-400">Highlights this video at the top of the Kids Section</p>
                 </div>
               </div>
 

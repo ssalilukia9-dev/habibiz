@@ -92,6 +92,28 @@ export default function AdminPaytrustPanel({
     return headers;
   }, []);
 
+  const getAdminPaytrustOrigins = useCallback((): string[] => {
+    const origins: string[] = [];
+    const pushUnique = (val: string) => {
+      const normalized = val.replace(/\/+$/, '');
+      if (!origins.includes(normalized)) origins.push(normalized);
+    };
+    if (typeof window !== 'undefined') {
+      const hostname = (window.location.hostname || '').toLowerCase();
+      const isExpressOrigin =
+        hostname.includes('run.app') ||
+        (hostname === 'localhost' && Boolean(window.location.port)) ||
+        (hostname === '127.0.0.1' && Boolean(window.location.port));
+      if (isExpressOrigin) {
+        pushUnique('');
+      }
+    }
+    const publicOrigin = getPublicBackendOrigin();
+    if (publicOrigin) pushUnique(publicOrigin);
+    if (!origins.includes('')) pushUnique('');
+    return origins;
+  }, []);
+
   const fetchSessions = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -103,33 +125,63 @@ export default function AdminPaytrustPanel({
         setError('Sign in with your verified administrator account to load PayTrust payment sessions.');
         return;
       }
-      const baseUrl = getPublicBackendOrigin();
       const headers = await getAuthHeaders();
-      const resp = await fetch(`${baseUrl}/api/payments/admin/sessions`, {
-        method: 'GET',
-        headers,
-        cache: 'no-store',
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setError(data?.error || `Could not load PayTrust sessions (${resp.status}).`);
-        return;
+      const candidateOrigins = getAdminPaytrustOrigins();
+      let lastErrorMsg = '';
+      let loaded = false;
+
+      for (const baseUrl of candidateOrigins) {
+        try {
+          const resp = await fetch(`${baseUrl}/api/payments/admin/sessions`, {
+            method: 'GET',
+            headers,
+            cache: 'no-store',
+          });
+          const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+          if (contentType.includes('text/html')) {
+            lastErrorMsg =
+              'PayTrust API returned HTML instead of JSON. If using habibi-hub.netlify.app, redeploy the latest build to Netlify.';
+            continue;
+          }
+          const data = await resp.json().catch(() => null);
+          if (!resp.ok) {
+            if (resp.status === 401 || resp.status === 403) {
+              setError(data?.error || `Could not load PayTrust sessions (${resp.status}).`);
+              return;
+            }
+            lastErrorMsg = data?.error || `Could not load PayTrust sessions (${resp.status}).`;
+            continue;
+          }
+          if (!data || typeof data !== 'object') {
+            lastErrorMsg = 'PayTrust endpoint returned an invalid response.';
+            continue;
+          }
+          const typed = data as PaytrustAdminResponse;
+          setSessions(Array.isArray(typed.sessions) ? typed.sessions : []);
+          if (typed.summary) {
+            setSummary(typed.summary);
+            onPendingCountChange?.(typed.summary.pending);
+          }
+          if (typed.config) {
+            setGatewayConfig(typed.config);
+          }
+          loaded = true;
+          break;
+        } catch {
+          lastErrorMsg =
+            'Could not reach PayTrust endpoint. If using habibi-hub.netlify.app, publish the latest deploy so the PayTrust Netlify Function is live.';
+        }
       }
-      const typed = data as PaytrustAdminResponse;
-      setSessions(Array.isArray(typed.sessions) ? typed.sessions : []);
-      if (typed.summary) {
-        setSummary(typed.summary);
-        onPendingCountChange?.(typed.summary.pending);
-      }
-      if (typed.config) {
-        setGatewayConfig(typed.config);
+
+      if (!loaded) {
+        setError(lastErrorMsg || 'Could not reach PayTrust sessions endpoint.');
       }
     } catch {
-      setError('Network error while checking PayTrust sessions.');
+      setError('Could not load PayTrust sessions. Please refresh and try again.');
     } finally {
       setLoading(false);
     }
-  }, [getAuthHeaders, onPendingCountChange]);
+  }, [getAdminPaytrustOrigins, getAuthHeaders, onPendingCountChange]);
 
   useEffect(() => {
     let active = true;
@@ -162,21 +214,33 @@ export default function AdminPaytrustPanel({
   ) => {
     setBusyToken(session.checkoutToken);
     try {
-      const baseUrl = getPublicBackendOrigin();
       const headers = await getAuthHeaders();
       const customNote = (notesByToken[session.checkoutToken] || '').trim();
-      const resp = await fetch(`${baseUrl}/api/payments/admin/review`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          checkoutToken: session.checkoutToken,
-          decision,
-          transactionId: decision === 'confirm' ? customNote || session.submittedTransactionId : undefined,
-          reason: decision === 'reject' ? customNote || 'PayTrust payment was not confirmed. Premium was not activated.' : undefined,
-        }),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || !data?.success) {
+      const candidateOrigins = getAdminPaytrustOrigins();
+      let resp: Response | null = null;
+      let data: any = null;
+      for (const baseUrl of candidateOrigins) {
+        try {
+          const r = await fetch(`${baseUrl}/api/payments/admin/review`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              checkoutToken: session.checkoutToken,
+              decision,
+              transactionId: decision === 'confirm' ? customNote || session.submittedTransactionId : undefined,
+              reason: decision === 'reject' ? customNote || 'PayTrust payment was not confirmed. Premium was not activated.' : undefined,
+            }),
+          });
+          const ct = (r.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('text/html')) continue;
+          resp = r;
+          data = await r.json().catch(() => null);
+          break;
+        } catch {
+          continue;
+        }
+      }
+      if (!resp || !resp.ok || !data?.success) {
         onNotify(data?.error || 'Could not update PayTrust payment status.');
         return;
       }
