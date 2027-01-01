@@ -84,6 +84,9 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
     if (uid && localStorage.getItem(`sanctuary_tour_completed_${uid}`) !== 'true') {
       localStorage.setItem(`sanctuary_is_new_user_${uid}`, 'true');
       localStorage.setItem(`sanctuary_tour_pending_${uid}`, 'true');
+      if (localStorage.getItem(`sanctuary_iphone_guide_seen_${uid}`) !== 'true') {
+        localStorage.setItem(`sanctuary_iphone_guide_pending_${uid}`, 'true');
+      }
       window.dispatchEvent(new CustomEvent('sanctuary_tour_ready', { detail: { uid } }));
     }
   };

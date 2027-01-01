@@ -97,6 +97,7 @@ const TOUR_STEPS: TourStep[] = [
       'Your six daily tools — Quran, Memorise, Prayer Times, Qibla, Daily Duas, and Nearby Mosques — stay pinned open at the top. Extra learning, Hajj & Umrah, 99 Names, and Marriage Duas sit inside closed dropdowns below.',
     tip: 'Use the search bar at the top of Library to reveal matching guides instantly.',
     targetTab: 'resources',
+    extraNav: { resetRes: true },
     targetIds: ['tour-resource-quran', 'tour-resources-container'],
     icon: BookOpen,
     scrollBlock: 'start',
@@ -214,10 +215,10 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: 'profile-settings',
     category: 'Personalize',
-    title: 'Profile, Adhan Alerts & Offline App Guide',
+    title: 'Profile, Adhan Alerts & iPhone App Setup',
     description:
-      'View your Hasanat, coins, and rank inside Profile. In Settings, toggle Adhan alerts only if you want them — and when an Adhan alert rings, swipe it away or tap Stop/Turn Off directly from the notification.',
-    tip: 'Open App Guide (Offline) from the top menu or Settings anytime, or email muslimhabibi06@gmail.com.',
+      'View your Hasanat, coins, and rank inside Profile. In Settings, toggle Adhan alerts only if you want them — and open the Offline App Guide anytime for iPhone Safari “Add to Home Screen” setup.',
+    tip: 'On iPhone, tap Share → Add to Home Screen in Safari so Habibi Sanctuary opens full-screen and keeps you signed in.',
     targetTab: 'settings',
     targetIds: ['tour-settings-container', 'tour-profile-container'],
     icon: Settings,
@@ -311,6 +312,10 @@ export default function WalkthroughTour({
   const targetElRef = useRef<HTMLElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const hasAwardedRef = useRef(false);
+  const onNavigateRef = useRef(onNavigate);
+  const onOpenDrawerRef = useRef(onOpenDrawer);
+  onNavigateRef.current = onNavigate;
+  onOpenDrawerRef.current = onOpenDrawer;
 
   const totalSteps = TOUR_STEPS.length;
   const currentStep = TOUR_STEPS[stepIndex] || TOUR_STEPS[0];
@@ -394,14 +399,14 @@ export default function WalkthroughTour({
     setSpotlight(null);
 
     if (currentStep.requiresDrawer) {
-      onOpenDrawer?.(true);
+      onOpenDrawerRef.current?.(true);
     } else {
-      onOpenDrawer?.(false);
+      onOpenDrawerRef.current?.(false);
     }
 
-    onNavigate(currentStep.targetTab, currentStep.extraNav);
+    onNavigateRef.current(currentStep.targetTab, currentStep.extraNav);
 
-    // Temporarily open collapsed Home dropdowns strictly for tour steps 3, 4, and 5
+    // Temporarily open collapsed Home dropdowns strictly for tour steps that need them
     const revealTimer = window.setTimeout(() => {
       if (cancelled) return;
       window.dispatchEvent(
@@ -413,7 +418,7 @@ export default function WalkthroughTour({
 
     const startedAt = Date.now();
     const maxWaitMs = 2600;
-    const initialDelay = currentStep.revealHomeSection ? 320 : 120;
+    const initialDelay = currentStep.revealHomeSection ? 320 : 140;
 
     const locateAndMeasure = () => {
       if (cancelled) return;
@@ -469,7 +474,7 @@ export default function WalkthroughTour({
       if (scrollFollowTimer) window.clearTimeout(scrollFollowTimer);
       if (settleTimer) window.clearTimeout(settleTimer);
     };
-  }, [isOpen, stepIndex, currentStep, onNavigate, onOpenDrawer]);
+  }, [isOpen, stepIndex, currentStep]);
 
   // Keep spotlight aligned on scroll / resize / orientation change
   useEffect(() => {
@@ -531,12 +536,15 @@ export default function WalkthroughTour({
   if (!isOpen) return null;
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+  const vh =
+    typeof window !== 'undefined'
+      ? Math.round(window.visualViewport?.height || window.innerHeight)
+      : 844;
   const margin = 14;
   const maxCardW = Math.min(368, vw - margin * 2);
   const estCardH = Math.min(cardSize.height || 235, vh - margin * 2);
 
-  // Compute anchored tooltip coordinates clamped safely inside the viewport
+  // Compute anchored tooltip coordinates clamped safely inside the viewport (iPhone safe-area aware)
   let cardStyle: React.CSSProperties;
   let pointerPlacement: 'top' | 'bottom' | 'left' | 'none' = 'none';
 
@@ -576,9 +584,9 @@ export default function WalkthroughTour({
       };
       pointerPlacement = 'bottom';
     } else {
-      // Target fills viewport height (e.g. mobile full container): dock cleanly near bottom with breathing room
+      // Target fills viewport height (e.g. mobile full container): dock cleanly above iPhone home indicator
       cardStyle = {
-        bottom: Math.max(16, margin),
+        bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
         left: clampedLeft,
         width: maxCardW,
       };

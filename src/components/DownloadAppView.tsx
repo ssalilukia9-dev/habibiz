@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import IphoneWebAppGuide from './IphoneWebAppGuide.tsx';
 import { 
   Smartphone, 
   Download, 
@@ -343,10 +344,7 @@ export default function DownloadAppView() {
 
               {selectedGuide === 'pwa' && (
                 <div className="space-y-4 text-xs">
-                  <div className="p-4 bg-white dark:bg-white/5 border border-brand-border dark:border-white/10 rounded-2xl space-y-2">
-                    <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px]">iPhone & iPad (Safari)</p>
-                    <p className="text-slate-600 dark:text-slate-400 text-[11px]">Tap the <strong className="text-slate-900 dark:text-white">Share</strong> button at the bottom of Safari, then scroll down and tap <strong className="text-brand-primary">Add to Home Screen</strong>.</p>
-                  </div>
+                  <IphoneWebAppGuide defaultOpen compact />
 
                   <div className="p-4 bg-white dark:bg-white/5 border border-brand-border dark:border-white/10 rounded-2xl space-y-2">
                     <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px]">Android (Chrome / Edge / Firefox)</p>

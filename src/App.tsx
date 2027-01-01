@@ -113,6 +113,10 @@ const ProfileView = lazyWithRetry(() => import('./components/ProfileView.tsx'));
 const UmmahHubView = lazyWithRetry(() => import('./components/UmmahHubView.tsx'));
 const WalkthroughTour = lazyWithRetry(() => import('./components/WalkthroughTour.tsx'), { optional: true });
 const AliyahAppGuideBot = lazyWithRetry(() => import('./components/AliyahAppGuideBot.tsx'), { optional: true });
+const IphoneWebAppFloatingPrompt = lazyWithRetry(() =>
+  import('./components/IphoneWebAppGuide.tsx').then((m) => ({ default: m.IphoneWebAppFloatingPrompt })),
+  { optional: true }
+);
 const AdminView = lazyWithRetry(() => import('./components/AdminView.tsx'));
 const UniversalSearchModal = lazyWithRetry(() => import('./components/UniversalSearchModal.tsx'), { optional: true });
 const BabyNamesView = lazyWithRetry(() => import('./components/BabyNamesView.tsx'));
@@ -534,6 +538,8 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<any | null>(() => getRememberedUser());
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [showTour, setShowTour] = useState(false);
+  const [showIphoneGuidePopup, setShowIphoneGuidePopup] = useState(false);
+  const [pendingTourAfterGuide, setPendingTourAfterGuide] = useState(false);
   const [tourPendingTick, setTourPendingTick] = useState(0);
   const [authLoading, setAuthLoading] = useState<boolean>(() => !getRememberedUser());
   const [accountRestriction, setAccountRestriction] = useState<{
@@ -3026,6 +3032,8 @@ export default function App() {
       setUserJoinedAt(null);
       setNeedsOnboarding(false);
       setShowTour(false);
+      setShowIphoneGuidePopup(false);
+      setPendingTourAfterGuide(false);
       setPendingCheckoutPrompt(null);
       setCheckoutFeedback(null);
       setPlayBillingNotice(null);
@@ -3618,7 +3626,7 @@ export default function App() {
     return () => window.removeEventListener('sanctuary_tour_ready', onTourReady);
   }, []);
 
-  // Automatically launch guided tour strictly once for each genuinely brand-new user
+  // Automatically show floating iPhone Web App setup once for new users, then launch guided tour cleanly
   useEffect(() => {
     if (authLoading || showSplash || !currentUser || needsOnboarding) return;
     if (currentUser.uid === 'ssalilukia9' || currentUser.role === 'superadmin') return;
@@ -3626,16 +3634,46 @@ export default function App() {
     const uid = currentUser.uid;
     const uidKey = `sanctuary_tour_completed_${uid}`;
     const pendingKey = `sanctuary_tour_pending_${uid}`;
+    const iphoneSeenKey = `sanctuary_iphone_guide_seen_${uid}`;
+    const iphonePendingKey = `sanctuary_iphone_guide_pending_${uid}`;
+
     let completedForUser = false;
-    let isPending = false;
+    let isTourPending = false;
+    let iphoneSeen = false;
+    let iphonePending = false;
+    const isStandalone =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(display-mode: standalone)').matches ||
+        (navigator as any)?.standalone === true);
+
     try {
       completedForUser = localStorage.getItem(uidKey) === 'true';
-      isPending =
+      isTourPending =
         localStorage.getItem(pendingKey) === 'true' ||
         localStorage.getItem(`sanctuary_is_new_user_${uid}`) === 'true';
+      iphoneSeen = localStorage.getItem(iphoneSeenKey) === 'true';
+      iphonePending = localStorage.getItem(iphonePendingKey) === 'true';
     } catch {}
 
-    if (!completedForUser && isPending) {
+    const shouldShowIphoneFloat = !isStandalone && !iphoneSeen && (iphonePending || isTourPending);
+
+    if (shouldShowIphoneFloat) {
+      const timer = setTimeout(() => {
+        try {
+          localStorage.setItem(iphoneSeenKey, 'true');
+          localStorage.removeItem(iphonePendingKey);
+        } catch {}
+        if (!completedForUser && isTourPending) {
+          setPendingTourAfterGuide(true);
+        } else {
+          setPendingTourAfterGuide(false);
+        }
+        setShowIphoneGuidePopup(true);
+      }, 700);
+      return () => clearTimeout(timer);
+    }
+
+    if (!completedForUser && isTourPending) {
       const timer = setTimeout(() => {
         // Consume immediately on activation so closing/reloading never triggers the tour again
         try {
@@ -5596,6 +5634,44 @@ export default function App() {
         </Suspense>
       )}
 
+      {showIphoneGuidePopup && (
+        <Suspense fallback={null}>
+          <IphoneWebAppFloatingPrompt
+            isOpen={showIphoneGuidePopup}
+            hasPendingTour={pendingTourAfterGuide}
+            onDismiss={() => {
+              const uid = currentUser?.uid;
+              setShowIphoneGuidePopup(false);
+              if (uid) {
+                try {
+                  localStorage.setItem(`sanctuary_iphone_guide_seen_${uid}`, 'true');
+                  localStorage.removeItem(`sanctuary_iphone_guide_pending_${uid}`);
+                } catch {}
+              }
+              if (pendingTourAfterGuide) {
+                setPendingTourAfterGuide(false);
+                if (uid) {
+                  try {
+                    localStorage.setItem(`sanctuary_tour_completed_${uid}`, 'true');
+                    localStorage.removeItem(`sanctuary_tour_pending_${uid}`);
+                    localStorage.removeItem(`sanctuary_is_new_user_${uid}`);
+                  } catch {}
+                  if (
+                    !uid.startsWith('local_') &&
+                    !uid.startsWith('guest_') &&
+                    !uid.startsWith('rest_') &&
+                    !uid.startsWith('usr_')
+                  ) {
+                    setDoc(doc(db, 'users', uid), { tourCompleted: true }, { merge: true }).catch(() => {});
+                  }
+                }
+                setShowTour(true);
+              }
+            }}
+          />
+        </Suspense>
+      )}
+
       {/* Floating Offline Aliyah App Guide (lazy-loaded off initial bundle) */}
       <Suspense fallback={null}>
         <AliyahAppGuideBot
@@ -5605,6 +5681,7 @@ export default function App() {
           hideIcon={
             isKidsLocked ||
             showTour ||
+            showIphoneGuidePopup ||
             isSidebarOpen ||
             showSplash ||
             needsOnboarding ||
