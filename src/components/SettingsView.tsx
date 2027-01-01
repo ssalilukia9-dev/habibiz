@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Moon, Sun, Globe, Bell, Shield, Info, Database, LogOut, ArrowRight, ChevronRight, Sparkles, MessageSquare, RefreshCw, CheckCircle2, AlertCircle, Zap, Waves, Tent, Trash2, WifiOff, Compass, Heart, Flame, Palette, Sliders, Type, BookOpen, Volume2, VolumeX, CloudRain, Wind, Radio, Play, Pause, Music, Mic, Smartphone, Calendar, Trophy } from 'lucide-react';
+import { Moon, Sun, Globe, Bell, Shield, Info, Database, LogOut, ArrowRight, ChevronRight, Sparkles, MessageSquare, RefreshCw, CheckCircle2, AlertCircle, Zap, Waves, Tent, Trash2, WifiOff, Compass, Heart, Flame, Palette, Sliders, Type, BookOpen, Volume2, VolumeX, CloudRain, Wind, Radio, Play, Pause, Music, Mic, Phone, Smartphone, Calendar, Trophy } from 'lucide-react';
 import { LANGUAGES } from '../constants.ts';
 import { notificationService } from '../services/notificationService';
 import { getUpcomingWhiteDays, getUpcomingSpecialIslamicDays } from '../services/islamicScheduleService';
@@ -22,6 +22,7 @@ import {
 import { NativeAudioBridge } from '../services/nativeAudioService';
 import { motion, AnimatePresence } from 'motion/react';
 import ConfirmDialog from './ConfirmDialog.tsx';
+import PhoneAuthModal from './PhoneAuthModal.tsx';
 import { getUserScopedItem, setUserScopedItem, removeUserScopedItem } from '../lib/userStorage.ts';
 
 interface SettingsViewProps {
@@ -457,6 +458,7 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
   });
   const [adhkarTestStatus, setAdhkarTestStatus] = useState<string | null>(null);
   const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
+  const [showPhoneAuthModal, setShowPhoneAuthModal] = useState(false);
   const [googleAuthFeedback, setGoogleAuthFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [resetEmailTarget, setResetEmailTarget] = useState<string>(() => auth.currentUser?.email || '');
 
@@ -521,6 +523,11 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
       variant: 'warning',
       onConfirm: executeSettingsGoogleSwitch,
     });
+  };
+
+  const handleSettingsPhoneSwitch = () => {
+    setGoogleAuthFeedback(null);
+    setShowPhoneAuthModal(true);
   };
 
   const executeSettingsDeleteAccount = async () => {
@@ -2072,28 +2079,49 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
                   {(() => {
                     const providerKind = getAuthProviderKind(auth.currentUser);
                     const isGoogleAccount = providerKind === 'google';
+                    const isPhoneAccount = providerKind === 'phone';
                     const userEmail = auth.currentUser?.email || '';
-                    const needsEmailVerification = !isGoogleAccount && Boolean(auth.currentUser) && !auth.currentUser?.emailVerified;
+                    const userPhone = auth.currentUser?.phoneNumber || '';
+                    const needsEmailVerification =
+                      !isGoogleAccount && !isPhoneAccount && Boolean(auth.currentUser) && Boolean(userEmail) && !auth.currentUser?.emailVerified;
 
                     return (
                       <div className="space-y-4 pb-5 border-b border-white/10">
                         <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-primary/80 flex items-center gap-2.5">
-                          <Shield size={14} aria-hidden="true" /> {isGoogleAccount ? 'Google Account & Cloud Sync' : 'Email Account & Security'}
+                          <Shield size={14} aria-hidden="true" />{' '}
+                          {isPhoneAccount
+                            ? 'Phone Account & Cloud Sync'
+                            : isGoogleAccount
+                            ? 'Google Account & Cloud Sync'
+                            : 'Email Account & Security'}
                         </h3>
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-2">
                           <div className="space-y-1">
                             <h4 className="text-base font-black text-white">
-                              {auth.currentUser?.displayName || 'Sanctuary Account'}
+                              {auth.currentUser?.displayName || userPhone || 'Sanctuary Account'}
                             </h4>
                             <p className="text-xs text-slate-400">
-                              {userEmail
+                              {isPhoneAccount
+                                ? userPhone
+                                  ? `Signed in via Phone (${userPhone})`
+                                  : 'Signed in via Phone Number'
+                                : userEmail
                                 ? isGoogleAccount
                                   ? `Signed in via Google as ${userEmail}`
                                   : `Signed in with Email (${userEmail})${auth.currentUser?.emailVerified ? ' · Verified' : ' · Verification pending'}`
-                                : 'Sign in with your Google account or Email & Password to sync across devices.'}
+                                : 'Sign in with Phone Number, Google, or Email & Password to sync across devices.'}
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={handleSettingsPhoneSwitch}
+                              disabled={googleAuthLoading}
+                              className="btn-3d px-5 py-3 bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/30 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2.5 shadow-md transition-all cursor-pointer disabled:opacity-50 shrink-0 min-h-[44px]"
+                            >
+                              <Phone size={14} className="shrink-0" />
+                              <span>{isPhoneAccount ? 'Switch Phone Number' : 'Sign in with Phone'}</span>
+                            </button>
                             {isGoogleAccount && (
                               <button
                                 type="button"
@@ -2222,6 +2250,17 @@ export default function SettingsView({ theme, setTheme, darkMode, setDarkMode, o
         requireConfirmationText={pendingConfirm?.requireConfirmationText}
         onConfirm={() => pendingConfirm?.onConfirm()}
         onCancel={() => setPendingConfirm(null)}
+      />
+
+      <PhoneAuthModal
+        isOpen={showPhoneAuthModal}
+        onClose={() => setShowPhoneAuthModal(false)}
+        onSuccess={(user) => {
+          setGoogleAuthFeedback({
+            type: 'success',
+            message: `Signed in with Phone as ${user.phoneNumber || user.displayName || 'Sanctuary Pilgrim'}`,
+          });
+        }}
       />
     </div>
   );

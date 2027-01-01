@@ -14,6 +14,7 @@ import {
   Mail,
   Mic,
   Moon,
+  Phone,
   RefreshCw,
   Share2,
   ShieldCheck,
@@ -29,6 +30,7 @@ import {
   normalizeEmailInput,
   isValidEmailAddress,
 } from '../lib/sanctuaryAuth.ts';
+import PhoneAuthModal from './PhoneAuthModal.tsx';
 import { NativeAudioBridge } from '../services/nativeAudioService.ts';
 import { CANONICAL_PUBLIC_WEB_URL, copyTextWithDownloadLink, shareService } from '../services/shareService.ts';
 import kaabaDuaThemeBg from '../assets/images/kaaba_dua_theme_bg_1786900551467.jpg';
@@ -46,6 +48,7 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
 
   const [emailLoading, setEmailLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [showPhoneAuth, setShowPhoneAuth] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [signingDiagnostic, setSigningDiagnostic] = useState<{
@@ -666,8 +669,23 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
             <div className="h-[1px] flex-1 bg-slate-200 dark:bg-white/10" />
           </div>
 
-          {/* Google Sign-In CTA */}
+          {/* Social & Phone Sign-In CTAs */}
           <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setNotice(null);
+                setSigningDiagnostic(null);
+                setShowPhoneAuth(true);
+              }}
+              disabled={anyLoading}
+              className="btn-3d w-full min-h-[46px] py-2.5 px-5 bg-emerald-600 hover:bg-emerald-500 border border-emerald-500/40 text-white font-black text-xs uppercase tracking-wider rounded-xl flex items-center justify-center gap-3 shadow-md cursor-pointer disabled:opacity-60 transition-colors"
+            >
+              <Phone size={15} className="shrink-0" />
+              <span>Continue with Phone Number</span>
+            </button>
+
             <button
               type="button"
               onClick={handleGoogleSignIn}
@@ -741,6 +759,17 @@ export default function AuthView({ onSuccess }: AuthViewProps) {
           )}
         </div>
       </div>
+
+      <PhoneAuthModal
+        isOpen={showPhoneAuth}
+        onClose={() => setShowPhoneAuth(false)}
+        onSuccess={(user, isNewUser) => {
+          if (isNewUser) {
+            markOnboardingIfNeeded(user?.uid);
+          }
+          onSuccess(user);
+        }}
+      />
     </div>
   );
 }

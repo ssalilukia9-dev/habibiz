@@ -8,6 +8,9 @@ import {
   onAuthStateChanged as firebaseOnAuthStateChanged,
   signInWithCredential,
   signInWithPopup,
+  signInWithPhoneNumber,
+  RecaptchaVerifier,
+  type ConfirmationResult,
   signOut as firebaseSignOut,
   updateProfile as firebaseUpdateProfile,
   deleteUser as firebaseDeleteUser,
@@ -300,20 +303,44 @@ export function mapFirebaseAuthError(err: any, context: 'auth' | 'reset' = 'auth
     return 'Network connection error. Check your internet and try again.';
   }
   if (code === 'auth/operation-not-allowed') {
-    return 'Email & Password sign-in needs to be enabled in Firebase Console -> Authentication -> Sign-in method.';
+    return 'This sign-in method needs to be enabled in Firebase Console -> Authentication -> Sign-in method (project gen-lang-client-0898633710).';
   }
   if (code === 'auth/user-disabled') {
     return 'This account has been disabled. Please contact support.';
+  }
+  if (code === 'auth/account-exists-with-different-credential') {
+    return 'An account with this credential already exists using a different sign-in method. Sign in with Google, Phone, or Email & Password instead.';
+  }
+  if (code === 'auth/invalid-phone-number') {
+    return 'Please enter a valid phone number including your country code (for example, +14155550123).';
+  }
+  if (code === 'auth/missing-phone-number') {
+    return 'Please enter your phone number first.';
+  }
+  if (code === 'auth/invalid-verification-code') {
+    return 'That verification code does not match. Check the SMS and try again.';
+  }
+  if (code === 'auth/code-expired') {
+    return 'That verification code has expired. Tap Resend Code for a new SMS.';
+  }
+  if (code === 'auth/captcha-check-failed') {
+    return 'Security verification failed. Please refresh and try sending the SMS code again.';
+  }
+  if (code === 'auth/missing-app-credential' || code === 'auth/invalid-app-credential') {
+    return 'Phone verification could not complete. Make sure Phone sign-in is enabled and this domain is authorized in Firebase Console (gen-lang-client-0898633710).';
+  }
+  if (code === 'auth/billing-not-enabled') {
+    return 'Live SMS delivery requires enabling billing (Blaze plan) in Firebase Console project gen-lang-client-0898633710, or adding a Test Phone Number under Phone sign-in.';
   }
   if (code === 'auth/unauthorized-domain') {
     const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
     return `Sign-in is not yet authorized for ${host}. Add ${host} in Firebase Console -> Authentication -> Settings -> Authorized domains (project gen-lang-client-0898633710).`;
   }
   if (code === 'auth/popup-blocked') {
-    return 'Your browser blocked the Google sign-in pop-up. Please allow pop-ups for this site and tap Sign in with Google again.';
+    return 'Your browser blocked the sign-in pop-up. Please allow pop-ups for this site and tap the button again.';
   }
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-    return 'Google sign-in was closed before finishing. Tap the button again to continue.';
+    return 'Sign-in was closed before finishing. Tap the button again to continue.';
   }
   if (code === 'auth/missing-email') {
     return 'Please enter your email address first.';
@@ -322,7 +349,7 @@ export function mapFirebaseAuthError(err: any, context: 'auth' | 'reset' = 'auth
     return 'That email address could not be reached. Please check the spelling and try again.';
   }
   if (code === 'auth/quota-exceeded') {
-    return 'Email sending limit reached temporarily. Please wait a few minutes and try again.';
+    return 'SMS or email sending limit reached temporarily. Please wait a few minutes and try again.';
   }
   if (code === 'auth/unauthorized-continue-uri' || code === 'auth/invalid-continue-uri' || code === 'auth/missing-continue-uri') {
     return 'Could not validate the redirect link. Please try again.';
@@ -349,8 +376,11 @@ function queueNewUserTourIfEligible(uid?: string): void {
   } catch {}
 }
 
-export function getAuthProviderKind(user: FirebaseUser | null | undefined): 'google' | 'password' {
+export function getAuthProviderKind(user: FirebaseUser | null | undefined): 'google' | 'phone' | 'password' {
   const providers = user?.providerData || [];
+  if (providers.some((p) => p?.providerId === 'phone')) {
+    return 'phone';
+  }
   if (providers.some((p) => p?.providerId === 'google.com')) {
     return 'google';
   }
@@ -413,7 +443,9 @@ export async function provisionUserInFirestore(fbUser: FirebaseUser): Promise<{ 
   const existingSnap = await getDoc(userRef);
   const displayName =
     fbUser.displayName?.trim() ||
-    (fbUser.email ? fbUser.email.split('@')[0] : 'Sanctuary Pilgrim');
+    (fbUser.email ? fbUser.email.split('@')[0] : '') ||
+    fbUser.phoneNumber ||
+    'Sanctuary Pilgrim';
   const photoURL =
     fbUser.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${uid}`;
 
@@ -656,6 +688,98 @@ export async function signInWithGoogle(): Promise<{ user: SanctuaryUser; isNewUs
   await ensurePersistentAuthSession();
   const userCred = await signInWithPopup(firebaseAuth, googleAuthProvider);
   saveRememberedUser(userCred.user as SanctuaryUser);
+  const freshAccount = isFreshFirebaseAccount(userCred.user);
+  if (freshAccount) queueNewUserTourIfEligible(userCred.user.uid);
+  const { isNewUser } = await provisionUserInFirestoreSafe(userCred.user);
+  const resolvedNew = isNewUser || freshAccount;
+  if (resolvedNew) queueNewUserTourIfEligible(userCred.user.uid);
+  return { user: userCred.user as SanctuaryUser, isNewUser: resolvedNew };
+}
+
+export type PhoneConfirmationResult = ConfirmationResult;
+
+const phoneRecaptchaVerifiers = new Map<string, RecaptchaVerifier>();
+
+export function normalizePhoneInput(rawPhone: string): string {
+  const trimmed = String(rawPhone || '').trim();
+  const hasPlus = trimmed.startsWith('+');
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return '';
+  return hasPlus ? `+${digits}` : `+${digits}`;
+}
+
+export function isValidPhoneNumber(rawPhone: string): boolean {
+  const clean = normalizePhoneInput(rawPhone);
+  return /^\+[1-9]\d{6,14}$/.test(clean);
+}
+
+export function clearPhoneRecaptcha(containerId?: string): void {
+  if (containerId) {
+    const existing = phoneRecaptchaVerifiers.get(containerId);
+    if (existing) {
+      try {
+        existing.clear();
+      } catch {}
+      phoneRecaptchaVerifiers.delete(containerId);
+    }
+    return;
+  }
+  phoneRecaptchaVerifiers.forEach((verifier) => {
+    try {
+      verifier.clear();
+    } catch {}
+  });
+  phoneRecaptchaVerifiers.clear();
+}
+
+export async function sendPhoneVerificationCode(
+  phoneNumber: string,
+  recaptchaContainerId: string
+): Promise<ConfirmationResult> {
+  const cleanPhone = normalizePhoneInput(phoneNumber);
+  if (!cleanPhone) {
+    const missingErr: any = new Error('Please enter your phone number.');
+    missingErr.code = 'auth/missing-phone-number';
+    throw missingErr;
+  }
+  if (!isValidPhoneNumber(cleanPhone)) {
+    const invalidErr: any = new Error('Please enter a valid phone number with country code.');
+    invalidErr.code = 'auth/invalid-phone-number';
+    throw invalidErr;
+  }
+
+  await ensurePersistentAuthSession();
+  clearPhoneRecaptcha(recaptchaContainerId);
+
+  const verifier = new RecaptchaVerifier(firebaseAuth, recaptchaContainerId, {
+    size: 'invisible',
+    callback: () => {},
+  });
+  phoneRecaptchaVerifiers.set(recaptchaContainerId, verifier);
+
+  try {
+    return await signInWithPhoneNumber(firebaseAuth, cleanPhone, verifier);
+  } catch (err) {
+    clearPhoneRecaptcha(recaptchaContainerId);
+    throw err;
+  }
+}
+
+export async function confirmPhoneVerificationCode(
+  confirmation: ConfirmationResult,
+  code: string
+): Promise<{ user: SanctuaryUser; isNewUser: boolean }> {
+  const cleanCode = String(code || '').replace(/\D/g, '').trim();
+  if (cleanCode.length < 6) {
+    const err: any = new Error('Please enter the 6-digit SMS verification code.');
+    err.code = 'auth/invalid-verification-code';
+    throw err;
+  }
+  await ensurePersistentAuthSession();
+  const userCred = await confirmation.confirm(cleanCode);
+  saveRememberedUser(userCred.user as SanctuaryUser, {
+    displayName: userCred.user.displayName || userCred.user.phoneNumber || 'Sanctuary Pilgrim',
+  });
   const freshAccount = isFreshFirebaseAccount(userCred.user);
   if (freshAccount) queueNewUserTourIfEligible(userCred.user.uid);
   const { isNewUser } = await provisionUserInFirestoreSafe(userCred.user);

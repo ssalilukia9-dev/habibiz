@@ -36,7 +36,8 @@ import {
   Heart,
   CheckCircle2,
   Ban,
-  AlertTriangle
+  AlertTriangle,
+  Phone,
 } from 'lucide-react';
 import { NAVIGATION_TABS, SURAH_LIST, JUZ_LIST, GLOBAL_ADHAN_LIST } from './constants.ts';
 import { apiFetch, getAudioStreamUrl } from './lib/api.ts';
@@ -51,8 +52,10 @@ import {
   saveRememberedUser,
   updateRememberedProfile,
   wasExplicitlySignedOut,
+  getAuthProviderKind,
   User as FirebaseUser,
 } from './lib/sanctuaryAuth.ts';
+import PhoneAuthModal from './components/PhoneAuthModal.tsx';
 import { authStatePersistence } from './lib/authStatePersistence.ts';
 import { parentKidsLockService } from './services/parentKidsLockService.ts';
 import {
@@ -540,6 +543,7 @@ export default function App() {
   const [showTour, setShowTour] = useState(false);
   const [showIphoneGuidePopup, setShowIphoneGuidePopup] = useState(false);
   const [pendingTourAfterGuide, setPendingTourAfterGuide] = useState(false);
+  const [showPhoneDrawerModal, setShowPhoneDrawerModal] = useState(false);
   const [tourPendingTick, setTourPendingTick] = useState(0);
   const [authLoading, setAuthLoading] = useState<boolean>(() => !getRememberedUser());
   const [accountRestriction, setAccountRestriction] = useState<{
@@ -5558,6 +5562,21 @@ export default function App() {
                              type="button"
                              onClick={() => {
                                setIsSidebarOpen(false);
+                               setShowPhoneDrawerModal(true);
+                             }}
+                             className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm transition-colors cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white font-semibold border border-emerald-400/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                           >
+                             <Phone size={16} aria-hidden="true" className="shrink-0" />
+                             <span>
+                               {getAuthProviderKind(auth.currentUser) === 'phone'
+                                 ? 'Switch Phone Number'
+                                 : 'Sign in with Phone'}
+                             </span>
+                           </button>
+                           <button
+                             type="button"
+                             onClick={() => {
+                               setIsSidebarOpen(false);
                                window.dispatchEvent(new CustomEvent('open_aliyah_app_guide'));
                              }}
                              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm transition-colors cursor-pointer text-app-text-muted hover:text-app-text hover:bg-brand-primary/[0.06] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
@@ -6076,6 +6095,21 @@ export default function App() {
         isLoading={isSigningOut}
         onConfirm={executeLogout}
         onCancel={() => !isSigningOut && setShowSignOutConfirm(false)}
+      />
+      <PhoneAuthModal
+        isOpen={showPhoneDrawerModal}
+        onClose={() => setShowPhoneDrawerModal(false)}
+        onSuccess={(user) => {
+          if (user) {
+            saveRememberedUser(user);
+            setCurrentUser(user);
+          }
+          notificationService.notify(
+            'Phone Sign-In',
+            `Signed in with Phone${user?.phoneNumber || user?.displayName ? ` as ${user.phoneNumber || user.displayName}` : ''}.`,
+            'system'
+          );
+        }}
       />
     </div>
   );

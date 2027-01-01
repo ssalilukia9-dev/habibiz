@@ -38,6 +38,7 @@ import {
   Leaf,
   Ticket,
   KeyRound,
+  Phone,
   X
 } from 'lucide-react';
 import { trialService } from '../services/trialService.ts';
@@ -67,6 +68,7 @@ import { apiFetch } from '../lib/api';
 import ProfilePictureLightboxModal from './ProfilePictureLightboxModal';
 import SubscriptionStatusCard from './SubscriptionStatusCard';
 import ConfirmDialog from './ConfirmDialog.tsx';
+import PhoneAuthModal from './PhoneAuthModal.tsx';
 import islamicGeometryBg from '../assets/images/resource_islamic_geometry_1795771957337.jpg';
 
 interface ProfileImageProps {
@@ -225,6 +227,13 @@ export default function ProfileView({
       variant: 'warning',
       onConfirm: executeProfileGoogleSwitch,
     });
+  };
+
+  const [showPhoneAuthModal, setShowPhoneAuthModal] = useState(false);
+
+  const handleProfilePhoneSwitch = () => {
+    setProfileAuthFeedback(null);
+    setShowPhoneAuthModal(true);
   };
 
   const handleProfilePasswordReset = async () => {
@@ -1860,6 +1869,22 @@ export default function ProfileView({
               <ArrowRight size={15} className="text-slate-400 group-hover:translate-x-1 transition-transform" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={handleProfilePhoneSwitch}
+            disabled={androidAuthLoading}
+            className="w-full flex items-center justify-between py-3 px-1 border-b border-white/10 hover:border-white/30 transition-all group cursor-pointer disabled:opacity-50"
+          >
+            <div className="flex items-center gap-3">
+              <Phone size={18} className="text-emerald-400 shrink-0" />
+              <span className="text-xs font-black text-white uppercase tracking-widest">
+                {getAuthProviderKind(auth.currentUser) === 'phone'
+                  ? 'Switch Phone Number'
+                  : 'Sign in with Phone'}
+              </span>
+            </div>
+            <ArrowRight size={15} className="text-slate-400 group-hover:translate-x-1 transition-transform" />
+          </button>
           {(auth.currentUser?.email || currentUser?.email) && (
             <button
               type="button"
@@ -2024,6 +2049,16 @@ export default function ProfileView({
           </motion.div>
         )}
       </AnimatePresence>
+
+      <PhoneAuthModal
+        isOpen={showPhoneAuthModal}
+        onClose={() => setShowPhoneAuthModal(false)}
+        onSuccess={(user) => {
+          const msg = `Signed in with Phone as ${user.phoneNumber || user.displayName || 'Sanctuary Pilgrim'}.`;
+          setProfileAuthFeedback({ type: 'success', message: msg });
+          notificationService.notify('Phone Sign-In', msg, 'system');
+        }}
+      />
     </div>
   );
 }
